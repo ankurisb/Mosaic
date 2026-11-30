@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.76] - 2026-11-30
+### Fixed
+- **RCA/diagnose chats no longer die mid-turn with a thinking-block signature 400.** On RCA turns
+  extended thinking is enabled, and thinking blocks carry a signature bound to the exact conversation
+  prefix at mint time. In a multi-tool turn with large tool results (e.g. FactoryOS daily summaries),
+  the accumulated history exceeds the char budget, `trimHistory()` drops middle messages, and a
+  replayed thinking block's prefix no longer matches — the API then rejects the whole turn with
+  `invalid_request_error: Invalid signature in thinking block … bound to a different conversation …
+  content that preceded this block … is missing`. Switching the data source mid-chat makes it more
+  likely (larger/changed prefix). Fix: enable the `thinking-binding-controls-2026-08-01` beta with
+  `thinking.block_binding.prefix_mismatch_behavior: "drop_block"`, so the API drops the now-stale
+  thinking block and continues instead of 400-ing the turn. The model loses that one private
+  reasoning trace but the answer completes.
+  - Gated to the Anthropic-direct provider (`getProvider() === 'anthropic'`): the beta param and the
+    `anthropic-beta` header are only sent there, so Bedrock / Vertex / Foundry paths are untouched.
+    Thinking blocks are still echoed back unmodified during tool use as before (`route.ts`).
+
 ## [1.6.75] - 2026-11-27
 ### Fixed
 - **Rules and digests now read nested-envelope API responses correctly.** The threshold-rule

@@ -15,7 +15,7 @@ import { runResearch } from '@/lib/research'
 import { runDiagnose } from '@/lib/diagnose'
 import { mapLimit, TOOL_FANOUT_CONCURRENCY } from '@/lib/concurrency'
 import { parseToolBudget, chatTurnMode, BUILD_TOOL_NAMES } from '@/lib/chat-budget'
-import { resolveModelId, getModelPricing, getFastModelId, pickAutoModel, getAiClient, isAiConfigured } from '@/lib/models'
+import { resolveModelId, getModelPricing, getFastModelId, pickAutoModel, getAiClient, isAiConfigured, getProvider } from '@/lib/models'
 import { isRcaQuery, RCA_SYSTEM_PROMPT, RCA_CATALOG } from '@/lib/rca'
 import { emitEvent } from '@/lib/metering'
 import { writeTransparencyLog } from '@/lib/transparency'
@@ -643,6 +643,9 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
     )
   }
   const anthropic = await getAiClient()
+  // Beta features (e.g. thinking-binding-controls) are Anthropic-direct only; gate
+  // anything provider-specific on this so Bedrock/Vertex/Foundry are never sent it.
+  const aiProvider = await getProvider()
 
   // Tracks whether the SSE controller is still writable. The client can go away
   // mid-turn (navigation, network blip, a proxy/browser timeout on a longer
@@ -768,6 +771,21 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             ? '\n\nYou are close to this turn\'s tool-call limit. Stop opening new data sources and prioritise building the deliverable and your final answer from the data you already have.'
             : ''
           history = sanitizeHistory(trimHistory(history))
+          // Extended thinking is on only for RCA turns. Thinking blocks carry a
+          // signature bound to the exact conversation prefix at mint time. When the
+          // tool loop grows past the budget, trimHistory() drops middle messages and
+          // that prefix changes, so a replayed block 400s with "Invalid signature in
+          // thinking block … bound to a different conversation". The thinking-binding-
+          // controls beta's prefix_mismatch_behavior:"drop_block" tells the API to
+          // drop the now-stale block and proceed instead of failing the whole turn.
+          // The beta param + header are Anthropic-direct only, so both are gated to
+          // that provider (Bedrock/Vertex/Foundry never see them).
+          const thinkingOn = RCA_THINKING && keywordRca && !forceSynthesis && !buildOnly
+          const useThinkingBeta = thinkingOn && aiProvider === 'anthropic'
+          const thinkingParam = {
+            type: 'adaptive',
+            ...(useThinkingBeta ? { block_binding: { prefix_mismatch_behavior: 'drop_block' } } : {}),
+          } as unknown as Anthropic.ThinkingConfigParam
           const resp = await anthropic.messages.create({
             model,
             max_tokens: 16384,
@@ -779,14 +797,12 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             messages: history,
             stream: true,
             ...(forceSynthesis ? { tool_choice: { type: 'none' as const } } : {}),
-            // Phase 6 (gated): extended thinking on RCA turns. Never combined with
-            // a forced tool_choice (thinking requires auto tool choice), and the
-            // budget is < max_tokens. Resulting thinking blocks are captured below
-            // and echoed back in history unmodified (required with tool use).
-            ...(RCA_THINKING && keywordRca && !forceSynthesis && !buildOnly
-              ? { thinking: { type: 'adaptive' as const }, output_config: { effort: RCA_THINKING_EFFORT } }
+            ...(thinkingOn
+              ? { thinking: thinkingParam, output_config: { effort: RCA_THINKING_EFFORT } }
               : {}),
-          })
+          }, useThinkingBeta
+            ? { headers: { 'anthropic-beta': 'thinking-binding-controls-2026-08-01' } }
+            : undefined)
           let text = '', stopReason = ''
           const toolBlocks: Anthropic.ToolUseBlockParam[] = []
           // Phase 6: thinking blocks produced this turn (stays empty unless
