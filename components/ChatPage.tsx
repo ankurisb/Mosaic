@@ -1118,6 +1118,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const [mentionFilter, setMentionFilter] = useState('')
   const [mentionIdx, setMentionIdx] = useState(0)
   const [pinnedSources, setPinnedSources] = useState<DataSource[]>([])
+  // Which pinned API services are expanded into their individual endpoint-group chips.
+  const [expandedPinSvcs, setExpandedPinSvcs] = useState<Set<string>>(new Set())
   // Which API service groups are manually expanded in the data-source picker.
   // When the API category has many services, groups collapse by default (header only).
   const [expandedSvcs, setExpandedSvcs] = useState<Set<string>>(new Set())
@@ -2166,13 +2168,45 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             {/* Pinned source + attachment chips */}
             {(pinnedSources.length > 0 || attachments.length > 0) && (
               <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                {pinnedSources.map(src => (
-                  <span key={src.id} title="Scoped source — the chat is restricted to the selected sources; queries to others are blocked" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 600 }}>
-                    <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.9 }}><rect x="2.5" y="6.5" width="9" height="6" rx="1"/><path d="M4.5 6.5V4.5a2.5 2.5 0 0 1 5 0v2"/></svg>
-                    {src.label}
-                    <button onClick={() => removePinned(src.id)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1, opacity: 0.7 }}>×</button>
-                  </span>
-                ))}
+                {(() => {
+                  // Same mono stroke icon style as before. One leaf chip per source.
+                  const lockIcon = <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.9 }}><rect x="2.5" y="6.5" width="9" height="6" rx="1"/><path d="M4.5 6.5V4.5a2.5 2.5 0 0 1 5 0v2"/></svg>
+                  const chip = (src: DataSource, indent?: boolean) => (
+                    <span key={src.id} title="Scoped source — the chat is restricted to the selected sources; queries to others are blocked" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 600, opacity: indent ? 0.82 : 1 }}>
+                      {lockIcon}
+                      {src.label}
+                      <button onClick={() => removePinned(src.id)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1, opacity: 0.7 }}>×</button>
+                    </span>
+                  )
+                  // Group pinned API sources by service ("catalog"); collapse a service with
+                  // 2+ selected endpoint groups into one chip so picking a whole catalog does
+                  // not explode into dozens of chips. Non-API sources render individually.
+                  const apiPins = pinnedSources.filter(s => s.type === 'api')
+                  const other = pinnedSources.filter(s => s.type !== 'api')
+                  const groups = new Map<string, DataSource[]>()
+                  for (const s of apiPins) { const k = s.service_label || 'API'; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(s) }
+                  const els: React.ReactElement[] = []
+                  for (const [svc, items] of groups) {
+                    if (items.length === 1) { els.push(chip(items[0])); continue }
+                    const expanded = expandedPinSvcs.has(svc)
+                    const total = dataSources.filter(s => s.type === 'api' && (s.service_label || 'API') === svc).length
+                    const countLabel = total && items.length < total ? `${items.length} of ${total}` : `${items.length}`
+                    els.push(
+                      <span key={'svc:' + svc} title={`${svc} — ${items.length} endpoint group${items.length > 1 ? 's' : ''} selected`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 600 }}>
+                        {lockIcon}
+                        {svc}
+                        <span style={{ opacity: 0.7, fontWeight: 500 }}>· {countLabel}</span>
+                        <button onClick={() => setExpandedPinSvcs(p => { const n = new Set(p); n.has(svc) ? n.delete(svc) : n.add(svc); return n })} aria-expanded={expanded} title={expanded ? 'Collapse endpoint groups' : 'Show endpoint groups'} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex', opacity: 0.8 }}>
+                          <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+                        </button>
+                        <button onClick={() => unpinMany(items)} title={`Remove all of ${svc}`} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1, opacity: 0.7 }}>×</button>
+                      </span>
+                    )
+                    if (expanded) for (const it of items) els.push(chip(it, true))
+                  }
+                  for (const s of other) els.push(chip(s))
+                  return els
+                })()}
                 {attachments.map(a => {
                   const isErr = a.status === 'error'
                   const isPending = a.status === 'pending'

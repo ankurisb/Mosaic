@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.80] - 2026-11-30
+### Changed
+- **Pinned-source chips collapse by service.** Selecting a whole catalog (service) in the chat source
+  picker previously dropped one chip per endpoint group into the composer — picking a 23-endpoint
+  service meant 23 chips crowding the input, worse on mobile. Now pinned API sources group by service
+  and render a single collapsed chip per multi-endpoint service (e.g. `ASK Automative · 23 ▾`, or
+  `N of M` when only part of a service is pinned). A chevron expands the chip into its individual
+  endpoint-group chips; the chip's `×` removes the whole service at once. Single-endpoint pins and
+  non-API sources (databases, files) still render as individual chips. Chevron and lock use the same
+  monochrome stroke icon style as the rest of the composer (`stroke="currentColor"`, 1.6 width).
+
 ## [1.6.79] - 2026-11-30
 ### Added
 - **Hierarchical always-on API catalog — scales with number of services, not endpoints.** The chat
