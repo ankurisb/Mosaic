@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.78] - 2026-11-30
+### Changed
+- **Database and Prism catalogs now lazy-load their hints too (same treatment as APIs in 1.6.77).**
+  The chat system prompt inlined, for every source on every turn: each database's full table/column
+  schema (`getOrFetchSchema` + `formatSchemaForPrompt`, which can be hundreds of tables) and each
+  Prism instance's telemetry-key dictionary (up to 60 keys). These are now included **only for
+  pinned/selected sources** (`isPinnedConn`, shared across the db/api/prism catalogs). Unpinned
+  databases show their header (id, label, dialect, host/db, context) and Prism instances their
+  operations line; the model discovers full schema/keys on use via its tools. Keeps the always-on
+  catalog compact and overflow-safe for schema-heavy deployments, and skips the per-source schema/
+  hint DB lookups for unpinned sources every turn. No change to what the model can call.
+
 ## [1.6.77] - 2026-11-30
 ### Changed
 - **Chat source catalog now scales to hundreds of API sources (lazy field hints).** The API catalog

@@ -199,21 +199,29 @@ export async function POST(req: Request) {
     if (dialect === 'elasticsearch') return '(use Elasticsearch Query DSL JSON: {"query":{"match_all":{}}} or {"query":{"bool":{"must":[{"match":{"field":"value"}},{"range":{"timestamp":{"gte":"now-7d"}}}]}},"aggs":{"by_field":{"terms":{"field":"keyword_field.keyword"}}}} — for schema discovery use: GET /_cat/indices?format=json or GET /{index}/_mapping)'
     return '(use SELECT queries)'
   }
+  // Pinned scope: a source id (or, for APIs, its parent service id) present in
+  // allowedSources. Catalog hints/schema are inlined ONLY for pinned sources so the
+  // always-on list stays compact and a dense deployment can't overflow context.
+  // Unpinned sources still appear (id + label); their detail is discovered on use.
+  const pinnedSet = new Set(allowedSources || [])
+  const isPinnedConn = (conn: Record<string, unknown>) =>
+    pinnedSet.size > 0 && (pinnedSet.has(String(conn.id)) || pinnedSet.has(String(conn.service_id)))
   const dbList = dbConns.length
     ? '\n\n## Databases (query_database tool — use exact id)\n' +
+      '(Table/column schema is shown for pinned/selected databases. Query an unpinned one to discover its schema.)\n' +
       (await Promise.all(dbConns.map(async (c: Record<string,unknown>) => {
         const mcpNote = c.mcp_endpoint ? ' [MCP: schema-aware]' : ''
         const ftsNote = c.full_text_search ? ' [FTS: text fields synced to Mosaic Search Index]' : ''
         const descNote = c.description ? `\n  context: ${c.description}` : ''
         const header = `- id:"${c.id}" | "${c.label}" | ${c.dialect} ${dialectHint(c.dialect)} | ${c.host || 'local'}/${c.database_name || ''}${mcpNote}${ftsNote}${descNote}`
-        // Bug 4.5: inject cached schema so Claude doesn't burn 3-7 tool calls
-        // rediscovering tables/columns. Cache is populated on connection
-        // create/update; this call is non-blocking (returns stale on miss
-        // and refreshes in the background).
+        // Schema (tables/columns + semantic dictionary) is injected so the model
+        // doesn't burn 3-7 tool calls rediscovering it — but ONLY for pinned
+        // databases. A full schema can be large (hundreds of tables); inlining it
+        // for every database is what overflows context when a deployment is
+        // schema-heavy. Unpinned databases show the header and are discovered on use.
+        if (!isPinnedConn(c)) return header
         try {
           const schema = await getOrFetchSchema(c.id as string)
-          // Semantic dictionary: fold in plain-language table/column descriptions
-          // so the model knows what opaque columns mean. Empty map when none.
           const hints = await getSchemaHints('database', c.id as string)
           const block = formatSchemaForPrompt(schema, { hints })
           return block ? `${header}\n${block}` : header
@@ -237,10 +245,6 @@ export async function POST(req: Request) {
   const API_LIST_CAP = 500
   const apiConnsCapped = apiConns.slice(0, API_LIST_CAP)
   const apiOverflow = apiConns.length > API_LIST_CAP ? apiConns.length - API_LIST_CAP : 0
-  // Pinned scope: a connection id, or its parent service id, present in allowedSources.
-  const pinnedSet = new Set(allowedSources || [])
-  const isPinnedConn = (conn: Record<string, unknown>) =>
-    pinnedSet.size > 0 && (pinnedSet.has(String(conn.id)) || pinnedSet.has(String(conn.service_id)))
   const apiByService = apiConnsCapped.reduce((acc: Record<string, typeof apiConnsCapped>, conn: Record<string,unknown>) => {
     const svc = String(conn.service_label || 'Unknown')
     if (!acc[svc]) acc[svc] = []
@@ -282,9 +286,10 @@ export async function POST(req: Request) {
   const prismList = (prismInstances as Record<string,unknown>[]).length
     ? '\n\n## Prism IoT (query_prism tool — use instance_id)\n' +
       (await Promise.all((prismInstances as Record<string,unknown>[]).map(async (p: Record<string,unknown>) => {
-        // Semantic dictionary: fold in plain-language telemetry-key descriptions so
-        // the model knows what cryptic keys (kWh_sf, v1n, …) mean. Empty when none.
-        const hints = await getSchemaHints('prism', String(p.id))
+        // Semantic dictionary: plain-language telemetry-key descriptions so the model
+        // knows what cryptic keys (kWh_sf, v1n, …) mean — ONLY for pinned instances,
+        // so the broad list stays compact. Unpinned: discover keys via the 'keys' op.
+        const hints = isPinnedConn(p) ? await getSchemaHints('prism', String(p.id)) : new Map<string, string>()
         const keyGloss = hints.size
           ? `\n  known telemetry keys: ${[...hints.entries()].slice(0, 60).map(([k, d]) => `${k} = ${d.length > 80 ? d.slice(0, 79) + '…' : d}`).join('; ')}`
           : ''
