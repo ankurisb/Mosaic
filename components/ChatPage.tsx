@@ -1118,6 +1118,9 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const [mentionFilter, setMentionFilter] = useState('')
   const [mentionIdx, setMentionIdx] = useState(0)
   const [pinnedSources, setPinnedSources] = useState<DataSource[]>([])
+  // Which API service groups are manually expanded in the data-source picker.
+  // When the API category has many services, groups collapse by default (header only).
+  const [expandedSvcs, setExpandedSvcs] = useState<Set<string>>(new Set())
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [convSearch, setConvSearch] = useState('')
   // Resizable panel widths (persisted). Sidebar 200–460; right panel 320–1100.
@@ -2313,25 +2316,43 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                                   // service header pins/unpins all its endpoint groups.
                                   const groups = new Map<string, DataSource[]>()
                                   for (const s of cat.items) { const k = s.service_label || 'Other'; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(s) }
+                                  // Collapse service groups by default when there are many of them, so the
+                                  // picker stays scannable with hundreds of endpoint groups across dozens of
+                                  // services. With 6 or fewer services, show them expanded as before.
+                                  const collapseByDefault = groups.size > 6
+                                  const toggleSvc = (svc: string) => setExpandedSvcs(prev => { const n = new Set(prev); n.has(svc) ? n.delete(svc) : n.add(svc); return n })
                                   return [...groups.entries()].map(([svc, items]) => {
                                     const pinnedCount = items.filter(s => pinnedSources.find(p => p.id === s.id)).length
                                     const allPinned = pinnedCount === items.length && items.length > 0
                                     const some = pinnedCount > 0 && !allPinned
+                                    // A group is expanded if not collapsing by default, if searching
+                                    // (cat.items is pre-filtered, so matches are already here), or if
+                                    // the user manually expanded it.
+                                    const svcOpen = !collapseByDefault || searching || expandedSvcs.has(svc)
                                     return (
                                       <div key={svc}>
-                                        <button onClick={() => allPinned ? unpinMany(items) : pinMany(items)}
-                                          title={allPinned ? `Unselect all of ${svc}` : `Select all of ${svc}`}
-                                          style={{ width: '100%', padding: '6px 14px 6px 30px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, fontFamily: 'inherit' }}
-                                          onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
-                                          onMouseLeave={e => e.currentTarget.style.background = 'none'}>
-                                          <span style={{ width: 12, height: 12, borderRadius: 3, flexShrink: 0, border: `1.5px solid ${allPinned || some ? 'var(--green)' : 'var(--border2)'}`, background: allPinned ? 'var(--green)' : some ? 'var(--green)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                            {allPinned && <svg width="8" height="8" viewBox="0 0 11 11" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
-                                            {some && <span style={{ width: 6, height: 2, background: '#fff', borderRadius: 1 }} />}
-                                          </span>
-                                          <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{svc}</span>
-                                          <span style={{ fontSize: 10.5, color: 'var(--text4)' }}>{some ? `${pinnedCount}/${items.length}` : items.length}</span>
-                                        </button>
-                                        {items.map(src => leaf(src, 46))}
+                                        <div style={{ display: 'flex', alignItems: 'center', padding: '6px 14px 6px 30px', gap: 7 }}>
+                                          <button onClick={() => allPinned ? unpinMany(items) : pinMany(items)}
+                                            title={allPinned ? `Unselect all of ${svc}` : `Select all of ${svc}`}
+                                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                                            <span style={{ width: 12, height: 12, borderRadius: 3, flexShrink: 0, border: `1.5px solid ${allPinned || some ? 'var(--green)' : 'var(--border2)'}`, background: allPinned ? 'var(--green)' : some ? 'var(--green)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                              {allPinned && <svg width="8" height="8" viewBox="0 0 11 11" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
+                                              {some && <span style={{ width: 6, height: 2, background: '#fff', borderRadius: 1 }} />}
+                                            </span>
+                                          </button>
+                                          <button onClick={() => toggleSvc(svc)}
+                                            disabled={!collapseByDefault || searching}
+                                            title={svcOpen ? `Collapse ${svc}` : `Expand ${svc}`}
+                                            aria-expanded={svcOpen}
+                                            style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', cursor: (!collapseByDefault || searching) ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', padding: 0 }}
+                                            onMouseEnter={e => { if (collapseByDefault && !searching) e.currentTarget.style.color = 'var(--text)' }}
+                                            onMouseLeave={e => { e.currentTarget.style.color = '' }}>
+                                            <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={{ color: 'var(--text4)', flexShrink: 0, transform: svcOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s', opacity: (!collapseByDefault || searching) ? 0.4 : 1 }}><path d="M3 2l4 3-4 3"/></svg>
+                                            <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{svc}</span>
+                                          </button>
+                                          <span style={{ fontSize: 10.5, color: 'var(--text4)', flexShrink: 0 }}>{some ? `${pinnedCount}/${items.length}` : items.length}</span>
+                                        </div>
+                                        {svcOpen && items.map(src => leaf(src, 46))}
                                       </div>
                                     )
                                   })

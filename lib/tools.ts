@@ -101,6 +101,17 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: 'list_endpoints',
+    description: 'List all endpoint groups (connections) under ONE API service/catalog — their exact connection ids and base paths — so you can pass the right id to call_api. Use this when the catalog shows a service collapsed as "ServiceName — N endpoints (…)": call list_endpoints with that service to expand it and get the ids. Identify the service by service_id (preferred, shown in the collapsed catalog line) or by service_label.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        service_id: { type: 'string', description: 'The API service id (shown in the collapsed catalog line, e.g. list_endpoints({service_id:"…"}))' },
+        service_label: { type: 'string', description: 'The API service name, if the id is not known' },
+      },
+    },
+  },
+  {
     name: 'query_database',
     description: 'Run a query against a configured database connection. For SQL databases use SELECT. For MongoDB use a JSON filter object.',
     input_schema: {
@@ -598,6 +609,43 @@ export async function runTool(
     case 'web_search': return webSearch(String(input.query))
 
     case 'check_data_sources': return checkDataSources({ allowedSources: guardrailCtx?.allowedSources })
+
+    case 'list_endpoints': {
+      // Drill into one API service/catalog to expand its endpoint groups. Powers the
+      // hierarchical catalog: the always-on prompt shows unpinned services collapsed,
+      // and the model calls this to get the connection ids under one of them.
+      const db = getDb()
+      let svcId = String(input.service_id || '')
+      const svcLabel = String(input.service_label || '')
+      if (!svcId && svcLabel) {
+        const r = await db`SELECT id FROM api_services WHERE label=${svcLabel} LIMIT 1`
+        if (r.length) svcId = String((r[0] as Record<string, unknown>).id)
+      }
+      if (!svcId) return { error: 'Provide service_id (preferred) or service_label to list a service\'s endpoints.' }
+      const conns = await db`SELECT id, base_path, label, description FROM api_connections WHERE service_id=${svcId} ORDER BY created_at ASC`
+      // Scope: in a scoped chat the service must be in scope — its service id, or any
+      // of its connection ids, present in allowedSources. Mirrors call_api's boundary
+      // so drilling in can't reach a service outside the pinned selection. Unscoped
+      // chat (no selection) can list any service.
+      const allowed = guardrailCtx?.allowedSources
+      if (allowed && allowed.length > 0) {
+        const connIds = new Set((conns as Record<string, unknown>[]).map(c => String(c.id)))
+        const inScope = allowed.includes(svcId) || allowed.some(a => connIds.has(String(a)))
+        if (!inScope) {
+          return { error: 'That API service is outside the sources you selected for this chat. Add it via the + menu or clear the selection.', blocked: true, out_of_scope: true }
+        }
+      }
+      const svc = await db`SELECT label FROM api_services WHERE id=${svcId} LIMIT 1`
+      const svcName = svc.length ? String((svc[0] as Record<string, unknown>).label) : svcId
+      return {
+        service_id: svcId,
+        service: svcName,
+        count: (conns as unknown[]).length,
+        endpoints: (conns as Record<string, unknown>[]).map(c => ({
+          id: String(c.id), base_path: c.base_path, label: c.label, description: c.description,
+        })),
+      }
+    }
 
     case 'query_database': {
       const srcId = String(input.connection_id || '')

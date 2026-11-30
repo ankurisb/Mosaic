@@ -16,6 +16,7 @@ import { runDiagnose } from '@/lib/diagnose'
 import { mapLimit, TOOL_FANOUT_CONCURRENCY } from '@/lib/concurrency'
 import { parseToolBudget, chatTurnMode, BUILD_TOOL_NAMES } from '@/lib/chat-budget'
 import { resolveModelId, getModelPricing, getFastModelId, pickAutoModel, getAiClient, isAiConfigured, getProvider } from '@/lib/models'
+import { buildApiCatalog, type ApiConnRow } from '@/lib/chat-catalog'
 import { isRcaQuery, RCA_SYSTEM_PROMPT, RCA_CATALOG } from '@/lib/rca'
 import { emitEvent } from '@/lib/metering'
 import { writeTransparencyLog } from '@/lib/transparency'
@@ -230,58 +231,36 @@ export async function POST(req: Request) {
         }
       }))).join('\n')
     : ''
-  // Group apiConns by service. Cap total to keep the prompt bounded, but set it
-  // high enough that real deployments (dozens of ERP/CMMS endpoints plus added
-  // services like Jira) don't get silently truncated — a connection past the
-  // cap is invisible to the AI, which then wrongly reports it as "not configured".
-  // Catalog scaling: the API catalog sits in the system prompt on every turn. A
-  // compact line is ~40 tokens; the semantic field dictionary ("known fields:") is
-  // ~900 tokens. Inlining the dictionary for every connection makes a dense catalog
-  // (one large ERP, or a multi-tenant pilot) overflow the context window. So the
-  // field dictionary is included ONLY for PINNED sources (the user has narrowed
-  // focus — spend tokens there), and the broad list stays compact. That also skips
-  // the per-connection getSchemaHints DB round-trip for unpinned sources. With
-  // entries now cheap, the cap is a high safety bound rather than a real limit.
-  const API_LIST_CAP = 500
+  // Hierarchical API catalog (see lib/chat-catalog.ts): the always-on catalog scales
+  // with the number of SERVICES, not endpoints. Pinned services render full; in a
+  // large deployment, unpinned services collapse to a one-line summary that names the
+  // list_endpoints drill-in tool. Field-hint glosses are a DB call, so we resolve them
+  // here for PINNED connections only (unpinned pay nothing) and hand the pure formatter
+  // plain rows. The cap is a high safety bound — collapsed summaries keep the prompt
+  // small, so clipping is practically never hit.
+  const API_LIST_CAP = 5000
   const apiConnsCapped = apiConns.slice(0, API_LIST_CAP)
   const apiOverflow = apiConns.length > API_LIST_CAP ? apiConns.length - API_LIST_CAP : 0
-  const apiByService = apiConnsCapped.reduce((acc: Record<string, typeof apiConnsCapped>, conn: Record<string,unknown>) => {
-    const svc = String(conn.service_label || 'Unknown')
-    if (!acc[svc]) acc[svc] = []
-    acc[svc].push(conn)
-    return acc
-  }, {} as Record<string, typeof apiConnsCapped>)
+  const apiRows: ApiConnRow[] = await Promise.all(apiConnsCapped.map(async (conn: Record<string, unknown>) => {
+    const row: ApiConnRow = {
+      id: String(conn.id),
+      service_id: conn.service_id != null ? String(conn.service_id) : null,
+      service_label: conn.service_label != null ? String(conn.service_label) : null,
+      base_path: conn.base_path != null ? String(conn.base_path) : null,
+      label: conn.label != null ? String(conn.label) : null,
+      description: conn.description != null ? String(conn.description) : null,
+      fieldGloss: '',
+    }
+    if (isPinnedConn(conn)) {
+      const hints = await getSchemaHints('api', row.id)
+      row.fieldGloss = hints.size
+        ? `\n    known fields: ${[...hints.entries()].slice(0, 40).map(([k, d]) => `${k} = ${d.length > 80 ? d.slice(0, 79) + '…' : d}`).join('; ')}`
+        : ''
+    }
+    return row
+  }))
   const apiList = apiConns.length
-    ? '\n\n## APIs (call_api tool — use exact id)\n' +
-      '(Field dictionaries are shown for pinned/selected sources. To see an unpinned source\'s fields, pin it or inspect a sample response.)\n' +
-      (await Promise.all(Object.entries(apiByService).map(async ([svcLabel, conns]: [string, any[]]) => {
-        const isSap = svcLabel.startsWith('SAP')
-        const isV4 = conns[0] && String(conns[0].base_path || '').includes('odata4')
-        const svcHint = isSap ? ` [OData ${isV4 ? 'V4' : 'V2'} — use $filter, $select, $top, $format=json]` : ''
-        const endpointLines = (await Promise.all(conns.map(async (conn: Record<string,unknown>) => {
-          const rawDesc = String(conn.description || '').trim()
-          const label = String(conn.label || '').trim()
-          const labelNote = label && label.toLowerCase() !== String(conn.base_path || '').toLowerCase() ? ` (${label})` : ''
-          const desc = rawDesc && rawDesc.toLowerCase() !== label.toLowerCase()
-            ? ` -- ${rawDesc.slice(0, 50)}` : ''
-          // A connection is a base PATH the model can call any method/sub-path under.
-          const line = `  - id:"${conn.id}" | ${conn.base_path}${labelNote}${desc} (call any method + sub-path under this base)`
-          // Semantic dictionary: fold in plain-language field descriptions so the model
-          // knows what opaque API fields mean. ONLY for pinned sources — inlining this
-          // for the whole catalog is what overflows context at scale. For unpinned
-          // sources the field names surface in the tool result itself (and the user can
-          // pin a source to pull its dictionary up-front). Skipping the lookup here also
-          // avoids a getSchemaHints DB round-trip per unpinned connection, every turn.
-          if (!isPinnedConn(conn)) return line
-          const hints = await getSchemaHints('api', String(conn.id))
-          const fieldGloss = hints.size
-            ? `\n    known fields: ${[...hints.entries()].slice(0, 40).map(([k, d]) => `${k} = ${d.length > 80 ? d.slice(0, 79) + '…' : d}`).join('; ')}`
-            : ''
-          return line + fieldGloss
-        }))).join('\n')
-        return `### ${svcLabel}${svcHint}\n${endpointLines}`
-      }))).join('\n') +
-      (apiOverflow > 0 ? `\n(+${apiOverflow} more endpoints — ask to list them)` : '')
+    ? buildApiCatalog(apiRows, { pinnedSet }) + (apiOverflow > 0 ? `\n(+${apiOverflow} more endpoints — ask to list them)` : '')
     : ''
   const prismList = (prismInstances as Record<string,unknown>[]).length
     ? '\n\n## Prism IoT (query_prism tool — use instance_id)\n' +

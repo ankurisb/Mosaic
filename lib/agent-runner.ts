@@ -74,7 +74,7 @@ export function clampGuardrails(input: unknown): Guardrails {
 // side-effect tools (run_code/fetch_url/web_search); those stay opt-in and are gated by
 // the approve_writes guardrail. call_api is a read here (GET against a configured connection),
 // so it belongs with the data tools, not the side-effect tools.
-export const DEFAULT_AGENT_TOOLS = ['check_data_sources', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
+export const DEFAULT_AGENT_TOOLS = ['check_data_sources', 'list_endpoints', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
 
 // Orchestration (execution:'orchestrated') — the agent acts as a LEAD that decomposes its
 // goal into independent sub-tasks, runs them in parallel as read-only sub-agents, and

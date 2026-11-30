@@ -55,7 +55,7 @@ function describeCron(c: string): string {
 
 // Catalog shown in the builder. w = write/side-effect tool (extra confirmation).
 const CATALOG: { id: string; g: string; w?: boolean; se?: boolean }[] = [
-  { id: 'check_data_sources', g: 'Data' }, { id: 'query_database', g: 'Data' }, { id: 'query_prism', g: 'Data' },
+  { id: 'check_data_sources', g: 'Data' }, { id: 'list_endpoints', g: 'Data' }, { id: 'query_database', g: 'Data' }, { id: 'query_prism', g: 'Data' },
   { id: 'call_api', g: 'Data' }, { id: 'diagnose_api_connection', g: 'Data' },
   { id: 'query_airbyte', g: 'Data' }, { id: 'query_mcp', g: 'Data' }, { id: 'combine_sources', g: 'Data' },
   { id: 'web_search', g: 'Data', se: true }, { id: 'fetch_url', g: 'Data', se: true },
@@ -67,7 +67,7 @@ const CATALOG: { id: string; g: string; w?: boolean; se?: boolean }[] = [
 // source type (SQL, Prism, REST/OData API, Airbyte, MCP) without hunting for a toggle.
 // Write and genuine side-effect tools (build_dashboard, create_alert, save_memory, run_code,
 // fetch_url, web_search) stay opt-in — enable them per-agent, gated by the Approve-writes guardrail.
-const DEFAULT_TOOLS = ['check_data_sources', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
+const DEFAULT_TOOLS = ['check_data_sources', 'list_endpoints', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
 const DEFAULT_GUARDRAILS: Guardrails = { max_steps: 20, max_tool_calls: 40, max_minutes: 10, max_cost_usd: 1.0, read_only: true, approve_writes: true, no_progress: true }
 const PAGE = 8
 
