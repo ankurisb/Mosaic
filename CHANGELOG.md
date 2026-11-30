@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.79] - 2026-11-30
+### Added
+- **Hierarchical always-on API catalog — scales with number of services, not endpoints.** The chat
+  system prompt's API catalog previously listed every connection (one compact line each), so its size
+  grew linearly with endpoint count and would overflow context at the thousands-of-endpoints scale.
+  Now (`lib/chat-catalog.ts`, pure + unit-tested): pinned services render full; in a large catalog
+  (>80 connections) each **unpinned** service collapses to a one-line summary that names the new
+  `list_endpoints` drill-in tool. Small installs (≤80) render every service full — no change. For the
+  626-connection pilot the always-on API catalog drops from ~25k tokens to ~1.4k (≈15–18× smaller),
+  and its size is now governed by service count (~27), not endpoint count (626).
+- **`list_endpoints` tool.** Expands one API service/catalog to its connection ids + base paths, so
+  the model can drill into a collapsed service on demand. Scope-enforced like `call_api` (a service is
+  listable only if its id or one of its connection ids is pinned; unscoped chats list any **published**
+  service — drafts are excluded, mirroring the catalog). Available to chat and agents.
+### Changed
+- **Chat source picker: service groups collapse by default when there are many.** Each service is
+  collapsible (header-only until expanded) once there are more than ~6 services, keeping the picker
+  scannable across hundreds of endpoint groups. The expand toggle is a separate control from the
+  per-service select-all (1.6.77), so expanding never pins and vice-versa. Search auto-expands matches.
+
 ## [1.6.78] - 2026-11-30
 ### Changed
 - **Database and Prism catalogs now lazy-load their hints too (same treatment as APIs in 1.6.77).**

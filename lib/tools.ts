@@ -618,10 +618,15 @@ export async function runTool(
       let svcId = String(input.service_id || '')
       const svcLabel = String(input.service_label || '')
       if (!svcId && svcLabel) {
-        const r = await db`SELECT id FROM api_services WHERE label=${svcLabel} LIMIT 1`
+        const r = await db`SELECT id FROM api_services WHERE label=${svcLabel} AND COALESCE(status,'published')='published' LIMIT 1`
         if (r.length) svcId = String((r[0] as Record<string, unknown>).id)
       }
       if (!svcId) return { error: 'Provide service_id (preferred) or service_label to list a service\'s endpoints.' }
+      // Only PUBLISHED services are listable — mirrors the always-on catalog
+      // (which filters status='published'), so a draft/unpublished service's
+      // endpoint metadata isn't exposed even in an unscoped chat.
+      const svc = await db`SELECT label FROM api_services WHERE id=${svcId} AND COALESCE(status,'published')='published' LIMIT 1`
+      if (!svc.length) return { error: 'API service not found or not published.' }
       const conns = await db`SELECT id, base_path, label, description FROM api_connections WHERE service_id=${svcId} ORDER BY created_at ASC`
       // Scope: in a scoped chat the service must be in scope — its service id, or any
       // of its connection ids, present in allowedSources. Mirrors call_api's boundary
@@ -635,8 +640,7 @@ export async function runTool(
           return { error: 'That API service is outside the sources you selected for this chat. Add it via the + menu or clear the selection.', blocked: true, out_of_scope: true }
         }
       }
-      const svc = await db`SELECT label FROM api_services WHERE id=${svcId} LIMIT 1`
-      const svcName = svc.length ? String((svc[0] as Record<string, unknown>).label) : svcId
+      const svcName = String((svc[0] as Record<string, unknown>).label)
       return {
         service_id: svcId,
         service: svcName,
