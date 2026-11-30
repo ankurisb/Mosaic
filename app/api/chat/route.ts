@@ -183,7 +183,7 @@ export async function POST(req: Request) {
   const sql = getDb()
   const [dbConns, apiConns, fileServers, prismInstances, mcpConns] = await Promise.all([
     sql`SELECT id, label, dialect, host, database_name, mcp_endpoint FROM db_connections ORDER BY created_at ASC`.catch(() => []),
-    sql`SELECT c.id, c.label, c.description, s.label as service_label, c.base_path FROM api_connections c JOIN api_services s ON s.id = c.service_id WHERE COALESCE(s.status,'published')='published' ORDER BY s.created_at ASC, c.created_at ASC`.catch(() => []),
+    sql`SELECT c.id, c.label, c.description, s.id as service_id, s.label as service_label, c.base_path FROM api_connections c JOIN api_services s ON s.id = c.service_id WHERE COALESCE(s.status,'published')='published' ORDER BY s.created_at ASC, c.created_at ASC`.catch(() => []),
     sql`SELECT id, label, transport, bucket, share_path, sub_path, file_types FROM file_servers ORDER BY created_at ASC`.catch(() => []),
     sql`SELECT id, label, base_url, environment FROM prism_instances WHERE active = true ORDER BY created_at ASC`.catch(() => []),
     sql`SELECT id, label, endpoint_url, description FROM mcp_connections WHERE enabled = true ORDER BY created_at ASC`.catch(() => []),
@@ -226,9 +226,21 @@ export async function POST(req: Request) {
   // high enough that real deployments (dozens of ERP/CMMS endpoints plus added
   // services like Jira) don't get silently truncated — a connection past the
   // cap is invisible to the AI, which then wrongly reports it as "not configured".
-  const API_LIST_CAP = 100
+  // Catalog scaling: the API catalog sits in the system prompt on every turn. A
+  // compact line is ~40 tokens; the semantic field dictionary ("known fields:") is
+  // ~900 tokens. Inlining the dictionary for every connection makes a dense catalog
+  // (one large ERP, or a multi-tenant pilot) overflow the context window. So the
+  // field dictionary is included ONLY for PINNED sources (the user has narrowed
+  // focus — spend tokens there), and the broad list stays compact. That also skips
+  // the per-connection getSchemaHints DB round-trip for unpinned sources. With
+  // entries now cheap, the cap is a high safety bound rather than a real limit.
+  const API_LIST_CAP = 500
   const apiConnsCapped = apiConns.slice(0, API_LIST_CAP)
   const apiOverflow = apiConns.length > API_LIST_CAP ? apiConns.length - API_LIST_CAP : 0
+  // Pinned scope: a connection id, or its parent service id, present in allowedSources.
+  const pinnedSet = new Set(allowedSources || [])
+  const isPinnedConn = (conn: Record<string, unknown>) =>
+    pinnedSet.size > 0 && (pinnedSet.has(String(conn.id)) || pinnedSet.has(String(conn.service_id)))
   const apiByService = apiConnsCapped.reduce((acc: Record<string, typeof apiConnsCapped>, conn: Record<string,unknown>) => {
     const svc = String(conn.service_label || 'Unknown')
     if (!acc[svc]) acc[svc] = []
@@ -237,6 +249,7 @@ export async function POST(req: Request) {
   }, {} as Record<string, typeof apiConnsCapped>)
   const apiList = apiConns.length
     ? '\n\n## APIs (call_api tool — use exact id)\n' +
+      '(Field dictionaries are shown for pinned/selected sources. To see an unpinned source\'s fields, pin it or inspect a sample response.)\n' +
       (await Promise.all(Object.entries(apiByService).map(async ([svcLabel, conns]: [string, any[]]) => {
         const isSap = svcLabel.startsWith('SAP')
         const isV4 = conns[0] && String(conns[0].base_path || '').includes('odata4')
@@ -249,8 +262,13 @@ export async function POST(req: Request) {
             ? ` -- ${rawDesc.slice(0, 50)}` : ''
           // A connection is a base PATH the model can call any method/sub-path under.
           const line = `  - id:"${conn.id}" | ${conn.base_path}${labelNote}${desc} (call any method + sub-path under this base)`
-          // Semantic dictionary: fold in plain-language field descriptions so the
-          // model knows what opaque API fields mean. Empty map when none.
+          // Semantic dictionary: fold in plain-language field descriptions so the model
+          // knows what opaque API fields mean. ONLY for pinned sources — inlining this
+          // for the whole catalog is what overflows context at scale. For unpinned
+          // sources the field names surface in the tool result itself (and the user can
+          // pin a source to pull its dictionary up-front). Skipping the lookup here also
+          // avoids a getSchemaHints DB round-trip per unpinned connection, every turn.
+          if (!isPinnedConn(conn)) return line
           const hints = await getSchemaHints('api', String(conn.id))
           const fieldGloss = hints.size
             ? `\n    known fields: ${[...hints.entries()].slice(0, 40).map(([k, d]) => `${k} = ${d.length > 80 ? d.slice(0, 79) + '…' : d}`).join('; ')}`

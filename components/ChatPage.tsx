@@ -1697,6 +1697,17 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     setPinnedSources(prev => prev.filter(s => s.id !== id))
   }
 
+  // Service-level ("catalog") selection: pin/unpin every endpoint group under a
+  // service in one click, so a user picks "ERP" instead of ERP/purchase, ERP/sales…
+  // one by one (and can't accidentally miss one).
+  function pinMany(srcs: DataSource[]) {
+    setPinnedSources(prev => { const have = new Set(prev.map(s => s.id)); return [...prev, ...srcs.filter(s => !have.has(s.id))] })
+  }
+  function unpinMany(srcs: DataSource[]) {
+    const rm = new Set(srcs.map(s => s.id))
+    setPinnedSources(prev => prev.filter(s => !rm.has(s.id)))
+  }
+
   function sourceIcon(src: DataSource) {
     if (src.type === 'airbyte') return (
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
@@ -2277,23 +2288,54 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                                   <span style={{ fontSize: 10.5, color: 'var(--text4)' }}>{cat.items.length}</span>
                                   {pinnedInCat > 0 && <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--green)', fontWeight: 600 }}>{pinnedInCat} active</span>}
                                 </button>
-                                {open && cat.items.map(src => {
-                                  const isPinned = !!pinnedSources.find(s => s.id === src.id)
-                                  return (
-                                    <button key={src.id}
-                                      onClick={() => { isPinned ? removePinned(src.id) : setPinnedSources(p => [...p, src]) }}
-                                      style={{ width: '100%', padding: '7px 14px 7px 32px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'inherit', fontSize: 12, color: 'var(--text)' }}
-                                      onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
-                                      onMouseLeave={e => e.currentTarget.style.background = 'none'}>
-                                      {sourceIcon(src)}
-                                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                        {src.label}
-                                        {src.type === 'api' && src.service_label && <span style={{ color: 'var(--text4)', marginLeft: 6, fontSize: 11 }}>· {src.service_label}</span>}
-                                      </span>
-                                      {isPinned && <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={{ color: 'var(--green)', flexShrink: 0 }}><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
-                                    </button>
-                                  )
-                                })}
+                                {(() => {
+                                  if (!open) return null
+                                  const leaf = (src: DataSource, pad: number) => {
+                                    const isPinned = !!pinnedSources.find(s => s.id === src.id)
+                                    return (
+                                      <button key={src.id}
+                                        onClick={() => { isPinned ? removePinned(src.id) : setPinnedSources(p => [...p, src]) }}
+                                        style={{ width: '100%', padding: `7px 14px 7px ${pad}px`, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'inherit', fontSize: 12, color: 'var(--text)' }}
+                                        onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
+                                        onMouseLeave={e => e.currentTarget.style.background = 'none'}>
+                                        {sourceIcon(src)}
+                                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                          {src.label}
+                                          {cat.key !== 'api' && src.type === 'api' && src.service_label && <span style={{ color: 'var(--text4)', marginLeft: 6, fontSize: 11 }}>· {src.service_label}</span>}
+                                        </span>
+                                        {isPinned && <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={{ color: 'var(--green)', flexShrink: 0 }}><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
+                                      </button>
+                                    )
+                                  }
+                                  // Non-API categories: flat list as before.
+                                  if (cat.key !== 'api') return cat.items.map(src => leaf(src, 32))
+                                  // API category: group by service ("catalog"); one click on the
+                                  // service header pins/unpins all its endpoint groups.
+                                  const groups = new Map<string, DataSource[]>()
+                                  for (const s of cat.items) { const k = s.service_label || 'Other'; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(s) }
+                                  return [...groups.entries()].map(([svc, items]) => {
+                                    const pinnedCount = items.filter(s => pinnedSources.find(p => p.id === s.id)).length
+                                    const allPinned = pinnedCount === items.length && items.length > 0
+                                    const some = pinnedCount > 0 && !allPinned
+                                    return (
+                                      <div key={svc}>
+                                        <button onClick={() => allPinned ? unpinMany(items) : pinMany(items)}
+                                          title={allPinned ? `Unselect all of ${svc}` : `Select all of ${svc}`}
+                                          style={{ width: '100%', padding: '6px 14px 6px 30px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, fontFamily: 'inherit' }}
+                                          onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
+                                          onMouseLeave={e => e.currentTarget.style.background = 'none'}>
+                                          <span style={{ width: 12, height: 12, borderRadius: 3, flexShrink: 0, border: `1.5px solid ${allPinned || some ? 'var(--green)' : 'var(--border2)'}`, background: allPinned ? 'var(--green)' : some ? 'var(--green)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            {allPinned && <svg width="8" height="8" viewBox="0 0 11 11" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
+                                            {some && <span style={{ width: 6, height: 2, background: '#fff', borderRadius: 1 }} />}
+                                          </span>
+                                          <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{svc}</span>
+                                          <span style={{ fontSize: 10.5, color: 'var(--text4)' }}>{some ? `${pinnedCount}/${items.length}` : items.length}</span>
+                                        </button>
+                                        {items.map(src => leaf(src, 46))}
+                                      </div>
+                                    )
+                                  })
+                                })()}
                               </div>
                             )
                           })}

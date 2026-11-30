@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.77] - 2026-11-30
+### Changed
+- **Chat source catalog now scales to hundreds of API sources (lazy field hints).** The API catalog
+  sits in the system prompt on every turn. A compact connection line is ~40 tokens, but its semantic
+  field dictionary ("known fields: …") is ~900 tokens — inlining it for every connection made a dense
+  catalog (one large ERP, or the multi-tenant pilot at 600+ connections) overflow the context window.
+  Field dictionaries are now included **only for pinned/selected sources** (`isPinnedConn` — a pinned
+  connection id or its parent service id); the broad list stays compact. This also skips the
+  per-connection `getSchemaHints` DB round-trip for unpinned sources on every turn. `API_LIST_CAP`
+  raised 100 → 500 now that entries are cheap. Field names still surface in tool results for unpinned
+  sources, and a header note tells the model to pin a source for its field dictionary.
+### Added
+- **Service-level ("catalog") source selection in the chat picker.** The API category now groups by
+  service, with a select-all control per service: one click on "ERP" pins every endpoint group under
+  it (ERP/purchase, ERP/sales, …) instead of ticking each by hand — so a whole catalog is selected in
+  one action and none is missed. Shows all / partial (n/total) / none state. Selection expands to the
+  underlying connection ids, so the model sees every endpoint explicitly; scope enforcement unchanged.
+
 ## [1.6.76] - 2026-11-30
 ### Fixed
 - **RCA/diagnose chats no longer die mid-turn with a thinking-block signature 400.** On RCA turns
