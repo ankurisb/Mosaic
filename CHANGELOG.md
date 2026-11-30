@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.81] - 2026-11-30
+### Fixed
+- **Thinking-block signature 400 on the deepest multi-call queries.** A hard plan-vs-actual
+  analysis that walked ~38 API calls across 10 endpoint groups crashed at the synthesis step with
+  `400 Invalid signature in thinking block … bound to a different conversation` — the same error class
+  the v1.6.76 `drop_block` beta was meant to kill. Root cause: extended thinking (and with it the
+  `thinking-binding-controls` beta that tolerates a changed prefix) is attached only while
+  `thinkingOn` is true. Thinking blocks are minted early and echoed back into history every turn, but
+  once a long loop crosses the tool-call budget the `buildOnly`/`forceSynthesis` turns run with
+  thinking OFF and no beta — so the still-present, now-stale thinking blocks were replayed unprotected
+  and the API rejected the whole turn. Short RCA queries never cross the budget, which is why it
+  looked fixed. Fix (`lib/chat-history.ts` `stripThinkingBlocks`, applied in the chat loop whenever
+  `!thinkingOn`): strip thinking / redacted_thinking blocks from history on any turn that isn't itself
+  a beta-protected thinking turn, so nothing stale is ever replayed. Gated on `!thinkingOn` (not
+  `!useThinkingBeta`) so a provider actively sending thinking without the beta (Bedrock/Vertex) never
+  has a block stripped mid thinking-loop. Unit-tested (4 new cases).
+
 ## [1.6.80] - 2026-11-30
 ### Changed
 - **Pinned-source chips collapse by service.** Selecting a whole catalog (service) in the chat source

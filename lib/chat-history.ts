@@ -51,3 +51,31 @@ export function sanitizeHistory(hist: Anthropic.MessageParam[]): Anthropic.Messa
   }
   return out
 }
+
+// stripThinkingBlocks removes extended-thinking blocks (thinking /
+// redacted_thinking) from assistant messages. An extended-thinking block carries
+// a signature bound to the exact conversation prefix at mint time. When thinking
+// is NOT enabled for the current request, the thinking-binding-controls beta —
+// whose prefix_mismatch_behavior:"drop_block" tolerates a changed prefix — is not
+// attached, so replaying a now-stale block (the prefix changed because the tool
+// loop trimmed middle messages) makes the API reject the whole turn with
+// "Invalid signature in thinking block … bound to a different conversation".
+// This bit the deepest multi-call queries: thinking is minted early and echoed
+// back into history every turn, but once the loop crosses the tool-call budget
+// the synthesis/build turns run with thinking OFF and no beta — so the stale
+// blocks must be dropped from history before those turns. An assistant message
+// left empty (it held only thinking) is removed; tool_use/text blocks are kept
+// (tool pairing is already guaranteed by sanitizeHistory).
+export function stripThinkingBlocks(hist: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+  const out: Anthropic.MessageParam[] = []
+  for (const m of hist) {
+    if (m.role === 'assistant' && Array.isArray(m.content)) {
+      const kept = (m.content as Block[]).filter(b => b.type !== 'thinking' && b.type !== 'redacted_thinking')
+      if (kept.length) out.push({ role: 'assistant', content: kept as typeof m.content })
+      // else: the message was thinking-only — drop it entirely
+    } else {
+      out.push(m)
+    }
+  }
+  return out
+}

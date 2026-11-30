@@ -1,10 +1,17 @@
 import { describe, test, expect } from 'vitest'
-import { sanitizeHistory } from './chat-history'
+import { sanitizeHistory, stripThinkingBlocks } from './chat-history'
 import type Anthropic from '@anthropic-ai/sdk'
 
 const txt = (role: 'user' | 'assistant', t: string): Anthropic.MessageParam => ({ role, content: t })
 const asstTool = (id: string): Anthropic.MessageParam => ({ role: 'assistant', content: [{ type: 'text', text: 'calling' }, { type: 'tool_use', id, name: 'call_api', input: {} }] })
 const userResult = (id: string): Anthropic.MessageParam => ({ role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] })
+// An assistant turn that opens with a signed thinking block, as minted during an
+// RCA thinking turn and echoed back into history (route.ts).
+const asstThinkTool = (id: string): Anthropic.MessageParam => ({ role: 'assistant', content: [
+  { type: 'thinking', thinking: 'reasoning…', signature: 'sig-bound-to-old-prefix' },
+  { type: 'text', text: 'calling' },
+  { type: 'tool_use', id, name: 'call_api', input: {} },
+] })
 
 describe('sanitizeHistory', () => {
   test('leaves a well-formed tool exchange untouched', () => {
@@ -54,5 +61,40 @@ describe('sanitizeHistory', () => {
     const out = sanitizeHistory(h)
     const ids = (out[0].content as { type: string; id?: string }[]).filter(b => b.type === 'tool_use').map(b => b.id)
     expect(ids).toEqual(['a'])
+  })
+})
+
+describe('stripThinkingBlocks', () => {
+  test('removes a stale thinking block but keeps text + tool_use (the synthesis-turn 400 bug)', () => {
+    const h = [txt('user', 'hi'), asstThinkTool('t1'), userResult('t1')]
+    const out = stripThinkingBlocks(h)
+    const asst = out[1].content as { type: string }[]
+    expect(asst.some(b => b.type === 'thinking')).toBe(false)
+    expect(asst.map(b => b.type)).toEqual(['text', 'tool_use'])
+    // user/tool_result message is untouched, so sanitizeHistory pairing still holds
+    expect(out[2]).toEqual(userResult('t1'))
+  })
+
+  test('drops an assistant message that held only a thinking block', () => {
+    const h: Anthropic.MessageParam[] = [
+      txt('user', 'hi'),
+      { role: 'assistant', content: [{ type: 'thinking', thinking: 'x', signature: 's' }] },
+      txt('assistant', 'final answer'),
+    ]
+    const out = stripThinkingBlocks(h)
+    expect(out).toEqual([txt('user', 'hi'), txt('assistant', 'final answer')])
+  })
+
+  test('removes redacted_thinking blocks too', () => {
+    const h: Anthropic.MessageParam[] = [
+      { role: 'assistant', content: [{ type: 'redacted_thinking', data: 'abc' }, { type: 'text', text: 'hi' }] },
+    ]
+    const out = stripThinkingBlocks(h)
+    expect((out[0].content as { type: string }[]).map(b => b.type)).toEqual(['text'])
+  })
+
+  test('leaves plain string and tool-only messages untouched', () => {
+    const h = [txt('user', 'hi'), asstTool('t1'), userResult('t1'), txt('assistant', 'done')]
+    expect(stripThinkingBlocks(h)).toEqual(h)
   })
 })

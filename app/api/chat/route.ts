@@ -6,7 +6,7 @@ import { getSchemaHints } from '@/lib/semantic'
 import { enrichPlan } from '@/lib/dashboard-build'
 import type { DashboardPlan } from '@/lib/dashboard-plan'
 import { buildUserContent, type IncomingAttachment } from '@/lib/attachments'
-import { sanitizeHistory } from '@/lib/chat-history'
+import { sanitizeHistory, stripThinkingBlocks } from '@/lib/chat-history'
 import { getSession } from '@/lib/auth'
 import { getDb, nowExpr } from '@/lib/db'
 import { getKey } from '@/lib/keys'
@@ -788,6 +788,19 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             type: 'adaptive',
             ...(useThinkingBeta ? { block_binding: { prefix_mismatch_behavior: 'drop_block' } } : {}),
           } as unknown as Anthropic.ThinkingConfigParam
+          // On a turn where thinking is OFF (synthesis/build turns after the
+          // tool-call budget flips thinkingOn false, or any non-RCA turn), the
+          // `thinking` param — and with it the drop_block beta that tolerates a
+          // changed prefix — is not sent. Any extended-thinking block still in
+          // history would then be replayed unprotected; its signature is bound to
+          // the prefix at mint time, which trimHistory has since changed, so the
+          // API 400s the whole turn ("Invalid signature in thinking block …
+          // bound to a different conversation"). Strip them here so nothing stale
+          // is replayed. Gated on !thinkingOn (not !useThinkingBeta) so we never
+          // strip mid thinking-loop on a provider that is actively sending
+          // thinking without the beta (Bedrock/Vertex), where the block must stay.
+          // This is what crashed the deepest multi-call RCA queries at synthesis.
+          if (!thinkingOn) history = stripThinkingBlocks(history)
           const resp = await anthropic.messages.create({
             model,
             max_tokens: 16384,
