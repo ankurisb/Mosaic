@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.83] - 2026-12-01
+### Added
+- **Persist discovered operations (B-lazy write-through) — makes list_operations free and durable.**
+  v1.6.82 added `list_operations` with an in-process cache; this persists the discovery so the spec
+  fetch happens at most once per service rather than once per session. New nullable
+  `api_services.operations_json` column (additive `ALTER`, no backfill pass). `discoverServiceOperations`
+  now resolves in three tiers: in-memory cache (10 min) → the persisted column (trusted 24 h) → live
+  `discoverEndpoints`, writing a useful result through to both. An empty/failed probe (`source:'none'` or
+  zero collections) is never persisted, so a transient outage can't poison the store. The api-builder
+  `discover` action also warms the column at build time, so newly built services are covered from first
+  use. Pure cache logic lives in `lib/api-ops-cache.ts` (`toPersistedOps` / `parsePersistedOps`),
+  unit-tested (5 cases: round-trip, field-stripping, TTL boundary, malformed blobs, fresh-but-empty).
+
 ## [1.6.82] - 2026-12-01
 ### Added
 - **`list_operations` — runtime endpoint discovery for the chat/agent loop (lifts every deep API analysis).**

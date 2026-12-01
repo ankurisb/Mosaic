@@ -55,6 +55,7 @@ import type { Pool as MysqlPool } from 'mysql2/promise'
 import { applyAuth, parseAuthConfig } from '@/lib/api-auth'
 import { runCandidateProbe } from '@/lib/api-probe'
 import { discoverEndpoints, filterCollectionsByBasePath, type DiscoverResult } from '@/lib/api-discover'
+import { parsePersistedOps, toPersistedOps } from '@/lib/api-ops-cache'
 import type { AuthConfig } from '@/lib/api-auth'
 import { mapLimit } from '@/lib/concurrency'
 import { diagnoseApiConnection, mergeStoredSecrets, type AgentCandidate } from '@/lib/ai/api-agent'
@@ -66,16 +67,35 @@ import { saveMemory, forgetMemory } from '@/lib/memory'
 
 // list_operations cache. Discovering a service's real endpoints means fetching
 // and parsing its OpenAPI spec (or scraping the server route map), which is
-// slow — but the answer is stable within a session. Cache the DiscoverResult
-// per service id for OPS_CACHE_TTL_MS so repeated drill-ins in one analysis
-// don't re-fetch. Keyed by service id; a published-status or config change is
-// rare mid-session and self-heals on the next TTL expiry.
+// slow — but the answer is stable. Three tiers (B-lazy write-through):
+//   1. in-memory cache (per process, OPS_CACHE_TTL_MS) — repeated drill-ins in
+//      one analysis never re-fetch;
+//   2. the api_services.operations_json column — persisted from a prior
+//      discovery, so a cold process / new session skips the spec fetch too;
+//   3. live discoverEndpoints — only when neither cache has it; the result is
+//      then written through to both (1) and (2).
+// DB persistence is best-effort: a failed read or write never blocks discovery.
 const OPS_CACHE_TTL_MS = 10 * 60_000
+const OPS_DB_TTL_MS = 24 * 3600_000  // trust a persisted list for a day before re-discovering
 const opsCache = new Map<string, { at: number; result: DiscoverResult }>()
 
 async function discoverServiceOperations(serviceId: string, svc: ApiServiceConfig): Promise<DiscoverResult> {
   const hit = opsCache.get(serviceId)
   if (hit && Date.now() - hit.at < OPS_CACHE_TTL_MS) return hit.result
+
+  // Tier 2: persisted column.
+  try {
+    const db = getDb()
+    const rows = await db`SELECT operations_json FROM api_services WHERE id=${serviceId} LIMIT 1`
+    const raw = rows.length ? (rows[0] as Record<string, unknown>).operations_json : null
+    const result = parsePersistedOps(raw, Date.now(), OPS_DB_TTL_MS)
+    if (result) {
+      opsCache.set(serviceId, { at: Date.now(), result })
+      return result
+    }
+  } catch { /* fall through to live discovery */ }
+
+  // Tier 3: live discovery, then write through to both caches.
   const result = await discoverEndpoints({
     cacheKey: `ops:${serviceId}:${Date.now().toString(36)}`,
     baseUrl: String(svc.base_url || ''),
@@ -85,7 +105,19 @@ async function discoverServiceOperations(serviceId: string, svc: ApiServiceConfi
     ssrf: 'lan',
   })
   opsCache.set(serviceId, { at: Date.now(), result })
+  // Persist only a useful discovery — never cache an empty/failed probe, so a
+  // transient outage doesn't poison the store for a day.
+  if (result.source !== 'none' && result.collections.length > 0) {
+    persistServiceOperations(serviceId, result).catch(() => {})
+  }
   return result
+}
+
+/** Write-through of a discovery to api_services.operations_json. Best-effort. */
+export async function persistServiceOperations(serviceId: string, result: DiscoverResult): Promise<void> {
+  const payload = toPersistedOps(result, Date.now())
+  const db = getDb()
+  await db`UPDATE api_services SET operations_json=${JSON.stringify(payload)} WHERE id=${serviceId}`
 }
 
 /** Compact, human-readable diff of a proposed connection fix vs the current config. */

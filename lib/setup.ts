@@ -186,6 +186,11 @@ export async function setupDatabase() {
   // Lifecycle: 'published' (live, usable by chat) or 'draft' (saved mid-build, hidden from chat).
   // Existing rows default to 'published' so nothing changes on upgrade.
   await sql`ALTER TABLE api_services ADD COLUMN status TEXT DEFAULT 'published'`.catch((e: unknown) => { if (!String(e).includes('duplicate column') && !String(e).includes('syntax error')) throw e })
+  // Cached operation discovery for list_operations (B-lazy write-through). JSON:
+  // { source, at, collections:[{path,label}] }. Populated the first time
+  // list_operations discovers a service's real endpoints, and on build; read
+  // back so later sessions get the endpoint list without re-fetching the spec.
+  await sql`ALTER TABLE api_services ADD COLUMN operations_json TEXT`.catch((e: unknown) => { if (!String(e).includes('duplicate column') && !String(e).includes('syntax error')) throw e })
 
   await sql`CREATE TABLE IF NOT EXISTS api_connections (
     id                      TEXT PRIMARY KEY DEFAULT (hex(randomblob(16))),

@@ -14,6 +14,7 @@ import { runApiAgent, diagnoseApiConnection } from '@/lib/ai/api-agent'
 import { getServiceConfigById } from '@/lib/api-source-store'
 import { runCandidateProbe, classifyProbe } from '@/lib/api-probe'
 import { discoverEndpoints, discoverSapServices } from '@/lib/api-discover'
+import { persistServiceOperations } from '@/lib/tools'
 import { mapLimit } from '@/lib/concurrency'
 import type { AuthConfig } from '@/lib/api-auth'
 import { extractUrls, fetchUrlText, gatherMaterials, type FetchedDoc } from '@/lib/doc-fetch'
@@ -177,6 +178,11 @@ export async function POST(req: Request) {
         authConfig, defaultHeaders: (svc.default_headers as Record<string, string>) || {},
         specText: spec_text ? String(spec_text) : undefined,
       })
+      // Warm the list_operations store at build time so a saved service's endpoints
+      // are available to the chat agent without a first-use spec fetch (B-lazy).
+      if (service_id && disc.source !== 'none' && disc.collections.length > 0) {
+        persistServiceOperations(String(service_id), disc).catch(() => {})
+      }
       const candidates = disc.collections.slice(0, 200)
       const validated = await mapLimit(candidates, 8, async (c) => {
         const out = await runCandidateProbe({
