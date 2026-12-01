@@ -1,4 +1,11 @@
 import type { Metadata, Viewport } from 'next'
+// Self-hosted Inter (air-gap safe — @fontsource bundles the woff2 into the build,
+// no runtime CDN). Backs --font-sans for the default "Console" palette; other
+// palettes keep their own system stacks.
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
 import './globals.css'
 import { ThemeProvider } from '@/lib/theme'
 import { getLocaleSettings } from '@/lib/locale'
@@ -41,7 +48,11 @@ const swRegister = `(function(){if('serviceWorker'in navigator){window.addEventL
 // Without it, useState defaults to 'light' on both server and client, then a
 // useEffect reads localStorage and switches to 'dark' — producing a hydration
 // mismatch (#418) and a flash of light content on every load.
-const themeInitScript = `(function(){try{var d=document.documentElement;var s=localStorage.getItem('theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.setAttribute('data-theme',s||p);var pl=localStorage.getItem('palette');if(pl==='ramp')pl='graphite';if(pl==='editorial'||pl==='graphite'){d.setAttribute('data-palette',pl);}else{d.removeAttribute('data-palette');}}catch(e){}})();`
+// Palette default is now "console" (ink-on-white, Inter). Resolution: unset →
+// console; legacy 'default'→classic (base :root) and 'ramp'→graphite are migrated
+// so anyone who explicitly chose Classic/Graphite keeps it. 'classic' carries no
+// data-palette attribute (it IS the base :root), every other value sets one.
+const themeInitScript = `(function(){try{var d=document.documentElement;var s=localStorage.getItem('theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.setAttribute('data-theme',s||p);var pl=localStorage.getItem('palette');if(!pl)pl='console';if(pl==='ramp')pl='graphite';if(pl==='default')pl='classic';if(pl==='console'||pl==='editorial'||pl==='graphite'){d.setAttribute('data-palette',pl);}else{d.removeAttribute('data-palette');}}catch(e){}})();`
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const loc = await getLocaleSettings()

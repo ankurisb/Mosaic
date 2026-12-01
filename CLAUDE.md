@@ -13,8 +13,12 @@ Guidance for Claude Code when working in this repository.
   `borderRadius: <number>`, or drop shadows in components. If a value you need
   isn't a token, add it to both the light (`:root`) and dark (`[data-theme="dark"]`)
   blocks, then consume the token.
-- The default theme is `palette = 'mosaic'` (base `:root`). `fluent`/`aubergine`
-  are selectable alternates — don't edit them when changing the default look.
+- The default palette is `console` (ink-on-white, monochrome accent, self-hosted
+  Inter), applied to unset users via `lib/theme.tsx` + the `app/layout.tsx` init
+  script. `classic` is the Atlassian base `:root` (the only palette with no
+  `data-palette` attribute); `console`/`editorial`/`graphite` are
+  `[data-palette="…"]` blocks. Legacy stored values migrate (`default`→`classic`,
+  `ramp`→`graphite`). Don't edit the alternates when changing the default look.
 - **Air-gap font policy:** never add a runtime web-font link (Google Fonts/CDN);
   Mosaic can run air-gapped. Fonts are system stacks; self-host (`@fontsource`) if a
   brand font is ever required.

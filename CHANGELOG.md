@@ -5,7 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [1.6.83] - 2026-12-01
+## [1.6.84] - 2026-12-01
+### Added
+- **New "Console" palette — now the default appearance.** A clean developer-console theme
+  (ink-on-white, monochrome black primary, hairline borders, soft rounding, self-hosted **Inter**),
+  modelled on modern platform consoles. Added as `:root[data-palette="console"]` + its dark block in
+  `app/globals.css` (full token set, so charts and status pills follow via the existing
+  `getComputedStyle` reads) and registered in the appearance catalogue (`TabCustomization`).
+- **Self-hosted Inter** via `@fontsource/inter` (weights 400/500/600/700, imported in the root layout).
+  Bundled into the build — no runtime CDN — so the air-gap font policy holds (verified: 28 woff2 subsets
+  in `.next`, zero `fonts.googleapis`/`gstatic` references).
+### Changed
+- **Default palette is now `console`** (was the Atlassian `classic` base `:root`). Applied to users with
+  no saved palette via `lib/theme.tsx` + the layout init script. `classic` remains the base `:root` and
+  is fully selectable; `console`/`editorial`/`graphite` are `[data-palette]` blocks. Legacy stored values
+  migrate so existing choices are preserved: `default`→`classic`, `ramp`→`graphite`. Palette is per-device
+  (localStorage), so anyone who already picked a theme keeps it; only unset users see Console.
 ### Added
 - **Persist discovered operations (B-lazy write-through) — makes list_operations free and durable.**
   v1.6.82 added `list_operations` with an in-process cache; this persists the discovery so the spec

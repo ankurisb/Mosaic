@@ -326,6 +326,75 @@ body {
   --highlight-border: rgba(205,242,90,0.45);
 }
 
+/* ── Console — ink on white, monochrome (black) accent, hairline edges, Inter ──
+   The DEFAULT palette (set via lib/theme.tsx + the layout init script; unset
+   users get this). Clean developer-console aesthetic à la the modern platform
+   consoles: near-white canvas, black primary, very thin borders, soft rounding.
+   Status/data colours stay a restrained Tailwind-ish set so charts (which read
+   --blue-t / --green / … via getComputedStyle) and pills remain legible. */
+:root[data-palette="console"] {
+  --bg:        #fafafa;
+  --bg2:       #ffffff;
+  --bg3:       #f4f4f5;
+  --bg4:       #e9e9eb;
+  --surface:   #ffffff;
+  --surface2:  #fafafa;
+  --border:    #f1f1f1;
+  --border2:   #e6e6e8;
+  --shadow:    0 1px 2px rgba(10,10,10,0.05), 0 0 1px rgba(10,10,10,0.09);
+  --shadow-md: 0 6px 16px rgba(10,10,10,0.07), 0 0 1px rgba(10,10,10,0.10);
+  --shadow-lg: 0 12px 32px rgba(10,10,10,0.10), 0 0 1px rgba(10,10,10,0.10);
+  --overlay:   rgba(10,10,10,0.45);
+  --text:      #0a0a0a;
+  --text2:     #3f3f46;
+  --text3:     #71717a;
+  --text4:     #a1a1aa;
+  --accent:    #0a0a0a;
+  --accent-bg: #0a0a0a;
+  --accent-fg: #ffffff;
+  --green:     #15803d; --green-bg: #dcfce7; --green-t: #166534;
+  --red:       #dc2626; --red-bg:   #fee2e2; --red-t:   #b91c1c;
+  --amber:     #b45309; --amber-bg: #fef3c7; --amber-t: #92400e;
+  --blue:      #2563eb; --blue-bg:  #eff6ff; --blue-t:  #1d4ed8;
+  --purple:    #7c3aed; --purple-bg:#f5f3ff; --purple-t:#6d28d9;
+  --highlight: rgba(10,10,10,0.06);
+  --highlight-border: rgba(10,10,10,0.28);
+  /* Soft, modern rounding */
+  --radius-sm: 6px; --radius: 8px; --radius-lg: 12px; --radius-xl: 16px;
+  /* Self-hosted Inter (imported in app/layout.tsx; air-gap safe). Headings use
+     the same sans so --font-serif points at it too. */
+  --font-sans:  'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+[data-theme="dark"][data-palette="console"] {
+  --bg:        #0a0a0a;
+  --bg2:       #111112;
+  --bg3:       #161618;
+  --bg4:       #222224;
+  --surface:   #111112;
+  --surface2:  #161618;
+  --border:    #1e1e21;
+  --border2:   #2a2a2e;
+  --shadow:    0 1px 2px rgba(0,0,0,0.60), 0 0 1px rgba(0,0,0,0.60);
+  --shadow-md: 0 6px 16px rgba(0,0,0,0.65), 0 0 1px rgba(0,0,0,0.70);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.60), 0 0 1px rgba(0,0,0,0.70);
+  --overlay:   rgba(0,0,0,0.60);
+  --text:      #fafafa;
+  --text2:     #c4c4c8;
+  --text3:     #8e8e93;
+  --text4:     #6b6b70;
+  --accent:    #fafafa;
+  --accent-bg: #fafafa;
+  --accent-fg: #0a0a0a;
+  --green:     #4ade80; --green-bg: rgba(74,222,128,0.14);  --green-t: #86efac;
+  --red:       #f87171; --red-bg:   rgba(248,113,113,0.14); --red-t:   #fca5a5;
+  --amber:     #fbbf24; --amber-bg: rgba(251,191,36,0.14);  --amber-t: #fcd34d;
+  --blue:      #60a5fa; --blue-bg:  rgba(96,165,250,0.14);  --blue-t:  #93c5fd;
+  --purple:    #a78bfa; --purple-bg:rgba(167,139,250,0.14); --purple-t:#c4b5fd;
+  --highlight: rgba(250,250,250,0.10);
+  --highlight-border: rgba(250,250,250,0.30);
+}
+
 /* ----------------------------------------------------------------------------
    NAV / sidebar tokens. Kept separate from the surface tokens so the sidebar can
    be re-themed on its own (e.g. a "dark menu, light page" look) without touching

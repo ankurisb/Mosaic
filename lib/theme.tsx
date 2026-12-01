@@ -4,12 +4,24 @@ import { createContext, useContext, useEffect, useState } from 'react'
 
 // Two independent axes:
 //   mode    — 'light' | 'dark'   (per device)
-//   palette — colour family       (per device). 'default' is the Atlassian-style
-//             base theme (no data-palette attribute); alternates live in
-//             app/globals.css as [data-palette="…"] blocks.
+//   palette — colour family       (per device). The DEFAULT is 'console'
+//             (ink-on-white, Inter). 'classic' is the Atlassian-style base theme
+//             and is the ONLY palette with no data-palette attribute (it IS the
+//             base :root); every other palette is a [data-palette="…"] block in
+//             app/globals.css. Legacy values migrate: 'default'→'classic',
+//             'ramp'→'graphite'.
 export type Mode = 'light' | 'dark'
-export type Palette = 'default' | 'editorial' | 'graphite'
-export const PALETTES: Palette[] = ['default', 'editorial', 'graphite']
+export type Palette = 'console' | 'classic' | 'editorial' | 'graphite'
+export const PALETTES: Palette[] = ['console', 'classic', 'editorial', 'graphite']
+
+// Normalise a stored/attribute value (incl. legacy names) to a Palette. A missing
+// value is the default, 'console'.
+function normPalette(raw: string | null | undefined): Palette {
+  if (!raw) return 'console'
+  if (raw === 'ramp') return 'graphite'
+  if (raw === 'default') return 'classic'
+  return raw === 'console' || raw === 'classic' || raw === 'editorial' || raw === 'graphite' ? raw : 'console'
+}
 
 interface ThemeState {
   theme: Mode
@@ -20,14 +32,14 @@ interface ThemeState {
 }
 
 const ThemeCtx = createContext<ThemeState>({
-  theme: 'light', palette: 'default', toggle: () => {}, setMode: () => {}, setPalette: () => {},
+  theme: 'light', palette: 'console', toggle: () => {}, setMode: () => {}, setPalette: () => {},
 })
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Default to the SSR value; the inline script in app/layout.tsx has already set
   // <html data-theme> / data-palette on the client before hydration runs.
   const [theme, setThemeState] = useState<Mode>('light')
-  const [palette, setPaletteState] = useState<Palette>('default')
+  const [palette, setPaletteState] = useState<Palette>('console')
 
   useEffect(() => {
     const el = document.documentElement
@@ -38,12 +50,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     el.setAttribute('data-theme', mode)
 
     // Mirror the saved palette into React state (the inline script already applied
-    // the attribute pre-hydration, so there is no flash).
+    // the attribute pre-hydration, so there is no flash). 'classic' is the base
+    // :root and carries no attribute; every other palette sets one.
     let raw = el.getAttribute('data-palette') as string | null
     if (!raw) { try { raw = localStorage.getItem('palette') } catch { raw = null } }
-    if (raw === 'ramp') raw = 'graphite'   // legacy rename (was briefly shipped as "ramp")
-    const p: Palette = raw === 'editorial' || raw === 'graphite' ? raw : 'default'
-    if (p !== 'default') el.setAttribute('data-palette', p); else el.removeAttribute('data-palette')
+    const p = normPalette(raw)
+    if (p !== 'classic') el.setAttribute('data-palette', p); else el.removeAttribute('data-palette')
     if (p !== palette) setPaletteState(p)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -57,11 +69,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   function setPalette(next: Palette) {
     const el = document.documentElement
-    try {
-      if (next === 'default') localStorage.removeItem('palette')
-      else localStorage.setItem('palette', next)
-    } catch { /* private mode */ }
-    if (next === 'default') el.removeAttribute('data-palette')
+    // Always persist the explicit choice — unset now means the 'console' default,
+    // so 'classic' must be stored, not cleared, or it would revert to console.
+    try { localStorage.setItem('palette', next) } catch { /* private mode */ }
+    if (next === 'classic') el.removeAttribute('data-palette')
     else el.setAttribute('data-palette', next)
     setPaletteState(next)
   }
