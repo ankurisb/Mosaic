@@ -74,7 +74,7 @@ export function clampGuardrails(input: unknown): Guardrails {
 // side-effect tools (run_code/fetch_url/web_search); those stay opt-in and are gated by
 // the approve_writes guardrail. call_api is a read here (GET against a configured connection),
 // so it belongs with the data tools, not the side-effect tools.
-export const DEFAULT_AGENT_TOOLS = ['check_data_sources', 'list_endpoints', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
+export const DEFAULT_AGENT_TOOLS = ['check_data_sources', 'list_endpoints', 'list_operations', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
 
 // Orchestration (execution:'orchestrated') — the agent acts as a LEAD that decomposes its
 // goal into independent sub-tasks, runs them in parallel as read-only sub-agents, and
@@ -156,7 +156,7 @@ function systemFor(agent: AgentDef): string {
     `To discover sources, call check_data_sources — it returns every configured source with its id and status. ` +
     `For a REST/OData API source, that result also lists the source's connections, each with its own id and base_path; ` +
     `call_api takes a connection id (NOT the service id) plus a path, and reaches "base_url + base_path + your path". ` +
-    `If you don't know the exact sub-path under a connection, call diagnose_api_connection to find a working endpoint, then call_api it. ` +
+    `If you don't know the exact sub-path under a connection, call list_operations (service_id, optional base_path) to get the service's REAL callable GET paths from its spec/route map, then call_api one of them — do this instead of guessing paths that 404. Use diagnose_api_connection only when list_operations and call_api both fail and you need a root-cause probe. ` +
     `Never pass a service id to call_api, and never invent numbers — if you cannot reach the data, say so. ` +
     `Do not speculate beyond the evidence. When you have the answer, state it plainly and stop — do not keep calling tools once you can conclude.`
 }

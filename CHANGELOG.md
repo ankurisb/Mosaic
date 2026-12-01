@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.82] - 2026-12-01
+### Added
+- **`list_operations` — runtime endpoint discovery for the chat/agent loop (lifts every deep API analysis).**
+  Stress-testing deep multi-source analyses surfaced the real ceiling: `list_endpoints` exposes only the
+  connection *groups* (base paths), not the callable operations under them, so on a tenant where it can't
+  infer sub-paths the agent guessed and 404'd (NHK, Polymed both failed to reach tool-life / CBM / orders
+  this way, even though the swagger spec held hundreds of endpoints). New `list_operations({service_id,
+  service_label?, base_path?})` tool reads a service's REAL callable GET paths live — from its
+  OpenAPI/Swagger spec, or (when that is gated, as FactoryOS gates `openapi.json`) the server route map —
+  by reusing the existing `discoverEndpoints` machinery that until now was admin-UI-only. Published-only
+  and scope-enforced exactly like `list_endpoints`; results cached per service for 10 min so repeated
+  drill-ins in one analysis don't re-fetch. Prompt + agent guidance now tell the model to call it before
+  guessing a sub-path, and to prefer it over the heavyweight `diagnose_api_connection`. Added to the
+  default agent/suggestable/catalog tool sets. (`filterCollectionsByBasePath` unit-tested.)
+### Changed
+- **Truncation note steers data tools to aggregate, not eyeball.** When a `call_api` / `query_database` /
+  `query_prism` / `query_airbyte` result is capped (e.g. the 32k-of-167k SPC pull seen in testing), the
+  note now explicitly warns that any count/Pareto/ppm computed from the visible slice is wrong, and tells
+  the model to narrow the query so the full set fits or to aggregate the rows with `run_code`.
+
 ## [1.6.81] - 2026-11-30
 ### Fixed
 - **Thinking-block signature 400 on the deepest multi-call queries.** A hard plan-vs-actual

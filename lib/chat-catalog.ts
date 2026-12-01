@@ -36,7 +36,9 @@ export interface BuildApiCatalogOpts {
 const CATALOG_HEADER =
   '\n\n## APIs (call_api tool — use exact id)\n' +
   '(Field dictionaries show for pinned/selected sources. A service shown as "— N endpoints" is collapsed: ' +
-  'call list_endpoints({service_id:"…"}) to get its endpoint ids, then call_api with one.)\n'
+  'call list_endpoints({service_id:"…"}) to get its endpoint ids, then call_api with one. ' +
+  'If you are unsure of the exact sub-path under a connection\'s base_path, call list_operations({service_id:"…"}) ' +
+  'to get the service\'s REAL callable GET paths before call_api — do not guess paths that 404.)\n'
 
 export function isPinnedApiConn(c: ApiConnRow, pinnedSet: Set<string>): boolean {
   if (pinnedSet.size === 0) return false

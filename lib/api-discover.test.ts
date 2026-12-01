@@ -3,7 +3,7 @@
 // and the collection selector. Uses a fragment shaped like the real FactoryOS
 // 404 debug page that motivated this.
 import { describe, it, expect } from 'vitest'
-import { parseDjangoDebugRoutes, selectCollectionPaths, collectionsFromEdmx, parseSapCatalog, diagnoseSapActivation, collectionsFromOpenApi } from './api-discover'
+import { parseDjangoDebugRoutes, selectCollectionPaths, collectionsFromEdmx, parseSapCatalog, diagnoseSapActivation, collectionsFromOpenApi, filterCollectionsByBasePath } from './api-discover'
 
 // Shaped like the REAL FactoryOS page: each <code> block is indented so its
 // content starts with a newline (the path is the first non-empty line, the
@@ -120,6 +120,29 @@ describe('collectionsFromEdmx (live $metadata)', () => {
   it('gives each a label', () => { expect(collections.every(c => c.label.length > 0)).toBe(true) })
   it('returns empty for a non-EDMX body', () => {
     expect(collectionsFromEdmx('<html>not edmx</html>').collections).toEqual([])
+  })
+})
+
+describe('filterCollectionsByBasePath (list_operations drill-in)', () => {
+  const cols = [
+    { path: '/api/spc-analysis/results', label: 'results' },
+    { path: '/api/spc-analysis', label: 'spc-analysis' },
+    { path: '/api/spcx/other', label: 'other' },       // must NOT match the /api/spc-analysis prefix
+    { path: '/api/redbin/qc-events', label: 'qc-events' },
+  ]
+  it('returns everything for a blank prefix', () => {
+    expect(filterCollectionsByBasePath(cols, '').length).toBe(4)
+  })
+  it('keeps exact match and descendants, excludes sibling prefixes', () => {
+    const out = filterCollectionsByBasePath(cols, '/api/spc-analysis').map(c => c.path)
+    expect(out).toEqual(['/api/spc-analysis/results', '/api/spc-analysis'])
+  })
+  it('ignores a trailing slash on the prefix', () => {
+    const out = filterCollectionsByBasePath(cols, '/api/redbin/').map(c => c.path)
+    expect(out).toEqual(['/api/redbin/qc-events'])
+  })
+  it('does not partial-match a path segment (/api/spc vs /api/spc-analysis)', () => {
+    expect(filterCollectionsByBasePath(cols, '/api/spc')).toEqual([])
   })
 })
 

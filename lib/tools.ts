@@ -54,6 +54,8 @@ import { Pool } from 'pg'
 import type { Pool as MysqlPool } from 'mysql2/promise'
 import { applyAuth, parseAuthConfig } from '@/lib/api-auth'
 import { runCandidateProbe } from '@/lib/api-probe'
+import { discoverEndpoints, filterCollectionsByBasePath, type DiscoverResult } from '@/lib/api-discover'
+import type { AuthConfig } from '@/lib/api-auth'
 import { mapLimit } from '@/lib/concurrency'
 import { diagnoseApiConnection, mergeStoredSecrets, type AgentCandidate } from '@/lib/ai/api-agent'
 import { getServiceConfigById, upsertApiSource, type ApiServiceConfig } from '@/lib/api-source-store'
@@ -61,6 +63,30 @@ import { putProposal, getProposal, dropProposal } from '@/lib/ai/fix-proposals'
 import { audit, AUDIT } from '@/lib/audit'
 import { saveGeneratedFile, getGeneratedFileForUser, readGeneratedFileBytes, type StoredFileMeta } from '@/lib/generated-files'
 import { saveMemory, forgetMemory } from '@/lib/memory'
+
+// list_operations cache. Discovering a service's real endpoints means fetching
+// and parsing its OpenAPI spec (or scraping the server route map), which is
+// slow — but the answer is stable within a session. Cache the DiscoverResult
+// per service id for OPS_CACHE_TTL_MS so repeated drill-ins in one analysis
+// don't re-fetch. Keyed by service id; a published-status or config change is
+// rare mid-session and self-heals on the next TTL expiry.
+const OPS_CACHE_TTL_MS = 10 * 60_000
+const opsCache = new Map<string, { at: number; result: DiscoverResult }>()
+
+async function discoverServiceOperations(serviceId: string, svc: ApiServiceConfig): Promise<DiscoverResult> {
+  const hit = opsCache.get(serviceId)
+  if (hit && Date.now() - hit.at < OPS_CACHE_TTL_MS) return hit.result
+  const result = await discoverEndpoints({
+    cacheKey: `ops:${serviceId}:${Date.now().toString(36)}`,
+    baseUrl: String(svc.base_url || ''),
+    authType: String(svc.auth_type || ''),
+    authConfig: (svc.auth_config || {}) as unknown as AuthConfig,
+    defaultHeaders: (svc.default_headers as Record<string, string>) || {},
+    ssrf: 'lan',
+  })
+  opsCache.set(serviceId, { at: Date.now(), result })
+  return result
+}
 
 /** Compact, human-readable diff of a proposed connection fix vs the current config. */
 function summariseApiFix(current: ApiServiceConfig, candidate: AgentCandidate): string {
@@ -108,6 +134,18 @@ export const TOOLS: Anthropic.Tool[] = [
       properties: {
         service_id: { type: 'string', description: 'The API service id (shown in the collapsed catalog line, e.g. list_endpoints({service_id:"…"}))' },
         service_label: { type: 'string', description: 'The API service name, if the id is not known' },
+      },
+    },
+  },
+  {
+    name: 'list_operations',
+    description: 'Discover the REAL callable GET endpoints (resource paths) that ONE API service actually exposes, read live from its OpenAPI/Swagger spec or, when that is gated, the server\'s own route map. Use this BEFORE call_api whenever you are unsure of the exact sub-path under a connection\'s base_path — it stops you guessing paths that 404. list_endpoints gives you the connection GROUPS (base paths); list_operations gives you the concrete listable paths under them that you can pass straight to call_api. Identify the service by service_id (preferred) or service_label; optionally pass base_path to return only operations under one connection group (e.g. base_path:"/api/spc-analysis").',
+    input_schema: {
+      type: 'object',
+      properties: {
+        service_id: { type: 'string', description: 'The API service id (preferred; shown in the catalog line or from list_endpoints).' },
+        service_label: { type: 'string', description: 'The API service name, if the id is not known.' },
+        base_path: { type: 'string', description: 'Optional filter: only return operations whose path starts with this prefix (a connection base_path).' },
       },
     },
   },
@@ -648,6 +686,55 @@ export async function runTool(
         endpoints: (conns as Record<string, unknown>[]).map(c => ({
           id: String(c.id), base_path: c.base_path, label: c.label, description: c.description,
         })),
+      }
+    }
+
+    case 'list_operations': {
+      // Discover the REAL callable GET paths a service exposes, read live from its
+      // OpenAPI/Swagger spec or (when that is gated, as FactoryOS gates its
+      // openapi.json) the server route map. Fixes the "agent guesses sub-paths and
+      // 404s" failure: list_endpoints gives the connection GROUPS, this gives the
+      // concrete paths under them. Published-only + scope-enforced exactly like
+      // list_endpoints so it can't reach a service outside the pinned selection.
+      const db = getDb()
+      let svcId = String(input.service_id || '')
+      const svcLabel = String(input.service_label || '')
+      if (!svcId && svcLabel) {
+        const r = await db`SELECT id FROM api_services WHERE label=${svcLabel} AND COALESCE(status,'published')='published' LIMIT 1`
+        if (r.length) svcId = String((r[0] as Record<string, unknown>).id)
+      }
+      if (!svcId) return { error: 'Provide service_id (preferred) or service_label to list a service\'s operations.' }
+      const svcRow = await db`SELECT label FROM api_services WHERE id=${svcId} AND COALESCE(status,'published')='published' LIMIT 1`
+      if (!svcRow.length) return { error: 'API service not found or not published.' }
+      const conns = await db`SELECT id FROM api_connections WHERE service_id=${svcId}`
+      const allowed = guardrailCtx?.allowedSources
+      if (allowed && allowed.length > 0) {
+        const connIds = new Set((conns as Record<string, unknown>[]).map(c => String(c.id)))
+        const inScope = allowed.includes(svcId) || allowed.some(a => connIds.has(String(a)))
+        if (!inScope) {
+          return { error: 'That API service is outside the sources you selected for this chat. Add it via the + menu or clear the selection.', blocked: true, out_of_scope: true }
+        }
+      }
+      const cfg = await getServiceConfigById(svcId)
+      if (!cfg) return { error: 'API service config not found.' }
+      let disc: DiscoverResult
+      try {
+        disc = await discoverServiceOperations(svcId, cfg.service)
+      } catch (e) {
+        return { error: `Could not read this service's endpoints: ${e instanceof Error ? e.message : String(e)}. Fall back to list_endpoints and the connection base_paths.` }
+      }
+      const ops = filterCollectionsByBasePath(disc.collections, String(input.base_path || ''))
+      const CAP = 300
+      const capped = ops.length > CAP
+      return {
+        service_id: svcId,
+        service: String((svcRow[0] as Record<string, unknown>).label),
+        source: disc.source,          // 'spec' | 'metadata' | 'route-map' | 'none'
+        count: ops.length,
+        operations: ops.slice(0, CAP).map(c => ({ path: c.path, label: c.label })),
+        note: (disc.note ? disc.note + ' ' : '') +
+          'These are listable GET paths — pass one straight to call_api as the path. Query params (e.g. ?date=, ?limit=) are not listed here; add them per the resource.' +
+          (capped ? ` Showing the first ${CAP} of ${ops.length}.` : ''),
       }
     }
 

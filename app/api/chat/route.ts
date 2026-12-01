@@ -602,14 +602,22 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
     deep_diagnose: 60_000,
   }
 
+  // Data tools can return far more than the model should (or safely can) read
+  // inline. For these, a truncated slice is a sampling trap: any count, Pareto or
+  // aggregate computed from the visible rows is wrong. Tell the model to compute
+  // over the FULL set server-side (a narrower query, or run_code over the data)
+  // rather than eyeballing the slice.
+  const DATA_TOOLS_NEEDING_AGG = new Set(['call_api', 'query_database', 'query_prism', 'query_airbyte'])
   function truncateResult(resultStr: string, toolName: string): string {
     const cap = TOOL_RESULT_CAPS[toolName] ?? MAX_TOOL_RESULT_CHARS
     if (resultStr.length <= cap) return resultStr
     const trimmed = resultStr.slice(0, cap)
     const pct = Math.round(resultStr.length / cap * 100)
+    const aggNote = DATA_TOOLS_NEEDING_AGG.has(toolName)
+      ? ` Do NOT compute totals, counts, Pareto or ppm from these visible rows — they are a partial slice and any aggregate over them is wrong. Instead narrow the query (a date range, a specific resource, a smaller page_size) so the full matching set fits, or pull the rows and aggregate them with run_code.`
+      : ` To get everything: narrow with WHERE/LIMIT, a date range, a smaller page_size, or request specific fields.`
     return trimmed + `\n...[TRUNCATED: result was ${resultStr.length.toLocaleString()} chars (${pct}x the ${cap.toLocaleString()}-char limit for ${toolName}). ` +
-      `The first ${cap.toLocaleString()} chars are shown — treat this as a PARTIAL result, not the full set. ` +
-      `To get everything: narrow with WHERE/LIMIT, a date range, a smaller page_size, or request specific fields.]`
+      `The first ${cap.toLocaleString()} chars are shown — treat this as a PARTIAL result, not the full set.${aggNote}]`
   }
 
   // Estimate token count (rough: 1 token ≈ 4 chars)

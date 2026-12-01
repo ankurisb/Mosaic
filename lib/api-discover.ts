@@ -20,6 +20,19 @@ import { isEdmx, edmxToSummary } from '@/lib/ai/edmx'
 export interface DiscoveredCollection { path: string; label: string; name?: string }
 export interface DiscoverResult { source: 'spec' | 'metadata' | 'route-map' | 'none'; collections: DiscoveredCollection[]; note?: string; odataVersion?: '2' | '4' | 'unknown' }
 
+/**
+ * Keep only collections whose path falls under a connection's base_path prefix.
+ * Used by list_operations when the model drills into one connection group. A
+ * blank prefix returns everything. Trailing slashes on the prefix are ignored,
+ * and the prefix matches either exactly or as a path-segment ancestor
+ * ("/api/spc" matches "/api/spc" and "/api/spc/results" but not "/api/spcx").
+ */
+export function filterCollectionsByBasePath(collections: DiscoveredCollection[], basePath: string): DiscoveredCollection[] {
+  const prefix = (basePath || '').replace(/\/+$/, '')
+  if (!prefix) return collections
+  return collections.filter(c => c.path === prefix || c.path.startsWith(prefix + '/'))
+}
+
 // Both JSON and YAML spec filenames — many APIs serve openapi.yaml rather than .json.
 const SPEC_PATHS = ['/openapi.json', '/swagger.json', '/v3/api-docs', '/api-docs', '/swagger/v1/swagger.json', '/openapi.yaml', '/openapi.yml', '/swagger.yaml',
   // drf-yasg / DRF spectacular and content-negotiated roots. FactoryOS serves its
