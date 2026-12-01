@@ -5,7 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [1.6.84] - 2026-12-01
+## [1.6.85] - 2026-12-01
+### Performance
+- **Navigation/tab-switch latency fixed.** Measured on the live box, two endpoints dominated and were
+  re-run on every page mount: `/api/services` (~1.4s, 218KB — the full 626-connection catalogue, fetched
+  on mount by chat, agents, rules, dashboards, settings) and `/api/deployment` (~1.5s). Neither was
+  caused by the Console/Inter work; both are pre-existing.
+  - **`/api/services` cached server-side** — `getServicesList()` in `lib/api-source-store.ts` memoizes the
+    catalogue with a 30s TTL, invalidated on every write (the route's POST handlers + `upsertApiSource`),
+    so edits show immediately and the TTL bounds any other writer. Repeat calls drop from ~1.4s to the
+    network floor.
+  - **`/api/deployment` made cheap** — it was spawning a **git subprocess** (`execSync`) and making a
+    **live GitHub API call** on every request. Now: build date read once (env/`new Date`, no subprocess),
+    GitHub update-check cached 6h, whole response memoized 60s.
+  - **Client-side dedupe** — new `lib/api-cache.ts` `cachedJson()` (30s TTL + in-flight dedupe); the
+    read-mostly pages (chat, agents, rules, dashboards' panel builder, report builder, query runner) now
+    share one `/api/services` fetch instead of each refetching 218KB on mount.
+  - Note: a ~190ms floor remains on every call — that's the UK→Mumbai (AWS) round-trip, not app work.
 ### Added
 - **New "Console" palette — now the default appearance.** A clean developer-console theme
   (ink-on-white, monochrome black primary, hairline borders, soft rounding, self-hosted **Inter**),

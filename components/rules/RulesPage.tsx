@@ -4,6 +4,7 @@ import PageHeader from '@/components/PageHeader'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SessionUser } from '@/lib/auth'
+import { cachedJson } from '@/lib/api-cache'
 import { safeJson } from '@/lib/fetch'
 interface Condition {
   id: string; source_type: string; source_id: string
@@ -157,7 +158,7 @@ export default function RulesPage({ user }: { user: SessionUser }) {
       const [rd, dbr, apr, chr, ngr, alr, sqr] = await Promise.all([
         fetch('/api/rules').then(r => r.json()),
         fetch('/api/connections').then(r => r.json()).catch(() => ({ connections: [] })),
-        fetch('/api/services').then(r => r.json()).catch(() => ({ services: [] })),
+        cachedJson<{ services?: unknown[] }>('/api/services').catch(() => ({ services: [] })),
         fetch('/api/integrations/channels').then(r => r.json()).catch(() => ({ channels: [] })),
         fetch('/api/integrations/groups').then(r => r.json()).catch(() => ({ groups: [] })),
         fetch('/api/integrations/rules').then(r => r.json()).catch(() => ({ rules: [] })),

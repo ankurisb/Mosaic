@@ -4,6 +4,7 @@ import ChartArtifact from '@/components/ChartArtifact'
 import SourceHealthCard, { type HealthData } from '@/components/SourceHealthCard'
 import MapView from '@/components/MapArtifact'
 import type { MapArtifact as MapData } from '@/lib/tools'
+import { cachedJson } from '@/lib/api-cache'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SessionUser } from '@/lib/auth'
@@ -1218,16 +1219,16 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   // Load available data sources for chips + @ mention
   const loadSources = useCallback(async () => {
     try {
-      const [dbRes, apiRes, abRes, prismRes, fileRes, mcpRes] = await Promise.all([
+      const [dbRes, _apiData, abRes, prismRes, fileRes, mcpRes] = await Promise.all([
         fetch('/api/connections'),
-        fetch('/api/services'),
+        cachedJson<{ services?: unknown[]; connections?: unknown[] }>('/api/services').catch(() => ({})),
         fetch('/api/airbyte?action=list'),
         fetch('/api/prism-instances'),
         fetch('/api/file-servers'),
         fetch('/api/mcp-connections'),
       ])
       const dbData = await dbRes.json().catch(() => ({}))
-      const apiData = await apiRes.json().catch(() => ({}))
+      const apiData = _apiData as { services?: unknown[]; connections?: unknown[] }
       const abData = await abRes.json().catch(() => ({}))
       const prismData = await prismRes.json().catch(() => ({}))
       const fileData = await fileRes.json().catch(() => ({}))

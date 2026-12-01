@@ -1,15 +1,24 @@
 import fs from 'fs'
 import path from 'path'
-import { execSync } from 'child_process'
 export const runtime = 'nodejs'
 
+// /api/deployment is near-static (it changes on deploy, when the process
+// restarts) but was fetched by the app shell and several pages. It used to spawn
+// a git subprocess AND hit GitHub's API on EVERY request (~1.5 s). Now: build
+// date is read once, the GitHub update-check is cached for 6 h, and the whole
+// response is memoised for 60 s.
+const DEPLOY_TTL_MS = 60_000
+let deployCache: { at: number; body: Record<string, unknown> } | null = null
+const GH_TTL_MS = 6 * 3600_000
+let ghCache: { at: number; latestVersion: string | null; latestReleaseUrl: string | null } | null = null
+
+let buildDateMemo: string | null = null
 function getBuildDate(): string {
-  try {
-    const d = execSync('git log -1 --format=%cd --date=format:%Y%m%d', { cwd: process.cwd(), timeout: 3000 }).toString().trim()
-    return d || new Date().toISOString().slice(0,10).replace(/-/g,'')
-  } catch {
-    return new Date().toISOString().slice(0,10).replace(/-/g,'')
-  }
+  // No git subprocess — read a build-time env var if present, else today
+  // (memoised for the process lifetime; the process restarts on deploy).
+  if (buildDateMemo) return buildDateMemo
+  buildDateMemo = (process.env.MOSAIC_BUILD_DATE || '').trim() || new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  return buildDateMemo
 }
 
 function parseChangelog(md: string) {
@@ -32,6 +41,7 @@ function parseChangelog(md: string) {
 }
 
 export async function GET() {
+  if (deployCache && Date.now() - deployCache.at < DEPLOY_TTL_MS) return Response.json(deployCache.body)
   const isVercel = !!process.env.VERCEL
   const dbUrl = process.env.DATABASE_URL || ''
   const isNeon = dbUrl.includes('neon.tech') || dbUrl.includes('neondb.net') || dbUrl.includes('postgresql')
@@ -64,24 +74,30 @@ export async function GET() {
   let latestReleaseUrl: string | null = null
   let updateAvailable = false
   try {
-    const { getKey } = await import('@/lib/keys')
-    const token = await getKey('GITHUB_TOKEN')
-    const repo  = await getKey('GITHUB_REPO') || 'ankurisb/Mosaic'
-    if (token && repo) {
-      const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
-        signal: AbortSignal.timeout(5000),
-      })
-      if (res.ok) {
-        const data = await res.json() as { tag_name: string; html_url: string }
-        latestVersion = data.tag_name?.replace(/^v/, '') || null
-        latestReleaseUrl = data.html_url || null
-        if (latestVersion) {
-          const [lMaj, lMin, lPat] = latestVersion.split('.').map(Number)
-          const [cMaj, cMin, cPat] = currentVersion.split('.').map(Number)
-          updateAvailable = lMaj > cMaj || (lMaj === cMaj && lMin > cMin) || (lMaj === cMaj && lMin === cMin && lPat > cPat)
+    if (ghCache && Date.now() - ghCache.at < GH_TTL_MS) {
+      latestVersion = ghCache.latestVersion
+      latestReleaseUrl = ghCache.latestReleaseUrl
+    } else {
+      const { getKey } = await import('@/lib/keys')
+      const token = await getKey('GITHUB_TOKEN')
+      const repo  = await getKey('GITHUB_REPO') || 'ankurisb/Mosaic'
+      if (token && repo) {
+        const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+          signal: AbortSignal.timeout(5000),
+        })
+        if (res.ok) {
+          const data = await res.json() as { tag_name: string; html_url: string }
+          latestVersion = data.tag_name?.replace(/^v/, '') || null
+          latestReleaseUrl = data.html_url || null
         }
       }
+      ghCache = { at: Date.now(), latestVersion, latestReleaseUrl }   // cache even a null/offline result (6 h) so we don't retry per request
+    }
+    if (latestVersion) {
+      const [lMaj, lMin, lPat] = latestVersion.split('.').map(Number)
+      const [cMaj, cMin, cPat] = currentVersion.split('.').map(Number)
+      updateAvailable = lMaj > cMaj || (lMaj === cMaj && lMin > cMin) || (lMaj === cMaj && lMin === cMin && lPat > cPat)
     }
   } catch { /* offline or no token */ }
 
@@ -103,7 +119,7 @@ export async function GET() {
   let defaultModel = ''
   try { const { getDefaultModelId } = await import('@/lib/models'); defaultModel = await getDefaultModelId() } catch { /* leave blank */ }
 
-  return Response.json({
+  const body = {
     mode: isVercel ? 'vercel' : 'self-hosted',
     edition,
     defaultModel,
@@ -126,5 +142,7 @@ export async function GET() {
     latestVersion,
     latestReleaseUrl,
     updateAvailable,
-  })
+  }
+  deployCache = { at: Date.now(), body }
+  return Response.json(body)
 }

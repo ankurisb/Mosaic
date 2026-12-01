@@ -1,5 +1,6 @@
 'use client'
 import React, { useState, useEffect, useCallback } from 'react'
+import { cachedJson } from '@/lib/api-cache'
 import { useRouter } from 'next/navigation'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -551,7 +552,7 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
   useEffect(() => {
     fetch('/api/connections').then(r => r.json()).then(d => setDbs(d.connections || []))
       .catch(() => setError('Could not load database connections — refresh to retry.'))
-    fetch('/api/services').then(r => r.json()).then(d => { setApis(d.services || []); setApiConns(d.connections || []) }).catch(() => {})
+    cachedJson<{ services?: unknown[]; connections?: unknown[] }>('/api/services').then(d => { setApis((d.services || []) as typeof apis); setApiConns((d.connections || []) as typeof apiConns) }).catch(() => {})
     fetch('/api/saved-queries').then(r => r.json()).then(d => setSavedQueries(d.queries || [])).catch(() => {})
     fetch('/api/integrations/groups').then(r => r.json()).then(d => setGroups(d.groups || [])).catch(() => {})
   }, [])

@@ -1,16 +1,16 @@
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { encrypt, decrypt } from '@/lib/encrypt'
-import { upsertApiSource, getServiceConfigById } from '@/lib/api-source-store'
+import { upsertApiSource, getServiceConfigById, getServicesList, invalidateServicesList } from '@/lib/api-source-store'
 export const runtime = 'nodejs'
 
 export async function GET() {
   const session = await getSession()
   if (!session) return Response.json({ error: 'Not signed in' }, { status: 401 })
-  const sql = getDb()
-  const services = await sql`SELECT id,label,base_url,environment,auth_type,default_headers,api_version,version_header,rate_limit_rpm,connect_timeout_ms,request_timeout_ms,retry_count,created_at,auth_status,last_auth_error,last_auth_check,COALESCE(status,'published') AS status FROM api_services ORDER BY created_at ASC`
-  const connections = await sql`SELECT id,service_id,label,description,base_path,pagination_style,pagination_limit_param,pagination_cursor_param,pagination_data_path,auth_override,created_at FROM api_connections ORDER BY created_at ASC`
-  return Response.json({ services, connections })
+  // Cached read (30 s TTL, invalidated on every write below) — this is fetched on
+  // mount by most pages, so without the cache every tab switch re-ran the full
+  // catalogue query (~1.4 s under SQLite's single writer).
+  return Response.json(await getServicesList())
 }
 
 export async function POST(req: Request) {
@@ -19,6 +19,12 @@ export async function POST(req: Request) {
   const sql = getDb()
   const body = await req.json()
   const { action } = body
+
+  // Any write below changes the catalogue, so drop the cached list — the next GET
+  // re-queries. (saveApiSource also invalidates inside upsertApiSource, after its
+  // writes commit; the 30 s TTL self-heals any other race.)
+  const MUTATING = new Set(['createService', 'saveApiSource', 'publishService', 'updateService', 'patchServiceAuth', 'deleteService', 'createConnection', 'updateConnection', 'deleteConnection'])
+  if (MUTATING.has(String(action))) invalidateServicesList()
 
   // -- Services --
   if (action === 'createService') {

@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm'
 import AppShell from '@/components/AppShell'
 import PageHeader, { hbtnPrimary } from '@/components/PageHeader'
 import type { SessionUser } from '@/lib/auth'
+import { cachedJson } from '@/lib/api-cache'
 
 // Agents surface. Views: Agents grid, Builder (goal -> AI suggest -> Test run -> Publish),
 // Detail (edit + version history/rollback + AI evolve), Run (step log + feedback), and the
@@ -186,7 +187,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
   }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => { fetch('/api/connections').then(r => r.json()).then(d => setConns(d.connections || [])).catch(() => {}) }, [])
-  useEffect(() => { fetch('/api/services').then(r => r.json()).then(d => setApiSvcs((d.services || []).filter((s: { status?: string }) => (s.status || 'published') === 'published').map((s: { id: string; label: string }) => ({ id: s.id, label: s.label })))).catch(() => {}) }, [])
+  useEffect(() => { cachedJson<{ services?: { id: string; label: string; status?: string }[] }>('/api/services').then(d => setApiSvcs((d.services || []).filter((s: { status?: string }) => (s.status || 'published') === 'published').map((s: { id: string; label: string }) => ({ id: s.id, label: s.label })))).catch(() => {}) }, [])
   useEffect(() => { loadCustomTools() }, [])
   async function loadCustomTools() { try { const d = await (await fetch('/api/custom-tools')).json(); setCustomTools(d.tools || []) } catch { setCustomTools([]) } }
   async function createCustomTool() {

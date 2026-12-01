@@ -1,5 +1,6 @@
 'use client'
 import React from 'react'
+import { cachedJson } from '@/lib/api-cache'
 import { useState, useEffect } from 'react'
 
 interface Panel {
@@ -79,7 +80,7 @@ export default function PanelBuilder({
     // base_path); storing a service id here yields "API connection not found". Label
     // each as "Service / Connection" so the picker stays readable when a service has
     // many connection groups.
-    fetch('/api/services').then(r => r.json()).then(d => {
+    cachedJson<{ services?: unknown[]; connections?: unknown[] }>('/api/services').then(d => {
       const svcLabel: Record<string, string> = {}
       for (const s of (d.services || []) as Array<{ id: string; label: string }>) svcLabel[s.id] = s.label
       const conns = ((d.connections || []) as Array<{ id: string; service_id: string; label: string }>)

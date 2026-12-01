@@ -7,6 +7,31 @@
 import { getDb } from '@/lib/db'
 import { encrypt, decrypt } from '@/lib/encrypt'
 
+// ── Services list cache ──────────────────────────────────────────────────────
+// /api/services GET is fetched on mount by nearly every page (chat, agents,
+// rules, dashboards, settings…) and returns the full services + connections
+// catalogue (hundreds of rows, ~200 KB). Under SQLite's single writer that's a
+// ~1.4 s query per call, and it was re-run on every tab switch. Cache the result
+// in-process with a short TTL; every write path (this module's upsertApiSource
+// and the /api/services POST handlers) calls invalidateServicesList() so edits
+// are reflected immediately, and the TTL bounds staleness from any other writer
+// (e.g. background auth_status updates). Single-container deployment, so one
+// process-local cache is authoritative.
+const SERVICES_TTL_MS = 30_000
+let servicesCache: { at: number; data: { services: unknown[]; connections: unknown[] } } | null = null
+
+export function invalidateServicesList(): void { servicesCache = null }
+
+export async function getServicesList(): Promise<{ services: unknown[]; connections: unknown[] }> {
+  if (servicesCache && Date.now() - servicesCache.at < SERVICES_TTL_MS) return servicesCache.data
+  const sql = getDb()
+  const services = await sql`SELECT id,label,base_url,environment,auth_type,default_headers,api_version,version_header,rate_limit_rpm,connect_timeout_ms,request_timeout_ms,retry_count,created_at,auth_status,last_auth_error,last_auth_check,COALESCE(status,'published') AS status FROM api_services ORDER BY created_at ASC`
+  const connections = await sql`SELECT id,service_id,label,description,base_path,pagination_style,pagination_limit_param,pagination_cursor_param,pagination_data_path,auth_override,created_at FROM api_connections ORDER BY created_at ASC`
+  const data = { services: services as unknown[], connections: connections as unknown[] }
+  servicesCache = { at: Date.now(), data }
+  return data
+}
+
 export interface ApiServiceConfig {
   id?: string
   label?: string
@@ -101,5 +126,6 @@ export async function upsertApiSource(params: {
       INSERT INTO api_connections(service_id,label,description,base_path,pagination_style,pagination_limit_param,pagination_cursor_param,pagination_data_path)
       VALUES(${serviceId},${c.label || 'Endpoint'},${c.description || null},${c.base_path || null},${c.pagination_style || 'none'},${c.pagination_limit_param || 'limit'},${c.pagination_cursor_param || 'cursor'},${c.pagination_data_path || null})`
   }
+  invalidateServicesList()
   return { id: serviceId, status: lifecycle }
 }

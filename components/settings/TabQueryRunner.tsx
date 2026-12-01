@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { cachedJson } from '@/lib/api-cache'
 import { BuildDashboardPanel } from '@/components/dashboards/BuildDashboardPanel'
 import { useSuperset } from '@/components/dashboards/useSuperset'
 
@@ -147,7 +148,7 @@ export default function TabQueryRunner() {
   useEffect(() => {
     Promise.all([
       fetch('/api/connections').then(r => r.json()).catch(() => ({ connections: [] })),
-      fetch('/api/services').then(r => r.json()).catch(() => ({ services: [], connections: [] })),
+      cachedJson<{ services?: unknown[]; connections?: unknown[] }>('/api/services').catch(() => ({ services: [], connections: [] })),
       fetch('/api/file-servers').then(r => r.json()).catch(() => ({ file_servers: [] })),
     ]).then(([dbRes, apiRes, fsRes]) => {
       const dbs: Connection[] = (dbRes.connections ?? []).map((c: any) => ({ id: c.id, label: c.label, dialect: c.dialect, environment: c.environment ?? 'development', type: 'db' as ConnType, group: 'Databases', subgroup: DIALECT_LABELS[c.dialect] ?? c.dialect, shortLabel: c.label, hint: dbHint(c.dialect), inputLabel: 'SQL Query' }))
