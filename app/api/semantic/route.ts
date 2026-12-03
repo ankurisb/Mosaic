@@ -11,12 +11,12 @@
 import { getSession } from '@/lib/auth'
 import { getDb, nowExpr } from '@/lib/db'
 import { log } from '@/lib/logger'
-import { getOrFetchSchema, formatSchemaForPrompt, runTool } from '@/lib/tools'
+import { getOrFetchSchema, formatSchemaForPrompt, runTool, extractSchemaFields, refreshSchemaNow } from '@/lib/tools'
 import { describeSchema, type DescribeDraftItem } from '@/lib/ai/describe-schema'
 import { proposeStructured } from '@/lib/ai/describe-structured'
 import { sanitizeDescription, MAX_KEY_LEN, MAX_ITEMS_PER_UPSERT } from '@/lib/semantic'
 import { coerceStructured, hasStructured } from '@/lib/semantic-model'
-import { getSemanticHealth, getCoverageSummary, computeFingerprint, recordFingerprint } from '@/lib/semantic-drift'
+import { getSemanticHealth, getCoverageSummary, recordSchemaState, acknowledgeDrift } from '@/lib/semantic-drift'
 import { getSemanticModel } from '@/lib/semantic-model'
 import { generateCubeSchema, renderAllCubes } from '@/lib/cube-schema'
 import { resyncCubeModel } from '@/lib/cube-sync'
@@ -255,6 +255,21 @@ export async function POST(req: Request) {
     if (!source_id) return Response.json({ error: 'source_id required' }, { status: 400 })
     if (!SOURCE_TYPES.has(source_type)) return Response.json({ error: `source_type must be one of: ${[...SOURCE_TYPES].join(', ')}` }, { status: 400 })
 
+    // -- REFRESH_SCHEMA: invalidate cache + re-introspect now + detect drift -------
+    // Closes the up-to-24h schema-cache window on demand; returns the detected diff.
+    if (action === 'refresh_schema') {
+      if (source_type !== 'database') return Response.json({ error: 'refresh_schema is only for database sources' }, { status: 400 })
+      const r = await refreshSchemaNow(source_id)
+      if (!r.ok) return Response.json({ error: r.error || 'Schema refresh failed' }, { status: 502 })
+      return Response.json({ ok: true, diff: r.diff })
+    }
+
+    // -- ACKNOWLEDGE_DRIFT: clear the outstanding drift flags for a source ---------
+    if (action === 'acknowledge_drift') {
+      await acknowledgeDrift(source_type, source_id)
+      return Response.json({ ok: true })
+    }
+
     // -- GENERATE: propose descriptions from real schema + samples (not saved) ----
     if (action === 'generate') {
       if (source_type === 'prism') {
@@ -272,17 +287,9 @@ export async function POST(req: Request) {
       if (!schema || schema.error) {
         return Response.json({ error: schema?.error || 'Schema not available for this source' }, { status: 400 })
       }
-      // Record a schema fingerprint so drift can be detected on the next introspect.
-      try {
-        const fields: Array<{ object_key: string; data_type: string }> = []
-        for (const t of (schema.tables || []) as Array<Record<string, unknown>>) {
-          const tn = t.schema && t.schema !== 'public' ? `${t.schema}.${t.name}` : String(t.name)
-          for (const c of ((t.columns as Array<Record<string, unknown>>) || [])) {
-            fields.push({ object_key: `${tn}.${c.name ?? c.column_name}`, data_type: String(c.type ?? c.data_type ?? '') })
-          }
-        }
-        if (fields.length) await recordFingerprint('database', source_id, computeFingerprint(fields))
-      } catch { /* best-effort */ }
+      // Record schema state (fingerprint + field list) so drift is detected here too,
+      // consistent with the background refresh path (lib/tools.ts).
+      try { await recordSchemaState('database', source_id, extractSchemaFields(schema)) } catch { /* best-effort */ }
       // Sample a few rows from up to 6 tables — same approach as schema-preview.
       const tables = (schema.tables || []).slice(0, 6)
       const samples: Record<string, unknown[]> = {}

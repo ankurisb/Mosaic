@@ -7,6 +7,9 @@ import SemanticDescriptionsModal from './SemanticDescriptionsModal'
 
 interface DbConn { id: string; label: string; dialect: string; environment: string; host: string; port: number; database_name: string; username: string; schema_name: string; ssl_mode: string; pool_min: number; pool_max: number; read_only: boolean; mcp_endpoint?: string; mcp_token?: string; full_text_search?: boolean | number; fts_airbyte_conn_id?: string; managed?: boolean | number; description?: string }
 interface TestResult { ok: boolean; message?: string; latencyMs?: number; detail?: string }
+type SchemaDrift = { added: string[]; removed: string[]; retyped: string[]; at: string }
+type Cov = { needs_config: boolean; verified: number; cube_serving: string | null; cube_reason: string | null; drift: SchemaDrift | null }
+
 const EMPTY = { label: '', dialect: 'postgres', environment: 'development', host: '', port: '5432', database_name: '', username: '', password: '', connection_string: '', schema_name: 'public', ssl_mode: 'prefer', ssl_ca: '', pool_min: '1', pool_max: '5', connect_timeout_ms: '5000', query_timeout_ms: '30000', read_only: false, mcp_endpoint: '', mcp_token: '', description: '', full_text_search: false, fts_airbyte_conn_id: '', managed: false, auth_mode: 'sql', tenant_id: '', warehouse: '', role: '', http_path: '', key_passphrase: '' }
 
 // Keys whose values look like DB connection strings
@@ -86,8 +89,9 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
   const [results, setResults] = useState<Record<string, TestResult>>({})
   const [ftsLoading, setFtsLoading] = useState<Record<string,boolean>>({})
   const [describing, setDescribing] = useState<DbConn | null>(null)
-  const [coverage, setCoverage] = useState<Record<string, { needs_config: boolean; verified: number; cube_serving: string | null; cube_reason: string | null }>>({})
+  const [coverage, setCoverage] = useState<Record<string, Cov>>({})
   const [rechecking, setRechecking] = useState<Record<string, boolean>>({})
+  const [refreshingSchema, setRefreshingSchema] = useState<Record<string, boolean>>({})
 
   async function toggleFts(connId: string, currentlyEnabled: boolean) {
     setFtsLoading(p => ({ ...p, [connId]: true }))
@@ -230,11 +234,27 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
     try {
       const r = await fetch('/api/semantic?view=coverage')
       if (!r.ok) return
-      const d = await r.json() as { sources?: Array<{ source_id: string; needs_config: boolean; verified: number; cube_serving: string | null; cube_reason: string | null }> }
-      const m: Record<string, { needs_config: boolean; verified: number; cube_serving: string | null; cube_reason: string | null }> = {}
-      for (const s of d.sources || []) m[s.source_id] = { needs_config: s.needs_config, verified: s.verified, cube_serving: s.cube_serving ?? null, cube_reason: s.cube_reason ?? null }
+      const d = await r.json() as { sources?: Array<{ source_id: string; needs_config: boolean; verified: number; cube_serving: string | null; cube_reason: string | null; drift: SchemaDrift | null }> }
+      const m: Record<string, Cov> = {}
+      for (const s of d.sources || []) m[s.source_id] = { needs_config: s.needs_config, verified: s.verified, cube_serving: s.cube_serving ?? null, cube_reason: s.cube_reason ?? null, drift: s.drift ?? null }
       setCoverage(m)
     } catch { /* non-fatal */ }
+  }
+
+  // Manual schema refresh: re-introspect the live schema now (closing the 24h cache
+  // window) and detect drift. Then reload the badges.
+  async function refreshSchema(id: string) {
+    setRefreshingSchema(s => ({ ...s, [id]: true }))
+    try { await fetch('/api/semantic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'refresh_schema', source_type: 'database', source_id: id }) }) }
+    catch { /* non-fatal */ }
+    finally { await loadCoverage(); setRefreshingSchema(s => ({ ...s, [id]: false })) }
+  }
+
+  // Acknowledge an outstanding schema drift (admin has reviewed it), clearing the badge.
+  async function ackDrift(id: string) {
+    try { await fetch('/api/semantic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'acknowledge_drift', source_type: 'database', source_id: id }) }) }
+    catch { /* non-fatal */ }
+    finally { await loadCoverage() }
   }
 
   // Actively re-probe whether a source serves through Cube, then refresh the badge.
@@ -789,6 +809,18 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                     </button>
                   )}
                   <Btn size="sm" onClick={() => test(c.id)} disabled={testing === c.id}>{testing === c.id ? <Spinner size={11} /> : 'Test'}</Btn>
+                  {user.role === 'admin' && coverage[c.id]?.drift && (() => {
+                    const dr = coverage[c.id].drift!
+                    const parts = [dr.added.length ? `${dr.added.length} added` : '', dr.removed.length ? `${dr.removed.length} removed` : '', dr.retyped.length ? `${dr.retyped.length} retyped` : ''].filter(Boolean).join(', ')
+                    const detail = [...dr.added.map(k => '+' + k), ...dr.removed.map(k => '−' + k), ...dr.retyped.map(k => '~' + k)].slice(0, 12).join(', ')
+                    const red: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 'var(--radius-pill)', border: '1.5px solid var(--red)', background: 'var(--red-bg)', color: 'var(--red-t)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'inherit', cursor: 'pointer' }
+                    return (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <button onClick={() => setDescribing(c)} title={`Schema changed since last review — ${detail}. Click to review in the dictionary.`} style={red}>⚠ Schema changed · {parts}</button>
+                        <button onClick={() => ackDrift(c.id)} title="Acknowledge — I've reviewed this change" style={{ padding: '2px 7px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text3)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }}>Ack</button>
+                      </span>
+                    )
+                  })()}
                   {user.role === 'admin' && c.dialect !== 'elasticsearch' && coverage[c.id] && (() => {
                     const cov = coverage[c.id]
                     const pill = (bg: string, bd: string, fg: string): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${bd}`, background: bg, color: fg, fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'inherit' })
@@ -829,6 +861,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                     // Verified but not yet checked.
                     return <button onClick={() => recheckCube(c.id)} title="Verified. Click to check whether this source is servable." style={{ ...neutral, cursor: 'pointer' }}>✓ Verified · check</button>
                   })()}
+                  {user.role === 'admin' && <Btn size="sm" variant="ghost" onClick={() => refreshSchema(c.id)} disabled={!!refreshingSchema[c.id]} title="Re-read the live schema now and check for drift">{refreshingSchema[c.id] ? <Spinner size={11} /> : 'Refresh'}</Btn>}
                   {user.role === 'admin' && <Btn size="sm" variant="ghost" onClick={() => setDescribing(c)} title="Describe tables & columns so Mosaic's AI understands this source">Describe</Btn>}
                   {user.role === 'admin' && !c.managed && <Btn size="sm" onClick={() => { openForm(() => { setForm({ ...EMPTY, ...c, port: String(c.port), pool_min: String(c.pool_min), pool_max: String(c.pool_max), mcp_endpoint: c.mcp_endpoint || '', mcp_token: c.mcp_token || '', description: c.description || '', full_text_search: !!c.full_text_search, managed: !!c.managed, fts_airbyte_conn_id: c.fts_airbyte_conn_id || '' }); setEditing(c.id); setParsedOk(false) }) }}>Edit</Btn>}
                   {user.role === 'admin' && !c.managed && <Btn size="sm" variant="danger" onClick={() => del(c.id, c.label)}>Delete</Btn>}

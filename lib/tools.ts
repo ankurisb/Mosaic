@@ -15,6 +15,7 @@ import {
 } from './guardrails'
 import { decrypt } from './encrypt'
 import { annotateTableLine, columnGloss, type SchemaHints } from './semantic'
+import { recordSchemaState, type SchemaField, type SchemaDiff } from './semantic-drift'
 import { getPrismToken, invalidatePrismToken } from './api-auth'
 import * as aws4 from 'aws4'
 
@@ -3516,6 +3517,26 @@ export type CachedSchema = {
   error?: string
 }
 
+// Flatten a CachedSchema into the { object_key, data_type } field list used for drift
+// detection + fingerprinting. Covers SQL tables, InfluxDB measurements and Mongo
+// collections, keyed the same way the semantic dictionary keys them (schema-qualified
+// for non-public SQL schemas, e.g. `plant.machines.scrap_count`).
+export function extractSchemaFields(schema: CachedSchema | null): SchemaField[] {
+  const out: SchemaField[] = []
+  if (!schema) return out
+  for (const t of schema.tables || []) {
+    const tn = t.schema && t.schema !== 'public' ? `${t.schema}.${t.name}` : t.name
+    for (const c of t.columns || []) out.push({ object_key: `${tn}.${c.name}`, data_type: String(c.type ?? '') })
+  }
+  for (const m of schema.measurements || []) {
+    for (const f of m.field_keys || []) out.push({ object_key: `${m.name}.${f.name}`, data_type: String(f.type ?? '') })
+  }
+  for (const col of schema.collections || []) {
+    for (const k of col.sample_keys || []) out.push({ object_key: `${col.name}.${k.name}`, data_type: String(k.type ?? '') })
+  }
+  return out
+}
+
 const SCHEMA_TTL_MS    = 24 * 60 * 60 * 1000
 const MAX_TABLES       = 40
 const MAX_COLS_PER_TBL = 30
@@ -3584,7 +3605,7 @@ export async function getOrFetchSchema(connectionId: string): Promise<CachedSche
   // Stale or missing — kick off background refresh (deduped).
   if (!inFlight.has(connectionId)) {
     const p = introspectSchema(connectionId)
-      .then(async s => { await saveCachedSchema(s); return s })
+      .then(async s => { await saveCachedSchema(s); if (!s.error) { try { await recordSchemaState('database', connectionId, extractSchemaFields(s)) } catch { /* best-effort */ } } return s })
       .catch(e => ({
         connection_id: connectionId,
         dialect: 'unknown',
@@ -3605,7 +3626,7 @@ export async function getOrFetchSchema(connectionId: string): Promise<CachedSche
 export function refreshSchemaInBackground(connectionId: string): void {
   if (inFlight.has(connectionId)) return
   const p = introspectSchema(connectionId)
-    .then(async s => { await saveCachedSchema(s); return s })
+    .then(async s => { await saveCachedSchema(s); if (!s.error) { try { await recordSchemaState('database', connectionId, extractSchemaFields(s)) } catch { /* best-effort */ } } return s })
     .catch(e => ({
       connection_id: connectionId,
       dialect: 'unknown',
@@ -3614,6 +3635,22 @@ export function refreshSchemaInBackground(connectionId: string): void {
     } as CachedSchema))
     .finally(() => { inFlight.delete(connectionId) })
   inFlight.set(connectionId, p)
+}
+
+/**
+ * Synchronous schema refresh for the manual "Refresh schema" action: invalidate the
+ * cache, introspect the live schema now, persist it, and record drift. Returns the
+ * detected diff so the caller can report it. (getOrFetchSchema only refreshes in the
+ * background; this blocks so the UI can show the result immediately — closing the
+ * up-to-24h cache window on demand.)
+ */
+export async function refreshSchemaNow(connectionId: string): Promise<{ ok: boolean; diff?: SchemaDiff; error?: string }> {
+  await invalidateSchema(connectionId)
+  const s = await introspectSchema(connectionId)
+  if (s.error) return { ok: false, error: s.error }
+  await saveCachedSchema(s)
+  const diff = await recordSchemaState('database', connectionId, extractSchemaFields(s))
+  return { ok: true, diff }
 }
 
 /**

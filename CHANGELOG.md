@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.86] - 2026-12-03
+### Added — Schema-drift surfacing
+A live before/after test (added a column to the demo Postgres, re-introspected) proved drift *detection*
+worked — the schema fingerprint moved `c273cfef04c7` → `a50ffb9df127` — but was gated behind a 24h schema
+cache, ran only on a manual "Analyze with AI" click, and was never shown. This makes drift automatic and
+visible.
+- **Detection on every schema refresh.** `recordSchemaState()` (`lib/semantic-drift.ts`) now persists the
+  field list (`prev_fields`) alongside the fingerprint and computes `diffSchema` (added/removed/retyped)
+  automatically in the background schema-refresh path (`lib/tools.ts`), not just on a manual click. Drift
+  flags are **sticky** until acknowledged; an empty introspection is ignored so it can't clobber the
+  baseline. Migration `033` adds `prev_fields` + `drift_added/removed/retyped` + `drift_at`.
+- **Manual "Refresh schema"** button per source → `POST /api/semantic { action:'refresh_schema' }` →
+  `refreshSchemaNow()` invalidates the cache and re-introspects now, closing the up-to-24h window on demand.
+- **Surfaced on the data-source page.** `getCoverageSummary` carries per-source drift; `TabDatabases` shows a
+  red **"⚠ Schema changed · N added, M removed, K retyped"** badge (Review → opens the dictionary; **Ack** →
+  `acknowledge_drift` clears it). Styled from tokens (`--red`/`--red-bg`/`--red-t`).
+- **SQLite-safe.** `prev_fields`/`drift_*` read back pre-parsed on SQLite (lib/db.ts auto-parse); the
+  parse helpers accept both a JSON string and an already-parsed array so detection works on the box.
+- Tests: `recordSchemaState` state machine (baseline → drift → sticky → acknowledge), empty-list guard,
+  coverage surfacing, and `extractSchemaFields` (SQL/Influx/Mongo). Full suite 709 passing + `next build`.
+
+### Known follow-up
+- "Analyze with AI" proposes 0 fields for some SQL sources (describe step) — a separate bug; it does **not**
+  block drift surfacing, which is driven directly from `diffSchema`.
+
 ## [1.6.85] - 2026-12-01
 ### Performance
 - **Navigation/tab-switch latency fixed.** Measured on the live box, two endpoints dominated and were
