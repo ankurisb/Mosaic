@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { log, newRequestId } from '@/lib/logger'
 import { audit, AUDIT } from '@/lib/audit'
 import { TOOLS, runTool, getOrFetchSchema, formatSchemaForPrompt, getMcpTools, extractMarkdownTables } from '@/lib/tools'
+import { uiActionTools, runUiAction, isUiAction, copilotPanelEnabled } from '@/lib/ui-actions'
 import { getSchemaHints } from '@/lib/semantic'
 import { enrichPlan } from '@/lib/dashboard-build'
 import type { DashboardPlan } from '@/lib/dashboard-plan'
@@ -127,7 +128,11 @@ export async function POST(req: Request) {
 
   const reqLog = log.child({ requestId, userId: session.id, userEmail: session.email, service: 'chat' })
   reqLog.info('Chat request received')
-  const { messages, system, conversation_id, title, model: requestedModel, allowed_sources, attachments, dashboard_id, panel_id } = await req.json()
+  const { messages, system, conversation_id, title, model: requestedModel, allowed_sources, attachments, dashboard_id, panel_id, ui_driving } = await req.json()
+  // Copilot panel: when the request comes from the docked panel AND the flag is
+  // on, the agent is additionally given the read-only navigation tools so it can
+  // drive the main view. Off by default; no effect on the normal chat page.
+  const navOn = copilotPanelEnabled() && ui_driving === true
   // Hard source-scoping: the chat picker sends the ids of pinned sources. When
   // present, tool calls are restricted to these ids (enforced in runTool). An
   // empty/absent list means no restriction (all sources allowed) — the default.
@@ -189,6 +194,15 @@ export async function POST(req: Request) {
     sql`SELECT id, label, base_url, environment FROM prism_instances WHERE active = true ORDER BY created_at ASC`.catch(() => []),
     sql`SELECT id, label, endpoint_url, description FROM mcp_connections WHERE enabled = true ORDER BY created_at ASC`.catch(() => []),
   ])
+  // The set of source ids this user can see — the ceiling for scope_sources so
+  // the agent can never widen a user's data scope beyond what they already have.
+  const userVisibleSourceIds: string[] = [
+    ...(dbConns as Record<string, unknown>[]),
+    ...(apiConns as Record<string, unknown>[]),
+    ...(prismInstances as Record<string, unknown>[]),
+    ...(mcpConns as Record<string, unknown>[]),
+    ...(fileServers as Record<string, unknown>[]),
+  ].map(r => String(r.id)).filter(Boolean)
   const dialectHint = (dialect: unknown) => {
     if (dialect === 'mongodb') return '(use JSON: {"collection":"name","filter":{},"limit":20})'
     if (dialect === 'clickhouse') return '(use standard SQL SELECT -- columnar OLAP, great for aggregations)'
@@ -540,7 +554,16 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
 
   // Deployment-wide response-language / units directive (Settings → Customization).
   const localeDir = await localeSystemDirectives()
-  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + localeDir
+  // Copilot panel: guidance for driving the main view with the navigation tools.
+  const navBlock = navOn
+    ? '\n\n## Driving the Mosaic session (Copilot panel)\nYou are in the docked Copilot panel and can operate the main view for the user with read-only navigation tools, so they see what you do. Use them naturally alongside your data tools:\n'
+      + '- open_view to take the user to a section (dashboards, agents, reports, query-builder, rules, assets, connectors, settings) before you work there.\n'
+      + '- open_dashboard to show a specific saved dashboard; open_builder to open the dashboard/digest/alert/query builder.\n'
+      + '- scope_sources to focus the conversation on specific data sources (you can only scope to sources the user can already access; out-of-scope ids are dropped). Once scoped, your queries are bounded to them.\n'
+      + '- apply_filter to set a view\'s filters/time window; highlight to point the user at something on screen.\n'
+      + 'These navigation tools only move/scope the view — they change no data and need no confirmation. WRITES are unchanged: build_dashboard, create_alert and the like keep their own draft/confirm step, so always let the user confirm before anything is saved. Narrate briefly what you are doing as you drive.'
+    : ''
+  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + localeDir
   // Type 5 — content filtering (check before calling Claude at all)
   try {
     const contentCheck = await checkContentAllowed(lastUserContent)
@@ -753,7 +776,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             }, required: ['panel_id'] },
           },
         ] : []
-        const toolList = [...TOOLS, ...DASH_EDIT_TOOLS]
+        const toolList = [...TOOLS, ...DASH_EDIT_TOOLS, ...(navOn ? uiActionTools() : [])]
         const cachedTools = toolList.map((t, idx) => {
           // Phase 4 (gated): mark tools strict so inputs exactly match their schema.
           // Strict requires the schema to explicitly set additionalProperties:false.
@@ -1033,6 +1056,18 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 } catch (e) {
                   return { type: 'tool_result' as const, tool_use_id: block.id, content: `Could not update the panel: ${e instanceof Error ? e.message : 'failed'}` }
                 }
+              }
+              // Copilot navigation tools: resolve to a client intent (no DB), stream
+              // it for the panel to apply, and audit it. scope_sources is bounded by
+              // the user's visible sources so it can never widen their data scope.
+              if (navOn && isUiAction(block.name)) {
+                const r = runUiAction(block.name, block.input as Record<string, unknown>, { userRole: session.role, allowedSources: userVisibleSourceIds })
+                if (r.ok && r.intent) send({ type: 'ui_action', name: block.name, intent: r.intent, note: r.note })
+                try { await audit(req, { id: session.id, email: session.email, role: session.role }, AUDIT.UI_ACTION, `ui:${block.name}`, r.ok ? 'success' : 'failure', { params: block.input, dropped_sources: r.dropped_sources }) } catch { /* non-blocking */ }
+                const content = r.ok
+                  ? (r.note || 'Done.') + (r.dropped_sources && r.dropped_sources.length ? ` Note: ${r.dropped_sources.length} source(s) were outside the user's access and skipped.` : '')
+                  : (r.error || 'Could not apply that UI action.')
+                return { type: 'tool_result' as const, tool_use_id: block.id, content }
               }
               const guardrailCtx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
               const result = await runTool(block.name, block.input as Record<string, unknown>, guardrailCtx)

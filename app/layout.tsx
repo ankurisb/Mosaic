@@ -9,6 +9,8 @@ import '@fontsource/inter/700.css'
 import './globals.css'
 import { ThemeProvider } from '@/lib/theme'
 import { getLocaleSettings } from '@/lib/locale'
+import CopilotRoot from '@/components/CopilotRoot'
+import { copilotPanelEnabled } from '@/lib/ui-actions'
 
 // The layout reads deployment appearance/locale settings so font, text size,
 // formatting locale and timezone are baked into the initial HTML (no flash, and
@@ -72,7 +74,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <ThemeProvider>
-          {children}
+          <CopilotRoot enabled={copilotPanelEnabled()}>
+            {children}
+          </CopilotRoot>
         </ThemeProvider>
       </body>
     </html>

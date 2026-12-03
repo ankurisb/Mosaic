@@ -1,0 +1,222 @@
+'use client'
+// components/CopilotPanel.tsx
+// ---------------------------------------------------------------------------
+// The docked, full-height right-side Copilot panel (Phase 1).
+//
+// A lean chat that talks to the SAME /api/chat endpoint as the main chat page
+// (shared agent run), with ui_driving:true so the agent is given the read-only
+// navigation tools. As actions stream back the panel renders a "what changed"
+// trail and applies each ui_action intent through the state bridge, so the main
+// view moves while the conversation stays put.
+//
+// Writes keep their existing gated flow: build_dashboard still streams a
+// proposal the user confirms before anything is saved.
+// ---------------------------------------------------------------------------
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCopilot, type UiIntent } from '@/lib/copilot-context'
+
+interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; status: 'running' | 'done' }
+interface Proposal { name?: string; title?: string; panels?: unknown[] }
+interface Msg { role: 'user' | 'assistant'; content: string; trail?: TrailItem[]; proposal?: Proposal }
+
+const PANEL_W_KEY = 'mosaic.copilot.width'
+
+// Friendly label for a trail entry.
+function trailLabel(it: TrailItem): string {
+  if (it.note) return it.note
+  const map: Record<string, string> = {
+    open_view: 'Navigated', open_dashboard: 'Opened dashboard', scope_sources: 'Scoped sources',
+    apply_filter: 'Applied filter', open_builder: 'Opened builder', highlight: 'Pointed at an element',
+    query_database: 'Queried a source', build_dashboard: 'Prepared a dashboard',
+    create_alert: 'Drafted an alert', combine_sources: 'Combined sources',
+    run_statistical_analysis: 'Ran analysis', render_chart: 'Rendered a chart',
+    check_data_sources: 'Checked data sources', call_api: 'Called an API',
+  }
+  return map[it.name] || it.name.replace(/_/g, ' ')
+}
+
+export default function CopilotPanel() {
+  const { open, setOpen, scopedSources, applyIntent } = useCopilot()
+  const [msgs, setMsgs] = useState<Msg[]>([])
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [width, setWidth] = useState(384)
+  const convId = useRef<string | null>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => { try { const w = Number(sessionStorage.getItem(PANEL_W_KEY)); if (w >= 320 && w <= 640) setWidth(w) } catch { /* ignore */ } }, [])
+  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight }, [msgs, open])
+
+  // update the last assistant message in place
+  const patchLast = useCallback((fn: (m: Msg) => Msg) => {
+    setMsgs(prev => {
+      const next = [...prev]
+      for (let i = next.length - 1; i >= 0; i--) { if (next[i].role === 'assistant') { next[i] = fn(next[i]); break } }
+      return next
+    })
+  }, [])
+
+  const addTrail = useCallback((item: TrailItem) => {
+    patchLast(m => ({ ...m, trail: [...(m.trail || []), item] }))
+  }, [patchLast])
+
+  const markTrailDone = useCallback((name: string) => {
+    patchLast(m => {
+      const trail = [...(m.trail || [])]
+      for (let i = trail.length - 1; i >= 0; i--) { if (trail[i].name === name && trail[i].status === 'running') { trail[i] = { ...trail[i], status: 'done' }; break } }
+      return { ...m, trail }
+    })
+  }, [patchLast])
+
+  const send = useCallback(async (text: string) => {
+    const content = text.trim()
+    if (!content || busy) return
+    setInput('')
+    const history: Msg[] = [...msgs, { role: 'user', content }, { role: 'assistant', content: '' }]
+    setMsgs(history)
+    setBusy(true)
+    const ac = new AbortController(); abortRef.current = ac
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: history.filter(m => m.content || m.role === 'user').map(m => ({ role: m.role, content: m.content })),
+          conversation_id: convId.current || undefined,
+          allowed_sources: scopedSources,
+          ui_driving: true,
+        }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Request failed')
+      const reader = res.body!.getReader(); const dec = new TextDecoder(); let buf = ''
+      while (true) {
+        const { done, value } = await reader.read(); if (done) break
+        buf += dec.decode(value, { stream: true })
+        const lines = buf.split('\n\n'); buf = lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue
+          let e: Record<string, unknown>
+          try { e = JSON.parse(line.slice(6)) } catch { continue }
+          switch (e.type) {
+            case 'conv_id': if (e.id) convId.current = String(e.id); break
+            case 'text': patchLast(m => ({ ...m, content: m.content + String(e.text || '') })); break
+            case 'tool_start': addTrail({ kind: 'tool', name: String(e.name), status: 'running' }); break
+            case 'ui_action': {
+              addTrail({ kind: 'ui', name: String(e.name), note: typeof e.note === 'string' ? e.note : undefined, status: 'done' })
+              if (e.intent && typeof e.intent === 'object') applyIntent(e.intent as UiIntent)
+              break
+            }
+            case 'tool_result': markTrailDone(String(e.name)); break
+            case 'dashboard_proposal': if (e.proposal) patchLast(m => ({ ...m, proposal: e.proposal as Proposal })); break
+            case 'error': patchLast(m => ({ ...m, content: m.content || ('Error: ' + String(e.message || 'failed')) })); break
+            default: break
+          }
+        }
+      }
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') patchLast(m => ({ ...m, content: m.content || ('Error: ' + ((err as Error).message || 'something went wrong')) }))
+    } finally { abortRef.current = null; setBusy(false) }
+  }, [busy, msgs, scopedSources, applyIntent, patchLast, addTrail, markTrailDone])
+
+  // drag-to-resize (left edge)
+  const dragFrom = useRef<{ x: number; w: number } | null>(null)
+  useEffect(() => {
+    function move(ev: MouseEvent) {
+      if (!dragFrom.current) return
+      const w = Math.min(640, Math.max(320, dragFrom.current.w + (dragFrom.current.x - ev.clientX)))
+      setWidth(w)
+    }
+    function up() { if (dragFrom.current) { try { sessionStorage.setItem(PANEL_W_KEY, String(width)) } catch { /* ignore */ } dragFrom.current = null } }
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
+  }, [width])
+
+  // Launcher when closed
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} title="Open Copilot"
+        style={{ position: 'fixed', right: 'max(16px, env(safe-area-inset-right, 0px))', bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', zIndex: 60, height: 44, padding: '0 16px', borderRadius: 'var(--radius-pill, 999px)', border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, boxShadow: 'var(--shadow-md)' }}>
+        <span style={{ fontSize: 15 }}>✦</span> Copilot
+      </button>
+    )
+  }
+
+  return (
+    <aside style={{ width, flex: `0 0 ${width}px`, height: '100%', borderLeft: '1px solid var(--border2)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      <div onMouseDown={e => { dragFrom.current = { x: e.clientX, w: width } }}
+        style={{ position: 'absolute', left: -3, top: 0, bottom: 0, width: 6, cursor: 'col-resize', zIndex: 2 }} />
+      {/* header */}
+      <div style={{ height: 52, flex: '0 0 52px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 9, padding: '0 12px' }}>
+        <div style={{ width: 22, height: 22, borderRadius: 6, background: 'var(--accent-bg)', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 22px', fontSize: 13 }}>✦</div>
+        <span style={{ fontWeight: 650, fontSize: 14, color: 'var(--text)' }}>Copilot</span>
+        {busy && (
+          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--blue-t)', background: 'var(--blue-bg)', padding: '2px 8px', borderRadius: 999, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--blue)' }} /> working
+          </span>
+        )}
+        <span style={{ flex: 1 }} />
+        {scopedSources.length > 0 && (
+          <span title={scopedSources.join(', ')} style={{ fontSize: 11, color: 'var(--text3)', border: '1px solid var(--border2)', borderRadius: 999, padding: '2px 8px' }}>
+            {scopedSources.length} scoped
+          </span>
+        )}
+        <button onClick={() => setOpen(false)} title="Close" style={{ width: 30, height: 30, borderRadius: 'var(--radius-sm)', border: 'none', background: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 16 }}>✕</button>
+      </div>
+
+      {/* body */}
+      <div ref={bodyRef} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {msgs.length === 0 && (
+          <div style={{ color: 'var(--text3)', fontSize: 13, lineHeight: 1.6, marginTop: 8 }}>
+            Ask me to build a dashboard, scope to a few sources, open a view, or set up an alert — I&apos;ll drive Mosaic for you and show each step. Writes always pause for your confirmation.
+          </div>
+        )}
+        {msgs.map((m, i) => (
+          <div key={i} style={m.role === 'user'
+            ? { alignSelf: 'flex-end', maxWidth: '88%', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '9px 12px', borderRadius: '12px 12px 4px 12px', fontSize: 13, whiteSpace: 'pre-wrap' }
+            : { maxWidth: '94%', fontSize: 13, color: 'var(--text)' }}>
+            {m.role === 'assistant' && m.trail && m.trail.length > 0 && (
+              <div style={{ border: '1px solid var(--border2)', borderRadius: 'var(--radius)', background: 'var(--surface2)', padding: '8px 10px', marginBottom: m.content ? 8 : 0 }}>
+                {m.trail.map((t, j) => (
+                  <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12, color: t.status === 'done' ? 'var(--text2)' : 'var(--text3)' }}>
+                    <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', border: t.status === 'done' ? 'none' : '1.5px solid var(--border2)', background: t.status === 'done' ? 'var(--accent-bg)' : 'transparent', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>{t.status === 'done' ? '✓' : ''}</span>
+                    {trailLabel(t)}
+                  </div>
+                ))}
+              </div>
+            )}
+            {m.content && <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{m.content}</div>}
+            {m.proposal && (
+              <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
+                <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--amber-t)', background: 'var(--amber-bg)', padding: '2px 8px', borderRadius: 999 }}>Reversible · your confirm</span>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>Dashboard “{m.proposal.title || m.proposal.name || 'Untitled'}”</div>
+                  {Array.isArray(m.proposal.panels) && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{m.proposal.panels.length} panel{m.proposal.panels.length === 1 ? '' : 's'}, queried read-only</div>}
+                </div>
+                <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  <button onClick={() => send('Yes, save it.')} disabled={busy}
+                    style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Confirm &amp; save</button>
+                  <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'dashboards' })}
+                    style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 550, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text2)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open review</button>
+                  <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)', alignSelf: 'center' }}>🛈 logged to audit</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* footer */}
+      <div style={{ flex: '0 0 auto', borderTop: '1px solid var(--border)', padding: '11px 12px' }}>
+        <div style={{ border: '1px solid var(--border2)', borderRadius: 'var(--radius)', background: 'var(--bg)', display: 'flex', alignItems: 'flex-end', gap: 8, padding: '8px 10px' }}>
+          <textarea value={input} onChange={e => setInput(e.target.value)} rows={1} placeholder="Ask Copilot to build, scope, query, or alert…"
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
+            style={{ flex: 1, resize: 'none', border: 'none', outline: 'none', background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', fontSize: 13, lineHeight: 1.5, maxHeight: 120 }} />
+          <button onClick={() => send(input)} disabled={busy || !input.trim()} title="Send"
+            style={{ width: 30, height: 30, flex: '0 0 30px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: busy || !input.trim() ? 'default' : 'pointer', opacity: busy || !input.trim() ? 0.5 : 1, fontSize: 15 }}>↑</button>
+        </div>
+        <div style={{ fontSize: 10.5, color: 'var(--text4)', marginTop: 7, textAlign: 'center' }}>Reversible actions confirm before saving · sensitive actions always ask first</div>
+      </div>
+    </aside>
+  )
+}
