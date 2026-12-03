@@ -69,48 +69,49 @@ export function sanitizeHistory(hist: Anthropic.MessageParam[]): Anthropic.Messa
 // ── Thread the real tool transcript through history (Copilot panel) ──────────
 // The panel sends text-only turns, so by default the model never sees the
 // tool_use/tool_result blocks it produced and, in a long thread, can deny tool
-// calls it made or fail to reason over prior results. buildHistoryWithTools keeps
-// the client's authoritative turn ORDER and enriches each assistant turn with the
-// REAL tool calls it made (looked up from the persisted record by content) as
-// proper tool_use/tool_result blocks. Any turn it can't match stays plain text,
-// and sanitizeHistory/trimHistory downstream keep the pairing valid under trimming.
+// calls it made or fail to reason over prior results. reconstructHistory rebuilds
+// the model history from the PERSISTED conversation rows (role, content,
+// tool_calls — in order), emitting each tool-using turn as proper tool_use +
+// tool_result pairs. Rebuilding from the DB (not matching against the client's
+// text) is deliberate: the persisted assistant content is the turn's final/
+// synthesis text and can differ from what the panel accumulated, so a
+// content-match is unreliable — the DB keeps content and its tool_calls together.
+// sanitizeHistory/trimHistory downstream keep the pairing valid under trimming.
 export const HIST_TOOL_RESULT_CAP = 12_000
 export type StoredToolCall = { name?: string; input?: unknown; result?: unknown }
 export function parseStoredToolCalls(tc: unknown): StoredToolCall[] {
   if (!tc) return []
   try { const p = typeof tc === 'string' ? JSON.parse(tc) : tc; return Array.isArray(p) ? p as StoredToolCall[] : [] } catch { return [] }
 }
-export function buildHistoryWithTools(
-  clientMsgs: Array<{ role: string; content: string }>,
-  dbRows: Array<{ content?: string; tool_calls?: unknown }>,
+export function reconstructHistory(
+  dbRows: Array<{ role?: string; content?: string; tool_calls?: unknown }>,
   cap: number = HIST_TOOL_RESULT_CAP,
 ): Anthropic.MessageParam[] {
-  const pending = dbRows
-    .map(r => ({ content: String(r.content || '').trim(), calls: parseStoredToolCalls(r.tool_calls) }))
-    .filter(x => x.calls.length)
-  const msgs = [...clientMsgs]
-  while (msgs.length && msgs[0].role === 'assistant') msgs.shift()   // history must start on a user turn
+  const rows = [...dbRows]
+  while (rows.length && rows[0].role === 'assistant') rows.shift()   // history must start on a user turn
   const out: Anthropic.MessageParam[] = []
   let n = 0
-  for (const m of msgs) {
-    const content = typeof m.content === 'string' ? m.content : ''
-    if (m.role !== 'assistant') { out.push({ role: 'user', content }); continue }
-    const idx = pending.findIndex(p => p.content === content.trim())
-    if (idx === -1) { out.push({ role: 'assistant', content }); continue }
-    const { calls } = pending.splice(idx, 1)[0]
-    const uses: Anthropic.ToolUseBlockParam[] = []
-    const results: Anthropic.ToolResultBlockParam[] = []
-    for (const c of calls) {
-      const id = `hist_${n++}`
-      uses.push({ type: 'tool_use', id, name: String(c.name || 'tool'), input: (c.input ?? {}) as Record<string, unknown> })
-      let rs: string
-      try { rs = typeof c.result === 'string' ? c.result : JSON.stringify(c.result ?? null) } catch { rs = '"[unserializable]"' }
-      if (rs.length > cap) rs = rs.slice(0, cap) + ' …[truncated]'
-      results.push({ type: 'tool_result', tool_use_id: id, content: rs })
+  for (const r of rows) {
+    const role = r.role === 'assistant' ? 'assistant' : 'user'
+    const content = String(r.content || '')
+    const calls = role === 'assistant' ? parseStoredToolCalls(r.tool_calls) : []
+    if (calls.length) {
+      const uses: Anthropic.ToolUseBlockParam[] = []
+      const results: Anthropic.ToolResultBlockParam[] = []
+      for (const c of calls) {
+        const id = `hist_${n++}`
+        uses.push({ type: 'tool_use', id, name: String(c.name || 'tool'), input: (c.input ?? {}) as Record<string, unknown> })
+        let rs: string
+        try { rs = typeof c.result === 'string' ? c.result : JSON.stringify(c.result ?? null) } catch { rs = '"[unserializable]"' }
+        if (rs.length > cap) rs = rs.slice(0, cap) + ' …[truncated]'
+        results.push({ type: 'tool_result', tool_use_id: id, content: rs })
+      }
+      out.push({ role: 'assistant', content: uses })
+      out.push({ role: 'user', content: results })
+      if (content.trim()) out.push({ role: 'assistant', content })
+    } else {
+      out.push({ role, content: content.trim() ? content : '(no content)' })
     }
-    out.push({ role: 'assistant', content: uses })
-    out.push({ role: 'user', content: results })
-    if (content.trim()) out.push({ role: 'assistant', content })
   }
   return out
 }

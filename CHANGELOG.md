@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.98] - 2026-12-03
+### Fixed — Copilot panel: reconstruct history from the DB (the v1.6.97 match was unreliable)
+- v1.6.97 matched the client's turn text against the persisted record to attach tool calls,
+  but the persisted assistant `content` is the turn's intermediate/synthesis text and can
+  differ from what the panel accumulated, so the match missed and no transcript was threaded
+  (the model still denied its tool calls). Now `reconstructHistory` rebuilds the model history
+  entirely from the persisted rows (role, content, tool_calls — in order), which keep content
+  and its tool_calls together, emitting valid `tool_use` + `tool_result` pairs. The latest user
+  message is already persisted before load, so the rebuilt history ends on the question; if it
+  doesn't (rare persist race), it falls back to the client's text-only turns. Gated to the
+  panel (`ui_driving`); main chat unchanged. Suite 752 passing.
+
 ## [1.6.97] - 2026-12-03
 ### Changed — Copilot panel: thread the real tool transcript through history
 - The panel's agent now receives the **actual `tool_use`/`tool_result` blocks** it produced
