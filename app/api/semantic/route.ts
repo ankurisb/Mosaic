@@ -16,6 +16,7 @@ import { describeSchema, type DescribeDraftItem } from '@/lib/ai/describe-schema
 import { proposeStructured } from '@/lib/ai/describe-structured'
 import { sanitizeDescription, MAX_KEY_LEN, MAX_ITEMS_PER_UPSERT } from '@/lib/semantic'
 import { coerceStructured, hasStructured } from '@/lib/semantic-model'
+import { harvestCatalog, mergeCatalogColumns, type CatalogField } from '@/lib/catalog-harvest'
 import { getSemanticHealth, getCoverageSummary, recordSchemaState, acknowledgeDrift } from '@/lib/semantic-drift'
 import { getSemanticModel } from '@/lib/semantic-model'
 import { generateCubeSchema, renderAllCubes } from '@/lib/cube-schema'
@@ -237,7 +238,8 @@ export async function GET(req: Request) {
   const sql = getDb()
   const rows = await sql`
     SELECT object_type, object_key, description, updated_at,
-           role, data_type, unit, default_aggregation, additivity, accumulation, time_grain, status, confidence
+           role, data_type, unit, default_aggregation, additivity, accumulation, time_grain, status, confidence,
+           source, tags
     FROM   semantic_descriptions
     WHERE  source_type = ${sourceType} AND source_id = ${sourceId}
     ORDER  BY object_type DESC, object_key`
@@ -301,11 +303,21 @@ export async function POST(req: Request) {
         } catch { /* skip tables that error */ }
       }))
       const schemaText = formatSchemaForPrompt(schema, { maxChars: 6000 })
+      // Tier 1 — harvest the catalog the customer already curated (column comments/tags).
+      // Best-effort: [] when the engine has no catalog. Fed to the LLM as context so it
+      // reuses existing descriptions and focuses on the analytical fields it must infer.
+      let catalog: CatalogField[] = []
+      try { catalog = await harvestCatalog(source_id) } catch { /* best-effort */ }
+      const catalogHints = catalog.filter(c => c.description).slice(0, 300)
+        .map(c => `${c.object_key}: ${c.description}`).join('\n')
+      const promptText = catalogHints
+        ? `${schemaText}\n\nKnown field descriptions from the data catalog (reuse these where present; focus on inferring role/unit/aggregation):\n${catalogHints}`
+        : schemaText
       // Two bounded calls in parallel: table/column descriptions + the structured model
       // (role/unit/aggregation/accumulation + confidence). Everything comes back proposed.
       const [descRes, structRes] = await Promise.all([
-        describeSchema(schemaText, samples),
-        proposeStructured(schemaText, samples),
+        describeSchema(promptText, samples),
+        proposeStructured(promptText, samples),
       ])
       if (!descRes.ok && !structRes.ok) {
         return Response.json({ error: structRes.reason || descRes.reason || 'Generation failed' }, { status: 502 })
@@ -337,10 +349,14 @@ export async function POST(req: Request) {
           accumulation: null, confidence: 0, evidence: null, status: 'proposed',
         })
       }
-      const draft = [...tableItems, ...columnItems]
+      // Tier 1 merge: catalog wins on description; catalog columns the LLM pass missed are
+      // added (coverage no longer depends on the LLM completing); every column gets a
+      // provenance source + any governance tags.
+      const mergedCols = mergeCatalogColumns(columnItems, catalog)
+      const draft = [...tableItems, ...mergedCols]
       if (draft.length === 0) {
         log.warn({ service: 'api_semantic', source_id, descOk: descRes.ok, structOk: structRes.ok,
-          descItems: descRes.items?.length ?? 0, structItems: structRes.items?.length ?? 0 },
+          descItems: descRes.items?.length ?? 0, structItems: structRes.items?.length ?? 0, catalogItems: catalog.length },
           'generate produced 0 fields')
       }
       // When nothing came back, tell the user why instead of showing an empty list.
@@ -366,6 +382,9 @@ export async function POST(req: Request) {
         const objectKey = String(it.object_key || '').trim()
         const description = sanitizeDescription(String(it.description || ''))  // bounded, single-line, control-stripped
         const s = coerceStructured(it)   // validated structured fields (role/unit/aggregation/accumulation/…)
+        // Provenance (migration 034): where this field's meaning came from, + governance tags.
+        const srcVal = ['catalog', 'ai', 'manual'].includes(String(it.source)) ? String(it.source) : null
+        const tagsVal = Array.isArray(it.tags) ? JSON.stringify((it.tags as unknown[]).filter(t => typeof t === 'string')) : null
         if (!objectKey) continue
         if (!description && !hasStructured(s)) {
           // Nothing to store (no description and no structured fields) → clear the entry.
@@ -376,16 +395,17 @@ export async function POST(req: Request) {
           INSERT INTO semantic_descriptions
             (source_type, source_id, object_type, object_key, description,
              role, data_type, unit, default_aggregation, additivity, accumulation, time_grain, status, confidence, evidence,
-             created_by, updated_at)
+             source, tags, created_by, updated_at)
           VALUES
             (${source_type}, ${source_id}, ${objectType}, ${objectKey}, ${description},
              ${s.role}, ${s.data_type}, ${s.unit}, ${s.default_aggregation}, ${s.additivity}, ${s.accumulation}, ${s.time_grain}, ${s.status}, ${s.confidence}, ${s.evidence},
-             ${session.id}, ${nowExpr()})
+             ${srcVal}, ${tagsVal}, ${session.id}, ${nowExpr()})
           ON CONFLICT(source_type, source_id, object_key)
           DO UPDATE SET description=${description}, object_type=${objectType},
              role=${s.role}, data_type=${s.data_type}, unit=${s.unit}, default_aggregation=${s.default_aggregation},
              additivity=${s.additivity}, accumulation=${s.accumulation}, time_grain=${s.time_grain},
-             status=${s.status}, confidence=${s.confidence}, evidence=${s.evidence}, updated_at=${nowExpr()}`
+             status=${s.status}, confidence=${s.confidence}, evidence=${s.evidence},
+             source=${srcVal}, tags=${tagsVal}, updated_at=${nowExpr()}`
         saved++
       }
       // Phase 6: keep the Cube engine's generated schema in step with the model.

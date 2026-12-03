@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.89] - 2026-12-03
+### Added — Catalog-aware semantics (Phase 1: SQL comment harvest)
+Mosaic now reuses the field metadata the customer already curated in their database catalog instead of
+re-deriving everything with the LLM — respecting existing governance rather than duplicating it.
+- **`harvestCatalog()`** (`lib/catalog-harvest.ts`): one read-only metadata query per dialect, through the
+  existing `queryDatabase` path. Phase 1 covers **Postgres/Redshift** (`pg_description` via
+  `pg_statio_all_tables`), **MySQL** (`column_comment`, scoped to the connection's database), and
+  **SQL Server** (`MS_Description` extended properties). Keys match `extractSchemaFields` exactly. Best-effort:
+  returns `[]` when the engine/catalog has nothing or the metadata query is refused.
+- **Two-tier generate:** harvested comments seed the dictionary and are fed to the LLM as context so it
+  reuses them and focuses on the analytical fields catalogs don't model (role/unit/aggregation/accumulation).
+  `mergeCatalogColumns` — catalog wins on description; any catalog-known column the LLM pass missed is still
+  added, so **coverage no longer depends on the LLM completing**. (Catalog's raw SQL type is kept
+  informational; the semantic data_type stays LLM-inferred.)
+- **Provenance** (migration `034`): `source` ('catalog'|'ai'|'manual'), `tags`, `classification` on
+  `semantic_descriptions`. The dictionary shows a subtle **"catalog"** chip on reused fields.
+- Warehouses (Snowflake / Databricks Unity / BigQuery) are stubbed for Phase 2. Full suite 716 passing
+  (7 new) + `next build` clean.
+
 ## [1.6.88] - 2026-12-03
 ### Fixed — root cause of the "0 fields" truncation
 Live logs confirmed the v1.6.87 trigger: `proposeStructured` failed with

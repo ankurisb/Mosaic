@@ -22,6 +22,8 @@ interface Row {
   status?: Status | null
   confidence?: number | null
   evidence?: string | null
+  source?: string | null        // 'catalog' | 'ai' | 'manual' — provenance (migration 034)
+  tags?: string[] | null        // governance tags (warehouses); may arrive as a JSON string
   _dirty?: boolean
 }
 
@@ -96,6 +98,7 @@ export default function SemanticDescriptionsModal({
         role: r.role ?? null, data_type: r.data_type ?? null, unit: r.unit ?? null,
         default_aggregation: r.default_aggregation ?? null, accumulation: r.accumulation ?? null,
         status: r.status ?? null, confidence: r.confidence ?? null,
+        source: r.source ?? null, tags: Array.isArray(r.tags) ? r.tags : null,
       }))
       const r = await fetch('/api/semantic', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -249,6 +252,7 @@ function ColumnRow({ r, onPatch, onVerify }: { r: Row; onPatch: (k: string, p: P
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <StatusChip status={r.status} />
         <code style={{ ...codeCell, width: 170 }}>{r.object_key}</code>
+        {r.source === 'catalog' && <span title="Reused from your database catalog (COMMENT) — not AI-generated" style={catalogChip}>catalog</span>}
         <select value={r.role ?? ''} onChange={e => onPatch(r.object_key, { role: (e.target.value || null) as Role })} style={sel}>
           <option value="">— role —</option>
           {ROLES.map(x => <option key={x} value={x}>{x}</option>)}
@@ -287,6 +291,8 @@ const codeCell: React.CSSProperties = { flexShrink: 0, width: 200, fontSize: 11,
 const descInput = (dirty?: boolean): React.CSSProperties => ({ flex: 1, padding: '6px 10px', border: `1px solid ${dirty ? 'var(--accent-bg)' : 'var(--border2)'}`, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12, fontFamily: 'inherit', outline: 'none' })
 const sel: React.CSSProperties = { padding: '5px 6px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 11, fontFamily: 'inherit', outline: 'none' }
 const verifyBtn: React.CSSProperties = { padding: '4px 8px', border: '1px solid var(--success,var(--green-t))', borderRadius: 'var(--radius-sm)', background: 'transparent', color: 'var(--success,var(--green-t))', fontSize: 11, cursor: 'pointer' }
+// Subtle provenance chip for fields whose description came from the customer's catalog.
+const catalogChip: React.CSSProperties = { flexShrink: 0, fontSize: 9, fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '1px 6px', lineHeight: 1.6 }
 const segBtn = (on: boolean): React.CSSProperties => ({ padding: '4px 9px', border: 'none', borderRadius: 'var(--radius-sm)', background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text3)', fontSize: 11, cursor: 'pointer', fontWeight: on ? 600 : 400 })
 
 // Full-page (not a centered dialog): a source can have thousands of fields, so the
