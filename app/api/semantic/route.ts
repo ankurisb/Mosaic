@@ -310,16 +310,44 @@ export async function POST(req: Request) {
       if (!descRes.ok && !structRes.ok) {
         return Response.json({ error: structRes.reason || descRes.reason || 'Generation failed' }, { status: 502 })
       }
+      // Observability: both helpers swallow their own errors, so a half-failure used to
+      // produce a silent "0 fields". Log each failure with its reason.
+      if (!descRes.ok) log.warn({ service: 'api_semantic', source_id, reason: descRes.reason }, 'describeSchema failed during generate')
+      if (!structRes.ok) log.warn({ service: 'api_semantic', source_id, reason: structRes.reason }, 'proposeStructured failed during generate')
+
       // Merge: structured column rows carry description+role+confidence; keep table-level
       // description rows from the describe pass. Structured description wins when present.
       const structByKey = new Map((structRes.items ?? []).map(i => [i.object_key, i]))
       const tableItems = (descRes.items ?? []).filter(i => i.object_type === 'table')
-      const descByKey = new Map((descRes.items ?? []).filter(i => i.object_type === 'column').map(i => [i.object_key, i.description]))
+      const descCols = (descRes.items ?? []).filter(i => i.object_type === 'column')
+      const descByKey = new Map(descCols.map(i => [i.object_key, i.description]))
       const columnItems = [...structByKey.values()].map(s => ({
         ...s,
         description: s.description || descByKey.get(s.object_key) || '',
       }))
-      return Response.json({ draft: [...tableItems, ...columnItems], structured: true })
+      // Fallback so columns are NEVER silently dropped when only the structured pass
+      // fails or returns empty: surface any described column the structured pass missed
+      // as a proposed, description-only row (role/unit left blank for the user to fill).
+      const seen = new Set(columnItems.map(c => c.object_key))
+      for (const c of descCols) {
+        if (seen.has(c.object_key)) continue
+        columnItems.push({
+          object_type: 'column', object_key: c.object_key, description: c.description,
+          role: null, data_type: null, unit: null, default_aggregation: null,
+          accumulation: null, confidence: 0, evidence: null, status: 'proposed',
+        })
+      }
+      const draft = [...tableItems, ...columnItems]
+      if (draft.length === 0) {
+        log.warn({ service: 'api_semantic', source_id, descOk: descRes.ok, structOk: structRes.ok,
+          descItems: descRes.items?.length ?? 0, structItems: structRes.items?.length ?? 0 },
+          'generate produced 0 fields')
+      }
+      // When nothing came back, tell the user why instead of showing an empty list.
+      const warning = draft.length === 0
+        ? (structRes.reason || descRes.reason || 'The AI did not return any fields for this schema. Try again, or add fields manually with “+ Add”.')
+        : undefined
+      return Response.json({ draft, structured: true, warning })
     }
 
     // -- UPSERT: save confirmed/edited descriptions -------------------------------

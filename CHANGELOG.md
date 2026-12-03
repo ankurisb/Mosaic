@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.87] - 2026-12-03
+### Fixed — "Analyze with AI" silently returning 0 fields
+On some SQL sources, "Analyze with AI" showed "Proposed 0 fields" with no explanation. Root cause: in the
+`generate` path (`app/api/semantic/route.ts`), column draft rows were built **only** from the structured
+proposer (`proposeStructured`). `describeSchema`'s columns were used solely to fill descriptions, never as
+a source of rows — so if the structured pass failed or returned empty for any reason (the two helpers
+swallow their own errors), every column vanished and the user saw an empty list with no reason.
+- **Fallback:** any column `describeSchema` described that the structured pass missed is now surfaced as a
+  proposed, description-only row (role/unit left blank to fill) — columns are never silently dropped when
+  only the structured pass fails.
+- **Observability:** each helper failure is now logged with its reason, and an empty result logs the ok
+  flags + item counts — the half-failure is no longer silent.
+- **User-facing:** when the draft is genuinely empty, `generate` returns a `warning` (the modal already
+  renders it) telling the user to retry or add fields manually, instead of a bare empty list.
+Full suite 709 passing + `next build` clean.
+
 ## [1.6.86] - 2026-12-03
 ### Added — Schema-drift surfacing
 A live before/after test (added a column to the demo Postgres, re-introspected) proved drift *detection*
