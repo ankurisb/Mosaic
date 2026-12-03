@@ -17,17 +17,17 @@ describe('catalogKey (matches extractSchemaFields keying)', () => {
 })
 
 describe('rowsToFields (shared mapper for all Phase-1 dialects)', () => {
-  it('maps aliased rows, treats blank/whitespace comments as null, drops incomplete rows', () => {
+  it('maps commented columns, treats blank comments as absent, drops commentless + incomplete rows', () => {
     const fields = rowsToFields([
       { tschema: 'plant', tname: 'machines', cname: 'oee', dtype: 'numeric', descr: 'overall equipment effectiveness %' },
-      { tschema: 'public', tname: 'orders', cname: 'total', dtype: 'numeric', descr: '   ' },   // blank → null
-      { tschema: 'plant', tname: 'machines', cname: 'id', dtype: 'integer', descr: null },        // no comment
+      { tschema: 'public', tname: 'orders', cname: 'total', dtype: 'numeric', descr: '   ' },   // blank → not catalog-sourced
+      { tschema: 'plant', tname: 'machines', cname: 'id', dtype: 'integer', descr: null },        // no comment → excluded
       { tschema: 'plant', tname: '', cname: 'x', dtype: 'int', descr: 'ignored' },                 // no table → dropped
     ])
+    // Only the column the catalog actually describes is emitted; commentless columns
+    // flow through the normal AI path and must not be mislabelled "from catalog".
     expect(fields).toEqual([
       { object_key: 'plant.machines.oee', data_type: 'numeric', description: 'overall equipment effectiveness %', tags: [], classification: null, source: 'catalog' },
-      { object_key: 'orders.total', data_type: 'numeric', description: null, tags: [], classification: null, source: 'catalog' },
-      { object_key: 'plant.machines.id', data_type: 'integer', description: null, tags: [], classification: null, source: 'catalog' },
     ])
   })
 })
@@ -70,10 +70,10 @@ describe('mergeCatalogColumns (catalog-wins + gap-fill + provenance)', () => {
     expect(out[0].tags).toEqual(['governed'])
   })
 
-  it('falls back to the AI description when the catalog has none', () => {
+  it('a catalog entry with no description/tags does not mark the column catalog-sourced', () => {
     const out = mergeCatalogColumns([ai('t.c', 'AI desc')], [cat('t.c', null)])
     expect(out[0].description).toBe('AI desc')
-    expect(out[0].source).toBe('catalog')   // still catalog-known (type/key authoritative)
+    expect(out[0].source).toBe('ai')   // catalog contributed nothing → stays AI-sourced
   })
 
   it('adds catalog columns the AI pass missed (coverage independent of the LLM)', () => {

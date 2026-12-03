@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.90] - 2026-12-03
+### Fixed — catalog provenance over-claimed (found in live test)
+v1.6.89's harvest emitted a `CatalogField` for every column in `information_schema`, so the merge marked
+**every** column `source: 'catalog'` — not just the ones with a real comment/tag. A live check (one
+`COMMENT ON COLUMN` on the demo Postgres) showed 47 columns chipped "catalog" when only one was actually
+curated. Now a column is catalog-sourced only when the catalog contributed a description or a tag:
+`rowsToFields` drops commentless columns, and `mergeCatalogColumns` guards provenance the same way
+(defense-in-depth). Commentless columns flow through the normal AI path and are no longer mislabelled.
+Full suite 716 passing + `next build` clean.
+
 ## [1.6.89] - 2026-12-03
 ### Added — Catalog-aware semantics (Phase 1: SQL comment harvest)
 Mosaic now reuses the field metadata the customer already curated in their database catalog instead of

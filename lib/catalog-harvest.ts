@@ -59,11 +59,18 @@ export function rowsToFields(rows: Array<Record<string, unknown>>): CatalogField
   for (const r of rows || []) {
     const tname = str(r.tname), cname = str(r.cname)
     if (!tname || !cname) continue
+    const description = nonEmpty(r.descr)
+    const tags: string[] = []  // populated by the warehouse harvesters in Phase 2
+    // Only emit columns the catalog actually describes (a comment or a tag). Every column
+    // is present in information_schema; without a comment/tag the catalog contributed
+    // nothing, so it must NOT be marked catalog-sourced (that would mislabel LLM-inferred
+    // fields as "from catalog"). Commentless columns still flow through the normal AI path.
+    if (!description && tags.length === 0) continue
     out.push({
       object_key: catalogKey(r.tschema == null ? null : String(r.tschema), tname, cname),
       data_type: str(r.dtype),
-      description: nonEmpty(r.descr),
-      tags: [], classification: null, source: 'catalog',
+      description,
+      tags, classification: null, source: 'catalog',
     })
   }
   return out
@@ -160,19 +167,22 @@ export function mergeCatalogColumns(
   aiColumns: Array<Omit<DraftColumn, 'source' | 'tags'>>,
   catalog: CatalogField[],
 ): DraftColumn[] {
+  // A column is "catalog-sourced" only when the catalog actually contributed meaning —
+  // a description or a governance tag. Merely existing in information_schema is not it.
+  const contributes = (c: CatalogField | undefined): c is CatalogField => !!c && (!!c.description || c.tags.length > 0)
   const catByKey = new Map(catalog.map(c => [c.object_key, c]))
   const out: DraftColumn[] = aiColumns.map(c => {
     const cat = catByKey.get(c.object_key)
     return {
       ...c,
       description: cat?.description || c.description || '',
-      source: (cat ? 'catalog' : 'ai') as 'catalog' | 'ai',
+      source: (contributes(cat) ? 'catalog' : 'ai') as 'catalog' | 'ai',
       tags: cat?.tags ?? [],
     }
   })
   const seen = new Set(out.map(c => c.object_key))
   for (const cat of catalog) {
-    if (seen.has(cat.object_key)) continue
+    if (seen.has(cat.object_key) || !contributes(cat)) continue
     out.push({
       object_type: 'column', object_key: cat.object_key, description: cat.description || '',
       role: null, data_type: null, unit: null, default_aggregation: null, accumulation: null,
