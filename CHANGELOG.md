@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.99] - 2026-12-03
+### Fixed — Copilot panel: record navigation tools in the transcript too
+- The navigation tools (`scope_sources`, `open_view`, …) returned early and were never
+  pushed to `finalToolCalls`, so they weren't persisted and didn't appear in the
+  reconstructed history. The agent could reason over query results and affirm its
+  `query_database` calls, but still under-reported scoping/navigation it had actually done.
+  Nav tools are now recorded alongside data tools, so the reconstructed transcript is
+  complete and the agent accurately reflects every tool call it made.
+
 ## [1.6.98] - 2026-12-03
 ### Fixed — Copilot panel: reconstruct history from the DB (the v1.6.97 match was unreliable)
 - v1.6.97 matched the client's turn text against the persisted record to attach tool calls,

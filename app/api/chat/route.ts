@@ -1096,6 +1096,9 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 const content = r.ok
                   ? (r.note || 'Done.') + (r.dropped_sources && r.dropped_sources.length ? ` Note: ${r.dropped_sources.length} source(s) were outside the user's access and skipped.` : '')
                   : (r.error || 'Could not apply that UI action.')
+                // Record nav tools in the transcript too, so history reconstruction
+                // (reconstructHistory) shows the model it really did scope/navigate.
+                finalToolCalls.push({ name: block.name, input: block.input, result: content })
                 return { type: 'tool_result' as const, tool_use_id: block.id, content }
               }
               const guardrailCtx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
