@@ -351,8 +351,11 @@ export async function POST(req: Request) {
       }
       // Tier 1 merge: catalog wins on description; catalog columns the LLM pass missed are
       // added (coverage no longer depends on the LLM completing); every column gets a
-      // provenance source + any governance tags.
-      const mergedCols = mergeCatalogColumns(columnItems, catalog)
+      // provenance source + any governance tags. knownKeys bounds catalog-only additions
+      // to columns actually in the introspected schema, so a harvest that reaches past
+      // introspectSchema's table cap can't inject fields the dictionary never saw.
+      const knownKeys = new Set(extractSchemaFields(schema).map(f => f.object_key))
+      const mergedCols = mergeCatalogColumns(columnItems, catalog, knownKeys)
       const draft = [...tableItems, ...mergedCols]
       if (draft.length === 0) {
         log.warn({ service: 'api_semantic', source_id, descOk: descRes.ok, structOk: structRes.ok,

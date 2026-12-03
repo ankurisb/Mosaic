@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.91] - 2026-12-03
+### Added — Catalog harvest Phase 2: warehouse comment harvesters
+Snowflake, Databricks (Unity Catalog), and BigQuery now contribute their catalog comments to the semantic
+dictionary, same as the SQL sources in Phase 1.
+- **Snowflake** — `INFORMATION_SCHEMA.COLUMNS.comment` per database in scope.
+- **Databricks** — `<catalog>.information_schema.columns.comment` (includes Unity's AI-generated column docs)
+  per catalog in scope.
+- **BigQuery** — `INFORMATION_SCHEMA.COLUMN_FIELD_PATHS.description` per dataset, top-level columns only
+  (`field_path = column_name`).
+- Each harvester **reuses the exact `introspectSchema` scoping + label logic** (the same `parse*` helpers),
+  so harvested keys line up with the dictionary draft and the merge aligns. All SELECT-only through the
+  read-only `queryDatabase` path; any error (legacy metastore, missing grant) fails closed to `[]`.
+- Governance tags / policy tags deferred to Phase 3 (they need separate queries + grants; comments are the
+  high-value, no-extra-privilege metadata).
+- **Guard:** catalog-only additions are now bounded to columns in the introspected schema (`knownKeys`), so a
+  harvest reaching past `introspectSchema`'s table cap can't inject fields the dictionary never saw.
+- Not live-verifiable (no warehouse accounts): unit + SQL-shape tested, and the keying is correct by
+  construction. Full suite 722 passing + `next build` clean.
+
 ## [1.6.90] - 2026-12-03
 ### Fixed — catalog provenance over-claimed (found in live test)
 v1.6.89's harvest emitted a `CatalogField` for every column in `information_schema`, so the merge marked

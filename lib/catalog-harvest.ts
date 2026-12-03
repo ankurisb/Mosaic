@@ -9,8 +9,8 @@
 // Postgres' default 'public'), so harvested fields merge with the dictionary draft by key.
 //
 // Phase 1: Postgres/Redshift, MySQL, SQL Server (plain COMMENT ON COLUMN / extended
-// properties). Warehouses (Snowflake / Databricks Unity / BigQuery) are Phase 2 — see
-// the TODO in harvestCatalog.
+// properties). Phase 2: Snowflake, Databricks (Unity Catalog, incl. AI-generated
+// comments), BigQuery — column comments/descriptions. Governance tags are Phase 3.
 import { queryDatabase } from './tools'
 import { getDb } from './db'
 
@@ -121,16 +121,106 @@ async function harvestVia(connectionId: string, sql: string): Promise<CatalogFie
   return rowsToFields(res.rows || [])
 }
 
+// --- Warehouses (Phase 2) ---------------------------------------------------------
+// Harvest column comments from the warehouse catalog. Each harvester mirrors the
+// corresponding introspectSchema branch's scoping + label construction EXACTLY (same
+// parse helpers, same per-group loop, same label), adding the catalog comment column —
+// so the keys line up with the dictionary draft. Queries run through queryDatabase
+// (read-only allowlist). Governance tags / policy tags are deferred to Phase 3: they
+// need separate queries and extra grants, whereas comments (including Databricks'
+// AI-generated column comments) are the high-value metadata and read with no extra privs.
+// All build the aliased {tschema=label, tname, cname, dtype, descr} rows the shared
+// rowsToFields() expects; warehouse labels are never 'public', so catalogKey keeps them
+// fully qualified (DATABASE.SCHEMA.table.col / catalog.schema.table.col / dataset.table.col).
+
+export function snowflakeHarvestSQL(db: string, schemas: string[]): string {
+  const inList = schemas.map(s => `'${s}'`).join(',')
+  return `SELECT table_schema, table_name, column_name, data_type, comment`
+    + ` FROM ${db ? `"${db}".` : ''}INFORMATION_SCHEMA.COLUMNS`
+    + ` WHERE table_schema IN (${inList}) ORDER BY table_schema, table_name, ordinal_position`
+}
+
+export function databricksHarvestSQL(cat: string, schemas: string[] | null): string {
+  const where = schemas && schemas.length ? `WHERE table_schema IN (${schemas.map(s => `'${s}'`).join(',')})` : ''
+  return `SELECT table_schema, table_name, column_name, data_type, comment`
+    + ` FROM ${cat ? `\`${cat}\`.` : ''}information_schema.columns ${where} ORDER BY table_schema, table_name`
+}
+
+export function bigQueryHarvestSQL(project: string, dataset: string): string {
+  // COLUMN_FIELD_PATHS carries column descriptions. Filter to top-level columns
+  // (field_path = column_name) so keys match introspectSchema's column-level rows and
+  // nested STRUCT sub-fields don't create keys the dictionary doesn't have.
+  return `SELECT table_name, column_name, data_type, description`
+    + ` FROM \`${project}.${dataset}.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS\``
+    + ` WHERE column_name = field_path ORDER BY table_name`
+}
+
+async function harvestSnowflake(connectionId: string, databaseName: string, schemaName: unknown): Promise<CatalogField[]> {
+  const { parseSnowflakeSchemas } = await import('./snowflake')
+  const defaultDb = String(databaseName || '').replace(/["';]/g, '')
+  const targets = parseSnowflakeSchemas(schemaName, defaultDb)
+  if (!targets.length) return []
+  const byDb = new Map<string, typeof targets>()
+  for (const t of targets) { const k = t.db || ''; if (!byDb.has(k)) byDb.set(k, []); byDb.get(k)!.push(t) }
+  const rows: Array<Record<string, unknown>> = []
+  for (const [db, schemas] of byDb) {
+    const labelBySchema = new Map(schemas.map(s => [s.schema, s.label]))
+    const res = await queryDatabase(connectionId, snowflakeHarvestSQL(db, schemas.map(s => s.schema)), { maxRows: HARVEST_MAX }) as { rows?: Array<Record<string, unknown>> }
+    for (const rec of res.rows || []) {
+      const ts = String(rec.TABLE_SCHEMA ?? rec.table_schema)
+      rows.push({ tschema: labelBySchema.get(ts) || ts, tname: rec.TABLE_NAME ?? rec.table_name, cname: rec.COLUMN_NAME ?? rec.column_name, dtype: rec.DATA_TYPE ?? rec.data_type, descr: rec.COMMENT ?? rec.comment })
+    }
+  }
+  return rowsToFields(rows)
+}
+
+async function harvestDatabricks(connectionId: string, databaseName: string, schemaName: unknown): Promise<CatalogField[]> {
+  const { parseDatabricksSchemas } = await import('./databricks')
+  const defaultCatalog = String(databaseName || '').replace(/[`;]/g, '')
+  const targets = parseDatabricksSchemas(schemaName, defaultCatalog)
+  const byCat = new Map<string, string[]>()
+  for (const t of targets) { const k = t.catalog || ''; if (!byCat.has(k)) byCat.set(k, []); byCat.get(k)!.push(t.schema) }
+  const groups: Array<{ cat: string; schemas: string[] | null }> = targets.length
+    ? [...byCat.entries()].map(([cat, schemas]) => ({ cat, schemas }))
+    : [{ cat: defaultCatalog, schemas: null }]
+  const rows: Array<Record<string, unknown>> = []
+  for (const { cat, schemas } of groups) {
+    const res = await queryDatabase(connectionId, databricksHarvestSQL(cat, schemas), { maxRows: HARVEST_MAX }) as { rows?: Array<Record<string, unknown>> }
+    for (const rec of res.rows || []) {
+      const ts = String(rec.table_schema ?? rec.TABLE_SCHEMA)
+      rows.push({ tschema: cat ? `${cat}.${ts}` : ts, tname: rec.table_name ?? rec.TABLE_NAME, cname: rec.column_name ?? rec.COLUMN_NAME, dtype: rec.data_type ?? rec.DATA_TYPE, descr: rec.comment ?? rec.COMMENT })
+    }
+  }
+  return rowsToFields(rows)
+}
+
+async function harvestBigQuery(connectionId: string, databaseName: string, schemaName: unknown): Promise<CatalogField[]> {
+  const { parseBigQueryDatasets } = await import('./bigquery')
+  const billingProject = String(databaseName || '').replace(/[`;]/g, '')
+  const targets = parseBigQueryDatasets(schemaName, billingProject)
+  if (!targets.length) return []
+  const rows: Array<Record<string, unknown>> = []
+  for (const t of targets) {
+    const res = await queryDatabase(connectionId, bigQueryHarvestSQL(t.project, t.dataset), { maxRows: HARVEST_MAX }) as { rows?: Array<Record<string, unknown>> }
+    for (const rec of res.rows || []) {
+      rows.push({ tschema: t.label, tname: rec.table_name, cname: rec.column_name, dtype: rec.data_type, descr: rec.description })
+    }
+  }
+  return rowsToFields(rows)
+}
+
 // Harvest the catalog for a connection. Best-effort: returns [] when the engine/catalog
 // has nothing, the dialect isn't supported yet, or the metadata query fails (older
 // server, permissions) — callers treat an empty harvest as "no catalog metadata".
 export async function harvestCatalog(connectionId: string): Promise<CatalogField[]> {
-  let dialect = 'postgres'
+  let dialect = 'postgres', databaseName = '', schemaName: unknown = null
   try {
     const sql = getDb()
-    const rows = await sql`SELECT dialect FROM db_connections WHERE id=${connectionId}` as Array<{ dialect: string }>
+    const rows = await sql`SELECT dialect, database_name, schema_name FROM db_connections WHERE id=${connectionId}` as Array<{ dialect: string; database_name: string; schema_name: unknown }>
     if (!rows.length) return []
     dialect = rows[0]?.dialect || 'postgres'
+    databaseName = rows[0]?.database_name || ''
+    schemaName = rows[0]?.schema_name ?? null
   } catch { return [] }
   try {
     switch (dialect) {
@@ -141,13 +231,14 @@ export async function harvestCatalog(connectionId: string): Promise<CatalogField
         return await harvestVia(connectionId, MYSQL_HARVEST_SQL)
       case 'mssql':
         return await harvestVia(connectionId, MSSQL_HARVEST_SQL)
-      // TODO(phase2): Snowflake (INFORMATION_SCHEMA.COLUMNS.COMMENT + TAG_REFERENCES),
-      // Databricks Unity (system.information_schema.columns.comment + column_tags),
-      // BigQuery (INFORMATION_SCHEMA.COLUMN_FIELD_PATHS.description + policy tags).
       case 'snowflake':
+        return await harvestSnowflake(connectionId, databaseName, schemaName)
       case 'databricks':
+        return await harvestDatabricks(connectionId, databaseName, schemaName)
       case 'bigquery':
-        return []
+        return await harvestBigQuery(connectionId, databaseName, schemaName)
+      // TODO(phase3): governance tags — Snowflake TAG_REFERENCES, Databricks
+      // system.information_schema.column_tags, BigQuery policy tags — thread into CatalogField.tags.
       default:
         return []
     }
@@ -163,9 +254,14 @@ export async function harvestCatalog(connectionId: string): Promise<CatalogField
 //  - every column is tagged with provenance ('catalog' when harvested, else 'ai') + tags.
 // The semantic data_type (number/string/…) and role/unit/aggregation stay the LLM's — the
 // catalog's raw SQL type is informational and not force-overwritten here.
+// knownKeys (optional): when given, catalog columns the AI pass missed are only ADDED if
+// their key is in the introspected schema — so a harvest that reaches past
+// introspectSchema's table cap can't inject fields the dictionary never saw. Enrichment of
+// existing AI columns is unaffected.
 export function mergeCatalogColumns(
   aiColumns: Array<Omit<DraftColumn, 'source' | 'tags'>>,
   catalog: CatalogField[],
+  knownKeys?: Set<string>,
 ): DraftColumn[] {
   // A column is "catalog-sourced" only when the catalog actually contributed meaning —
   // a description or a governance tag. Merely existing in information_schema is not it.
@@ -183,6 +279,7 @@ export function mergeCatalogColumns(
   const seen = new Set(out.map(c => c.object_key))
   for (const cat of catalog) {
     if (seen.has(cat.object_key) || !contributes(cat)) continue
+    if (knownKeys && !knownKeys.has(cat.object_key)) continue
     out.push({
       object_type: 'column', object_key: cat.object_key, description: cat.description || '',
       role: null, data_type: null, unit: null, default_aggregation: null, accumulation: null,

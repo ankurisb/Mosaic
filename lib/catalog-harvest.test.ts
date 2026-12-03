@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   catalogKey, rowsToFields, mergeCatalogColumns,
   POSTGRES_HARVEST_SQL, MYSQL_HARVEST_SQL, MSSQL_HARVEST_SQL,
+  snowflakeHarvestSQL, databricksHarvestSQL, bigQueryHarvestSQL,
   type CatalogField, type DraftColumn,
 } from './catalog-harvest'
 
@@ -51,6 +52,49 @@ describe('harvest SQL shape', () => {
   })
 })
 
+describe('warehouse keying (labels are never "public" → always qualified, matching introspectSchema)', () => {
+  it('keys Snowflake / Databricks / BigQuery labels like extractSchemaFields', () => {
+    expect(catalogKey('MYDB.SALES', 'orders', 'total')).toBe('MYDB.SALES.orders.total')  // Snowflake DATABASE.SCHEMA
+    expect(catalogKey('PUBLIC', 'machines', 'oee')).toBe('PUBLIC.machines.oee')          // Snowflake default schema (uppercase, not "public")
+    expect(catalogKey('main.plant', 't', 'c')).toBe('main.plant.t.c')                    // Databricks catalog.schema
+    expect(catalogKey('analytics', 'events', 'ts')).toBe('analytics.events.ts')          // BigQuery dataset
+  })
+  it('maps warehouse rows (aliased to label/table/col/type/comment) through rowsToFields', () => {
+    const fields = rowsToFields([
+      { tschema: 'MYDB.SALES', tname: 'orders', cname: 'total', dtype: 'NUMBER', descr: 'order grand total' },
+      { tschema: 'MYDB.SALES', tname: 'orders', cname: 'id', dtype: 'NUMBER', descr: null },  // commentless → excluded
+    ])
+    expect(fields).toEqual([
+      { object_key: 'MYDB.SALES.orders.total', data_type: 'NUMBER', description: 'order grand total', tags: [], classification: null, source: 'catalog' },
+    ])
+  })
+})
+
+describe('warehouse harvest SQL (comment harvest, read-only, right source)', () => {
+  it('Snowflake reads INFORMATION_SCHEMA.COLUMNS.comment, db-prefixed and schema-scoped', () => {
+    const sql = snowflakeHarvestSQL('MYDB', ['PUBLIC', 'SALES'])
+    expect(sql.trim().toUpperCase().startsWith('SELECT')).toBe(true)
+    expect(sql).toContain('"MYDB".INFORMATION_SCHEMA.COLUMNS')
+    expect(sql).toContain('comment')
+    expect(sql).toContain("table_schema IN ('PUBLIC','SALES')")
+  })
+  it('Databricks reads Unity information_schema.columns.comment, catalog-prefixed; no WHERE when all schemas', () => {
+    const scoped = databricksHarvestSQL('main', ['plant'])
+    expect(scoped.trim().toUpperCase().startsWith('SELECT')).toBe(true)
+    expect(scoped).toContain('`main`.information_schema.columns')
+    expect(scoped).toContain('comment')
+    expect(scoped).toContain("table_schema IN ('plant')")
+    expect(databricksHarvestSQL('main', null)).not.toMatch(/WHERE/)   // all schemas in the catalog
+  })
+  it('BigQuery reads COLUMN_FIELD_PATHS.description, top-level columns only', () => {
+    const sql = bigQueryHarvestSQL('proj', 'analytics')
+    expect(sql.trim().toUpperCase().startsWith('SELECT')).toBe(true)
+    expect(sql).toContain('`proj.analytics.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS`')
+    expect(sql).toContain('description')
+    expect(sql).toContain('column_name = field_path')   // excludes nested STRUCT sub-fields
+  })
+})
+
 describe('mergeCatalogColumns (catalog-wins + gap-fill + provenance)', () => {
   const ai = (object_key: string, description = '', role: string | null = 'measure'): Omit<DraftColumn, 'source' | 'tags'> => ({
     object_type: 'column', object_key, description, role, data_type: 'number', unit: null,
@@ -90,5 +134,13 @@ describe('mergeCatalogColumns (catalog-wins + gap-fill + provenance)', () => {
     const out = mergeCatalogColumns([ai('t.a', 'ai only')], [])
     expect(out[0].source).toBe('ai')
     expect(out[0].tags).toEqual([])
+  })
+
+  it('knownKeys bounds catalog-only additions to the introspected schema', () => {
+    const cat2 = (k: string) => cat(k, 'from catalog')
+    // t.b is in the schema → added; t.z is beyond introspectSchema's cap → excluded.
+    const known = new Set(['t.a', 't.b'])
+    const out = mergeCatalogColumns([ai('t.a', 'a')], [cat2('t.b'), cat2('t.z')], known)
+    expect(out.map(c => c.object_key).sort()).toEqual(['t.a', 't.b'])
   })
 })
