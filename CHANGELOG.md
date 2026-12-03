@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.95] - 2026-12-03
+### Fixed — Copilot panel robustness (3 findings from live testing)
+1. **Mid-turn re-scope.** `scope_sources` now applies to the rest of the same turn, not
+   just the next one. The chat route holds `allowedSources` as mutable and, when
+   `scope_sources` runs in a tool round, re-scopes subsequent rounds to the new
+   (already-bounded) set — so a single "scope to X and build from X" message runs its own
+   queries against X. Still cannot widen beyond the user's visible sources.
+2. **No more tool-call amnesia.** The panel sent the model text-only history, so in a long
+   thread it could wrongly deny tool calls it had made. Each assistant turn now carries a
+   compact, hidden action record (the drive/query/build steps + whether a dashboard was
+   saved) into the history sent to the model — not shown in the UI.
+3. **Accurate proposal count.** The confirm card now shows the number of **ready** panels
+   (the ones that will actually be saved), via a shared readiness predicate used by both
+   the card and the save path, instead of the raw proposal count.
+
+`next build` clean; suites passing.
+
 ## [1.6.94] - 2026-12-03
 ### Fixed — Copilot panel: dashboard proposals now actually persist
 - The panel's "Confirm & save" on a dashboard proposal previously sent a conversational

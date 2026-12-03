@@ -136,7 +136,10 @@ export async function POST(req: Request) {
   // Hard source-scoping: the chat picker sends the ids of pinned sources. When
   // present, tool calls are restricted to these ids (enforced in runTool). An
   // empty/absent list means no restriction (all sources allowed) — the default.
-  const allowedSources: string[] | undefined = Array.isArray(allowed_sources) && allowed_sources.length > 0
+  // `let`, not `const`: a scope_sources nav tool can re-scope the conversation
+  // mid-turn, and we apply the new scope to the remaining tool rounds so a single
+  // "scope to X and build from X" message honours X on its own queries (#1).
+  let allowedSources: string[] | undefined = Array.isArray(allowed_sources) && allowed_sources.length > 0
     ? allowed_sources.map((s: unknown) => String(s))
     : undefined
   if (!messages?.length) return Response.json({ error: 'No messages' }, { status: 400 })
@@ -945,6 +948,9 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
           // (e.g. "check all data sources") can't stampede connection pools or
           // shared auth endpoints. The callback never throws (it returns error
           // results), so one failing tool never rejects the batch.
+          // If scope_sources runs this round, capture the new (already-bounded)
+          // scope and apply it after the round so later rounds' queries honour it.
+          let scopedThisRound: string[] | null = null
           const toolResults: Anthropic.ToolResultBlockParam[] = await mapLimit(toolBlocks, TOOL_FANOUT_CONCURRENCY, async (block) => {
             try {
               // Deep research runs its own orchestrator (lead + parallel sub-agents)
@@ -1062,7 +1068,11 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
               // the user's visible sources so it can never widen their data scope.
               if (navOn && isUiAction(block.name)) {
                 const r = runUiAction(block.name, block.input as Record<string, unknown>, { userRole: session.role, allowedSources: userVisibleSourceIds })
-                if (r.ok && r.intent) send({ type: 'ui_action', name: block.name, intent: r.intent, note: r.note })
+                if (r.ok && r.intent) {
+                  send({ type: 'ui_action', name: block.name, intent: r.intent, note: r.note })
+                  // Re-scope the rest of this turn to the new (bounded) source set.
+                  if (block.name === 'scope_sources' && Array.isArray(r.intent.source_ids)) scopedThisRound = (r.intent.source_ids as string[]).map(String)
+                }
                 try { await audit(req, { id: session.id, email: session.email, role: session.role }, AUDIT.UI_ACTION, `ui:${block.name}`, r.ok ? 'success' : 'failure', { params: block.input, dropped_sources: r.dropped_sources }) } catch { /* non-blocking */ }
                 const content = r.ok
                   ? (r.note || 'Done.') + (r.dropped_sources && r.dropped_sources.length ? ` Note: ${r.dropped_sources.length} source(s) were outside the user's access and skipped.` : '')
@@ -1113,6 +1123,8 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
               return { type: 'tool_result' as const, tool_use_id: block.id, content: 'Error: ' + msg }
             }
           })
+          // Apply a mid-turn re-scope so subsequent rounds' queries are bounded to it (#1).
+          if (scopedThisRound) allowedSources = scopedThisRound
           history = [...history, { role: 'assistant', content: [...thinkingBlocks, ...(text ? [{ type: 'text' as const, text }] : []), ...toolBlocks] }, { role: 'user', content: toolResults }]
         }
         // Anti-silent-failure guard: never end a turn with zero visible output.

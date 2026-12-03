@@ -54,6 +54,27 @@ function trailLabel(it: TrailItem): string {
   return map[it.name] || it.name.replace(/_/g, ' ')
 }
 
+// A proposal panel is persistable when the server marked it ready, else when its
+// validation shows it returned data (or is a legitimately empty series). Shared
+// by the save path and the card's panel count so they never disagree (#3).
+function panelIsReady(pn: ProposalPanel): boolean {
+  return pn.readiness ? pn.readiness.ready : (!pn.validation || pn.validation.cls === 'data' || pn.validation.cls === 'empty')
+}
+function readyCount(p: Proposal): number {
+  return Array.isArray(p.panels) ? p.panels.filter(panelIsReady).length : 0
+}
+
+// A compact, hidden record of what the agent actually did on a turn, appended to
+// that assistant message when we send history back. Without it the model only
+// sees its own prior TEXT and, in a long thread, can wrongly deny tool calls it
+// made (#2). Not rendered in the UI — only sent to the model.
+function actionRecord(m: Msg): string {
+  const parts: string[] = []
+  for (const t of m.trail || []) if (t.status === 'done') parts.push(trailLabel(t))
+  if (m.savedId) parts.push('saved the dashboard')
+  return parts.length ? `\n\n(For your reference — tools you actually ran on this turn: ${parts.join('; ')}. Treat these as having happened.)` : ''
+}
+
 export default function CopilotPanel() {
   const { open, setOpen, scopedSources, applyIntent } = useCopilot()
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -100,7 +121,7 @@ export default function CopilotPanel() {
       const res = await fetch('/api/chat', {
         method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: history.filter(m => m.content || m.role === 'user').map(m => ({ role: m.role, content: m.content })),
+          messages: history.filter(m => m.content || m.role === 'user').map(m => ({ role: m.role, content: m.role === 'assistant' ? m.content + actionRecord(m) : m.content })),
           conversation_id: convId.current || undefined,
           allowed_sources: scopedSources,
           ui_driving: true,
@@ -143,11 +164,10 @@ export default function CopilotPanel() {
   const saveProposal = useCallback(async (idx: number) => {
     const m = msgs[idx]; const p = m?.proposal
     if (!p || !p.panels || m.saving || m.savedId) return
-    const ready = (pn: ProposalPanel) => pn.readiness ? pn.readiness.ready : (!pn.validation || pn.validation.cls === 'data' || pn.validation.cls === 'empty')
     const patchAt = (patch: Partial<Msg>) => setMsgs(prev => prev.map((x, j) => j === idx ? { ...x, ...patch } : x))
     patchAt({ saving: true, saveErr: undefined })
     try {
-      const chosen = p.panels.filter(ready)
+      const chosen = p.panels.filter(panelIsReady)
       if (!chosen.length) throw new Error('No ready panels to save.')
       const cr = await fetch('/api/dashboards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_dashboard', name: p.title || 'New dashboard', description: p.description || '', default_time_window: p.suggested_window }) })
       const cd = await cr.json(); if (!cr.ok) throw new Error(cd.error || 'Could not create dashboard')
@@ -241,7 +261,7 @@ export default function CopilotPanel() {
                 <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
                   <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--amber-t)', background: 'var(--amber-bg)', padding: '2px 8px', borderRadius: 999 }}>Reversible · your confirm</span>
                   <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>Dashboard “{m.proposal.title || 'Untitled'}”</div>
-                  {Array.isArray(m.proposal.panels) && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{m.proposal.panels.length} panel{m.proposal.panels.length === 1 ? '' : 's'}, queried read-only</div>}
+                  {Array.isArray(m.proposal.panels) && (() => { const n = readyCount(m.proposal); return <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{n} panel{n === 1 ? '' : 's'} ready, queried read-only</div> })()}
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
                   {m.savedId ? (
