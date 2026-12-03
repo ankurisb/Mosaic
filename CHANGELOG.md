@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.97] - 2026-12-03
+### Changed — Copilot panel: thread the real tool transcript through history
+- The panel's agent now receives the **actual `tool_use`/`tool_result` blocks** it produced
+  on prior turns, not just its own prose. `buildHistoryWithTools` (lib/chat-history.ts) keeps
+  the client's authoritative turn order and enriches each assistant turn with the real tool
+  calls it made — looked up from the persisted `messages.tool_calls` by content — emitting
+  valid `tool_use` + `tool_result` pairs. So the agent can **reason over earlier query
+  results without re-running them** and never denies calls it made. Gated to the panel
+  (`ui_driving`); the main chat is unchanged. Results are truncated to a 12k cap, any turn it
+  can't match stays plain text, and `sanitizeHistory`/`trimHistory` keep the pairing valid
+  under trimming. Replaces the v1.6.96 prose action-note (removed from the client).
+- Tests: `lib/chat-history.test.ts` adds 7 cases (block structure, id pairing, sanitize
+  round-trip, content-match, leading-assistant trim, truncation). Full suite 752 passing.
+
 ## [1.6.96] - 2026-12-03
 ### Fixed — Copilot panel: correct the tool-call memory note
 - The v1.6.95 action record wrongly stamped "saved the dashboard" onto the **proposal**

@@ -64,18 +64,6 @@ function readyCount(p: Proposal): number {
   return Array.isArray(p.panels) ? p.panels.filter(panelIsReady).length : 0
 }
 
-// A compact, hidden record of the TOOL CALLS the agent actually made on a turn,
-// appended to that assistant message when we send history back. Without it the
-// model only sees its own prior TEXT and, in a long thread, can wrongly deny tool
-// calls it made (#2). Uses the real tool names (unambiguous to the model) and
-// records only tool calls — never the dashboard save, which is a later client
-// action on the confirm card, not something the model did this turn (stamping it
-// here would contradict the proposal turn's own text). UI-only; not rendered.
-function actionRecord(m: Msg): string {
-  const names: string[] = []
-  for (const t of m.trail || []) if (t.status === 'done' && !names.includes(t.name)) names.push(t.name)
-  return names.length ? `\n\n(System note — tool calls you made on this turn: ${names.join(', ')}. These happened; do not deny them.)` : ''
-}
 
 export default function CopilotPanel() {
   const { open, setOpen, scopedSources, applyIntent } = useCopilot()
@@ -123,7 +111,10 @@ export default function CopilotPanel() {
       const res = await fetch('/api/chat', {
         method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: history.filter(m => m.content || m.role === 'user').map(m => ({ role: m.role, content: m.role === 'assistant' ? m.content + actionRecord(m) : m.content })),
+          // Send clean turn text; the server threads the real tool_use/tool_result
+          // transcript back into history (matched by this content) so the model can
+          // reason over prior tool results and never denies calls it made.
+          messages: history.filter(m => m.content || m.role === 'user').map(m => ({ role: m.role, content: m.content })),
           conversation_id: convId.current || undefined,
           allowed_sources: scopedSources,
           ui_driving: true,

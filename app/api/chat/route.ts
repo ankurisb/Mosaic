@@ -7,7 +7,7 @@ import { getSchemaHints } from '@/lib/semantic'
 import { enrichPlan } from '@/lib/dashboard-build'
 import type { DashboardPlan } from '@/lib/dashboard-plan'
 import { buildUserContent, type IncomingAttachment } from '@/lib/attachments'
-import { sanitizeHistory, stripThinkingBlocks } from '@/lib/chat-history'
+import { sanitizeHistory, stripThinkingBlocks, buildHistoryWithTools } from '@/lib/chat-history'
 import { getSession } from '@/lib/auth'
 import { getDb, nowExpr } from '@/lib/db'
 import { getKey } from '@/lib/keys'
@@ -187,6 +187,15 @@ export async function POST(req: Request) {
         VALUES (${convId}, 'user', ${lastUserMsg.content})`
     }
   } catch { /* don't block chat on DB errors */ }
+
+  // Copilot panel: load this conversation's prior tool-using assistant turns so we
+  // can thread the real tool transcript back to the model (see buildHistoryWithTools).
+  let priorToolTurns: Array<{ content?: string; tool_calls?: unknown }> = []
+  if (navOn && convId) {
+    try {
+      priorToolTurns = await dbSql`SELECT content, tool_calls FROM messages WHERE conversation_id = ${convId} AND role = 'assistant' AND tool_calls IS NOT NULL ORDER BY created_at ASC` as Array<{ content?: string; tool_calls?: unknown }>
+    } catch { priorToolTurns = [] }
+  }
 
   // Inject available connections into system prompt
   const sql = getDb()
@@ -710,7 +719,9 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
       // in the finally below.
       const heartbeat = setInterval(() => send({ type: 'ping', t: Date.now() }), 10_000)
       try {
-        let history: Anthropic.MessageParam[] = trimmedMessages.map((m: { role: string; content: string }) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
+        let history: Anthropic.MessageParam[] = (navOn && priorToolTurns.length)
+          ? buildHistoryWithTools(trimmedMessages, priorToolTurns)
+          : trimmedMessages.map((m: { role: string; content: string }) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
         // Attachments belong to the latest user turn. Rebuild that message's
         // content with image blocks (native vision) and extracted document text,
         // so uploaded files actually reach the model. No attachments => unchanged
