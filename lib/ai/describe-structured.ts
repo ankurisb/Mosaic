@@ -102,7 +102,11 @@ export async function proposeStructured(schemaText: string, samples: Record<stri
     const user = [`Schema:\n${schemaText}`, sampleText ? `\n\nSample rows:\n${sampleText}` : '', `\n\nProduce the semantic-model JSON.`].join('')
     const msg = await client.messages.create({
       model: await getDefaultModelId(),
-      max_tokens: 4000,
+      // Per-column structured JSON (role/unit/aggregation/accumulation/description/
+      // evidence) is verbose; 4000 truncated mid-array on ~36-column schemas, failing
+      // the whole pass. 8000 fits typical sources; larger ones still fall back to
+      // describeSchema's columns in the generate route.
+      max_tokens: 8000,
       system: STRUCTURED_SYSTEM,
       messages: [{ role: 'user', content: user }],
     })

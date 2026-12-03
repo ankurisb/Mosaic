@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.88] - 2026-12-03
+### Fixed — root cause of the "0 fields" truncation
+Live logs confirmed the v1.6.87 trigger: `proposeStructured` failed with
+`Expected ',' or ']' ... at position 8111` — its per-column JSON overflowed `max_tokens: 4000` on a
+36-column schema and truncated mid-array, failing the whole structured pass (the v1.6.87 fallback then
+surfaced description-only columns). Raised the budgets so the structured pass completes and users get the
+auto-proposed role/unit/aggregation again: `proposeStructured` 4000 → 8000, `describeSchema` 3000 → 5000
+(the fallback depends on the describe pass succeeding). Schemas larger than 8000 tokens still fall back
+gracefully. Full suite 709 passing + `next build` clean.
+
 ## [1.6.87] - 2026-12-03
 ### Fixed — "Analyze with AI" silently returning 0 fields
 On some SQL sources, "Analyze with AI" showed "Proposed 0 fields" with no explanation. Root cause: in the

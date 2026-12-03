@@ -62,7 +62,9 @@ export async function describeSchema(schemaText: string, samples: Record<string,
     ].join('')
     const msg = await client.messages.create({
       model: await getDefaultModelId(),
-      max_tokens: 3000,
+      // Headroom so larger schemas don't truncate — the generate route's fallback
+      // relies on this pass succeeding when the structured pass overflows.
+      max_tokens: 5000,
       system: SYSTEM,
       messages: [{ role: 'user', content: user }],
     })
