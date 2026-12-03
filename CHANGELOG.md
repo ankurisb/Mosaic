@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.93] - 2026-12-03
+### Added — Copilot panel: the agent drives the Mosaic session (Phases 0–1, flag-gated)
+- **Navigation UI-action tool layer** (`lib/ui-actions.ts`). Six read-only tools — `open_view`,
+  `open_dashboard`, `scope_sources`, `apply_filter`, `open_builder`, `highlight` — that return typed
+  *client intents* (no DB mutation) so the agent can move/scope the main view. They register in the
+  existing agent tool registry and inherit guardrails, RBAC context and audit. Writes stay in the
+  existing gated tools (`build_dashboard`, `create_alert`, …) with their draft/confirm step unchanged.
+- **Security invariant:** `scope_sources` is intersected with the user's visible source ids, so the
+  agent can never widen a user's data scope. Fails closed when nothing is in scope.
+- **Docked right-side panel** (`CopilotPanel` + `CopilotRoot` + `copilot-context` state bridge),
+  mounted in the persistent root layout so driving the view never unmounts the panel or aborts its
+  stream. Lean chat on the shared `/api/chat` run (`ui_driving:true`), a live "what changed" action
+  trail, applies each `ui_action` intent, compact dashboard-proposal confirm card; resizable.
+- **Audit:** every navigation action writes `AUDIT.UI_ACTION` (read-only included), so the drive
+  trail is fully reconstructable alongside writes.
+- Shipped behind the **`COPILOT_PANEL`** env flag (default off). `lib/ui-actions.test.ts` — 18 tests
+  (scope intersection, fail-closed, enum validation, intent shapes). Full suite 745 passing +
+  `next build` clean.
+
 ## [1.6.92] - 2026-12-03
 ### Added — Catalog harvest Phase 3: governance tags + per-system provenance chip
 - **Governance-tag harvest.** Snowflake (`SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES` — the bulk view;
