@@ -38,6 +38,9 @@ export const AUDIT = {
   CHAT_START:          'CHAT_START',
   TOOL_CALL:           'TOOL_CALL',
   RCA_TRIGGER:         'RCA_TRIGGER',
+  // Copilot panel — agent-driven UI navigation (read-only intents, logged so the
+  // "drive" trail is fully reconstructable alongside write actions).
+  UI_ACTION:           'UI_ACTION',
   // API keys
   API_KEY_CREATE:      'API_KEY_CREATE',
   API_KEY_REVOKE:      'API_KEY_REVOKE',
