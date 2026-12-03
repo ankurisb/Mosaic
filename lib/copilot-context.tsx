@@ -108,8 +108,9 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
       case 'open_dashboard': {
         // Let the dashboards page handle it in place if it's listening…
         if (!runAppliers('open_dashboard', intent)) {
-          const id = intent.dashboard_id ? `?open=${encodeURIComponent(String(intent.dashboard_id))}` : ''
-          router.push('/dashboards' + id)   // …otherwise navigate so the user still lands there
+          // …otherwise navigate: by id → the real detail route, else the list.
+          if (intent.dashboard_id) router.push('/dashboards/' + encodeURIComponent(String(intent.dashboard_id)))
+          else router.push('/dashboards')
         }
         break
       }

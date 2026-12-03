@@ -17,8 +17,26 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCopilot, type UiIntent } from '@/lib/copilot-context'
 
 interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; status: 'running' | 'done' }
-interface Proposal { name?: string; title?: string; panels?: unknown[] }
-interface Msg { role: 'user' | 'assistant'; content: string; trail?: TrailItem[]; proposal?: Proposal }
+// Mirror of the server's dashboard proposal (the fields we persist). The panel
+// saves through the SAME /api/dashboards create_dashboard + add_panel path the
+// main chat page uses — never by re-prompting the model to "save".
+interface ProposalPanel {
+  title: string; subtitle?: string; source_type: string; source_id: string; query: string
+  chart_type: string; chart_config?: Record<string, unknown>
+  suggested_grid?: { col: number; row: number; w: number; h: number }
+  validation?: { cls: 'data' | 'empty' | 'error' | 'invalid' }
+  readiness?: { ready: boolean }
+}
+interface Proposal {
+  title?: string; description?: string; suggested_window?: string
+  panels?: ProposalPanel[]
+  entity?: Record<string, unknown>
+  readiness?: { allReady: boolean }
+}
+interface Msg {
+  role: 'user' | 'assistant'; content: string; trail?: TrailItem[]
+  proposal?: Proposal; saving?: boolean; savedId?: string; saveErr?: string
+}
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
 
@@ -119,6 +137,38 @@ export default function CopilotPanel() {
     } finally { abortRef.current = null; setBusy(false) }
   }, [busy, msgs, scopedSources, applyIntent, patchLast, addTrail, markTrailDone])
 
+  // Persist a proposed dashboard via the real dashboards API (create_dashboard +
+  // add_panel per ready panel), exactly as the main chat page does — the write
+  // runs through the gated/audited endpoints, not through the model.
+  const saveProposal = useCallback(async (idx: number) => {
+    const m = msgs[idx]; const p = m?.proposal
+    if (!p || !p.panels || m.saving || m.savedId) return
+    const ready = (pn: ProposalPanel) => pn.readiness ? pn.readiness.ready : (!pn.validation || pn.validation.cls === 'data' || pn.validation.cls === 'empty')
+    const patchAt = (patch: Partial<Msg>) => setMsgs(prev => prev.map((x, j) => j === idx ? { ...x, ...patch } : x))
+    patchAt({ saving: true, saveErr: undefined })
+    try {
+      const chosen = p.panels.filter(ready)
+      if (!chosen.length) throw new Error('No ready panels to save.')
+      const cr = await fetch('/api/dashboards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_dashboard', name: p.title || 'New dashboard', description: p.description || '', default_time_window: p.suggested_window }) })
+      const cd = await cr.json(); if (!cr.ok) throw new Error(cd.error || 'Could not create dashboard')
+      const id = cd.id as string
+      let order = 0
+      for (const pn of chosen) {
+        const g = pn.suggested_grid || { col: (order % 2) * 6, row: Math.floor(order / 2), w: 6, h: 1 }
+        const gw = g.w <= 4 ? g.w * 3 : g.w   // scale legacy 4-col widths to the 12-col grid
+        const r = await fetch('/api/dashboards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'add_panel', dashboard_id: id, title: pn.title, subtitle: pn.subtitle || '', source_type: pn.source_type, source_id: pn.source_id, query: pn.query, chart_type: pn.chart_type, chart_config: pn.chart_config || {}, col: g.col, row: g.row, w: gw, h: g.h, sort_order: order }) })
+        if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || `Failed to add panel "${pn.title}"`) }
+        order++
+      }
+      if (p.entity && typeof p.entity === 'object') {
+        await fetch('/api/dashboards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set_entity_config', id, entity_config: p.entity }) }).catch(() => {})
+      }
+      patchAt({ saving: false, savedId: id })
+    } catch (e) {
+      patchAt({ saving: false, saveErr: (e as Error).message || 'Save failed' })
+    }
+  }, [msgs])
+
   // drag-to-resize (left edge)
   const dragFrom = useRef<{ x: number; w: number } | null>(null)
   useEffect(() => {
@@ -190,16 +240,27 @@ export default function CopilotPanel() {
               <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
                 <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
                   <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--amber-t)', background: 'var(--amber-bg)', padding: '2px 8px', borderRadius: 999 }}>Reversible · your confirm</span>
-                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>Dashboard “{m.proposal.title || m.proposal.name || 'Untitled'}”</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>Dashboard “{m.proposal.title || 'Untitled'}”</div>
                   {Array.isArray(m.proposal.panels) && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{m.proposal.panels.length} panel{m.proposal.panels.length === 1 ? '' : 's'}, queried read-only</div>}
                 </div>
-                <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
-                  <button onClick={() => send('Yes, save it.')} disabled={busy}
-                    style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Confirm &amp; save</button>
-                  <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'dashboards' })}
-                    style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 550, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text2)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open review</button>
-                  <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)', alignSelf: 'center' }}>🛈 logged to audit</span>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  {m.savedId ? (
+                    <>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--green-t)' }}>Saved ✓</span>
+                      <button onClick={() => applyIntent({ ui_action: 'open_dashboard', dashboard_id: m.savedId })}
+                        style={{ marginLeft: 'auto', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open dashboard →</button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => saveProposal(i)} disabled={m.saving}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: m.saving ? 'default' : 'pointer', opacity: m.saving ? 0.6 : 1 }}>{m.saving ? 'Saving…' : 'Confirm & save'}</button>
+                      <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'dashboards' })}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 550, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text2)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open review</button>
+                      <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)' }}>🛈 logged to audit</span>
+                    </>
+                  )}
                 </div>
+                {m.saveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.saveErr}</div>}
               </div>
             )}
           </div>

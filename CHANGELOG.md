@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.94] - 2026-12-03
+### Fixed — Copilot panel: dashboard proposals now actually persist
+- The panel's "Confirm & save" on a dashboard proposal previously sent a conversational
+  "Yes, save it." to the model, which re-ran `build_dashboard` and produced another read-only
+  proposal — nothing was ever written. It now persists through the **same `/api/dashboards`
+  `create_dashboard` + `add_panel` path the main chat page uses** (gated, audited endpoints),
+  filtering to ready panels, then surfaces **Open dashboard →**. Found by the end-to-end
+  positive test (scope → query live data → propose → confirm → open).
+- `open_dashboard` now routes to the real `/dashboards/[id]` detail page (was a `?open=` query
+  on the list). `next build` clean; ui-actions suite 18 passing.
+
 ## [1.6.93] - 2026-12-03
 ### Added — Copilot panel: the agent drives the Mosaic session (Phases 0–1, flag-gated)
 - **Navigation UI-action tool layer** (`lib/ui-actions.ts`). Six read-only tools — `open_view`,
