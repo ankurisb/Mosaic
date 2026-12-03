@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.92] - 2026-12-03
+### Added — Catalog harvest Phase 3: governance tags + per-system provenance chip
+- **Governance-tag harvest.** Snowflake (`SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES` — the bulk view;
+  `INFORMATION_SCHEMA.TAG_REFERENCES` is a per-object table function) and Databricks/Unity
+  (`information_schema.column_tags`) column tags now flow into the dictionary. Each tag query is a separate
+  read-only SELECT in its own try/catch — a tag-permission error yields no tags but **never loses comments**.
+  Tags overlay onto commented columns and a tag-only column (tag, no comment) is still catalog-sourced.
+  BigQuery policy tags deferred (not in a bulk `INFORMATION_SCHEMA` view; need Data Catalog APIs).
+- **Per-system provenance chip.** The dictionary chip now names the source system — **PostgreSQL / Redshift
+  / MySQL / SQL Server / Snowflake / Unity Catalog / BigQuery** (generic "catalog" fallback) — derived from
+  the connection dialect (`lib/catalog-labels.ts`, client-safe, no persistence). Harvested governance tags
+  render as compact token-styled chips (up to 3 + a `+N` tooltip) beside it.
+- Warehouse tags are not live-verifiable (no accounts) and are best-effort: Snowflake needs
+  `IMPORTED PRIVILEGES` + has ACCOUNT_USAGE latency, Databricks needs Unity — both fail closed to no-tags
+  with comments unaffected. Full suite 727 passing + `next build` clean.
+- Deferred to a future initiative: Unity Catalog **lineage** into the lineage surface (a distinct kind of
+  lineage; needs its own design + a Databricks account to verify).
+
 ## [1.6.91] - 2026-12-03
 ### Added — Catalog harvest Phase 2: warehouse comment harvesters
 Snowflake, Databricks (Unity Catalog), and BigQuery now contribute their catalog comments to the semantic

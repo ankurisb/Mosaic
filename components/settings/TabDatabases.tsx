@@ -874,6 +874,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
             <SemanticDescriptionsModal
               sourceId={describing.id}
               sourceLabel={describing.label}
+              sourceDialect={describing.dialect}
               onClose={() => { setDescribing(null); loadCoverage() }}
             />
           )}

@@ -121,6 +121,53 @@ async function harvestVia(connectionId: string, sql: string): Promise<CatalogFie
   return rowsToFields(res.rows || [])
 }
 
+// --- Governance tags (Phase 3) ----------------------------------------------------
+// Warehouse column tags are harvested with a SECOND metadata query, run independently of
+// the comment query and failing closed to no-tags (a tag-permission error must never lose
+// the comments). A tag renders as "name=value" (or just "name" when it has no value).
+function fmtTag(name: unknown, value: unknown): string | null {
+  const n = str(name).trim(); if (!n) return null
+  const v = str(value).trim(); return v ? `${n}=${v}` : n
+}
+function addTag(map: Map<string, string[]>, key: string, name: unknown, value: unknown): void {
+  const tag = fmtTag(name, value); if (!key || !tag) return
+  const arr = map.get(key) || []; if (!arr.includes(tag)) arr.push(tag); map.set(key, arr)
+}
+
+// Overlay harvested tags onto the comment-derived fields, and append tag-only columns — a
+// column with a governance tag but no comment is still catalog-sourced. Pure/testable.
+export function applyTags(fields: CatalogField[], tagsByKey: Map<string, string[]>): CatalogField[] {
+  const byKey = new Map(fields.map(f => [f.object_key, f]))
+  for (const f of fields) {
+    const t = tagsByKey.get(f.object_key)
+    if (t && t.length) f.tags = Array.from(new Set([...f.tags, ...t]))
+  }
+  for (const [key, tags] of tagsByKey) {
+    if (byKey.has(key) || !tags.length) continue
+    const added: CatalogField = { object_key: key, data_type: '', description: null, tags: [...tags], classification: null, source: 'catalog' }
+    byKey.set(key, added); fields.push(added)
+  }
+  return fields
+}
+
+// Snowflake column tags — the bulk source is SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES
+// (INFORMATION_SCHEMA.TAG_REFERENCES is a per-object table function, not bulk-queryable).
+// Needs IMPORTED PRIVILEGES on the SNOWFLAKE db; without it this fails closed to no tags
+// (comments unaffected), and ACCOUNT_USAGE has refresh latency — so tags are best-effort.
+export function snowflakeTagSQL(db: string, schemas: string[]): string {
+  const inList = schemas.map(s => `'${s}'`).join(',')
+  return `SELECT object_schema, object_name, column_name, tag_name, tag_value`
+    + ` FROM SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES`
+    + ` WHERE object_database = '${db}' AND object_schema IN (${inList}) AND column_name IS NOT NULL`
+}
+
+// Databricks (Unity) column tags — system-standard, no extra grant beyond catalog read.
+export function databricksTagSQL(cat: string, schemas: string[] | null): string {
+  const where = schemas && schemas.length ? `WHERE schema_name IN (${schemas.map(s => `'${s}'`).join(',')})` : ''
+  return `SELECT schema_name, table_name, column_name, tag_name, tag_value`
+    + ` FROM ${cat ? `\`${cat}\`.` : ''}information_schema.column_tags ${where} ORDER BY schema_name, table_name`
+}
+
 // --- Warehouses (Phase 2) ---------------------------------------------------------
 // Harvest column comments from the warehouse catalog. Each harvester mirrors the
 // corresponding introspectSchema branch's scoping + label construction EXACTLY (same
@@ -171,7 +218,20 @@ async function harvestSnowflake(connectionId: string, databaseName: string, sche
       rows.push({ tschema: labelBySchema.get(ts) || ts, tname: rec.TABLE_NAME ?? rec.table_name, cname: rec.COLUMN_NAME ?? rec.column_name, dtype: rec.DATA_TYPE ?? rec.data_type, descr: rec.COMMENT ?? rec.comment })
     }
   }
-  return rowsToFields(rows)
+  const fields = rowsToFields(rows)
+  const tagsByKey = new Map<string, string[]>()
+  for (const [db, schemas] of byDb) {
+    try {
+      const labelBySchema = new Map(schemas.map(s => [s.schema, s.label]))
+      const tr = await queryDatabase(connectionId, snowflakeTagSQL(db, schemas.map(s => s.schema)), { maxRows: HARVEST_MAX }) as { rows?: Array<Record<string, unknown>> }
+      for (const rec of tr.rows || []) {
+        const ts = String(rec.OBJECT_SCHEMA ?? rec.object_schema)
+        const key = catalogKey(labelBySchema.get(ts) || ts, String(rec.OBJECT_NAME ?? rec.object_name), String(rec.COLUMN_NAME ?? rec.column_name))
+        addTag(tagsByKey, key, rec.TAG_NAME ?? rec.tag_name, rec.TAG_VALUE ?? rec.tag_value)
+      }
+    } catch { /* tags best-effort — never lose comments */ }
+  }
+  return applyTags(fields, tagsByKey)
 }
 
 async function harvestDatabricks(connectionId: string, databaseName: string, schemaName: unknown): Promise<CatalogField[]> {
@@ -191,7 +251,19 @@ async function harvestDatabricks(connectionId: string, databaseName: string, sch
       rows.push({ tschema: cat ? `${cat}.${ts}` : ts, tname: rec.table_name ?? rec.TABLE_NAME, cname: rec.column_name ?? rec.COLUMN_NAME, dtype: rec.data_type ?? rec.DATA_TYPE, descr: rec.comment ?? rec.COMMENT })
     }
   }
-  return rowsToFields(rows)
+  const fields = rowsToFields(rows)
+  const tagsByKey = new Map<string, string[]>()
+  for (const { cat, schemas } of groups) {
+    try {
+      const tr = await queryDatabase(connectionId, databricksTagSQL(cat, schemas), { maxRows: HARVEST_MAX }) as { rows?: Array<Record<string, unknown>> }
+      for (const rec of tr.rows || []) {
+        const ts = String(rec.schema_name ?? rec.SCHEMA_NAME)
+        const key = catalogKey(cat ? `${cat}.${ts}` : ts, String(rec.table_name ?? rec.TABLE_NAME), String(rec.column_name ?? rec.COLUMN_NAME))
+        addTag(tagsByKey, key, rec.tag_name ?? rec.TAG_NAME, rec.tag_value ?? rec.TAG_VALUE)
+      }
+    } catch { /* tags best-effort — never lose comments */ }
+  }
+  return applyTags(fields, tagsByKey)
 }
 
 async function harvestBigQuery(connectionId: string, databaseName: string, schemaName: unknown): Promise<CatalogField[]> {
@@ -236,9 +308,10 @@ export async function harvestCatalog(connectionId: string): Promise<CatalogField
       case 'databricks':
         return await harvestDatabricks(connectionId, databaseName, schemaName)
       case 'bigquery':
+        // Comments only. BigQuery column POLICY TAGS are not exposed through a bulk
+        // read-only INFORMATION_SCHEMA view (they live in the table schema / Data Catalog
+        // and need extra APIs/grants), so they stay a TODO rather than a fragile harvest.
         return await harvestBigQuery(connectionId, databaseName, schemaName)
-      // TODO(phase3): governance tags — Snowflake TAG_REFERENCES, Databricks
-      // system.information_schema.column_tags, BigQuery policy tags — thread into CatalogField.tags.
       default:
         return []
     }

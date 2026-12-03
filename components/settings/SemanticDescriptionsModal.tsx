@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Btn, Spinner, Alert } from './ui'
+import { catalogSystemLabel } from '@/lib/catalog-labels'
 
 type Role = 'measure' | 'dimension' | 'time' | 'identifier' | 'attribute'
 type Status = 'proposed' | 'verified' | 'rejected'
@@ -34,8 +35,10 @@ const HIGH_CONF = 0.8
 type Filter = 'all' | 'review' | 'verified'
 
 export default function SemanticDescriptionsModal({
-  sourceId, sourceLabel, sourceType = 'database', onClose,
-}: { sourceId: string; sourceLabel: string; sourceType?: string; onClose: () => void }) {
+  sourceId, sourceLabel, sourceType = 'database', sourceDialect, onClose,
+}: { sourceId: string; sourceLabel: string; sourceType?: string; sourceDialect?: string; onClose: () => void }) {
+  // Friendly name of the catalog system a reused field came from (e.g. "Unity Catalog").
+  const catalogLabel = catalogSystemLabel(sourceDialect)
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
@@ -228,7 +231,7 @@ export default function SemanticDescriptionsModal({
                               placeholder="what one row represents…" style={descInput(it.row._dirty)} />
                           </div>
                         ) : (
-                          <ColumnRow r={it.row} onPatch={patch} onVerify={verify} />
+                          <ColumnRow r={it.row} onPatch={patch} onVerify={verify} catalogLabel={catalogLabel} />
                         )}
                       </div>
                     )
@@ -242,7 +245,7 @@ export default function SemanticDescriptionsModal({
   )
 }
 
-function ColumnRow({ r, onPatch, onVerify }: { r: Row; onPatch: (k: string, p: Partial<Row>) => void; onVerify: (k: string) => void }) {
+function ColumnRow({ r, onPatch, onVerify, catalogLabel = 'catalog' }: { r: Row; onPatch: (k: string, p: Partial<Row>) => void; onVerify: (k: string) => void; catalogLabel?: string }) {
   const isMeasure = r.role === 'measure'
   const isTime = r.role === 'time'
   const proposed = r.status === 'proposed'
@@ -252,7 +255,9 @@ function ColumnRow({ r, onPatch, onVerify }: { r: Row; onPatch: (k: string, p: P
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <StatusChip status={r.status} />
         <code style={{ ...codeCell, width: 170 }}>{r.object_key}</code>
-        {r.source === 'catalog' && <span title="Reused from your database catalog (COMMENT) — not AI-generated" style={catalogChip}>catalog</span>}
+        {r.source === 'catalog' && <span title={`Reused from your ${catalogLabel} catalog — not AI-generated`} style={catalogChip}>{catalogLabel}</span>}
+        {Array.isArray(r.tags) && r.tags.slice(0, 3).map((t, i) => <span key={i} title={`Governance tag: ${t}`} style={tagChip}>{t}</span>)}
+        {Array.isArray(r.tags) && r.tags.length > 3 && <span title={r.tags.join(', ')} style={tagChip}>+{r.tags.length - 3}</span>}
         <select value={r.role ?? ''} onChange={e => onPatch(r.object_key, { role: (e.target.value || null) as Role })} style={sel}>
           <option value="">— role —</option>
           {ROLES.map(x => <option key={x} value={x}>{x}</option>)}
@@ -293,6 +298,8 @@ const sel: React.CSSProperties = { padding: '5px 6px', border: '1px solid var(--
 const verifyBtn: React.CSSProperties = { padding: '4px 8px', border: '1px solid var(--success,var(--green-t))', borderRadius: 'var(--radius-sm)', background: 'transparent', color: 'var(--success,var(--green-t))', fontSize: 11, cursor: 'pointer' }
 // Subtle provenance chip for fields whose description came from the customer's catalog.
 const catalogChip: React.CSSProperties = { flexShrink: 0, fontSize: 9, fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '1px 6px', lineHeight: 1.6 }
+// Governance tags reused from the catalog (non-uppercase, to read distinctly from the system chip).
+const tagChip: React.CSSProperties = { flexShrink: 0, maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 9, fontWeight: 600, color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '1px 6px', lineHeight: 1.6 }
 const segBtn = (on: boolean): React.CSSProperties => ({ padding: '4px 9px', border: 'none', borderRadius: 'var(--radius-sm)', background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text3)', fontSize: 11, cursor: 'pointer', fontWeight: on ? 600 : 400 })
 
 // Full-page (not a centered dialog): a source can have thousands of fields, so the

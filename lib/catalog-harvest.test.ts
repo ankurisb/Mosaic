@@ -3,6 +3,7 @@ import {
   catalogKey, rowsToFields, mergeCatalogColumns,
   POSTGRES_HARVEST_SQL, MYSQL_HARVEST_SQL, MSSQL_HARVEST_SQL,
   snowflakeHarvestSQL, databricksHarvestSQL, bigQueryHarvestSQL,
+  snowflakeTagSQL, databricksTagSQL, applyTags,
   type CatalogField, type DraftColumn,
 } from './catalog-harvest'
 
@@ -92,6 +93,43 @@ describe('warehouse harvest SQL (comment harvest, read-only, right source)', () 
     expect(sql).toContain('`proj.analytics.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS`')
     expect(sql).toContain('description')
     expect(sql).toContain('column_name = field_path')   // excludes nested STRUCT sub-fields
+  })
+})
+
+describe('warehouse tag harvest (Phase 3)', () => {
+  it('reads the bulk column-tag source per warehouse, SELECT-only', () => {
+    const sf = snowflakeTagSQL('MYDB', ['PLANT', 'ERP'])
+    expect(sf).toMatch(/ACCOUNT_USAGE\.TAG_REFERENCES/)
+    expect(sf).toMatch(/object_database = 'MYDB'/)
+    expect(sf).toMatch(/object_schema IN \('PLANT','ERP'\)/)
+    expect(sf).toMatch(/column_name IS NOT NULL/)        // column-level tags only
+    const db = databricksTagSQL('main', ['plant'])
+    expect(db).toMatch(/information_schema\.column_tags/)
+    expect(db).toMatch(/`main`\./)                        // scoped to the catalog
+    expect(db).toMatch(/WHERE schema_name IN \('plant'\)/)
+    expect(databricksTagSQL('main', null)).not.toMatch(/WHERE/)  // all schemas when unscoped
+    for (const sql of [sf, db]) expect(sql.trim().toUpperCase().startsWith('SELECT')).toBe(true)
+  })
+
+  const field = (object_key: string, description: string | null): CatalogField =>
+    ({ object_key, data_type: 'numeric', description, tags: [], classification: null, source: 'catalog' })
+
+  it('overlays tags onto commented fields and dedupes', () => {
+    const fields = [field('plant.machines.oee', 'OEE %')]
+    const out = applyTags(fields, new Map([['plant.machines.oee', ['pii=false', 'owner=ops', 'pii=false']]]))
+    expect(out).toHaveLength(1)
+    expect(out[0].tags).toEqual(['pii=false', 'owner=ops'])   // deduped
+    expect(out[0].description).toBe('OEE %')                   // comment untouched
+  })
+
+  it('appends a tag-only column (governance tag, no comment) as catalog-sourced', () => {
+    const out = applyTags([], new Map([['plant.machines.cost_center', ['sensitivity=restricted']]]))
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ object_key: 'plant.machines.cost_center', description: null, tags: ['sensitivity=restricted'], source: 'catalog' })
+    // and it survives the merge as catalog-sourced (contributes via tags)
+    const merged = mergeCatalogColumns([], out)
+    expect(merged[0].source).toBe('catalog')
+    expect(merged[0].tags).toEqual(['sensitivity=restricted'])
   })
 })
 
