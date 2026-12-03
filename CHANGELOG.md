@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.96] - 2026-12-03
+### Fixed — Copilot panel: correct the tool-call memory note
+- The v1.6.95 action record wrongly stamped "saved the dashboard" onto the **proposal**
+  turn (the save is a later client action on the confirm card, not something the model did
+  that turn), which contradicted the proposal text and made the model distrust the whole
+  note. The hidden per-turn record now lists only the real **tool calls** by name
+  (`scope_sources, query_database, build_dashboard, …`) so the model won't deny calls it
+  made, with no false "saved" claim.
+
 ## [1.6.95] - 2026-12-03
 ### Fixed — Copilot panel robustness (3 findings from live testing)
 1. **Mid-turn re-scope.** `scope_sources` now applies to the rest of the same turn, not
