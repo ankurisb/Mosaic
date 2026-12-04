@@ -39,11 +39,16 @@ interface RuleProposal { draft?: RuleDraft; commit?: Record<string, unknown> }
 // A drafted digest the panel confirms, then POSTs to /api/reports create_template.
 interface DigestDraft { name?: string; summarises?: string; schedule?: string; delivers_to?: string; kind?: string }
 interface DigestProposal { draft?: DigestDraft; commit?: Record<string, unknown> }
+// A drafted agent the panel confirms, then POSTs to /api/agents. SENSITIVE:
+// always created inactive + manual trigger (the commit forces status:'paused').
+interface AgentDraft { name?: string; goal?: string; focus_source?: string; tools?: string; status?: string; trigger?: string }
+interface AgentProposal { draft?: AgentDraft; commit?: Record<string, unknown> }
 interface Msg {
   role: 'user' | 'assistant'; content: string; trail?: TrailItem[]
   proposal?: Proposal; saving?: boolean; savedId?: string; saveErr?: string
   rule?: RuleProposal; ruleSaving?: boolean; ruleSaved?: boolean; ruleSaveErr?: string
   digest?: DigestProposal; digestSaving?: boolean; digestSaved?: boolean; digestSaveErr?: string
+  agent?: AgentProposal; agentSaving?: boolean; agentSaved?: boolean; agentSaveErr?: string
 }
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
@@ -151,6 +156,7 @@ export default function CopilotPanel() {
             case 'dashboard_proposal': if (e.proposal) patchLast(m => ({ ...m, proposal: e.proposal as Proposal })); break
             case 'rule_proposal': if (e.proposal) patchLast(m => ({ ...m, rule: e.proposal as RuleProposal })); break
             case 'digest_proposal': if (e.proposal) patchLast(m => ({ ...m, digest: e.proposal as DigestProposal })); break
+            case 'agent_proposal': if (e.proposal) patchLast(m => ({ ...m, agent: e.proposal as AgentProposal })); break
             case 'error': patchLast(m => ({ ...m, content: m.content || ('Error: ' + String(e.message || 'failed')) })); break
             default: break
           }
@@ -201,7 +207,19 @@ export default function CopilotPanel() {
     const patchAt = (patch: Partial<Msg>) => setMsgs(prev => prev.map((x, j) => j === idx ? { ...x, ...patch } : x))
     patchAt({ ruleSaving: true, ruleSaveErr: undefined })
     try {
-      const res = await fetch('/api/integrations/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', ...commit }) })
+      // New threshold/schedule alerts must reference a saved query (the single
+      // source of truth — same as the Rules UI). Create it first, then create the
+      // rule with its id. `saved_query` is split out of the commit so the rule
+      // body carries saved_query_id, not the nested object.
+      const { saved_query, ...ruleFields } = commit as Record<string, unknown> & { saved_query?: Record<string, unknown> }
+      let savedQueryId: string | undefined
+      if (saved_query) {
+        const sqRes = await fetch('/api/saved-queries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', ...saved_query }) })
+        const sqD = await sqRes.json().catch(() => ({}))
+        if (!sqRes.ok || !sqD.id) throw new Error(sqD.error || 'Could not save the alert query')
+        savedQueryId = sqD.id as string
+      }
+      const res = await fetch('/api/integrations/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', ...ruleFields, saved_query_id: savedQueryId }) })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(d.error || 'Could not create the alert')
       patchAt({ ruleSaving: false, ruleSaved: true })
@@ -227,6 +245,28 @@ export default function CopilotPanel() {
       applyIntent({ ui_action: 'open_view', view: 'reports' })
     } catch (e) {
       patchAt({ digestSaving: false, digestSaveErr: (e as Error).message || 'Save failed' })
+    }
+  }, [msgs, applyIntent])
+
+  // Commit a drafted agent via the real /api/agents create endpoint (admin-gated,
+  // audited) — the same path the Agents UI uses, not the model. The commit object
+  // forces status:'paused' + trigger_type:'manual', so the agent is created
+  // INACTIVE and will not run until a human activates it. On success, navigate to
+  // the Agents view so the user can review and activate it.
+  const saveAgent = useCallback(async (idx: number) => {
+    const m = msgs[idx]; const commit = m?.agent?.commit
+    if (!commit || m.agentSaving || m.agentSaved) return
+    const patchAt = (patch: Partial<Msg>) => setMsgs(prev => prev.map((x, j) => j === idx ? { ...x, ...patch } : x))
+    patchAt({ agentSaving: true, agentSaveErr: undefined })
+    try {
+      // Belt-and-braces: never let a stray commit field flip the safe defaults.
+      const res = await fetch('/api/agents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...commit, status: 'paused', trigger_type: 'manual' }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error || 'Could not create the agent')
+      patchAt({ agentSaving: false, agentSaved: true })
+      applyIntent({ ui_action: 'open_view', view: 'agents' })
+    } catch (e) {
+      patchAt({ agentSaving: false, agentSaveErr: (e as Error).message || 'Save failed' })
     }
   }, [msgs, applyIntent])
 
@@ -385,6 +425,40 @@ export default function CopilotPanel() {
                   )}
                 </div>
                 {m.digestSaveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.digestSaveErr}</div>}
+              </div>
+            )}
+            {m.agent && m.agent.draft && (
+              <div style={{ marginTop: 10, border: '1px solid var(--red-border, var(--highlight-border))', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
+                <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--red-t)', background: 'var(--red-bg)', padding: '2px 8px', borderRadius: 999 }}>Sensitive · creates an agent · your confirm</span>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>Agent “{m.agent.draft.name || 'Untitled'}”</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4, lineHeight: 1.55 }}>
+                    {m.agent.draft.goal && <div><b style={{ color: 'var(--text2)' }}>Goal:</b> {m.agent.draft.goal}</div>}
+                    {m.agent.draft.focus_source && <div><b style={{ color: 'var(--text2)' }}>Focus source:</b> {m.agent.draft.focus_source}</div>}
+                    {m.agent.draft.tools && <div><b style={{ color: 'var(--text2)' }}>Tools:</b> {m.agent.draft.tools}</div>}
+                  </div>
+                  <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text2)', background: 'var(--amber-bg)', border: '1px solid var(--amber-border, var(--border2))', borderRadius: 'var(--radius-sm)', padding: '6px 9px', lineHeight: 1.5 }}>
+                    ⚠ Created <b>inactive</b> with a <b>manual</b> trigger. It won’t run or be scheduled until you activate it in the Agents view.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  {m.agentSaved ? (
+                    <>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--green-t)' }}>Created ✓ (inactive)</span>
+                      <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'agents' })}
+                        style={{ marginLeft: 'auto', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open agents →</button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => saveAgent(i)} disabled={m.agentSaving}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: m.agentSaving ? 'default' : 'pointer', opacity: m.agentSaving ? 0.6 : 1 }}>{m.agentSaving ? 'Creating…' : 'Confirm & create (inactive)'}</button>
+                      <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'agents' })}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 550, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text2)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open agents</button>
+                      <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)' }}>🛈 logged to audit</span>
+                    </>
+                  )}
+                </div>
+                {m.agentSaveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.agentSaveErr}</div>}
               </div>
             )}
           </div>

@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.104] - 2026-12-04
+### Fixed — Copilot panel Rules save now references a saved query (Step 3b compliance)
+- The v1.6.102 confirm card's **Confirm & create** failed with *"Select a saved query (create one in
+  the Query Builder)."* because `/api/integrations/rules` create now **requires** a `saved_query_id` for
+  threshold/schedule alerts (inline SQL no longer accepted — Step 3b), while the panel POSTed inline SQL.
+- Fix matches the Rules UI model (saved queries are the single source of truth): `create_alert`'s `commit`
+  now carries a `saved_query` block, and the panel's `saveRule` first POSTs it to **`/api/saved-queries`**
+  (`action:create`), then creates the rule with the returned `saved_query_id`. No endpoint or gate was
+  weakened; the scheduler still honours either a saved query or a legacy inline query.
+
+### Added — Copilot panel drives Agents with a SENSITIVE confirm card (native-capability wiring, 4/5)
+- Asking the panel to build an agent now drafts it and shows a red **SENSITIVE** confirm card (Goal /
+  Focus source / Tools), with **Confirm & create → Created ✓ / Open agents →**.
+- New `build_agent` tool (draft/confirm, admin-gated) returns a `commit`; the chat route special-cases a
+  draft `build_agent` under the panel (`navOn` + `confirmed!==true`) to stream an `agent_proposal` event —
+  main chat unchanged. On confirm the panel POSTs to the real **`/api/agents`** endpoint (admin-gated,
+  audited), then opens the Agents view.
+- **Guardrail:** panel-built agents are always created **inactive + manual trigger** (`commit` forces
+  `status:'paused'` + `trigger_type:'manual'`, re-applied on the fetch); toolset left unset so the endpoint
+  assigns the safe read-only `DEFAULT_AGENT_TOOLS`. A panel-built agent cannot run or be scheduled until a
+  human activates it. `run_agent` is intentionally not wired (the streaming run loop stays human-initiated).
+- Suite 755 passing; build clean.
+
 ## [1.6.103] - 2026-12-04
 ### Added — Copilot panel drives Digests with a confirm card (native-capability wiring, 3/5)
 - Asking the panel to set up a scheduled digest/report now drafts it and shows a **confirm card**

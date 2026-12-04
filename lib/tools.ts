@@ -437,6 +437,28 @@ For the schedule, produce a cron expression (e.g. "0 7 * * 1-5" = weekdays 07:00
     },
   },
   {
+    name: 'build_agent',
+    description: `Draft a new Mosaic AGENT from the user's natural-language request (e.g. "an agent that watches OEE on the Ask Automotive line and summarises dips"). An agent is a goal-driven worker with a safe read-only default toolset; it can be run on demand or later put on a schedule from the Agents view.
+
+SAFETY — a panel-created agent is ALWAYS drafted as INACTIVE with a MANUAL trigger. It will NOT run or be scheduled until a human opens it in the Agents view and activates it. Do not try to make it active or scheduled from here.
+
+Two-step, like create_alert / build_digest:
+1. Call WITHOUT confirmed: the tool (optionally) resolves a data source from source_hint, builds the agent definition, and returns it as a DRAFT — nothing is created yet. The panel shows a SENSITIVE confirm card; present the draft briefly (name, goal, which source, that it's created inactive/manual).
+2. Do NOT pass confirmed=true yourself — the user confirms in the card.
+
+Leave the toolset unset so the agent gets Mosaic's safe read-only default tools. Admin only.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Short human-readable agent name, e.g. "OEE watcher — Ask Automotive".' },
+        goal: { type: 'string', description: 'What the agent should accomplish, in plain language. This drives the agent; be specific about what to look at and what to produce.' },
+        source_hint: { type: 'string', description: 'Optional data source the agent should focus on, as the user referred to it (a connection label). Resolved to a real connection and scoped to the agent.' },
+        confirmed: { type: 'boolean', description: 'Leave unset. The confirm card handles creation; do not pass true yourself.' },
+      },
+      required: ['name', 'goal'],
+    },
+  },
+  {
     name: 'diagnose_api_connection',
     description: `Troubleshoot a configured API connection that is failing or behaving wrong (e.g. calls returning 404/401, wrong or empty data, auth errors). Give the connection_id and a clear symptom. An investigation agent reproduces the failure against the live API with the stored credentials, re-reads the API's spec, root-causes it, and returns a plain-language explanation plus — when it's a fixable configuration problem — a proposed fix with a fix_id.
 
@@ -945,6 +967,7 @@ export async function runTool(
     case 'fetch_url': return fetchUrl(input)
     case 'create_alert': return createAlertTool(input, guardrailCtx)
     case 'build_digest': return buildDigestTool(input, guardrailCtx)
+    case 'build_agent': return buildAgentTool(input, guardrailCtx)
     case 'run_code': return runCode(input, guardrailCtx)
     case 'save_memory': {
       if (!guardrailCtx?.userId) return { error: 'No user context for memory.' }
@@ -1122,12 +1145,22 @@ async function createAlertTool(
         message_on_fire: messageTemplate,
       },
       // Exact fields the Copilot panel's confirm card POSTs to the real
-      // /api/integrations/rules create endpoint (same path + admin gate as the
-      // Rules UI). Keeps the panel's commit off the model, mirroring dashboards.
+      // endpoints (same paths + admin gate as the Rules UI). Keeps the panel's
+      // commit off the model, mirroring dashboards. New threshold/schedule alerts
+      // must reference a saved query (Step 3b: inline SQL no longer accepted by
+      // /api/integrations/rules create), so the panel first creates the saved
+      // query below, then passes its id into the rule create.
       commit: {
+        saved_query: {
+          name: `${name} — alert query`,
+          connection_id: source.id,
+          connection_label: source.label,
+          connection_type: 'db',
+          query,
+        },
         name,
         trigger_type: 'threshold',
-        source_type: 'database',
+        source_type: 'query',
         source_id: source.id,
         query,
         condition: { op, threshold, column: column || undefined, interval },
@@ -1237,6 +1270,93 @@ async function buildDigestTool(
     }
   } catch (e) {
     return { error: `Failed to create the digest: ${(e as Error).message}` }
+  }
+}
+
+// -- Agent builder ---------------------------------------------
+// Mirrors createAlertTool / buildDigestTool: draft (no write) → SENSITIVE confirm
+// card → the panel POSTs to the real /api/agents endpoint (admin-gated, same as
+// the Agents UI). SAFETY: a panel-built agent is ALWAYS created INACTIVE
+// (status:'paused') with a MANUAL trigger (trigger_type:'manual') — it cannot run
+// or be scheduled until a human activates it in the Agents view. The toolset is
+// left unset so /api/agents assigns Mosaic's safe read-only DEFAULT_AGENT_TOOLS.
+async function buildAgentTool(
+  input: Record<string, unknown>,
+  guardrailCtx?: { userId: string; userEmail: string; userRole: string; conversationId?: string },
+): Promise<unknown> {
+  if ((guardrailCtx?.userRole || 'user') !== 'admin') {
+    return { error: 'Creating an agent requires an admin role. Ask an administrator, or build it in Agents → New agent.' }
+  }
+  const { getDb } = await import('@/lib/db')
+  const sql = getDb()
+
+  const name = String(input.name || '').trim()
+  if (!name) return { error: 'An agent needs a name.' }
+  const goal = String(input.goal || '').trim()
+  if (!goal) return { error: 'An agent needs a goal — what should it do?' }
+  const sourceHint = String(input.source_hint || '').trim()
+  const confirmed = input.confirmed === true
+
+  // Optional: resolve ONE data source from the hint and scope the agent to it.
+  let sources: string[] = []
+  let sourceLabel = ''
+  if (sourceHint) {
+    const conns = await sql`SELECT id, label FROM db_connections` as Array<{ id: string; label: string }>
+    const hintLower = sourceHint.toLowerCase()
+    let m = conns.filter(c => c.label.toLowerCase() === hintLower)
+    if (!m.length) m = conns.filter(c => c.label.toLowerCase().includes(hintLower) || hintLower.includes(c.label.toLowerCase()))
+    if (!m.length) return { needs_clarification: 'source', message: `Couldn't match a data source to "${sourceHint}".`, available_sources: conns.map(c => c.label) }
+    if (m.length > 1) return { needs_clarification: 'source', message: `"${sourceHint}" matches multiple sources — which one?`, matching_sources: m.map(c => c.label) }
+    sources = [m[0].id]
+    sourceLabel = m[0].label
+  }
+
+  if (!confirmed) {
+    return {
+      __draft: true,
+      sensitive: true,
+      message: 'This is a DRAFT agent — nothing has been created yet. The panel shows a SENSITIVE confirm card. Tell the user it will be created INACTIVE with a manual trigger (it will not run or be scheduled until they activate it in the Agents view). Do not pass confirmed=true yourself.',
+      draft: {
+        name,
+        goal,
+        focus_source: sourceLabel || 'None (the agent discovers its own read-only sources)',
+        tools: 'Mosaic safe read-only default toolset',
+        status: 'Inactive (created paused)',
+        trigger: 'Manual — runs only when a human activates and runs it',
+      },
+      // Exact fields the Copilot panel's SENSITIVE confirm card POSTs to the real
+      // /api/agents create endpoint (admin-gated, same as the Agents UI). The
+      // guardrail: status 'paused' + trigger_type 'manual' force inactive/manual;
+      // tools is intentionally omitted so the endpoint assigns DEFAULT_AGENT_TOOLS.
+      commit: {
+        name,
+        goal,
+        sources,
+        trigger_type: 'manual',
+        status: 'paused',
+        execution: 'single',
+      },
+    }
+  }
+
+  // Confirmed path (parity with create_alert's direct-write path for main chat).
+  // Still forced inactive + manual, toolset defaulted by the endpoint.
+  try {
+    const { DEFAULT_AGENT_TOOLS, DEFAULT_ORCHESTRATION, clampGuardrails } = await import('@/lib/agent-runner')
+    const { snapshotVersion, snapshotFromRow } = await import('@/lib/agent-versions')
+    const { nowExpr } = await import('@/lib/db')
+    const rows = await sql`INSERT INTO agents (name, goal, tools, trigger_type, schedule, event_condition, outputs, guardrails, status, sources, learnings, execution, max_subagents, custom_tool_ids, created_by, updated_at)
+      VALUES (${name.slice(0, 120)}, ${goal}, ${JSON.stringify(DEFAULT_AGENT_TOOLS)}, ${'manual'}, ${null}, ${null}, ${JSON.stringify([])}, ${JSON.stringify(clampGuardrails(undefined))}, ${'paused'}, ${JSON.stringify(sources)}, ${''}, ${'single'}, ${DEFAULT_ORCHESTRATION.max_subagents}, ${JSON.stringify([])}, ${guardrailCtx?.userId || null}, ${nowExpr()})
+      RETURNING *`
+    const agent = (rows as Record<string, unknown>[])[0]
+    if (agent?.id) await snapshotVersion(String(agent.id), snapshotFromRow(agent), { source: 'human', note: 'Created from Copilot', createdBy: guardrailCtx?.userId }).catch(() => {})
+    return {
+      created: true,
+      agent_id: agent?.id,
+      message: `Agent "${name}" created INACTIVE with a manual trigger. Open it under Agents to review and activate it before it will run.`,
+    }
+  } catch (e) {
+    return { error: `Failed to create the agent: ${(e as Error).message}` }
   }
 }
 
