@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.101] - 2026-12-04
+### Added — Query Builder runs a specific API endpoint (completes the API path for open_query)
+- `runApiQuery` now honours the query field as the request path, so the Query Builder can hit a real
+  operation (e.g. `/api/monitoring/get-daily-summary/?limit=100`) instead of only the connection's base
+  call (which 404'd for the Monitoring & OEE connection). Empty query still runs the base call.
+- `open_query` now tells the agent to pass the full request path for a REST API source, so "write a query
+  to pull OEE for Ask Automotive" opens the Query Builder on that connection and returns real JSON.
+
 ## [1.6.100] - 2026-12-04
 ### Added — Copilot panel drives the Query Builder (native-capability wiring, 1/5)
 - New `open_query(source_id, query?)` nav tool: the agent opens the Query Builder on a source,

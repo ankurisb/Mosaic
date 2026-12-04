@@ -189,12 +189,14 @@ export function uiActionTools(): Anthropic.Tool[] {
         `just in chat. Read-only: the Query Builder runs read-only (SELECT-only for databases, with a row ` +
         `limit). Prefer this over answering a "write/run a query" request only in chat. Fill query by source ` +
         `type: for a DATABASE give the SQL SELECT; for a FILE source give the file path/pattern; for a REST ` +
-        `API omit query (the builder runs that connection's configured call).`,
+        `API give the full request path relative to the service base URL, including the base path and any ` +
+        `query string (e.g. /api/monitoring/get-daily-summary/?limit=100) — omit query only to run the ` +
+        `connection's default base call.`,
       input_schema: {
         type: 'object',
         properties: {
           source_id: { type: 'string', description: 'The data source (connection) id to query.' },
-          query: { type: 'string', description: 'The SQL SELECT (database) or path (file). Omit for a REST API source.' },
+          query: { type: 'string', description: 'The SQL SELECT (database), file path (file), or full request path (REST API, e.g. /api/monitoring/get-daily-summary/?limit=100). Omit only to run an API connection\'s default call.' },
         },
         required: ['source_id'],
       },

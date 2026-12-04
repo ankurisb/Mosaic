@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     const { label, dialect } = await resolveLabel()
     let response: NextResponse
     switch (connectionType) {
-      case 'api':        response = await runApiQuery(db, connectionId, startMs); break
+      case 'api':        response = await runApiQuery(db, connectionId, startMs, query?.trim() || ''); break
       case 'fileserver': response = await runFileQuery(db, connectionId, query?.trim() || '', startMs); break
       default:           response = await runDbQuery(db, connectionId, query?.trim() || '', Math.min(Number(limit), 2000), startMs); break
     }
@@ -229,7 +229,7 @@ async function runDbQuery(db: any, connectionId: string, query: string, limit: n
 
 // ── API endpoint query ─────────────────────────────────────────────────────────
 
-async function runApiQuery(db: any, connectionId: string, startMs: number) {
+async function runApiQuery(db: any, connectionId: string, startMs: number, endpoint = '') {
   const rows_q = await db`SELECT c.*, s.base_url, s.auth_type, s.auth_config, s.default_headers, s.api_version, s.version_header, s.request_timeout_ms, s.label AS service_label FROM api_connections c JOIN api_services s ON s.id = c.service_id WHERE c.id = ${connectionId} LIMIT 1`
   const conn = rows_q[0] as any
   if (!conn) return NextResponse.json({ error: 'API endpoint not found' }, { status: 404 })
@@ -240,7 +240,11 @@ async function runApiQuery(db: any, connectionId: string, startMs: number) {
   const authResult = await applyAuth(conn.service_id, conn.auth_type || '', parseAuthConfig(conn.auth_config), headers)
   if (!authResult.ok) return NextResponse.json({ error: (authResult as any).error }, { status: 401 })
   if (conn.api_version && conn.version_header) headers[conn.version_header] = conn.api_version
-  const url = `${base}${basePath.startsWith('/') ? '' : '/'}${basePath}`
+  // A specific endpoint (the query field) wins over the connection's base path, so
+  // the Query Builder can hit a real operation (e.g. /api/monitoring/get-daily-summary/?limit=100)
+  // instead of only the base call. Path is taken relative to the service base_url.
+  const path = endpoint ? endpoint : (basePath.startsWith('/') ? basePath : '/' + basePath)
+  const url = `${base}${path.startsWith('/') ? '' : '/'}${path}`
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(conn.request_timeout_ms ?? 30000) })
   if (!res.ok) return NextResponse.json({ error: `${res.status} ${res.statusText}: ${(await res.text()).slice(0, 300)}` }, { status: 400 })
   const data = await res.json()
