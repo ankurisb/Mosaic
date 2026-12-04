@@ -1095,6 +1095,19 @@ async function createAlertTool(
         notifies: `${channel.name} (${channel.type})`,
         message_on_fire: messageTemplate,
       },
+      // Exact fields the Copilot panel's confirm card POSTs to the real
+      // /api/integrations/rules create endpoint (same path + admin gate as the
+      // Rules UI). Keeps the panel's commit off the model, mirroring dashboards.
+      commit: {
+        name,
+        trigger_type: 'threshold',
+        source_type: 'database',
+        source_id: source.id,
+        query,
+        condition: { op, threshold, column: column || undefined, interval },
+        channel_id: channel.id,
+        message_template: messageTemplate,
+      },
     }
   }
 

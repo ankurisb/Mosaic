@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.102] - 2026-12-04
+### Added — Copilot panel drives Rules/Alerts with a confirm card (native-capability wiring, 2/5)
+- Asking the panel to create an alert/rule now drafts it and shows a proper **confirm card** (like the
+  dashboard proposal), upgrading the old conversational-only confirm. The card shows Watches / Fires when /
+  Checks / Notifies, with **Confirm & create → Created ✓ / Open rules →**.
+- `create_alert`'s draft now returns a `commit` object (the exact create fields); the chat route
+  special-cases a draft `create_alert` under the panel (`navOn` + `confirmed!==true`) to stream a
+  `rule_proposal` event — main chat unchanged. On confirm the panel POSTs `{action:'create',…}` to the
+  real **`/api/integrations/rules`** endpoint (admin-gated, writes `AUDIT.RULE_CREATE`), then opens the
+  Rules view. The admin gate and audit are preserved end-to-end. Suite 755 passing; build clean.
+
 ## [1.6.101] - 2026-12-04
 ### Added — Query Builder runs a specific API endpoint (completes the API path for open_query)
 - `runApiQuery` now honours the query field as the request path, so the Query Builder can hit a real

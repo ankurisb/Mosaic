@@ -33,9 +33,13 @@ interface Proposal {
   entity?: Record<string, unknown>
   readiness?: { allReady: boolean }
 }
+// A drafted alert/rule the panel confirms, then POSTs to /api/integrations/rules.
+interface RuleDraft { name?: string; watches?: string; condition?: string; checks_every?: string; notifies?: string; message_on_fire?: string }
+interface RuleProposal { draft?: RuleDraft; commit?: Record<string, unknown> }
 interface Msg {
   role: 'user' | 'assistant'; content: string; trail?: TrailItem[]
   proposal?: Proposal; saving?: boolean; savedId?: string; saveErr?: string
+  rule?: RuleProposal; ruleSaving?: boolean; ruleSaved?: boolean; ruleSaveErr?: string
 }
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
@@ -141,6 +145,7 @@ export default function CopilotPanel() {
             }
             case 'tool_result': markTrailDone(String(e.name)); break
             case 'dashboard_proposal': if (e.proposal) patchLast(m => ({ ...m, proposal: e.proposal as Proposal })); break
+            case 'rule_proposal': if (e.proposal) patchLast(m => ({ ...m, rule: e.proposal as RuleProposal })); break
             case 'error': patchLast(m => ({ ...m, content: m.content || ('Error: ' + String(e.message || 'failed')) })); break
             default: break
           }
@@ -181,6 +186,25 @@ export default function CopilotPanel() {
       patchAt({ saving: false, saveErr: (e as Error).message || 'Save failed' })
     }
   }, [msgs])
+
+  // Commit a drafted alert/rule via the real /api/integrations/rules create
+  // endpoint (admin-gated, audited) — the same path the Rules UI uses, not the
+  // model. On success, navigate to the Rules view.
+  const saveRule = useCallback(async (idx: number) => {
+    const m = msgs[idx]; const commit = m?.rule?.commit
+    if (!commit || m.ruleSaving || m.ruleSaved) return
+    const patchAt = (patch: Partial<Msg>) => setMsgs(prev => prev.map((x, j) => j === idx ? { ...x, ...patch } : x))
+    patchAt({ ruleSaving: true, ruleSaveErr: undefined })
+    try {
+      const res = await fetch('/api/integrations/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', ...commit }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error || 'Could not create the alert')
+      patchAt({ ruleSaving: false, ruleSaved: true })
+      applyIntent({ ui_action: 'open_view', view: 'rules' })
+    } catch (e) {
+      patchAt({ ruleSaving: false, ruleSaveErr: (e as Error).message || 'Save failed' })
+    }
+  }, [msgs, applyIntent])
 
   // drag-to-resize (left edge)
   const dragFrom = useRef<{ x: number; w: number } | null>(null)
@@ -274,6 +298,38 @@ export default function CopilotPanel() {
                   )}
                 </div>
                 {m.saveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.saveErr}</div>}
+              </div>
+            )}
+            {m.rule && m.rule.draft && (
+              <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
+                <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--amber-t)', background: 'var(--amber-bg)', padding: '2px 8px', borderRadius: 999 }}>Creates an alert rule · your confirm</span>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>Alert “{m.rule.draft.name || 'Untitled'}”</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4, lineHeight: 1.55 }}>
+                    {m.rule.draft.watches && <div><b style={{ color: 'var(--text2)' }}>Watches:</b> {m.rule.draft.watches}</div>}
+                    {m.rule.draft.condition && <div><b style={{ color: 'var(--text2)' }}>Fires when:</b> {m.rule.draft.condition}</div>}
+                    {m.rule.draft.checks_every && <div><b style={{ color: 'var(--text2)' }}>Checks:</b> every {m.rule.draft.checks_every}</div>}
+                    {m.rule.draft.notifies && <div><b style={{ color: 'var(--text2)' }}>Notifies:</b> {m.rule.draft.notifies}</div>}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  {m.ruleSaved ? (
+                    <>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--green-t)' }}>Created ✓</span>
+                      <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'rules' })}
+                        style={{ marginLeft: 'auto', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open rules →</button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => saveRule(i)} disabled={m.ruleSaving}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: m.ruleSaving ? 'default' : 'pointer', opacity: m.ruleSaving ? 0.6 : 1 }}>{m.ruleSaving ? 'Creating…' : 'Confirm & create'}</button>
+                      <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'rules' })}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 550, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text2)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open rules</button>
+                      <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)' }}>🛈 logged to audit</span>
+                    </>
+                  )}
+                </div>
+                {m.ruleSaveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.ruleSaveErr}</div>}
               </div>
             )}
           </div>

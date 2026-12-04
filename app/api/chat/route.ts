@@ -1046,6 +1046,24 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                   return { type: 'tool_result' as const, tool_use_id: block.id, content: `Could not build the dashboard: ${msg}` }
                 }
               }
+              // Alert/rule builder (Copilot panel) — a draft create_alert streams a
+              // confirm card instead of a conversational draft. Nothing is written
+              // here; the user confirms in the card, which POSTs to the real
+              // /api/integrations/rules create endpoint (admin-gated, same as the
+              // Rules UI). Main chat (navOn=false) keeps the conversational flow.
+              if (navOn && block.name === 'create_alert' && (block.input as { confirmed?: unknown })?.confirmed !== true) {
+                const actx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
+                const r = await runTool('create_alert', block.input as Record<string, unknown>, actx) as Record<string, unknown>
+                if (r && r.__draft && r.commit) {
+                  send({ type: 'rule_proposal', proposal: { draft: r.draft, commit: r.commit } })
+                  finalToolCalls.push({ name: 'create_alert', input: block.input, result: { name: (r.draft as { name?: string })?.name } })
+                  return { type: 'tool_result' as const, tool_use_id: block.id, content: `Alert "${(r.draft as { name?: string })?.name}" drafted — the confirm card is shown for the user to review and confirm. Nothing is created until they confirm. Briefly summarise what it watches, the condition, how often it checks, and where it notifies.` }
+                }
+                // Not a draft (error / needs_clarification) — pass through to the model.
+                send({ type: 'tool_result', name: 'create_alert', result: r })
+                finalToolCalls.push({ name: 'create_alert', input: block.input, result: r })
+                return { type: 'tool_result' as const, tool_use_id: block.id, content: typeof r === 'object' ? JSON.stringify(r) : String(r) }
+              }
               // Dashboard chat dock — remove panels from the current dashboard.
               if (block.name === 'remove_dashboard_panels' && dashEditId) {
                 try {
