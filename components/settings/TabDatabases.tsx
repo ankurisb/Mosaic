@@ -79,7 +79,7 @@ function parseConnStr(raw: string): Partial<typeof EMPTY> | null {
   return null
 }
 
-export default function TabDatabases({ user, preset }: { user: SessionUser; preset?: { dialect: string; nonce: number } | null }) {
+export default function TabDatabases({ user, preset }: { user: SessionUser; preset?: { dialect: string; values?: Record<string, unknown>; nonce: number } | null }) {
   const [conns, setConns] = useState<DbConn[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -148,7 +148,18 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
     const auth_mode = d === 'bigquery' ? 'service_account' : d === 'snowflake' ? 'password' : 'sql'
     openForm(() => {
       setEditing(null)
-      setForm({ ...EMPTY, dialect: d, port: defaultPorts[d] || '', auth_mode })
+      const base: Record<string, string | boolean> = { ...EMPTY, dialect: d, port: defaultPorts[d] || '', auth_mode }
+      // Copilot onboard seed: overlay NON-SECRET fields only. Secret fields
+      // (password, connection_string, key_passphrase, mcp_token) stay blank.
+      const v = preset.values
+      if (v) {
+        const allow = ['label', 'dialect', 'environment', 'host', 'port', 'database_name', 'username', 'schema_name', 'ssl_mode', 'read_only']
+        for (const k of allow) {
+          if (v[k] === undefined || v[k] === null) continue
+          base[k] = k === 'read_only' ? Boolean(v[k]) : String(v[k])
+        }
+      }
+      setForm(base)
       setError(''); setParsedOk(false)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps

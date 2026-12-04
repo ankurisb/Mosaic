@@ -12,7 +12,7 @@ interface PrismInstance {
 
 const EMPTY = { label: '', base_url: '', ui_url: '', environment: 'production', username: '', password: '' }
 
-export default function TabPrism({ user }: { user: SessionUser }) {
+export default function TabPrism({ user, openPreset }: { user: SessionUser; openPreset?: { values?: Record<string, unknown>; nonce: number } | null }) {
   const [instances, setInstances] = useState<PrismInstance[]>([])
   const [describing, setDescribing] = useState<PrismInstance | null>(null)
   const [loading, setLoading] = useState(true)
@@ -26,6 +26,20 @@ export default function TabPrism({ user }: { user: SessionUser }) {
   const [form, setForm] = useState({ ...EMPTY })
 
   useEffect(() => { load() }, [])
+
+  // Opened from the Copilot panel's onboard card: open a fresh add-form pre-filled
+  // with the NON-SECRET seed. The password field stays blank — the user enters it.
+  useEffect(() => {
+    if (!openPreset || user.role !== 'admin') return
+    const v = openPreset.values || {}
+    setEditId(null)
+    const base = { ...EMPTY }
+    for (const k of ['label', 'base_url', 'ui_url', 'environment', 'username'] as const) {
+      if (v[k] != null) (base as Record<string, string>)[k] = String(v[k])
+    }
+    setForm(base); setTestResult(null); setError(''); setSuccess(''); setShowForm(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openPreset?.nonce])
 
   async function load() {
     setLoading(true)

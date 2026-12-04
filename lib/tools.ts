@@ -459,6 +459,37 @@ Leave the toolset unset so the agent gets Mosaic's safe read-only default tools.
     },
   },
   {
+    name: 'onboard_datasource',
+    description: `Help the user ONBOARD (connect) a NEW data source to Mosaic — a database, a REST API, a file server, or a Prism instance. Use when the user asks to "connect / add a new data source / database / API / file server / Prism".
+
+SECURITY — this NEVER collects or transmits credentials. It only drafts the NON-SECRET connection details (type, label, host, port, database, base URL, transport, etc.) from what the user tells you, and returns them as a DRAFT. The panel shows a confirm card; when the user clicks "Open form to finish", Mosaic opens the real, admin-gated Settings → Data sources add-form pre-filled with those non-secret fields, and the USER types the password / API key / token there and clicks Test then Save. Do NOT ask the user for a password or key, and never place one in any field here.
+
+One step: call it with source_type + label + whatever non-secret details the user gave. There is no confirm step here — the user finishes in the form. Admin only.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        source_type: { type: 'string', enum: ['database', 'api', 'file', 'prism'], description: 'Which kind of data source to onboard.' },
+        label: { type: 'string', description: 'A short human-readable name for the new data source.' },
+        dialect: { type: 'string', description: 'database only: engine, e.g. postgres, mysql, sqlite, mssql, snowflake, bigquery, databricks, redshift, elasticsearch.' },
+        environment: { type: 'string', description: 'database only: development | staging | production.' },
+        host: { type: 'string', description: 'database/file only: server hostname or IP (NON-secret).' },
+        port: { type: 'number', description: 'database/file only: port number.' },
+        database_name: { type: 'string', description: 'database only: the database/catalog name.' },
+        username: { type: 'string', description: 'database/file only: the login username (NON-secret; the password is entered by the user in the form).' },
+        schema_name: { type: 'string', description: 'database only: default schema.' },
+        ssl_mode: { type: 'string', description: 'database only: e.g. prefer, require, disable.' },
+        read_only: { type: 'boolean', description: 'database only: whether the connection should be read-only.' },
+        base_url: { type: 'string', description: 'api/prism only: the base URL of the API / Prism instance.' },
+        auth_mode: { type: 'string', description: 'api only: the auth TYPE (e.g. none, api_key, bearer, basic) — never the key itself.' },
+        transport: { type: 'string', description: 'file only: sftp, smb, s3, etc.' },
+        share_path: { type: 'string', description: 'file only: the share or bucket path.' },
+        sub_path: { type: 'string', description: 'file only: an optional sub-path within the share.' },
+        file_types: { type: 'string', description: 'file only: comma-separated file types to ingest, e.g. "csv,xlsx,pdf".' },
+      },
+      required: ['source_type', 'label'],
+    },
+  },
+  {
     name: 'diagnose_api_connection',
     description: `Troubleshoot a configured API connection that is failing or behaving wrong (e.g. calls returning 404/401, wrong or empty data, auth errors). Give the connection_id and a clear symptom. An investigation agent reproduces the failure against the live API with the stored credentials, re-reads the API's spec, root-causes it, and returns a plain-language explanation plus — when it's a fixable configuration problem — a proposed fix with a fix_id.
 
@@ -968,6 +999,7 @@ export async function runTool(
     case 'create_alert': return createAlertTool(input, guardrailCtx)
     case 'build_digest': return buildDigestTool(input, guardrailCtx)
     case 'build_agent': return buildAgentTool(input, guardrailCtx)
+    case 'onboard_datasource': return onboardDatasourceTool(input, guardrailCtx)
     case 'run_code': return runCode(input, guardrailCtx)
     case 'save_memory': {
       if (!guardrailCtx?.userId) return { error: 'No user context for memory.' }
@@ -1357,6 +1389,60 @@ async function buildAgentTool(
     }
   } catch (e) {
     return { error: `Failed to create the agent: ${(e as Error).message}` }
+  }
+}
+
+// -- Data-source onboarding ------------------------------------
+// Drives the panel to help the user connect a NEW data source (database / api /
+// file / prism). SECURITY: this collects and transmits NO credentials. It only
+// drafts the NON-SECRET connection metadata and returns a {commit:{category,seed}}
+// the panel uses to open the real, admin-gated Settings → Data sources add-form
+// pre-filled (secret fields blank), where the USER enters the password/key and
+// clicks Test + Save. There is no create path here — onboarding a source always
+// needs a secret the assistant must never handle.
+async function onboardDatasourceTool(
+  input: Record<string, unknown>,
+  guardrailCtx?: { userId: string; userEmail: string; userRole: string; conversationId?: string },
+): Promise<unknown> {
+  if ((guardrailCtx?.userRole || 'user') !== 'admin') {
+    return { error: 'Onboarding a data source requires an admin role. Ask an administrator, or add it under Settings → Data sources.' }
+  }
+  const category = String(input.source_type || '').trim().toLowerCase()
+  const valid = ['database', 'api', 'file', 'prism']
+  if (!valid.includes(category)) return { error: `source_type must be one of: ${valid.join(', ')}.` }
+  const label = String(input.label || '').trim()
+  if (!label) return { error: 'A data source needs a label (a short name for it).' }
+
+  const str = (k: string) => { const v = input[k]; const s = v === undefined || v === null ? '' : String(v).trim(); return s || undefined }
+  const num = (k: string) => { const v = input[k]; const n = Number(v); return v === undefined || v === null || v === '' || Number.isNaN(n) ? undefined : n }
+  const bool = (k: string) => (typeof input[k] === 'boolean' ? (input[k] as boolean) : undefined)
+
+  // NON-SECRET seed only. No password / connection_string / key / token / secret
+  // is ever read here, so none can reach the model, the transcript, or the panel.
+  let seed: Record<string, unknown>
+  let draft: Record<string, unknown>
+  if (category === 'database') {
+    seed = { label, dialect: str('dialect') || 'postgres', environment: str('environment') || 'development', host: str('host'), port: num('port'), database_name: str('database_name'), username: str('username'), schema_name: str('schema_name'), ssl_mode: str('ssl_mode'), read_only: bool('read_only') }
+    draft = { type: 'Database', label, engine: seed.dialect, server: [seed.host, seed.port].filter(Boolean).join(':') || '—', database: seed.database_name || '—', username: seed.username || '—' }
+  } else if (category === 'api') {
+    seed = { label, base_url: str('base_url'), auth_mode: str('auth_mode') }
+    draft = { type: 'REST API', label, base_url: seed.base_url || '—', auth: seed.auth_mode || 'choose in the form' }
+  } else if (category === 'file') {
+    seed = { label, transport: str('transport') || 'sftp', host: str('host'), port: num('port'), share_path: str('share_path'), sub_path: str('sub_path'), username: str('username'), file_types: str('file_types') }
+    draft = { type: 'File server', label, transport: seed.transport, server: [seed.host, seed.port].filter(Boolean).join(':') || '—', path: seed.share_path || '—' }
+  } else {
+    seed = { label, base_url: str('base_url') || str('host') }
+    draft = { type: 'Prism', label, base_url: seed.base_url || '—' }
+  }
+  seed = Object.fromEntries(Object.entries(seed).filter(([, v]) => v !== undefined))
+
+  return {
+    __draft: true,
+    message: 'This is a DRAFT data-source config — NOTHING is connected yet and NO credentials have been collected. The panel shows a confirm card. Tell the user that "Open form to finish" takes them to the pre-filled Settings → Data sources form where THEY enter the password / API key / token and click Test, then Save — credentials are never sent to the assistant. Do not ask the user for a password or key.',
+    draft,
+    // The panel's card emits { ui_action:'open_onboard', category, seed }; it does
+    // NOT POST anywhere. seed carries non-secret fields only.
+    commit: { category, seed },
   }
 }
 

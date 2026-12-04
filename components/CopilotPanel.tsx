@@ -43,12 +43,17 @@ interface DigestProposal { draft?: DigestDraft; commit?: Record<string, unknown>
 // always created inactive + manual trigger (the commit forces status:'paused').
 interface AgentDraft { name?: string; goal?: string; focus_source?: string; tools?: string; status?: string; trigger?: string }
 interface AgentProposal { draft?: AgentDraft; commit?: Record<string, unknown> }
+// A drafted data-source onboarding. The card NAVIGATES to the pre-filled add-form;
+// it never POSTs and never carries a credential. commit = { category, seed } where
+// seed holds NON-SECRET fields only.
+interface OnboardProposal { draft?: Record<string, unknown>; commit?: { category?: string; seed?: Record<string, unknown> } }
 interface Msg {
   role: 'user' | 'assistant'; content: string; trail?: TrailItem[]
   proposal?: Proposal; saving?: boolean; savedId?: string; saveErr?: string
   rule?: RuleProposal; ruleSaving?: boolean; ruleSaved?: boolean; ruleSaveErr?: string
   digest?: DigestProposal; digestSaving?: boolean; digestSaved?: boolean; digestSaveErr?: string
   agent?: AgentProposal; agentSaving?: boolean; agentSaved?: boolean; agentSaveErr?: string
+  onboard?: OnboardProposal
 }
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
@@ -157,6 +162,7 @@ export default function CopilotPanel() {
             case 'rule_proposal': if (e.proposal) patchLast(m => ({ ...m, rule: e.proposal as RuleProposal })); break
             case 'digest_proposal': if (e.proposal) patchLast(m => ({ ...m, digest: e.proposal as DigestProposal })); break
             case 'agent_proposal': if (e.proposal) patchLast(m => ({ ...m, agent: e.proposal as AgentProposal })); break
+            case 'onboard_proposal': if (e.proposal) patchLast(m => ({ ...m, onboard: e.proposal as OnboardProposal })); break
             case 'error': patchLast(m => ({ ...m, content: m.content || ('Error: ' + String(e.message || 'failed')) })); break
             default: break
           }
@@ -459,6 +465,31 @@ export default function CopilotPanel() {
                   )}
                 </div>
                 {m.agentSaveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.agentSaveErr}</div>}
+              </div>
+            )}
+            {m.onboard && m.onboard.draft && (
+              <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
+                <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--accent-t, var(--text2))', background: 'var(--surface2)', padding: '2px 8px', borderRadius: 999 }}>Onboard a data source · you finish in the form</span>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>
+                    {String((m.onboard.draft as { type?: string }).type || 'Data source')} “{String((m.onboard.draft as { label?: string }).label || 'Untitled')}”
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4, lineHeight: 1.55 }}>
+                    {Object.entries(m.onboard.draft)
+                      .filter(([k]) => k !== 'type' && k !== 'label')
+                      .map(([k, v]) => (
+                        <div key={k}><b style={{ color: 'var(--text2)', textTransform: 'capitalize' }}>{k.replace(/_/g, ' ')}:</b> {String(v)}</div>
+                      ))}
+                  </div>
+                  <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '6px 9px', lineHeight: 1.5 }}>
+                    🔒 You’ll enter the password / API key in the form — credentials are never sent to the assistant. “Open form to finish” pre-fills everything else; then click Test and Save.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  <button onClick={() => applyIntent({ ui_action: 'open_onboard', category: m.onboard!.commit?.category, seed: m.onboard!.commit?.seed })}
+                    style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open form to finish →</button>
+                  <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)' }}>🔒 no credentials sent</span>
+                </div>
               </div>
             )}
           </div>

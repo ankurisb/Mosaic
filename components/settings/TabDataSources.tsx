@@ -16,10 +16,33 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   const [activeTab, setActiveTab] = useState<SubTab>('browse')
   // Presets handed to the owning tab when the user picks from the catalog. `nonce` re-triggers the
   // open even if the same source is picked twice.
-  const [dbPreset, setDbPreset] = useState<{ dialect: string; nonce: number } | null>(null)
-  const [apiPreset, setApiPreset] = useState<{ label: string; nonce: number } | null>(null)
-  const [filePreset, setFilePreset] = useState<{ transport: string; nonce: number } | null>(null)
+  // `values` (non-secret only) is an optional pre-fill carried by a Copilot onboard
+  // seed; the existing catalogue flow sets only dialect/label/transport (no values).
+  const [dbPreset, setDbPreset] = useState<{ dialect: string; values?: Record<string, unknown>; nonce: number } | null>(null)
+  const [apiPreset, setApiPreset] = useState<{ label: string; values?: Record<string, unknown>; nonce: number } | null>(null)
+  const [filePreset, setFilePreset] = useState<{ transport: string; values?: Record<string, unknown>; nonce: number } | null>(null)
+  const [prismPreset, setPrismPreset] = useState<{ values?: Record<string, unknown>; nonce: number } | null>(null)
   const [abPreset, setAbPreset] = useState<{ name: string; nonce: number } | null>(null)
+
+  // Copilot onboarding: when the panel's "Open form to finish" navigates here, it
+  // leaves a NON-SECRET seed in sessionStorage. Read+consume it once on mount, open
+  // the matching sub-tab, and pre-fill its add-form (secret fields stay blank). The
+  // seed never contains a credential.
+  useEffect(() => {
+    if (user.role !== 'admin') return
+    let raw: string | null = null
+    try { raw = sessionStorage.getItem('mosaic.copilot.onboardSeed'); if (raw) sessionStorage.removeItem('mosaic.copilot.onboardSeed') } catch { return }
+    if (!raw) return
+    let parsed: { category?: string; seed?: Record<string, unknown> } | null = null
+    try { parsed = JSON.parse(raw) } catch { return }
+    const cat = parsed?.category
+    const seed = parsed?.seed || {}
+    const nonce = Date.now()
+    if (cat === 'database') { setDbPreset({ dialect: String(seed.dialect || 'postgres'), values: seed, nonce }); setActiveTab('databases') }
+    else if (cat === 'api') { setApiPreset({ label: String(seed.label || 'Custom'), values: seed, nonce }); setActiveTab('apis') }
+    else if (cat === 'file') { setFilePreset({ transport: String(seed.transport || 'sftp'), values: seed, nonce }); setActiveTab('files') }
+    else if (cat === 'prism') { setPrismPreset({ values: seed, nonce }); setActiveTab('prism') }
+  }, [user.role])
 
   // Picking a source from Browse opens the owning tab's form via React state, which pushes no
   // browser-history entry — so the Back button would skip the Browse grid and leave the Data
@@ -78,7 +101,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
           <button key={tab.id} onClick={() => {
             // Manual tab selection is not a catalogue deep-link: clear any pending presets so a
             // re-mount of the target tab doesn't re-trigger its add-form/wizard from a stale pick.
-            setDbPreset(null); setApiPreset(null); setFilePreset(null); setAbPreset(null)
+            setDbPreset(null); setApiPreset(null); setFilePreset(null); setPrismPreset(null); setAbPreset(null)
             setActiveTab(tab.id)
           }}
             style={{ padding: '10px 16px', fontSize: 13, fontWeight: activeTab === tab.id ? 600 : 400, color: activeTab === tab.id ? 'var(--text)' : 'var(--text3)', background: 'none', border: 'none', borderBottom: activeTab === tab.id ? '2px solid var(--accent-fg)' : '2px solid transparent', cursor: 'pointer', fontFamily: 'inherit', marginBottom: -1 }}>
@@ -93,7 +116,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
       {activeTab === 'airbyte'   && <TabAirbyte user={user} openConnector={abPreset} />}
       {activeTab === 'files'     && <TabFileServers user={user} openTransport={filePreset} />}
       {activeTab === 'mcp'       && <TabMcp user={user} />}
-      {activeTab === 'prism'     && <TabPrism user={user} />}
+      {activeTab === 'prism'     && <TabPrism user={user} openPreset={prismPreset} />}
     </div>
   )
 }

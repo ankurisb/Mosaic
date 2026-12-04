@@ -552,7 +552,7 @@ function parsePostmanCollection(json: PostmanCollection): ImportPreview | null {
   }
 }
 
-export default function TabAPIs({ user, openPreset }: { user: SessionUser; openPreset?: { label: string; nonce: number } | null }) {
+export default function TabAPIs({ user, openPreset }: { user: SessionUser; openPreset?: { label: string; values?: Record<string, unknown>; nonce: number } | null }) {
   const [services, setServices] = useState<ApiService[]>([])
   const [connections, setConnections] = useState<ApiConn[]>([])
   const [loading, setLoading] = useState(true)
@@ -622,7 +622,16 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
     if (openPreset.label === 'SAP S/4HANA') { pushFormHistory(); setShowSapForm(true); setSapError('') ; return }
     const p = PRESETS.find(x => x.label === openPreset.label)
     setEditingSvc(null)
-    setSvcForm(p ? { ...SVC_EMPTY, label: p.label, base_url: p.base_url, auth_type: p.auth_type } : SVC_EMPTY)
+    const base: Record<string, string> = p ? { ...SVC_EMPTY, label: p.label, base_url: p.base_url, auth_type: p.auth_type } : { ...SVC_EMPTY }
+    // Copilot onboard seed: overlay NON-SECRET fields only (label, base URL, auth
+    // TYPE). No API key / token is ever seeded — the user enters it in the form.
+    const v = openPreset.values
+    if (v) {
+      if (v.label != null) base.label = String(v.label)
+      if (v.base_url != null) base.base_url = String(v.base_url)
+      if (v.auth_mode != null && String(v.auth_mode)) base.auth_type = String(v.auth_mode)
+    }
+    setSvcForm(base)
     setError(''); pushFormHistory(); setShowSvcForm(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openPreset?.nonce])

@@ -124,6 +124,19 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
         }
         break
       }
+      case 'open_onboard': {
+        // Onboarding: stage the NON-SECRET seed, then open Settings → Data sources.
+        // The card never carries a credential; TabDataSources reads this seed on
+        // mount, opens the matching add-form pre-filled (secret fields blank), and
+        // clears it. If storage is blocked the form still opens, just not pre-filled.
+        const category = String(intent.category || '')
+        if (!category) break
+        try {
+          sessionStorage.setItem('mosaic.copilot.onboardSeed', JSON.stringify({ category, seed: intent.seed || {}, nonce: Date.now() }))
+        } catch { /* storage blocked — fine */ }
+        router.push('/settings#data-sources')
+        break
+      }
       case 'apply_filter':
       case 'highlight':
         runAppliers(intent.ui_action, intent)   // purely in-view; no-op if nobody is listening

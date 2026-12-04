@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.105] - 2026-12-04
+### Added — Copilot panel onboards a data source, credential-safe (native-capability wiring, 5/5)
+- Completes the five-capability set: the panel can now **drive onboarding a new data source** for all
+  four types — **database, API, file server, Prism**.
+- **Credential-safe by design — no secret ever passes through the assistant.** New `onboard_datasource`
+  tool (admin-gated) drafts only **non-secret** config (type, label, host, port, database, base URL,
+  transport, username, …) and returns `{commit:{category, seed}}`. The panel shows a confirm card with a
+  🔒 note and a single **"Open form to finish →"** action — it POSTs nothing. The bridge stages the
+  non-secret seed in sessionStorage and routes to **Settings → Data sources**; `TabDataSources` opens the
+  matching add-form **pre-filled** (via an allowlist overlay onto blank defaults), where the user enters
+  the password / key and clicks Test + Save in the real admin-gated form. Password / connection_string /
+  key_passphrase / mcp_token / api key / ssh_key / secret_key / Prism token are never read into the seed
+  and always stay blank.
+- `app/api/chat/route.ts` special-cases a draft `onboard_datasource` under the panel (`navOn` +
+  `confirmed!==true`) to stream an `onboard_proposal` event — main chat unchanged. Child forms
+  (`TabDatabases`, `TabAPIs`, `TabFileServers`, `TabPrism`) gained an optional non-secret `values` overlay
+  on their existing catalog preset; `TabPrism` gained the preset prop. No admin gate or secret handling
+  weakened anywhere. Suite 755 passing; build clean.
+
 ## [1.6.104] - 2026-12-04
 ### Fixed — Copilot panel Rules save now references a saved query (Step 3b compliance)
 - The v1.6.102 confirm card's **Confirm & create** failed with *"Select a saved query (create one in

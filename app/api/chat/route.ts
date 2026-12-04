@@ -577,6 +577,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
       + '- scope_sources to focus the conversation on specific data sources (you can only scope to sources the user can already access; out-of-scope ids are dropped). Once scoped, your queries are bounded to them.\n'
       + '- apply_filter to set a view\'s filters/time window; highlight to point the user at something on screen.\n'
       + '- build_agent when the user asks you to create an agent: it drafts the agent and shows a confirm card. A panel-created agent is always created INACTIVE with a manual trigger — it will not run or be scheduled until the user activates it in the Agents view; say so when you present it.\n'
+      + '- onboard_datasource when the user wants to CONNECT a new data source (database, api, file, prism): it drafts the NON-SECRET config and shows a card. It collects NO credentials — the card opens the pre-filled Settings → Data sources form where the user enters the password / API key themselves and clicks Test then Save. Never ask the user for a password or key.\n'
       + 'These navigation tools only move/scope the view — they change no data and need no confirmation. WRITES are unchanged: build_dashboard, create_alert, build_digest, build_agent and the like keep their own draft/confirm step, so always let the user confirm before anything is saved. Narrate briefly what you are doing as you drive.'
     : ''
   const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + localeDir
@@ -1101,6 +1102,25 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 // Not a draft (error / needs_clarification) — pass through to the model.
                 send({ type: 'tool_result', name: 'build_agent', result: r })
                 finalToolCalls.push({ name: 'build_agent', input: block.input, result: r })
+                return { type: 'tool_result' as const, tool_use_id: block.id, content: typeof r === 'object' ? JSON.stringify(r) : String(r) }
+              }
+              // Data-source onboarding (Copilot panel) — a draft onboard_datasource
+              // streams a confirm card that NAVIGATES to the pre-filled add-form; it
+              // never POSTs and never collects a credential. Nothing is written here
+              // or by the card — the user enters the secret and saves in the real,
+              // admin-gated Settings → Data sources form. Main chat (navOn=false)
+              // keeps the conversational flow.
+              if (navOn && block.name === 'onboard_datasource') {
+                const octx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
+                const r = await runTool('onboard_datasource', block.input as Record<string, unknown>, octx) as Record<string, unknown>
+                if (r && r.__draft && r.commit) {
+                  send({ type: 'onboard_proposal', proposal: { draft: r.draft, commit: r.commit } })
+                  finalToolCalls.push({ name: 'onboard_datasource', input: block.input, result: { category: (r.commit as { category?: string })?.category } })
+                  return { type: 'tool_result' as const, tool_use_id: block.id, content: `Drafted a ${(r.draft as { type?: string })?.type || 'data source'} config — the confirm card is shown. Nothing is connected yet and no credentials were collected. Tell the user that "Open form to finish" opens the pre-filled Settings → Data sources form where they enter the password / key and click Test, then Save. Do not ask them for a password or key.` }
+                }
+                // Not a draft (error) — pass through to the model.
+                send({ type: 'tool_result', name: 'onboard_datasource', result: r })
+                finalToolCalls.push({ name: 'onboard_datasource', input: block.input, result: r })
                 return { type: 'tool_result' as const, tool_use_id: block.id, content: typeof r === 'object' ? JSON.stringify(r) : String(r) }
               }
               // Dashboard chat dock — remove panels from the current dashboard.

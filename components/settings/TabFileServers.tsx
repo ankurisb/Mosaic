@@ -26,7 +26,7 @@ const EMPTY = {
   filename_date_pattern: '', ts_strategy: 'auto',
 }
 
-export default function TabFileServers({ user, openTransport }: { user: SessionUser; openTransport?: { transport: string; nonce: number } | null }) {
+export default function TabFileServers({ user, openTransport }: { user: SessionUser; openTransport?: { transport: string; values?: Record<string, unknown>; nonce: number } | null }) {
   const [servers, setServers] = useState<FileServer[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -60,7 +60,21 @@ export default function TabFileServers({ user, openTransport }: { user: SessionU
   // transport (SMB / SFTP / S3 / SharePoint / local), as if the admin picked it by hand.
   useEffect(() => {
     if (!openTransport?.transport || user.role !== 'admin') return
-    openForm(() => { setEditing(null); setForm({ ...EMPTY, transport: openTransport.transport }); setError('') })
+    openForm(() => {
+      setEditing(null)
+      const base = { ...EMPTY, transport: openTransport.transport }
+      // Copilot onboard seed: overlay NON-SECRET fields only. Secret fields
+      // (password, ssh_key, secret_key) stay blank.
+      const v = openTransport.values
+      if (v) {
+        const allow = ['label', 'transport', 'host', 'port', 'share_path', 'sub_path', 'username', 'file_types'] as const
+        for (const k of allow) {
+          if (v[k] === undefined || v[k] === null) continue
+          ;(base as Record<string, string>)[k] = String(v[k])
+        }
+      }
+      setForm(base); setError('')
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openTransport?.nonce])
 
