@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { cachedJson } from '@/lib/api-cache'
 import { BuildDashboardPanel } from '@/components/dashboards/BuildDashboardPanel'
 import { useSuperset } from '@/components/dashboards/useSuperset'
@@ -63,6 +64,10 @@ function CustomDropdown({ value, onChange, options, placeholder, searchable = fa
   )
 }
 export default function TabQueryRunner() {
+  // Copilot panel can deep-link in with ?src=<id>&q=<query>&run=1 to seed the
+  // builder and auto-run (see open_query). Manual use (no params) is unchanged.
+  const searchParams = useSearchParams()
+  const pendingRunRef = useRef(false)
   const [connections, setConnections] = useState<Connection[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [query, setQuery] = useState('')
@@ -157,7 +162,8 @@ export default function TabQueryRunner() {
       const files: Connection[] = (fsRes?.file_servers ?? []).map((s: any) => ({ id: s.id, label: s.label, dialect: 'file', environment: s.environment ?? 'development', type: 'fileserver' as ConnType, group: 'File Servers', subgroup: s.transport ?? 'local', shortLabel: s.label, hint: 'latest report', inputLabel: 'File hint' }))
       const all = [...dbs, ...apis, ...files]
       setConnections(all)
-      if (all.length > 0) setSelectedId(all[0].id)
+      // Don't override a Copilot-seeded source with the default first item.
+      if (all.length > 0 && !searchParams?.get('src')) setSelectedId(all[0].id)
     })
     // Load saved queries from the DB (single source of truth). One-time migration:
     // if the old browser localStorage store has queries, push them to the DB then
@@ -237,6 +243,26 @@ export default function TabQueryRunner() {
     } catch (e: any) { setError(e?.message ?? 'Network error') }
     finally { setRunning(false) }
   }, [selectedId, selectedConn, query, limit])
+
+  // Copilot seed: when deep-linked with ?src/&q/&run, select the source, fill the
+  // query, and arm a one-shot auto-run. Re-runs if the panel drives a new query.
+  useEffect(() => {
+    if (!connections.length) return
+    const src = searchParams?.get('src') || ''
+    if (!src || !connections.some(c => c.id === src)) return
+    setSelectedId(src)
+    const q = searchParams?.get('q')
+    if (q) setQuery(q)
+    if (searchParams?.get('run') === '1') pendingRunRef.current = true
+  }, [connections, searchParams])
+
+  // Fire the seeded run once the source (and, for non-API, the query) are in place.
+  useEffect(() => {
+    if (!pendingRunRef.current) return
+    if (!selectedId || (!isApi && !query.trim())) return
+    pendingRunRef.current = false
+    runQuery()
+  }, [selectedId, query, isApi, runQuery])
 
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runQuery() } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [runQuery])
 

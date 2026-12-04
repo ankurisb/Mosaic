@@ -114,6 +114,16 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
         }
         break
       }
+      case 'open_query': {
+        const sid = String(intent.source_id || '')
+        if (!sid) break
+        if (!runAppliers('open_query', intent)) {
+          const params = new URLSearchParams({ src: sid, run: '1' })
+          if (intent.query) params.set('q', String(intent.query))
+          router.push('/query-builder?' + params.toString())
+        }
+        break
+      }
       case 'apply_filter':
       case 'highlight':
         runAppliers(intent.ui_action, intent)   // purely in-view; no-op if nobody is listening

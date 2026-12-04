@@ -8,9 +8,9 @@ describe('ui-action tool definitions', () => {
   const tools = uiActionTools()
   const byName = new Map(tools.map(t => [t.name, t]))
 
-  it('defines exactly the six navigation tools, all with metadata', () => {
+  it('defines exactly the seven navigation tools, all with metadata', () => {
     expect(tools.map(t => t.name).sort()).toEqual(
-      ['apply_filter', 'highlight', 'open_builder', 'open_dashboard', 'open_view', 'scope_sources'])
+      ['apply_filter', 'highlight', 'open_builder', 'open_dashboard', 'open_query', 'open_view', 'scope_sources'])
     for (const t of tools) expect(UI_ACTION_META[t.name]).toBeTruthy()
     expect(UI_ACTION_NAMES.sort()).toEqual([...tools.map(t => t.name)].sort())
   })
@@ -125,6 +125,27 @@ describe('open_builder', () => {
   })
   it('rejects an unknown builder target', () => {
     expect(runUiAction('open_builder', { target: 'spreadsheet' }).ok).toBe(false)
+  })
+})
+
+describe('open_query — opens the Query Builder on a source and runs', () => {
+  it('emits a query intent with the source and optional query', () => {
+    expect(runUiAction('open_query', { source_id: 'db1', query: 'SELECT * FROM machines' }).intent)
+      .toEqual({ ui_action: 'open_query', source_id: 'db1', query: 'SELECT * FROM machines' })
+    // API source: query omitted (the builder runs the connection's configured call)
+    expect(runUiAction('open_query', { source_id: 'api1' }).intent)
+      .toEqual({ ui_action: 'open_query', source_id: 'api1' })
+  })
+  it('requires a source_id', () => {
+    expect(runUiAction('open_query', {}).ok).toBe(false)
+    expect(runUiAction('open_query', { query: 'SELECT 1' }).ok).toBe(false)
+  })
+  it('cannot query a source outside the user scope (same invariant as scope_sources)', () => {
+    const r = runUiAction('open_query', { source_id: 'secret_hr' }, { allowedSources: ['db1', 'api1'] })
+    expect(r.ok).toBe(false)
+    expect(r.intent).toBeUndefined()
+    // within scope is allowed
+    expect(runUiAction('open_query', { source_id: 'db1' }, { allowedSources: ['db1', 'api1'] }).ok).toBe(true)
   })
 })
 

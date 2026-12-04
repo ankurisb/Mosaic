@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.100] - 2026-12-04
+### Added — Copilot panel drives the Query Builder (native-capability wiring, 1/5)
+- New `open_query(source_id, query?)` nav tool: the agent opens the Query Builder on a source,
+  drops in the query and runs it, so the result is visible, re-runnable and saveable there —
+  not only in chat. `query` is SQL for a database, a path for a file source, omitted for a REST
+  API (the runner executes the connection's configured call). Read-only (the Query Builder is
+  SELECT-only with a row limit), and `source_id` is bounded by the user's visible sources.
+- Bridge routes the intent to `/query-builder?src=&q=&run=1`; `TabQueryRunner` seeds the source +
+  query and auto-runs once from those params (manual use, no params, is unchanged).
+- Agent prompt: for "write/run a query" requests, use `open_query` instead of answering only in chat.
+- First of five: Query Builder → Rules → Digests → Agents → Onboard datasource (db/api/file/prism).
+  `lib/ui-actions.test.ts` +3 cases; suite 755 passing; build clean.
+
 ## [1.6.99] - 2026-12-03
 ### Fixed — Copilot panel: record navigation tools in the transcript too
 - The navigation tools (`scope_sources`, `open_view`, …) returned early and were never

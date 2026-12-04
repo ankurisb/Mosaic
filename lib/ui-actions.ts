@@ -71,6 +71,7 @@ export const UI_ACTION_META: Record<string, { side_effect: SideEffect; rbac: str
   scope_sources:  { side_effect: 'read-only', rbac: 'source:read' },
   apply_filter:   { side_effect: 'read-only', rbac: 'dashboard:read' },
   open_builder:   { side_effect: 'read-only', rbac: 'builder:read' },
+  open_query:     { side_effect: 'read-only', rbac: 'source:read' },
   highlight:      { side_effect: 'read-only', rbac: 'authenticated' },
 }
 
@@ -178,6 +179,24 @@ export function uiActionTools(): Anthropic.Tool[] {
           seed: { type: 'object', description: 'Optional seed values to pre-fill the builder.' },
         },
         required: ['target'],
+      },
+    },
+    {
+      name: 'open_query',
+      description:
+        `Open the Query Builder on a specific data source, drop in a query, and run it — so the user ` +
+        `sees the query and its results in the builder (where they can re-run, tweak and save it), not ` +
+        `just in chat. Read-only: the Query Builder runs read-only (SELECT-only for databases, with a row ` +
+        `limit). Prefer this over answering a "write/run a query" request only in chat. Fill query by source ` +
+        `type: for a DATABASE give the SQL SELECT; for a FILE source give the file path/pattern; for a REST ` +
+        `API omit query (the builder runs that connection's configured call).`,
+      input_schema: {
+        type: 'object',
+        properties: {
+          source_id: { type: 'string', description: 'The data source (connection) id to query.' },
+          query: { type: 'string', description: 'The SQL SELECT (database) or path (file). Omit for a REST API source.' },
+        },
+        required: ['source_id'],
       },
     },
     {
@@ -302,6 +321,21 @@ export function runUiAction(
       const intent: UiIntent = { ui_action: 'open_builder', target }
       if (input.seed && typeof input.seed === 'object') intent.seed = input.seed
       return { ok: true, intent, note: `Opened the ${target} builder.` }
+    }
+
+    case 'open_query': {
+      const source_id = str(input.source_id)
+      if (!source_id) return { ok: false, error: 'Provide the source_id to query.' }
+      // Same scope invariant as scope_sources: never query a source the user
+      // can't already see. Empty/undefined allowedSources means all allowed.
+      const allowed = ctx.allowedSources
+      if (allowed && allowed.length > 0 && !allowed.includes(source_id)) {
+        return { ok: false, error: 'That source is not within your access.' }
+      }
+      const intent: UiIntent = { ui_action: 'open_query', source_id }
+      const query = str(input.query)
+      if (query) intent.query = query
+      return { ok: true, intent, note: 'Opened the Query Builder and ran the query.' }
     }
 
     case 'highlight': {
