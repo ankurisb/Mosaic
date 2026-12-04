@@ -412,6 +412,31 @@ Never pass confirmed=true until the user has seen the draft and said yes. If the
     },
   },
   {
+    name: 'build_digest',
+    description: `Create a scheduled DIGEST — an AI-narrated report sent to a team on a schedule (the "Digests" section). Use it when the user asks for a recurring or scheduled summary, e.g. "send the plant team a daily OEE summary at 7am".
+
+Two-step, like create_alert:
+1. Call WITHOUT confirmed: the tool resolves any data source, drafts the digest (name, what it summarises, schedule, recipients) and returns it as a DRAFT — nothing is created yet. The panel shows a confirm card; present the draft briefly.
+2. Do NOT pass confirmed=true yourself — the user confirms in the card.
+
+For the schedule, produce a cron expression (e.g. "0 7 * * 1-5" = weekdays 07:00); omit it for a manual/on-demand digest. To give the digest content, pass source_hint + query (ONE read-only SQL SELECT) + summary_prompt and one AI-narrated section is added; otherwise it's created empty and sections can be added later. Admin only.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Digest name.' },
+        description: { type: 'string', description: 'Optional short description.' },
+        schedule_cron: { type: 'string', description: 'Cron schedule, e.g. "0 7 * * 1-5" (weekdays 07:00). Omit for a manual digest.' },
+        recipients: { type: 'array', items: { type: 'string' }, description: 'Recipient email addresses.' },
+        source_hint: { type: 'string', description: 'Optional data source to summarise (resolved to a connection).' },
+        query: { type: 'string', description: 'Optional read-only SQL SELECT whose results the digest narrates.' },
+        summary_prompt: { type: 'string', description: 'Optional: what the AI should say about the results.' },
+        type: { type: 'string', description: 'operational | maintenance | rca (default operational).' },
+        confirmed: { type: 'boolean', description: 'Leave unset. The confirm card handles creation; do not pass true yourself.' },
+      },
+      required: ['name'],
+    },
+  },
+  {
     name: 'diagnose_api_connection',
     description: `Troubleshoot a configured API connection that is failing or behaving wrong (e.g. calls returning 404/401, wrong or empty data, auth errors). Give the connection_id and a clear symptom. An investigation agent reproduces the failure against the live API with the stored credentials, re-reads the API's spec, root-causes it, and returns a plain-language explanation plus — when it's a fixable configuration problem — a proposed fix with a fix_id.
 
@@ -919,6 +944,7 @@ export async function runTool(
     case 'render_map': return renderMap(input)
     case 'fetch_url': return fetchUrl(input)
     case 'create_alert': return createAlertTool(input, guardrailCtx)
+    case 'build_digest': return buildDigestTool(input, guardrailCtx)
     case 'run_code': return runCode(input, guardrailCtx)
     case 'save_memory': {
       if (!guardrailCtx?.userId) return { error: 'No user context for memory.' }
@@ -1126,6 +1152,91 @@ async function createAlertTool(
     }
   } catch (e) {
     return { error: `Failed to create the alert: ${(e as Error).message}` }
+  }
+}
+
+// -- Digest builder (scheduled AI report) ----------------------
+// Mirrors createAlertTool: draft (no write) → confirm card → the panel POSTs to
+// the real /api/reports create_template endpoint; a confirmed=true call writes
+// directly (main-chat parity). Admin-gated, matching /api/reports.
+async function buildDigestTool(
+  input: Record<string, unknown>,
+  guardrailCtx?: { userId: string; userEmail: string; userRole: string; conversationId?: string },
+): Promise<unknown> {
+  if ((guardrailCtx?.userRole || 'user') !== 'admin') {
+    return { error: 'Creating a digest requires an admin role. Ask an administrator, or set it up in Digests → New digest.' }
+  }
+  const { getDb } = await import('@/lib/db')
+  const sql = getDb()
+
+  const name = String(input.name || '').trim()
+  if (!name) return { error: 'A digest needs a name.' }
+  const description = String(input.description || '').trim()
+  const type = ['operational', 'maintenance', 'rca'].includes(String(input.type)) ? String(input.type) : 'operational'
+  const scheduleCron = String(input.schedule_cron || '').trim() || null
+  const summaryPrompt = String(input.summary_prompt || '').trim()
+  const query = String(input.query || '').trim()
+  const sourceHint = String(input.source_hint || '').trim()
+  const confirmed = input.confirmed === true
+
+  let recipients: string[] = []
+  if (Array.isArray(input.recipients)) recipients = (input.recipients as unknown[]).map(r => String(r).trim()).filter(Boolean)
+  else if (input.recipients) recipients = String(input.recipients).split(',').map(r => r.trim()).filter(Boolean)
+
+  // Optional: resolve a source and build ONE AI-narrated section (else empty).
+  let sections: unknown[] = []
+  let sectionSourceLabel = ''
+  if (sourceHint && query) {
+    const conns = await sql`SELECT id, label, dialect FROM db_connections` as Array<{ id: string; label: string; dialect: string }>
+    const hintLower = sourceHint.toLowerCase()
+    let m = conns.filter(c => c.label.toLowerCase() === hintLower)
+    if (!m.length) m = conns.filter(c => c.label.toLowerCase().includes(hintLower) || hintLower.includes(c.label.toLowerCase()))
+    if (!m.length) return { needs_clarification: 'source', message: `Couldn't match a data source to "${sourceHint}".`, available_sources: conns.map(c => c.label) }
+    if (m.length > 1) return { needs_clarification: 'source', message: `"${sourceHint}" matches multiple sources — which one?`, matching_sources: m.map(c => c.label) }
+    const src = m[0]
+    sectionSourceLabel = src.label
+    sections = [{
+      id: (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2) + Date.now().toString(16)),
+      type: 'ai_narrative', title: name,
+      source_type: 'database', source_id: src.id, saved_query_id: '',
+      query,
+      ai_prompt: summaryPrompt || `Summarise these results for a ${type} digest. Call out anything notable.`,
+      content: '', width: 'full',
+    }]
+  }
+
+  const scheduleHuman = scheduleCron ? `cron: ${scheduleCron}` : 'Manual (run on demand)'
+  const deliversTo = recipients.length ? recipients.join(', ') : 'No recipients yet (add later)'
+
+  if (!confirmed) {
+    return {
+      __draft: true,
+      message: 'This is a DRAFT digest — nothing has been created yet. Show the user the summary; the panel shows a confirm card. Do not pass confirmed=true yourself.',
+      draft: {
+        name,
+        summarises: sectionSourceLabel ? `${sectionSourceLabel} — ${summaryPrompt || 'AI narrative over the query results'}` : (description || 'No sections yet (add them after creating)'),
+        schedule: scheduleHuman,
+        delivers_to: deliversTo,
+        kind: type,
+      },
+      // Exact fields the Copilot panel's confirm card POSTs to the real
+      // /api/reports create_template endpoint (admin-gated, same as the Digests UI).
+      commit: { name, description, type, schedule: scheduleCron, recipients, sections },
+    }
+  }
+
+  try {
+    const rows = await sql`
+      INSERT INTO report_templates (name, description, type, sections, schedule, recipients, created_by)
+      VALUES (${name}, ${description}, ${type}, ${JSON.stringify(sections)}, ${scheduleCron}, ${JSON.stringify(recipients)}, ${guardrailCtx?.userId || null})
+      RETURNING id` as Array<{ id: string }>
+    return {
+      created: true,
+      digest_id: rows[0]?.id,
+      message: `Digest "${name}" created${scheduleCron ? ` (schedule ${scheduleCron})` : ' (manual)'}. Manage it under Digests.`,
+    }
+  } catch (e) {
+    return { error: `Failed to create the digest: ${(e as Error).message}` }
   }
 }
 

@@ -576,7 +576,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
       + '- open_query when the user asks you to write or run a query: it opens the Query Builder on the chosen source, drops in the query (SQL for a database, path for a file, the full request path like /api/monitoring/get-daily-summary/?limit=100 for a REST API) and runs it, so the result is visible and re-runnable there. Prefer this over answering a query request only in chat.\n'
       + '- scope_sources to focus the conversation on specific data sources (you can only scope to sources the user can already access; out-of-scope ids are dropped). Once scoped, your queries are bounded to them.\n'
       + '- apply_filter to set a view\'s filters/time window; highlight to point the user at something on screen.\n'
-      + 'These navigation tools only move/scope the view — they change no data and need no confirmation. WRITES are unchanged: build_dashboard, create_alert and the like keep their own draft/confirm step, so always let the user confirm before anything is saved. Narrate briefly what you are doing as you drive.'
+      + 'These navigation tools only move/scope the view — they change no data and need no confirmation. WRITES are unchanged: build_dashboard, create_alert, build_digest and the like keep their own draft/confirm step, so always let the user confirm before anything is saved. Narrate briefly what you are doing as you drive.'
     : ''
   const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + localeDir
   // Type 5 — content filtering (check before calling Claude at all)
@@ -1062,6 +1062,24 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 // Not a draft (error / needs_clarification) — pass through to the model.
                 send({ type: 'tool_result', name: 'create_alert', result: r })
                 finalToolCalls.push({ name: 'create_alert', input: block.input, result: r })
+                return { type: 'tool_result' as const, tool_use_id: block.id, content: typeof r === 'object' ? JSON.stringify(r) : String(r) }
+              }
+              // Digest builder (Copilot panel) — a draft build_digest streams a
+              // confirm card instead of a conversational draft. Nothing is written
+              // here; the user confirms in the card, which POSTs to the real
+              // /api/reports create_template endpoint (admin-gated, same as the
+              // Digests UI). Main chat (navOn=false) keeps the conversational flow.
+              if (navOn && block.name === 'build_digest' && (block.input as { confirmed?: unknown })?.confirmed !== true) {
+                const dctx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
+                const r = await runTool('build_digest', block.input as Record<string, unknown>, dctx) as Record<string, unknown>
+                if (r && r.__draft && r.commit) {
+                  send({ type: 'digest_proposal', proposal: { draft: r.draft, commit: r.commit } })
+                  finalToolCalls.push({ name: 'build_digest', input: block.input, result: { name: (r.draft as { name?: string })?.name } })
+                  return { type: 'tool_result' as const, tool_use_id: block.id, content: `Digest "${(r.draft as { name?: string })?.name}" drafted — the confirm card is shown for the user to review and confirm. Nothing is created until they confirm. Briefly summarise what it summarises, its schedule, and who it is delivered to.` }
+                }
+                // Not a draft (error / needs_clarification) — pass through to the model.
+                send({ type: 'tool_result', name: 'build_digest', result: r })
+                finalToolCalls.push({ name: 'build_digest', input: block.input, result: r })
                 return { type: 'tool_result' as const, tool_use_id: block.id, content: typeof r === 'object' ? JSON.stringify(r) : String(r) }
               }
               // Dashboard chat dock — remove panels from the current dashboard.

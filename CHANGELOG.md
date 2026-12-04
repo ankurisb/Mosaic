@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.103] - 2026-12-04
+### Added — Copilot panel drives Digests with a confirm card (native-capability wiring, 3/5)
+- Asking the panel to set up a scheduled digest/report now drafts it and shows a **confirm card**
+  (Summarises / Schedule / Delivers to), with **Confirm & create → Created ✓ / Open digests →**.
+- New `build_digest` tool (draft/confirm, admin-gated) returns a `commit` object; the chat route
+  special-cases a draft `build_digest` under the panel (`navOn` + `confirmed!==true`) to stream a
+  `digest_proposal` event — main chat unchanged. On confirm the panel POSTs `{action:'create_template',…}`
+  to the real **`/api/reports`** endpoint (admin-gated, writes `report_templates`), then opens the Digests
+  view. Suite 755 passing; build clean.
+
 ## [1.6.102] - 2026-12-04
 ### Added — Copilot panel drives Rules/Alerts with a confirm card (native-capability wiring, 2/5)
 - Asking the panel to create an alert/rule now drafts it and shows a proper **confirm card** (like the

@@ -36,10 +36,14 @@ interface Proposal {
 // A drafted alert/rule the panel confirms, then POSTs to /api/integrations/rules.
 interface RuleDraft { name?: string; watches?: string; condition?: string; checks_every?: string; notifies?: string; message_on_fire?: string }
 interface RuleProposal { draft?: RuleDraft; commit?: Record<string, unknown> }
+// A drafted digest the panel confirms, then POSTs to /api/reports create_template.
+interface DigestDraft { name?: string; summarises?: string; schedule?: string; delivers_to?: string; kind?: string }
+interface DigestProposal { draft?: DigestDraft; commit?: Record<string, unknown> }
 interface Msg {
   role: 'user' | 'assistant'; content: string; trail?: TrailItem[]
   proposal?: Proposal; saving?: boolean; savedId?: string; saveErr?: string
   rule?: RuleProposal; ruleSaving?: boolean; ruleSaved?: boolean; ruleSaveErr?: string
+  digest?: DigestProposal; digestSaving?: boolean; digestSaved?: boolean; digestSaveErr?: string
 }
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
@@ -146,6 +150,7 @@ export default function CopilotPanel() {
             case 'tool_result': markTrailDone(String(e.name)); break
             case 'dashboard_proposal': if (e.proposal) patchLast(m => ({ ...m, proposal: e.proposal as Proposal })); break
             case 'rule_proposal': if (e.proposal) patchLast(m => ({ ...m, rule: e.proposal as RuleProposal })); break
+            case 'digest_proposal': if (e.proposal) patchLast(m => ({ ...m, digest: e.proposal as DigestProposal })); break
             case 'error': patchLast(m => ({ ...m, content: m.content || ('Error: ' + String(e.message || 'failed')) })); break
             default: break
           }
@@ -203,6 +208,25 @@ export default function CopilotPanel() {
       applyIntent({ ui_action: 'open_view', view: 'rules' })
     } catch (e) {
       patchAt({ ruleSaving: false, ruleSaveErr: (e as Error).message || 'Save failed' })
+    }
+  }, [msgs, applyIntent])
+
+  // Commit a drafted digest via the real /api/reports create_template endpoint
+  // (admin-gated, audited) — the same path the Digests UI uses, not the model.
+  // On success, navigate to the Digests/Reports view.
+  const saveDigest = useCallback(async (idx: number) => {
+    const m = msgs[idx]; const commit = m?.digest?.commit
+    if (!commit || m.digestSaving || m.digestSaved) return
+    const patchAt = (patch: Partial<Msg>) => setMsgs(prev => prev.map((x, j) => j === idx ? { ...x, ...patch } : x))
+    patchAt({ digestSaving: true, digestSaveErr: undefined })
+    try {
+      const res = await fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_template', ...commit }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error || 'Could not create the digest')
+      patchAt({ digestSaving: false, digestSaved: true })
+      applyIntent({ ui_action: 'open_view', view: 'reports' })
+    } catch (e) {
+      patchAt({ digestSaving: false, digestSaveErr: (e as Error).message || 'Save failed' })
     }
   }, [msgs, applyIntent])
 
@@ -330,6 +354,37 @@ export default function CopilotPanel() {
                   )}
                 </div>
                 {m.ruleSaveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.ruleSaveErr}</div>}
+              </div>
+            )}
+            {m.digest && m.digest.draft && (
+              <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
+                <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--amber-t)', background: 'var(--amber-bg)', padding: '2px 8px', borderRadius: 999 }}>Creates a scheduled digest · your confirm</span>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>Digest “{m.digest.draft.name || 'Untitled'}”</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4, lineHeight: 1.55 }}>
+                    {m.digest.draft.summarises && <div><b style={{ color: 'var(--text2)' }}>Summarises:</b> {m.digest.draft.summarises}</div>}
+                    {m.digest.draft.schedule && <div><b style={{ color: 'var(--text2)' }}>Schedule:</b> {m.digest.draft.schedule}</div>}
+                    {m.digest.draft.delivers_to && <div><b style={{ color: 'var(--text2)' }}>Delivers to:</b> {m.digest.draft.delivers_to}</div>}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  {m.digestSaved ? (
+                    <>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--green-t)' }}>Created ✓</span>
+                      <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'reports' })}
+                        style={{ marginLeft: 'auto', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open digests →</button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => saveDigest(i)} disabled={m.digestSaving}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: m.digestSaving ? 'default' : 'pointer', opacity: m.digestSaving ? 0.6 : 1 }}>{m.digestSaving ? 'Creating…' : 'Confirm & create'}</button>
+                      <button onClick={() => applyIntent({ ui_action: 'open_view', view: 'reports' })}
+                        style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 550, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text2)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open digests</button>
+                      <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)' }}>🛈 logged to audit</span>
+                    </>
+                  )}
+                </div>
+                {m.digestSaveErr && <div style={{ padding: '0 12px 10px', color: 'var(--red-t)', fontSize: 11.5 }}>{m.digestSaveErr}</div>}
               </div>
             )}
           </div>
