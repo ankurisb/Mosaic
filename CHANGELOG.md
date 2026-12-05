@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.106] - 2026-12-05
+### Added — Copilot panel drives the AI API-connector builder, credential-safe
+- The panel can now **author a live REST API source with AI help** — the richer,
+  conversational alternative to the plain API onboarding form. Describe the API (or
+  paste a docs URL) in the panel; the agent drafts the candidate and shows a confirm
+  card (base URL · auth type · endpoints).
+- **Credential-safe by design** (same seam as onboarding): new `build_connector`
+  tool (admin-gated) runs the *same credential-free `generate`* step as the Settings
+  API builder and returns `{commit:{service,connections}}`. Any secret field is
+  pruned from the drafted `auth_config` (defence in depth — `generate` never fills
+  them). The card's **"Save draft & open builder →"** POSTs the non-secret draft to
+  the real admin-gated `/api/services` (`saveApiSource`, `status:'draft'`), then
+  opens the API builder **resumed on that draft**, where the user enters the key,
+  probes the live API, refines, and publishes. No credential ever reaches the model,
+  transcript, SSE, or panel.
+- `app/api/chat/route.ts` special-cases a draft `build_connector` under the panel
+  (`navOn`) to stream a `connector_proposal` event — main chat unchanged. The resume
+  seam reuses `ApiBuilder`'s existing `resumeDraftId` path: the bridge's
+  `open_connector_builder` stages the draft id, `TabDataSources` consumes it and
+  opens the APIs sub-tab, and `TabAPIs`' preset opens the builder resumed. Suite 755
+  passing; build clean.
+
 ## [1.6.105] - 2026-12-04
 ### Added — Copilot panel onboards a data source, credential-safe (native-capability wiring, 5/5)
 - Completes the five-capability set: the panel can now **drive onboarding a new data source** for all

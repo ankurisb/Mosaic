@@ -552,7 +552,7 @@ function parsePostmanCollection(json: PostmanCollection): ImportPreview | null {
   }
 }
 
-export default function TabAPIs({ user, openPreset }: { user: SessionUser; openPreset?: { label: string; values?: Record<string, unknown>; nonce: number } | null }) {
+export default function TabAPIs({ user, openPreset }: { user: SessionUser; openPreset?: { label: string; values?: Record<string, unknown>; resumeDraftId?: string; nonce: number } | null }) {
   const [services, setServices] = useState<ApiService[]>([])
   const [connections, setConnections] = useState<ApiConn[]>([])
   const [loading, setLoading] = useState(true)
@@ -618,7 +618,15 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
   // Opened from the "Browse" catalog with a chosen API: open the matching add-form pre-filled —
   // SAP routes to its catalogue flow; a known preset fills base URL + auth; anything else is blank.
   useEffect(() => {
-    if (!openPreset?.label || user.role !== 'admin') return
+    if (!openPreset || user.role !== 'admin') return
+    // Copilot connector builder: resume the AI builder on a non-secret draft the
+    // panel just saved. The user enters the key, tests the live API, and publishes.
+    if (openPreset.resumeDraftId) {
+      setResumeDraftId(openPreset.resumeDraftId); setShowBuilder(true)
+      setError(''); setTryIt(null); setTryResult(null)
+      return
+    }
+    if (!openPreset.label) return
     if (openPreset.label === 'SAP S/4HANA') { pushFormHistory(); setShowSapForm(true); setSapError('') ; return }
     const p = PRESETS.find(x => x.label === openPreset.label)
     setEditingSvc(null)

@@ -578,6 +578,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
       + '- apply_filter to set a view\'s filters/time window; highlight to point the user at something on screen.\n'
       + '- build_agent when the user asks you to create an agent: it drafts the agent and shows a confirm card. A panel-created agent is always created INACTIVE with a manual trigger — it will not run or be scheduled until the user activates it in the Agents view; say so when you present it.\n'
       + '- onboard_datasource when the user wants to CONNECT a new data source (database, api, file, prism): it drafts the NON-SECRET config and shows a card. It collects NO credentials — the card opens the pre-filled Settings → Data sources form where the user enters the password / API key themselves and clicks Test then Save. Never ask the user for a password or key.\n'
+      + '- build_connector when the user wants to build/author a live REST API source with AI help (richer than onboard_datasource\'s plain API form — e.g. "write a connector for this API", or they paste API docs): it drafts the NON-SECRET candidate (base URL, auth type, endpoints) and shows a card. It collects NO credentials — the card saves a draft and opens the API builder resumed on it, where the user enters the key, tests the live API, refines, and publishes. Never ask the user for a key or token.\n'
       + 'These navigation tools only move/scope the view — they change no data and need no confirmation. WRITES are unchanged: build_dashboard, create_alert, build_digest, build_agent and the like keep their own draft/confirm step, so always let the user confirm before anything is saved. Narrate briefly what you are doing as you drive.'
     : ''
   const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + localeDir
@@ -1121,6 +1122,25 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 // Not a draft (error) — pass through to the model.
                 send({ type: 'tool_result', name: 'onboard_datasource', result: r })
                 finalToolCalls.push({ name: 'onboard_datasource', input: block.input, result: r })
+                return { type: 'tool_result' as const, tool_use_id: block.id, content: typeof r === 'object' ? JSON.stringify(r) : String(r) }
+              }
+              // API connector builder (Copilot panel) — a draft build_connector
+              // streams a confirm card. The card saves a NON-SECRET draft via the
+              // real admin-gated /api/services endpoint, then opens the API builder
+              // resumed on it, where the user enters the key, probes, and publishes.
+              // No credential is collected here or by the card. Main chat
+              // (navOn=false) passes through to the model unchanged.
+              if (navOn && block.name === 'build_connector') {
+                const cctx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
+                const r = await runTool('build_connector', block.input as Record<string, unknown>, cctx) as Record<string, unknown>
+                if (r && r.__draft && r.commit) {
+                  send({ type: 'connector_proposal', proposal: { draft: r.draft, commit: r.commit } })
+                  finalToolCalls.push({ name: 'build_connector', input: block.input, result: { label: (r.draft as { label?: string })?.label } })
+                  return { type: 'tool_result' as const, tool_use_id: block.id, content: `Drafted an API connector — the confirm card is shown. Nothing is connected yet and no credentials were collected. Tell the user that "Save draft & open builder" saves this non-secret draft and opens the API builder resumed on it, where they enter the key, test the live API, refine, and publish. Do not ask them for a key or token.` }
+                }
+                // Not a draft (error) — pass through to the model.
+                send({ type: 'tool_result', name: 'build_connector', result: r })
+                finalToolCalls.push({ name: 'build_connector', input: block.input, result: r })
                 return { type: 'tool_result' as const, tool_use_id: block.id, content: typeof r === 'object' ? JSON.stringify(r) : String(r) }
               }
               // Dashboard chat dock — remove panels from the current dashboard.

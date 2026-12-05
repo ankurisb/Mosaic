@@ -47,6 +47,12 @@ interface AgentProposal { draft?: AgentDraft; commit?: Record<string, unknown> }
 // it never POSTs and never carries a credential. commit = { category, seed } where
 // seed holds NON-SECRET fields only.
 interface OnboardProposal { draft?: Record<string, unknown>; commit?: { category?: string; seed?: Record<string, unknown> } }
+// A drafted API connector. The card saves a NON-SECRET draft via /api/services
+// (saveApiSource, status:'draft'), then opens the API builder resumed on it — the
+// user enters the key, probes the live API, refines, and publishes there. commit =
+// { service, connections }; service.auth_config carries NO secret.
+interface ConnectorDraft { label?: string; base_url?: string; auth_type?: string; endpoints?: string[] }
+interface ConnectorProposal { draft?: ConnectorDraft; commit?: { service?: Record<string, unknown>; connections?: Array<Record<string, unknown>> } }
 interface Msg {
   role: 'user' | 'assistant'; content: string; trail?: TrailItem[]
   proposal?: Proposal; saving?: boolean; savedId?: string; saveErr?: string
@@ -54,6 +60,7 @@ interface Msg {
   digest?: DigestProposal; digestSaving?: boolean; digestSaved?: boolean; digestSaveErr?: string
   agent?: AgentProposal; agentSaving?: boolean; agentSaved?: boolean; agentSaveErr?: string
   onboard?: OnboardProposal
+  connector?: ConnectorProposal; connectorSaving?: boolean; connectorSaveErr?: string
 }
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
@@ -163,6 +170,7 @@ export default function CopilotPanel() {
             case 'digest_proposal': if (e.proposal) patchLast(m => ({ ...m, digest: e.proposal as DigestProposal })); break
             case 'agent_proposal': if (e.proposal) patchLast(m => ({ ...m, agent: e.proposal as AgentProposal })); break
             case 'onboard_proposal': if (e.proposal) patchLast(m => ({ ...m, onboard: e.proposal as OnboardProposal })); break
+            case 'connector_proposal': if (e.proposal) patchLast(m => ({ ...m, connector: e.proposal as ConnectorProposal })); break
             case 'error': patchLast(m => ({ ...m, content: m.content || ('Error: ' + String(e.message || 'failed')) })); break
             default: break
           }
@@ -273,6 +281,27 @@ export default function CopilotPanel() {
       applyIntent({ ui_action: 'open_view', view: 'agents' })
     } catch (e) {
       patchAt({ agentSaving: false, agentSaveErr: (e as Error).message || 'Save failed' })
+    }
+  }, [msgs, applyIntent])
+
+  // Save a drafted API connector as a NON-SECRET draft via the real admin-gated
+  // /api/services endpoint (saveApiSource, status:'draft') — the same path the
+  // Settings API builder uses — then open the builder resumed on that draft, where
+  // the user enters the key, probes the live API, refines, and publishes. No
+  // credential is sent here: commit.service.auth_config carries no secret.
+  const saveConnector = useCallback(async (idx: number) => {
+    const m = msgs[idx]; const commit = m?.connector?.commit
+    if (!commit?.service || m.connectorSaving) return
+    const patchAt = (patch: Partial<Msg>) => setMsgs(prev => prev.map((x, j) => j === idx ? { ...x, ...patch } : x))
+    patchAt({ connectorSaving: true, connectorSaveErr: undefined })
+    try {
+      const res = await fetch('/api/services', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'saveApiSource', service: commit.service, connections: commit.connections || [], status: 'draft' }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok || !(d.id || d.service_id)) throw new Error(d.error || 'Could not save the connector draft')
+      patchAt({ connectorSaving: false })
+      applyIntent({ ui_action: 'open_connector_builder', service_id: String(d.id || d.service_id) })
+    } catch (e) {
+      patchAt({ connectorSaving: false, connectorSaveErr: (e as Error).message || 'Save failed' })
     }
   }, [msgs, applyIntent])
 
@@ -488,6 +517,33 @@ export default function CopilotPanel() {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
                   <button onClick={() => applyIntent({ ui_action: 'open_onboard', category: m.onboard!.commit?.category, seed: m.onboard!.commit?.seed })}
                     style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Open form to finish →</button>
+                  <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)' }}>🔒 no credentials sent</span>
+                </div>
+              </div>
+            )}
+
+            {m.connector && m.connector.draft && (
+              <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
+                <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 650, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--accent-t, var(--text2))', background: 'var(--surface2)', padding: '2px 8px', borderRadius: 999 }}>Build an API connector · you test &amp; publish in the builder</span>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, marginTop: 8 }}>
+                    API source “{String(m.connector.draft.label || 'Untitled')}”
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4, lineHeight: 1.55 }}>
+                    <div><b style={{ color: 'var(--text2)' }}>Base URL:</b> {String(m.connector.draft.base_url || '—')}</div>
+                    <div><b style={{ color: 'var(--text2)' }}>Auth:</b> {String(m.connector.draft.auth_type || 'none')}</div>
+                    <div><b style={{ color: 'var(--text2)' }}>Endpoints:</b> {(m.connector.draft.endpoints || []).join(', ') || '—'}</div>
+                  </div>
+                  <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '6px 9px', lineHeight: 1.5 }}>
+                    🔒 You’ll enter the key or token in the builder — credentials are never sent to the assistant. “Save draft &amp; open builder” saves this non-secret draft; then you test it against the live API, refine, and publish.
+                  </div>
+                  {m.connectorSaveErr && <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--red)', background: 'var(--red-t)', border: '1px solid var(--red-t)', borderRadius: 'var(--radius-sm)', padding: '6px 9px' }}>{m.connectorSaveErr}</div>}
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  <button onClick={() => saveConnector(i)} disabled={!!m.connectorSaving}
+                    style={{ fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '6px 11px', borderRadius: 'var(--radius-sm)', cursor: m.connectorSaving ? 'default' : 'pointer', opacity: m.connectorSaving ? 0.6 : 1 }}>
+                    {m.connectorSaving ? 'Saving draft…' : 'Save draft & open builder →'}
+                  </button>
                   <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text4)' }}>🔒 no credentials sent</span>
                 </div>
               </div>

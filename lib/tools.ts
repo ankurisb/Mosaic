@@ -61,6 +61,9 @@ import type { AuthConfig } from '@/lib/api-auth'
 import { mapLimit } from '@/lib/concurrency'
 import { diagnoseApiConnection, mergeStoredSecrets, type AgentCandidate } from '@/lib/ai/api-agent'
 import { getServiceConfigById, upsertApiSource, type ApiServiceConfig } from '@/lib/api-source-store'
+import { generateApiCandidate } from '@/lib/ai/api-builder-prompt'
+import { extractUrls, gatherMaterials } from '@/lib/doc-fetch'
+import { condenseApiMaterials } from '@/lib/ai/api-materials'
 import { putProposal, getProposal, dropProposal } from '@/lib/ai/fix-proposals'
 import { audit, AUDIT } from '@/lib/audit'
 import { saveGeneratedFile, getGeneratedFileForUser, readGeneratedFileBytes, type StoredFileMeta } from '@/lib/generated-files'
@@ -487,6 +490,23 @@ One step: call it with source_type + label + whatever non-secret details the use
         file_types: { type: 'string', description: 'file only: comma-separated file types to ingest, e.g. "csv,xlsx,pdf".' },
       },
       required: ['source_type', 'label'],
+    },
+  },
+  {
+    name: 'build_connector',
+    description: `Draft a NEW live REST API source for Mosaic with AI help, from the user's description. Use when the user wants to "connect / build / add an API", "write a connector for <API>", or describes a REST API they want Mosaic to query — the richer, AI-assisted alternative to onboard_datasource's plain API form.
+
+SECURITY — this NEVER collects or transmits credentials. It only drafts the NON-SECRET candidate (base URL, auth TYPE, endpoints, pagination, record paths) from the description plus any docs URL. The panel shows a confirm card; when the user clicks "Save draft & open builder", Mosaic saves the non-secret draft and opens the API builder resumed on it, where the USER enters the key/token, tests it against the live API, refines, and publishes. Do NOT ask the user for a key or token, and never place one in any field.
+
+Pass the user's description (include the base URL and endpoints if they gave them) and, if they pasted a docs link, docs_url. Admin only.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        description: { type: 'string', description: 'What the API is: base URL, the endpoint(s), what they return, the auth TYPE (never the key). Free text, as the user described it.' },
+        docs_url: { type: 'string', description: 'Optional: a public API-docs URL the user gave (e.g. an OpenAPI/llms.txt link) — Mosaic fetches it as material to draft more accurately.' },
+        materials: { type: 'string', description: 'Optional: a pasted sample response or API-docs excerpt to improve accuracy.' },
+      },
+      required: ['description'],
     },
   },
   {
@@ -1000,6 +1020,7 @@ export async function runTool(
     case 'build_digest': return buildDigestTool(input, guardrailCtx)
     case 'build_agent': return buildAgentTool(input, guardrailCtx)
     case 'onboard_datasource': return onboardDatasourceTool(input, guardrailCtx)
+    case 'build_connector': return buildConnectorTool(input, guardrailCtx)
     case 'run_code': return runCode(input, guardrailCtx)
     case 'save_memory': {
       if (!guardrailCtx?.userId) return { error: 'No user context for memory.' }
@@ -1443,6 +1464,75 @@ async function onboardDatasourceTool(
     // The panel's card emits { ui_action:'open_onboard', category, seed }; it does
     // NOT POST anywhere. seed carries non-secret fields only.
     commit: { category, seed },
+  }
+}
+
+// build_connector — AI-assisted authoring of a live REST API source, driven from
+// the Copilot panel. Mirrors onboarding's credential-safe seam: this drafts the
+// candidate (endpoints, auth TYPE, record paths) from the user's description +
+// any docs URL, using the SAME credential-free `generate` step as the Settings
+// API builder. It NEVER collects a key. The panel card saves the candidate as a
+// DRAFT (secret-free) via the real admin-gated /api/services endpoint, then opens
+// the API builder resumed on that draft, where the USER enters the key, probes
+// the live API, refines, and publishes.
+// Known secret fields per auth type — pruned from the drafted auth_config so no
+// credential can ever be persisted through the panel (defence in depth; `generate`
+// does not fill them, but a model could echo one from pasted docs).
+const CONNECTOR_SECRET_FIELDS = new Set([
+  'token', 'key', 'password', 'client_secret', 'refresh_token',
+  'client_key', 'client_key_passphrase',
+])
+async function buildConnectorTool(
+  input: Record<string, unknown>,
+  guardrailCtx?: { userId: string; userEmail: string; userRole: string; conversationId?: string },
+): Promise<unknown> {
+  if ((guardrailCtx?.userRole || 'user') !== 'admin') {
+    return { error: 'Building an API connector requires an admin role. Ask an administrator, or use Settings → Data sources → APIs.' }
+  }
+  const description = String(input.description || '').trim()
+  if (!description) return { error: 'Describe the API to connect: base URL, the endpoint(s), what they return, and the auth type.' }
+  const docsUrl = String(input.docs_url || '').trim()
+  const materials = String(input.materials || '').trim()
+
+  // Fold any URLs in the description plus an explicit docs_url into materials —
+  // same credential-free enrichment as /api/api-builder's generate action.
+  const urls = Array.from(new Set([...extractUrls(description), ...(docsUrl ? [docsUrl] : [])]))
+  let fetchedText = ''
+  if (urls.length) { try { fetchedText = (await gatherMaterials(urls)).text } catch { /* docs fetch best-effort */ } }
+  const combined = condenseApiMaterials([materials, fetchedText].filter(Boolean).join('\n\n'))
+
+  const r = await generateApiCandidate(description, combined || undefined)
+  if (!r.ok || !r.candidate) return { error: r.reason || 'Could not draft the connector from that description.' }
+
+  const cand = r.candidate as {
+    service?: Record<string, unknown>
+    connections?: Array<Record<string, unknown>>
+    missing?: Array<{ field?: string; label?: string; secret?: boolean }>
+    message?: string
+  }
+  const service = { ...(cand.service || {}) }
+  // Strip any secret the draft may carry — only non-secret structural auth stays.
+  const authConfig: Record<string, unknown> = { ...((service.auth_config as Record<string, unknown>) || {}) }
+  for (const k of Object.keys(authConfig)) if (CONNECTOR_SECRET_FIELDS.has(k)) delete authConfig[k]
+  service.auth_config = authConfig
+  const connections = Array.isArray(cand.connections) ? cand.connections : []
+
+  const endpointLabels = connections.map(c => String(c.label || c.base_path || '')).filter(Boolean)
+  const draft = {
+    label: service.label || 'API source',
+    base_url: service.base_url || '—',
+    auth_type: service.auth_type || 'none',
+    endpoints: endpointLabels.length ? endpointLabels : ['(none drafted yet — add in the builder)'],
+  }
+
+  return {
+    __draft: true,
+    message: 'This is a DRAFT API connector — NOTHING is connected yet and NO credentials have been collected. The panel shows a confirm card. Tell the user that "Save draft & open builder" saves this non-secret draft and opens the API builder resumed on it, where THEY enter the key, test it against the live API, refine, and publish — credentials are never sent to the assistant. Do not ask the user for a key or token.',
+    draft,
+    // The panel card POSTs { action:'saveApiSource', service, connections, status:'draft' }
+    // to /api/services (admin-gated), then emits { ui_action:'open_connector_builder',
+    // service_id }. service.auth_config carries NO secret.
+    commit: { service, connections },
   }
 }
 

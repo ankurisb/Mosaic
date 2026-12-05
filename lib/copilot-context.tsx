@@ -137,6 +137,19 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
         router.push('/settings#data-sources')
         break
       }
+      case 'open_connector_builder': {
+        // API connector: the card already saved a NON-SECRET draft; stage its id,
+        // then open Settings → Data sources → APIs. TabDataSources reads this on
+        // mount, opens the AI builder resumed on the draft (credentials blank for
+        // the user to enter), and clears it.
+        const serviceId = String(intent.service_id || '')
+        if (!serviceId) break
+        try {
+          sessionStorage.setItem('mosaic.copilot.apiBuilderResume', JSON.stringify({ service_id: serviceId, nonce: Date.now() }))
+        } catch { /* storage blocked — fine */ }
+        router.push('/settings#data-sources')
+        break
+      }
       case 'apply_filter':
       case 'highlight':
         runAppliers(intent.ui_action, intent)   // purely in-view; no-op if nobody is listening

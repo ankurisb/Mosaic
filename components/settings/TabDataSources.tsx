@@ -19,7 +19,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   // `values` (non-secret only) is an optional pre-fill carried by a Copilot onboard
   // seed; the existing catalogue flow sets only dialect/label/transport (no values).
   const [dbPreset, setDbPreset] = useState<{ dialect: string; values?: Record<string, unknown>; nonce: number } | null>(null)
-  const [apiPreset, setApiPreset] = useState<{ label: string; values?: Record<string, unknown>; nonce: number } | null>(null)
+  const [apiPreset, setApiPreset] = useState<{ label: string; values?: Record<string, unknown>; resumeDraftId?: string; nonce: number } | null>(null)
   const [filePreset, setFilePreset] = useState<{ transport: string; values?: Record<string, unknown>; nonce: number } | null>(null)
   const [prismPreset, setPrismPreset] = useState<{ values?: Record<string, unknown>; nonce: number } | null>(null)
   const [abPreset, setAbPreset] = useState<{ name: string; nonce: number } | null>(null)
@@ -42,6 +42,23 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
     else if (cat === 'api') { setApiPreset({ label: String(seed.label || 'Custom'), values: seed, nonce }); setActiveTab('apis') }
     else if (cat === 'file') { setFilePreset({ transport: String(seed.transport || 'sftp'), values: seed, nonce }); setActiveTab('files') }
     else if (cat === 'prism') { setPrismPreset({ values: seed, nonce }); setActiveTab('prism') }
+  }, [user.role])
+
+  // Copilot connector builder: "Save draft & open builder" saved a NON-SECRET
+  // draft and navigated here with its id. Read+consume it once on mount, open the
+  // APIs sub-tab, and resume the AI builder on that draft (credentials blank for
+  // the user to enter, then test & publish). No credential is carried here.
+  useEffect(() => {
+    if (user.role !== 'admin') return
+    let raw: string | null = null
+    try { raw = sessionStorage.getItem('mosaic.copilot.apiBuilderResume'); if (raw) sessionStorage.removeItem('mosaic.copilot.apiBuilderResume') } catch { return }
+    if (!raw) return
+    let parsed: { service_id?: string } | null = null
+    try { parsed = JSON.parse(raw) } catch { return }
+    const id = parsed?.service_id
+    if (!id) return
+    setApiPreset({ label: '', resumeDraftId: String(id), nonce: Date.now() })
+    setActiveTab('apis')
   }, [user.role])
 
   // Picking a source from Browse opens the owning tab's form via React state, which pushes no
