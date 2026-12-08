@@ -116,6 +116,34 @@ export function reconstructHistory(
   return out
 }
 
+// trimHistory keeps the serialised history under a soft char budget while the
+// agentic tool loop grows it. It pins two indices that must survive trimming:
+//  • index 0 (the conversation anchor), and
+//  • the current user QUESTION — the last user turn whose content is a plain
+//    string (tool_result turns carry ARRAY content, so this skips them).
+// Without the question pin, a long tool loop (user Q → assistant tool_use → user
+// tool_result → …) pushes the question into the middle, the oldest-middle drop
+// trims it out, and the synthesis turn sees only the anchor + recent tool results
+// — so the model answers as if the question never arrived ("your message came
+// through without the enquiries"). Callers run sanitizeHistory() on the result,
+// which repairs any tool_use/tool_result pair left orphaned; the pinned question
+// is plain text, always valid to keep on its own.
+export function trimHistory(hist: Anthropic.MessageParam[], maxChars: number): Anthropic.MessageParam[] {
+  if (JSON.stringify(hist).length <= maxChars) return hist
+  let qIdx = -1
+  for (let k = hist.length - 1; k >= 0; k--) {
+    if (hist[k].role === 'user' && typeof hist[k].content === 'string') { qIdx = k; break }
+  }
+  const pinned = new Set<number>([0])
+  if (qIdx >= 0) pinned.add(qIdx)
+  const recentStart = Math.max(1, hist.length - 10)
+  for (let dropUpto = 1; dropUpto <= recentStart; dropUpto++) {
+    const candidate = hist.filter((_, i) => pinned.has(i) || i >= dropUpto)
+    if (JSON.stringify(candidate).length <= maxChars) return candidate
+  }
+  return hist.filter((_, i) => pinned.has(i) || i >= recentStart)
+}
+
 export function stripThinkingBlocks(hist: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = []
   for (const m of hist) {

@@ -1,5 +1,5 @@
 import { describe, test, it, expect } from 'vitest'
-import { sanitizeHistory, stripThinkingBlocks, reconstructHistory, parseStoredToolCalls } from './chat-history'
+import { sanitizeHistory, stripThinkingBlocks, reconstructHistory, parseStoredToolCalls, trimHistory } from './chat-history'
 import type Anthropic from '@anthropic-ai/sdk'
 
 const txt = (role: 'user' | 'assistant', t: string): Anthropic.MessageParam => ({ role, content: t })
@@ -110,6 +110,47 @@ describe('parseStoredToolCalls', () => {
     expect(parseStoredToolCalls(null)).toEqual([])
     expect(parseStoredToolCalls('{not json')).toEqual([])
     expect(parseStoredToolCalls('{"a":1}')).toEqual([])   // object, not array
+  })
+})
+
+describe('trimHistory', () => {
+  it('returns history unchanged when under budget', () => {
+    const h = [txt('user', 'hi'), txt('assistant', 'hello')]
+    expect(trimHistory(h, 120_000)).toBe(h)
+  })
+
+  it('pins the current user question through a long tool loop (regression: "enquiries never came through")', () => {
+    // Reproduce the ASK Automotive failure: a short preamble turn, then the real
+    // question, then a long tool loop whose big tool_results blow the budget.
+    const big = 'x'.repeat(4_000)
+    const hist: Anthropic.MessageParam[] = [
+      txt('user', 'In ask automotive, I need the answer to following enquiries'), // index 0 (anchor)
+      txt('assistant', 'Your message came through without the enquiries, paste them.'),
+      txt('user', 'QUESTION: average avoidable loss per machine per day?'),        // the pinned question
+    ]
+    for (let i = 0; i < 30; i++) {                                                 // 30 tool rounds of fat results
+      hist.push(asstTool(`t${i}`))
+      hist.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: `t${i}`, content: big }] })
+    }
+    const trimmed = trimHistory(hist, 60_000)
+    const serial = JSON.stringify(trimmed)
+    expect(serial.length).toBeLessThanOrEqual(60_000)                              // under budget
+    // The question MUST survive — this is the whole point of the fix.
+    const keptQuestion = trimmed.some(m => typeof m.content === 'string' && (m.content as string).includes('QUESTION:'))
+    expect(keptQuestion).toBe(true)
+    // The anchor (first message) is kept too.
+    expect(trimmed[0]).toBe(hist[0])
+    // And the result stays valid once sanitised (no orphaned tool blocks survive).
+    expect(() => sanitizeHistory(trimmed)).not.toThrow()
+  })
+
+  it('keeps order and still trims when the question is the first message', () => {
+    const big = 'y'.repeat(5_000)
+    const hist: Anthropic.MessageParam[] = [txt('user', 'the only question')]
+    for (let i = 0; i < 20; i++) { hist.push(asstTool(`u${i}`)); hist.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: `u${i}`, content: big }] }) }
+    const trimmed = trimHistory(hist, 40_000)
+    expect(JSON.stringify(trimmed).length).toBeLessThanOrEqual(40_000)
+    expect(trimmed[0]).toBe(hist[0])
   })
 })
 

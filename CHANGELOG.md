@@ -5,7 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [1.6.106] - 2026-12-05
+## [1.6.107] - 2026-12-08
+### Fixed — chat no longer loses the question on tool-heavy turns ("your message came through without the enquiries")
+- **Symptom:** on a data question that triggered a long tool loop (e.g. endpoint
+  discovery across ASK Automotive), the model would run many calls and then reply
+  as if no question was asked — "your message came through without the enquiries",
+  or even quote an *earlier* message as where the user's message "ended". Simple
+  questions answered fine, so it looked intermittent, and it happened whether or
+  not a source was scoped.
+- **Root cause:** `trimHistory` kept only `hist[0]` as the anchor plus the last 10
+  messages. During a long tool loop the user's actual question is a *middle* message
+  (user Q → assistant tool_use → user tool_result → …); once the fat tool results
+  blew the 120k-char budget, the oldest-middle drop trimmed the question out. The
+  synthesis turn then saw only the anchor (often a short preamble) + recent tool
+  results and answered as if the question never arrived.
+- **Fix:** `trimHistory` now pins the current user question — the last user turn with
+  plain-string content (tool_result turns are arrays, so they're skipped) — alongside
+  index 0, so it survives any amount of trimming. Extracted to `lib/chat-history.ts`
+  and covered by unit tests that reproduce a 30-round tool loop and assert the
+  question is retained and the result stays within budget and valid. Suite 758
+  passing; build clean.
 ### Added — Copilot panel drives the AI API-connector builder, credential-safe
 - The panel can now **author a live REST API source with AI help** — the richer,
   conversational alternative to the plain API onboarding form. Describe the API (or

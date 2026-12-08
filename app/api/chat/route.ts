@@ -7,7 +7,7 @@ import { getSchemaHints } from '@/lib/semantic'
 import { enrichPlan } from '@/lib/dashboard-build'
 import type { DashboardPlan } from '@/lib/dashboard-plan'
 import { buildUserContent, type IncomingAttachment } from '@/lib/attachments'
-import { sanitizeHistory, stripThinkingBlocks, reconstructHistory } from '@/lib/chat-history'
+import { sanitizeHistory, stripThinkingBlocks, reconstructHistory, trimHistory as trimHistoryLib } from '@/lib/chat-history'
 import { getSession } from '@/lib/auth'
 import { getDb, nowExpr } from '@/lib/db'
 import { getKey } from '@/lib/keys'
@@ -667,22 +667,10 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
 
   // Drop oldest tool-result/assistant turns from history when it grows too large,
   // always keeping the first user message (context anchor) and all recent turns.
-  function trimHistory(hist: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
-    const serialised = JSON.stringify(hist)
-    if (serialised.length <= MAX_HISTORY_CHARS) return hist
-    // Keep first message + last 10 turns minimum
-    const anchor = hist.slice(0, 1)
-    const recent  = hist.slice(-10)
-    const middle  = hist.slice(1, -10)
-    // Drop oldest middle turns one at a time until under budget
-    let i = 0
-    while (i < middle.length) {
-      const candidate = [...anchor, ...middle.slice(i), ...recent]
-      if (JSON.stringify(candidate).length <= MAX_HISTORY_CHARS) return candidate
-      i++
-    }
-    return [...anchor, ...recent]
-  }
+  // trimHistory keeps the serialised history under MAX_HISTORY_CHARS while the
+  // tool loop grows it, pinning the current user question so a long loop can't
+  // trim it out (see lib/chat-history.ts for the full rationale).
+  const trimHistory = (hist: Anthropic.MessageParam[]): Anthropic.MessageParam[] => trimHistoryLib(hist, MAX_HISTORY_CHARS)
 
   const enc = new TextEncoder()
 
