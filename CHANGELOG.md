@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.108] - 2026-12-09
+### Changed — Copilot panel: cleaner empty state + a live "what it's doing" trail
+- Replaced the long intro blurb ("Ask me to build a dashboard… Writes always pause for your
+  confirmation.") with a short neutral prompt ("What would you like to do in Mosaic?").
+- The tool trail no longer shows a stack of identical rows. Steps now read like a live account of
+  what Copilot is doing: present-continuous while running ("Querying a source…", "Listing
+  operations…") and past-tense when done ("Queried a source", "Called the API"), using the
+  `tool_start` input the server already streams to show *what* each step acted on (e.g. the API
+  endpoint, the dashboard name). Consecutive identical steps collapse into one row with a ×N count,
+  and the running step shows a live (blinking) dot instead of a static circle. Pure UI change in
+  `CopilotPanel.tsx`; suite 758 passing, build clean.
+
 ## [1.6.107] - 2026-12-08
 ### Fixed — chat no longer loses the question on tool-heavy turns ("your message came through without the enquiries")
 - **Symptom:** on a data question that triggered a long tool loop (e.g. endpoint

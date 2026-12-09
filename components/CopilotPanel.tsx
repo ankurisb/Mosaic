@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCopilot, type UiIntent } from '@/lib/copilot-context'
 
-interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; status: 'running' | 'done' }
+interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; detail?: string; status: 'running' | 'done' }
 // Mirror of the server's dashboard proposal (the fields we persist). The panel
 // saves through the SAME /api/dashboards create_dashboard + add_panel path the
 // main chat page uses — never by re-prompting the model to "save".
@@ -66,17 +66,58 @@ interface Msg {
 const PANEL_W_KEY = 'mosaic.copilot.width'
 
 // Friendly label for a trail entry.
-function trailLabel(it: TrailItem): string {
-  if (it.note) return it.note
-  const map: Record<string, string> = {
-    open_view: 'Navigated', open_dashboard: 'Opened dashboard', scope_sources: 'Scoped sources',
-    apply_filter: 'Applied filter', open_builder: 'Opened builder', highlight: 'Pointed at an element',
-    query_database: 'Queried a source', build_dashboard: 'Prepared a dashboard',
-    create_alert: 'Drafted an alert', combine_sources: 'Combined sources',
-    run_statistical_analysis: 'Ran analysis', render_chart: 'Rendered a chart',
-    check_data_sources: 'Checked data sources', call_api: 'Called an API',
+// Present-continuous (while running) + past-tense (done) labels, so the trail
+// reads like a live account of what Copilot is doing rather than one repeated word.
+const TRAIL_VERBS: Record<string, [string, string]> = {
+  query_database: ['Querying a source', 'Queried a source'],
+  query_prism: ['Querying Prism', 'Queried Prism'],
+  query_mcp: ['Querying MCP', 'Queried MCP'],
+  query_airbyte: ['Querying Airbyte', 'Queried Airbyte'],
+  call_api: ['Calling the API', 'Called the API'],
+  list_endpoints: ['Listing endpoints', 'Listed endpoints'],
+  list_operations: ['Listing operations', 'Listed operations'],
+  check_data_sources: ['Checking data sources', 'Checked data sources'],
+  combine_sources: ['Combining sources', 'Combined sources'],
+  run_statistical_analysis: ['Running analysis', 'Ran analysis'],
+  render_chart: ['Rendering a chart', 'Rendered a chart'],
+  render_map: ['Rendering a map', 'Rendered a map'],
+  run_code: ['Running code', 'Ran code'],
+  web_search: ['Searching the web', 'Searched the web'],
+  fetch_url: ['Fetching a page', 'Fetched a page'],
+  diagnose_api_connection: ['Diagnosing the API', 'Diagnosed the API'],
+  build_dashboard: ['Preparing a dashboard', 'Prepared a dashboard'],
+  create_alert: ['Drafting an alert', 'Drafted an alert'],
+  build_digest: ['Drafting a digest', 'Drafted a digest'],
+  build_agent: ['Drafting an agent', 'Drafted an agent'],
+  onboard_datasource: ['Setting up a connection', 'Set up a connection'],
+  build_connector: ['Drafting a connector', 'Drafted a connector'],
+}
+const UI_LABELS: Record<string, string> = {
+  open_view: 'Navigated', open_dashboard: 'Opened dashboard', open_builder: 'Opened builder',
+  apply_filter: 'Applied filter', highlight: 'Pointed at an element', open_onboard: 'Opened the form',
+  open_connector_builder: 'Opened the builder', open_query: 'Opened the query', scope_sources: 'Scoped sources',
+}
+// A short, human detail for a tool call, derived from its input — shows WHAT it
+// acted on (an endpoint, a dashboard name) so repeated steps read distinctly.
+function toolDetail(name: string, input: unknown): string | undefined {
+  const o = (input && typeof input === 'object') ? input as Record<string, unknown> : null
+  if (!o) return undefined
+  const s = (v: unknown) => (typeof v === 'string' && v.trim()) ? v.trim() : ''
+  switch (name) {
+    case 'call_api': { const e = s(o.endpoint) || s(o.path) || s(o.operation); return e ? '· ' + e.split('?')[0] : undefined }
+    case 'build_dashboard': case 'create_alert': case 'build_digest': case 'build_agent': {
+      const t = s(o.name) || s(o.title); return t ? '“' + t + '”' : undefined }
+    case 'build_connector': { const t = s(o.description); return t ? '· ' + t.slice(0, 40) : undefined }
+    case 'onboard_datasource': { const t = s(o.source_type); return t ? '· ' + t : undefined }
+    case 'web_search': case 'fetch_url': { const t = s(o.query) || s(o.url); return t ? '· ' + t.slice(0, 44) : undefined }
+    default: return undefined
   }
-  return map[it.name] || it.name.replace(/_/g, ' ')
+}
+function trailLabel(it: TrailItem): string {
+  if (it.kind === 'ui') return it.note || UI_LABELS[it.name] || it.name.replace(/_/g, ' ')
+  const v = TRAIL_VERBS[it.name]
+  const base = v ? (it.status === 'done' ? v[1] : v[0]) : it.name.replace(/_/g, ' ')
+  return it.detail ? `${base} ${it.detail}` : base
 }
 
 // A proposal panel is persistable when the server marked it ready, else when its
@@ -158,7 +199,7 @@ export default function CopilotPanel() {
           switch (e.type) {
             case 'conv_id': if (e.id) convId.current = String(e.id); break
             case 'text': patchLast(m => ({ ...m, content: m.content + String(e.text || '') })); break
-            case 'tool_start': addTrail({ kind: 'tool', name: String(e.name), status: 'running' }); break
+            case 'tool_start': addTrail({ kind: 'tool', name: String(e.name), detail: toolDetail(String(e.name), e.input), status: 'running' }); break
             case 'ui_action': {
               addTrail({ kind: 'ui', name: String(e.name), note: typeof e.note === 'string' ? e.note : undefined, status: 'done' })
               if (e.intent && typeof e.intent === 'object') applyIntent(e.intent as UiIntent)
@@ -354,7 +395,7 @@ export default function CopilotPanel() {
       <div ref={bodyRef} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {msgs.length === 0 && (
           <div style={{ color: 'var(--text3)', fontSize: 13, lineHeight: 1.6, marginTop: 8 }}>
-            Ask me to build a dashboard, scope to a few sources, open a view, or set up an alert — I&apos;ll drive Mosaic for you and show each step. Writes always pause for your confirmation.
+            What would you like to do in Mosaic?
           </div>
         )}
         {msgs.map((m, i) => (
@@ -363,12 +404,30 @@ export default function CopilotPanel() {
             : { maxWidth: '94%', fontSize: 13, color: 'var(--text)' }}>
             {m.role === 'assistant' && m.trail && m.trail.length > 0 && (
               <div style={{ border: '1px solid var(--border2)', borderRadius: 'var(--radius)', background: 'var(--surface2)', padding: '8px 10px', marginBottom: m.content ? 8 : 0 }}>
-                {m.trail.map((t, j) => (
-                  <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12, color: t.status === 'done' ? 'var(--text2)' : 'var(--text3)' }}>
-                    <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', border: t.status === 'done' ? 'none' : '1.5px solid var(--border2)', background: t.status === 'done' ? 'var(--accent-bg)' : 'transparent', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>{t.status === 'done' ? '✓' : ''}</span>
-                    {trailLabel(t)}
-                  </div>
-                ))}
+                {(() => {
+                  // Collapse consecutive identical steps into one row with a ×N count,
+                  // so a burst of the same action reads as a single live line instead
+                  // of many repeated rows. A group is homogeneous in status because the
+                  // label itself carries the tense (running = present, done = past).
+                  const groups: { label: string; status: 'running' | 'done'; count: number }[] = []
+                  for (const t of m.trail!) {
+                    const label = trailLabel(t)
+                    const last = groups[groups.length - 1]
+                    if (last && last.label === label) last.count++
+                    else groups.push({ label, status: t.status, count: 1 })
+                  }
+                  return groups.map((g, j) => {
+                    const running = g.status === 'running'
+                    return (
+                      <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12, color: running ? 'var(--text3)' : 'var(--text2)' }}>
+                        <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', border: running ? '1.5px solid var(--border2)' : 'none', background: running ? 'transparent' : 'var(--accent-bg)', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>
+                          {running ? <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--text3)', animation: 'blink 1s steps(1) infinite' }} /> : '✓'}
+                        </span>
+                        <span>{g.label}{running ? '…' : ''}{g.count > 1 ? ` ×${g.count}` : ''}</span>
+                      </div>
+                    )
+                  })
+                })()}
               </div>
             )}
             {m.content && <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{m.content}</div>}
