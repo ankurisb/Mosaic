@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.109] - 2026-12-09
+### Changed — Copilot trail: one live line while working, collapsed summary when done
+- While a reply is streaming, the trail now shows only the **current** step as a single line that
+  updates in place ("Querying a source…" → "Rendered a chart ✓"), giving an animated progress feel
+  instead of a growing stack of rows.
+- When the reply finishes, the trail collapses to a one-line **"N steps ▸"** summary that expands on
+  click to show every step (auditability preserved). A single-step trail shows inline with no toggle.
+  Pure UI change in `CopilotPanel.tsx`; suite 758 passing, build clean.
+
 ## [1.6.108] - 2026-12-09
 ### Changed — Copilot panel: cleaner empty state + a live "what it's doing" trail
 - Replaced the long intro blurb ("Ask me to build a dashboard… Writes always pause for your

@@ -13,7 +13,7 @@
 // proposal the user confirms before anything is saved.
 // ---------------------------------------------------------------------------
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type Key, type ReactNode } from 'react'
 import { useCopilot, type UiIntent } from '@/lib/copilot-context'
 
 interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; detail?: string; status: 'running' | 'done' }
@@ -137,6 +137,9 @@ export default function CopilotPanel() {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [width, setWidth] = useState(384)
+  // Which finished messages have their step trail expanded (settled trails collapse
+  // to a one-line "N steps" summary; the live message always shows its current step).
+  const [expandedTrails, setExpandedTrails] = useState<Set<number>>(() => new Set())
   const convId = useRef<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -402,34 +405,50 @@ export default function CopilotPanel() {
           <div key={i} style={m.role === 'user'
             ? { alignSelf: 'flex-end', maxWidth: '88%', background: 'var(--accent-bg)', color: 'var(--accent-fg)', padding: '9px 12px', borderRadius: '12px 12px 4px 12px', fontSize: 13, whiteSpace: 'pre-wrap' }
             : { maxWidth: '94%', fontSize: 13, color: 'var(--text)' }}>
-            {m.role === 'assistant' && m.trail && m.trail.length > 0 && (
-              <div style={{ border: '1px solid var(--border2)', borderRadius: 'var(--radius)', background: 'var(--surface2)', padding: '8px 10px', marginBottom: m.content ? 8 : 0 }}>
-                {(() => {
-                  // Collapse consecutive identical steps into one row with a ×N count,
-                  // so a burst of the same action reads as a single live line instead
-                  // of many repeated rows. A group is homogeneous in status because the
-                  // label itself carries the tense (running = present, done = past).
-                  const groups: { label: string; status: 'running' | 'done'; count: number }[] = []
-                  for (const t of m.trail!) {
-                    const label = trailLabel(t)
-                    const last = groups[groups.length - 1]
-                    if (last && last.label === label) last.count++
-                    else groups.push({ label, status: t.status, count: 1 })
-                  }
-                  return groups.map((g, j) => {
-                    const running = g.status === 'running'
-                    return (
-                      <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12, color: running ? 'var(--text3)' : 'var(--text2)' }}>
-                        <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', border: running ? '1.5px solid var(--border2)' : 'none', background: running ? 'transparent' : 'var(--accent-bg)', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>
-                          {running ? <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--text3)', animation: 'blink 1s steps(1) infinite' }} /> : '✓'}
-                        </span>
-                        <span>{g.label}{running ? '…' : ''}{g.count > 1 ? ` ×${g.count}` : ''}</span>
-                      </div>
-                    )
-                  })
-                })()}
-              </div>
-            )}
+            {m.role === 'assistant' && m.trail && m.trail.length > 0 && (() => {
+              // Collapse consecutive identical steps into one row with a ×N count.
+              // A group is homogeneous in status because the label carries the tense.
+              const groups: { label: string; status: 'running' | 'done'; count: number }[] = []
+              for (const t of m.trail!) {
+                const label = trailLabel(t)
+                const last = groups[groups.length - 1]
+                if (last && last.label === label) last.count++
+                else groups.push({ label, status: t.status, count: 1 })
+              }
+              const row = (g: typeof groups[number], key: Key) => {
+                const running = g.status === 'running'
+                return (
+                  <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12, color: running ? 'var(--text3)' : 'var(--text2)' }}>
+                    <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', border: running ? '1.5px solid var(--border2)' : 'none', background: running ? 'transparent' : 'var(--accent-bg)', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>
+                      {running ? <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--text3)', animation: 'blink 1s steps(1) infinite' }} /> : '✓'}
+                    </span>
+                    <span>{g.label}{running ? '…' : ''}{g.count > 1 ? ` ×${g.count}` : ''}</span>
+                  </div>
+                )
+              }
+              const box = (kids: ReactNode) => (
+                <div style={{ border: '1px solid var(--border2)', borderRadius: 'var(--radius)', background: 'var(--surface2)', padding: '8px 10px', marginBottom: m.content ? 8 : 0 }}>{kids}</div>
+              )
+              // Live message (still streaming): show only the current step, so the
+              // trail reads as one animated line that updates rather than a growing stack.
+              const live = busy && i === msgs.length - 1
+              if (live) return box(row(groups[groups.length - 1], 'live'))
+              // Finished: a single step shows inline; several collapse to a summary the
+              // user can expand to audit every step.
+              if (groups.length <= 1) return box(groups.map((g, j) => row(g, j)))
+              const expanded = expandedTrails.has(i)
+              return box(
+                <>
+                  <button onClick={() => setExpandedTrails(prev => { const n = new Set(prev); n.has(i) ? n.delete(i) : n.add(i); return n })}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '1px 0', fontSize: 12, color: 'var(--text2)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+                    <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', background: 'var(--accent-bg)', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>✓</span>
+                    <span>{groups.length} steps</span>
+                    <span style={{ color: 'var(--text4)', fontSize: 10 }}>{expanded ? '▾' : '▸'}</span>
+                  </button>
+                  {expanded && <div style={{ marginTop: 4 }}>{groups.map((g, j) => row(g, j))}</div>}
+                </>
+              )
+            })()}
             {m.content && <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{m.content}</div>}
             {m.proposal && (
               <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
