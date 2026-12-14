@@ -2600,7 +2600,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                 }}
                 placeholder={isMobile ? 'Message Mosaic…' : 'Message... (Enter to send, Shift+Enter for new line)'}
                 rows={1}
-                style={{ flex: 1, resize: 'none', background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: 'var(--text)', lineHeight: 1.6, fontFamily: 'inherit' }} />
+                style={{ flex: 1, minWidth: 0, width: 0, resize: 'none', background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: 'var(--text)', lineHeight: 1.6, fontFamily: 'inherit' }} />
               {streaming ? (
                 <button onClick={() => abortRef.current?.abort()}
                   style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'var(--bg4)', color: 'var(--text2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .15s' }}

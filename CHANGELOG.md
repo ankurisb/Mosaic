@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.116] - 2026-12-14
+### Fixed — iOS focus zoom, take two
+- 1.6.115's 16px-field rule wasn't enough on a real iPhone: Safari still zoomed ~1.3× and panned on focus,
+  cutting off the composer's + and send buttons. On iOS only, the viewport now gets `maximum-scale=1`, which stops
+  the auto-zoom while iOS keeps pinch-zoom available (it ignores scale limits for accessibility). Not applied on
+  Android, where it would block pinch-zoom.
+- Composer textareas (chat + Copilot) are flex-safe (`min-width: 0`) so they can never push the row wider.
+
 ## [1.6.115] - 2026-12-14
 ### Fixed — chat on phones
 - **No zoom on focus:** iOS Safari zoomed the page when the 14px composer was tapped, pushing the layout sideways

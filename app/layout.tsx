@@ -44,6 +44,13 @@ export const viewport: Viewport = {
 
 // Register the service worker (installability + offline shell). Kept out of the
 // theme script so a SW failure can never block first paint.
+// iOS Safari auto-zooms (and pans) the page whenever a text field is focused with
+// an effective font under 16px — including 16px fields under the "small" display
+// size (body zoom 0.9). On iOS only, maximum-scale=1 stops that auto-zoom while
+// iOS still lets the user pinch-zoom (it ignores scale limits for accessibility).
+// Not applied elsewhere: Android would honour it and block pinch-zoom.
+const iosNoFocusZoom = `(function(){try{var ua=navigator.userAgent;var ios=/iPad|iPhone|iPod/.test(ua)||(ua.indexOf('Macintosh')>-1&&navigator.maxTouchPoints>1);if(!ios)return;var m=document.querySelector('meta[name=viewport]');if(m&&m.content.indexOf('maximum-scale')<0)m.content+=', maximum-scale=1';}catch(e){}})()`
+
 const swRegister = `(function(){if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}})();`
 
 // Bug 4.3: blocking inline script that sets data-theme before React hydrates.
@@ -71,6 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script dangerouslySetInnerHTML={{ __html: swRegister }} />
+        <script dangerouslySetInnerHTML={{ __html: iosNoFocusZoom }} />
       </head>
       <body>
         <ThemeProvider>

@@ -692,7 +692,7 @@ export default function CopilotPanel() {
         <div style={{ border: '1px solid var(--border2)', borderRadius: 'var(--radius)', background: 'var(--bg)', display: 'flex', alignItems: 'flex-end', gap: 8, padding: '8px 10px' }}>
           <textarea value={input} onChange={e => setInput(e.target.value)} rows={1} placeholder="Ask Copilot to build, scope, query, or alert…"
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
-            style={{ flex: 1, resize: 'none', border: 'none', outline: 'none', background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', fontSize: 13, lineHeight: 1.5, maxHeight: 120 }} />
+            style={{ flex: 1, minWidth: 0, width: 0, resize: 'none', border: 'none', outline: 'none', background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', fontSize: 13, lineHeight: 1.5, maxHeight: 120 }} />
           <button onClick={() => send(input)} disabled={busy || !input.trim()} title="Send"
             style={{ width: 30, height: 30, flex: '0 0 30px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: busy || !input.trim() ? 'default' : 'pointer', opacity: busy || !input.trim() ? 0.5 : 1, fontSize: 15 }}>↑</button>
         </div>
