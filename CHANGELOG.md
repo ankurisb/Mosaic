@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.112] - 2026-12-14
+### Fixed — acceptance-replay findings for deterministic routing
+- **Paginated entity harvest:** FactoryOS returns `{data:{records,pagination:{page,total_pages}}}`, pages at 10 and
+  ignores `limit` — the harvest only saw page 1, so the newest tenant (LMAT) and most ASK machines were missing.
+  Now requests `page_size=500` and walks remaining pages / DRF `next` links (≤10 pages, ≤2000 rows).
+  New `lib/api-paging.ts` + tests.
+- **Scope check for unscoped data questions:** live replay showed "average avoidable loss per machine per day"
+  answered silently from the Sandbox demo DB. A data question that names no plant/machine/tenant (in the message or
+  earlier in the conversation), when ≥2 plants hold data, now forces one `ask_user` question with plant names from
+  the catalog ("Unit 12 · ASK Automative", …; demo last). Named or already-scoped questions are never asked.
+  Suite 806 passing; build clean.
+
 ## [1.6.111] - 2026-12-14
 ### Added — deterministic routing: catalog-backed entities + scoping loop
 - **API entity harvest:** graph rebuild now pulls tenants/assets/lines/plants from each API source's list

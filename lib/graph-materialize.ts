@@ -24,6 +24,7 @@ import {
 import { log } from './logger'
 import { applyAuth, parseAuthConfig } from './api-auth'
 import { entityKindFromPath, extractEntities } from './graph-learn'
+import { withPageSize, withPage, totalPages, nextUrl, mergeRecords, recordArray } from './api-paging'
 
 // Dimension columns, ranked high→low in the plant hierarchy. Lower index = higher
 // up the tree. Anything not listed ranks last and sits just above the asset.
@@ -189,6 +190,8 @@ async function adaptPrism(src: SourceRef): Promise<AdapterOut> {
 // node. A source with no entity endpoints (or all failing) stays an island.
 const API_OPS_PER_SOURCE = 6
 const API_FETCH_MS = 10_000
+const MAX_ENTITY_PAGES = 10      // walk at most this many pages per entity list
+const MAX_ENTITY_ROWS = 2000     // and stop once this many records are collected
 const API_SOURCE_BUDGET_MS = 25_000
 
 interface ApiOp { path: string; label?: string }
@@ -235,14 +238,29 @@ async function fetchEntityList(svc: Record<string, unknown>, opPath: string): Pr
   const auth = await applyAuth(String(svc.id), String(svc.auth_type || ''), parseAuthConfig(svc.auth_config as string), headers, String(svc.base_url || ''), API_FETCH_MS)
   if (!auth.ok) return null
   if (svc.api_version && svc.version_header) headers[String(svc.version_header)] = String(svc.api_version)
+  const getJson = async (u: string): Promise<unknown | null> => {
+    const res = await fetch(u, { headers, signal: AbortSignal.timeout(API_FETCH_MS) })
+    if (!res.ok) return null
+    const text = await res.text()
+    if (/^\s*</.test(text)) return null // HTML (SPA fallback / error page)
+    return JSON.parse(text)
+  }
   for (const url of apiUrlCandidates(String(svc.base_url || ''), opPath)) {
     try {
-      const sep = url.includes('?') ? '&' : '?'
-      const res = await fetch(url + sep + 'limit=500', { headers, signal: AbortSignal.timeout(API_FETCH_MS) })
-      if (!res.ok) continue
-      const text = await res.text()
-      if (/^\s*</.test(text)) continue // HTML (SPA fallback / error page)
-      return JSON.parse(text)
+      // Ask for a big page (FactoryOS honours page_size, default 10), then walk any
+      // remaining pages so later records (e.g. the newest tenant) aren't dropped.
+      const sized = withPageSize(url, 500)
+      const first = await getJson(sized)
+      if (first == null) continue
+      const pages = Math.min(totalPages(first), MAX_ENTITY_PAGES)
+      for (let p = 2; p <= pages && recordArray(first).length < MAX_ENTITY_ROWS; p++) {
+        try { const more = await getJson(withPage(sized, p)); if (more != null) mergeRecords(first, more) } catch { break }
+      }
+      let next = nextUrl(first); let hops = 0
+      while (next && hops++ < MAX_ENTITY_PAGES && recordArray(first).length < MAX_ENTITY_ROWS) {
+        try { const more = await getJson(next); if (more == null) break; mergeRecords(first, more); next = nextUrl(more) } catch { break }
+      }
+      return first
     } catch { /* try next candidate */ }
   }
   return null

@@ -163,3 +163,59 @@ export async function resolveFromCatalog(text: string, allowed: string[] | undef
     return { matches: [], ambiguous: [] }
   }
 }
+
+// ── Scope check: unscoped data questions ─────────────────────────────────────
+// A question that asks for numbers ("average avoidable loss per machine per day")
+// but names no plant, machine or tenant must not be silently answered from
+// whichever source the model picks first (live: it answered from the Sandbox
+// demo DB). When ≥2 plants hold data, Mosaic asks which plant — options phrased
+// as plant names from the catalog, never system ids or endpoints.
+
+const DATA_Q = /\b(average|avg|mean|total|sum|how many|count|oee|downtime|uptime|losses?|output|production|produced|yield|scrap|rejects?|rejections?|utili[sz]ation|availability|performance|efficiency|mtbf|mttr|trends?|per (?:day|machine|shift|week|month|hour)|kwh|energy|consumption|throughput|cycle time|breakdowns?)\b/i
+
+export function isDataQuestion(text: string): boolean { return DATA_Q.test(String(text || '')) }
+
+export interface PlantScope { label: string; source_id: string; source_label: string; assets: number }
+
+const TESTISH = /^(test\d*|demo|sandbox|plant\s*\d+|default|training|user)$/i
+
+/** One scope per source that holds machines, named by its most human plant label. */
+export function plantScopes(nodes: GraphNode[], sourceLabels: Map<string, string> = new Map()): PlantScope[] {
+  const bySrc = new Map<string, { plants: string[]; assets: number; source_label: string }>()
+  for (const n of nodes) {
+    if (n.status === 'retired' || (n.kind !== 'asset' && n.kind !== 'plant')) continue
+    const key = n.source_id
+    const src = sourceLabels.get(n.source_id) || String((n.props as Record<string, unknown>)?.source || n.source_id)
+    const e = bySrc.get(key) || { plants: [], assets: 0, source_label: src }
+    if (n.kind === 'asset') e.assets++
+    else if (n.label && !TESTISH.test(n.label.trim())) e.plants.push(n.label.trim())
+    bySrc.set(key, e)
+  }
+  const out: PlantScope[] = []
+  for (const [source_id, e] of bySrc) {
+    if (!e.assets) continue
+    const plant = e.plants[0]
+    const isDemo = /sandbox|demo|built-in/i.test(e.source_label)
+    const label = plant ? `${plant} · ${e.source_label}` : isDemo ? 'Demo machines (sandbox)' : e.source_label
+    out.push({ label, source_id, source_label: e.source_label, assets: e.assets })
+  }
+  const demo = (s: PlantScope) => /sandbox|demo/i.test(s.label) ? 1 : 0
+  return out.sort((a, b) => demo(a) - demo(b) || b.assets - a.assets)
+}
+
+/**
+ * System note forcing ONE scoping question, or '' when not needed: the message is
+ * a data question, nothing in it (or earlier in the conversation) names a catalog
+ * entity, and more than one plant could answer.
+ */
+export function scopeNote(text: string, current: Resolution, prior: Resolution, scopes: PlantScope[]): string {
+  if (current.matches.length || current.ambiguous.length) return ''
+  if (prior.matches.length || prior.ambiguous.length) return ''
+  if (!isDataQuestion(text) || scopes.length < 2) return ''
+  const opts = scopes.slice(0, 4).map(s => s.label)
+  return '\n\n## Scope check for this message (authoritative)\n'
+    + `- This asks for data but names no plant, machine or tenant, and ${scopes.length} different plants have data. `
+    + 'Before querying ANY source, call ask_user with ONE question such as "Which plant should I look at?" and these options, verbatim: '
+    + opts.map(o => `"${o}"`).join(', ')
+    + '. Do NOT pick a plant yourself and do NOT answer from demo/sandbox data. After the user picks, continue without asking again unless the time window is genuinely unclear.'
+}

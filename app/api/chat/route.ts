@@ -16,7 +16,7 @@ import { runResearch } from '@/lib/research'
 import { runDiagnose } from '@/lib/diagnose'
 import { mapLimit, TOOL_FANOUT_CONCURRENCY } from '@/lib/concurrency'
 import { parseToolBudget, chatTurnMode, BUILD_TOOL_NAMES, newToolCharge, chargeToolCalls, hardCallCeiling, shouldStopLoss, countClarifyRounds, normaliseClarify, MAX_CLARIFY_ROUNDS } from '@/lib/chat-budget'
-import { resolveFromCatalog, catalogNote } from '@/lib/entity-resolve'
+import { catalogNote, loadResolvableNodes, resolveEntities, scopeNote, plantScopes } from '@/lib/entity-resolve'
 import { learnFromToolResult, countDataRows } from '@/lib/graph-learn'
 import { toolFailureContent, isTransientError, modelFailureNotice, friendlyRequestError, modelIdleTimeoutMs } from '@/lib/chat-resilience'
 import { resolveModelId, getModelPricing, getFastModelId, pickAutoModel, getAiClient, isAiConfigured, getProvider } from '@/lib/models'
@@ -592,7 +592,15 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
   const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + localeDir
   // Resolve-before-route pre-pass: pin named entities in the user's message to the
   // source that actually holds them (per-message → sent as an UNCACHED system block).
-  const catalogHint = catalogNote(await resolveFromCatalog(lastUserContent, allowedSources ?? userVisibleSourceIds))
+  let catalogHint = ''
+  try {
+    const { nodes: catNodes, labels: catLabels } = await loadResolvableNodes(allowedSources ?? userVisibleSourceIds)
+    const current = resolveEntities(lastUserContent, catNodes, catLabels)
+    const priorUserText = (messages as Array<{ role: string; content: unknown }>).slice(0, -1)
+      .filter(m => m.role === 'user' && typeof m.content === 'string').map(m => m.content as string).join('\n')
+    const prior = resolveEntities(priorUserText, catNodes, catLabels)
+    catalogHint = catalogNote(current) + scopeNote(lastUserContent, current, prior, plantScopes(catNodes, catLabels))
+  } catch { /* catalog is advisory: never block a reply on it */ }
   // Type 5 — content filtering (check before calling Claude at all)
   try {
     const contentCheck = await checkContentAllowed(lastUserContent)
