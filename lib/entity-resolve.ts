@@ -199,7 +199,8 @@ export function plantScopes(nodes: GraphNode[], sourceLabels: Map<string, string
     const label = plant ? `${plant} · ${e.source_label}` : isDemo ? 'Demo machines (sandbox)' : e.source_label
     out.push({ label, source_id, source_label: e.source_label, assets: e.assets })
   }
-  const demo = (s: PlantScope) => /sandbox|demo/i.test(s.label) ? 1 : 0
+  // Real customer plants first; dev/test systems next; sandbox/demo data last.
+  const demo = (s: PlantScope) => /sandbox|demo/i.test(s.label) ? 2 : /\bdev\b|\btest|staging/i.test(s.source_label) ? 1 : 0
   return out.sort((a, b) => demo(a) - demo(b) || b.assets - a.assets)
 }
 

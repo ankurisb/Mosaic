@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.113] - 2026-12-14
+### Fixed — fewer wasted calls, cleaner answers (acceptance-replay round 2)
+- **call_api path recovery:** FactoryOS needs trailing slashes and its SPA answers unknown paths with an HTML page,
+  so the model burned calls guessing paths. A GET that returns 404 or HTML now retries deterministic variants
+  (trailing slash, base-path-relative, `/api` prefix, service-relative) inside the same call and notes the
+  `_resolved_path` that worked. New `lib/api-path-variants.ts` + tests.
+- **Plant chips ranking:** real customer plants first, dev/test systems next, sandbox/demo last.
+- **Answer hygiene:** replies no longer surface internal ids/UUIDs or login names; a daily metric asked without a
+  date uses the most recent complete day (never today's partial/all-zero day) and states the window used.
+  Suite 811 passing; build clean.
+
 ## [1.6.112] - 2026-12-14
 ### Fixed — acceptance-replay findings for deterministic routing
 - **Paginated entity harvest:** FactoryOS returns `{data:{records,pagination:{page,total_pages}}}`, pages at 10 and

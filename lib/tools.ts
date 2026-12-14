@@ -64,6 +64,7 @@ import { getServiceConfigById, upsertApiSource, type ApiServiceConfig } from '@/
 import { generateApiCandidate } from '@/lib/ai/api-builder-prompt'
 import { extractUrls, gatherMaterials } from '@/lib/doc-fetch'
 import { condenseApiMaterials } from '@/lib/ai/api-materials'
+import { callApiUrlVariants, looksLikeHtml } from '@/lib/api-path-variants'
 import { putProposal, getProposal, dropProposal } from '@/lib/ai/fix-proposals'
 import { audit, AUDIT } from '@/lib/audit'
 import { saveGeneratedFile, getGeneratedFileForUser, readGeneratedFileBytes, type StoredFileMeta } from '@/lib/generated-files'
@@ -2694,16 +2695,36 @@ async function callApi(connectionId: string, method: string, path: string, body?
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), (conn.request_timeout_ms as number) || 30000)
   try {
-    const res = await fetch(url, {
+    const doFetch = (u: string) => fetch(u, {
       method, headers,
       body: ['POST', 'PUT', 'PATCH'].includes(method) && body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
+    let res = await doFetch(url)
+    let text = await res.text()
+    // Path recovery (GET, non-SAP): a 404 or the SPA's HTML fallback usually means
+    // a missing trailing slash or prefix, not a wrong endpoint. Try the canonical
+    // variants here instead of making the model guess (saves 3–4 calls per query).
+    let resolvedUrl: string | null = null
+    if (method === 'GET' && !isSap && (res.status === 404 || looksLikeHtml(text))) {
+      for (const alt of callApiUrlVariants(base, basePathOnly, callerPath, mergedQuery).slice(1, 8)) {
+        try {
+          const r2 = await doFetch(alt)
+          const t2 = await r2.text()
+          if (r2.ok && !looksLikeHtml(t2)) { res = r2; text = t2; resolvedUrl = alt; break }
+        } catch (e) { if ((e as Error).name === 'AbortError') throw e }
+      }
+    }
     clearTimeout(timeout)
-    const text = await res.text()
     let data: unknown
     try { data = JSON.parse(text) } catch { data = text }
-    if (!res.ok) throw new Error(`API returned ${res.status}: ${text.slice(0, 200)}`)
+    if (!res.ok) throw new Error(`API returned ${res.status}: ${looksLikeHtml(text) ? 'not found (no such path on this API — check list_operations)' : text.slice(0, 200)}`)
+    if (looksLikeHtml(text)) throw new Error('API returned an HTML page, not data — that path does not exist on this API (check list_operations)')
+    if (resolvedUrl && data && typeof data === 'object' && !Array.isArray(data)) {
+      // Tell the model which path actually worked so later calls go straight there.
+      const p = resolvedUrl.replace(base, '')
+      ;(data as Record<string, unknown>)._resolved_path = `Mosaic corrected the path to ${p.split('?')[0]} — use this form (relative to the service base) for further calls.`
+    }
     // Hard cap: never return more than 200 records to Claude's context
     const MAX_RECORDS = 200
     if (Array.isArray(data) && data.length > MAX_RECORDS) {
