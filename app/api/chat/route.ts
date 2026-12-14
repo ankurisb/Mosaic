@@ -15,7 +15,9 @@ import { localeSystemDirectives } from '@/lib/locale'
 import { runResearch } from '@/lib/research'
 import { runDiagnose } from '@/lib/diagnose'
 import { mapLimit, TOOL_FANOUT_CONCURRENCY } from '@/lib/concurrency'
-import { parseToolBudget, chatTurnMode, BUILD_TOOL_NAMES, newToolCharge, chargeToolCalls, hardCallCeiling } from '@/lib/chat-budget'
+import { parseToolBudget, chatTurnMode, BUILD_TOOL_NAMES, newToolCharge, chargeToolCalls, hardCallCeiling, shouldStopLoss, countClarifyRounds, normaliseClarify, MAX_CLARIFY_ROUNDS } from '@/lib/chat-budget'
+import { resolveFromCatalog, catalogNote } from '@/lib/entity-resolve'
+import { learnFromToolResult, countDataRows } from '@/lib/graph-learn'
 import { toolFailureContent, isTransientError, modelFailureNotice, friendlyRequestError, modelIdleTimeoutMs } from '@/lib/chat-resilience'
 import { resolveModelId, getModelPricing, getFastModelId, pickAutoModel, getAiClient, isAiConfigured, getProvider } from '@/lib/models'
 import { buildApiCatalog, type ApiConnRow } from '@/lib/chat-catalog'
@@ -582,7 +584,15 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
       + '- build_connector when the user wants to build/author a live REST API source with AI help (richer than onboard_datasource\'s plain API form — e.g. "write a connector for this API", or they paste API docs): it drafts the NON-SECRET candidate (base URL, auth type, endpoints) and shows a card. It collects NO credentials — the card saves a draft and opens the API builder resumed on it, where the user enters the key, tests the live API, refines, and publishes. Never ask the user for a key or token.\n'
       + 'These navigation tools only move/scope the view — they change no data and need no confirmation. WRITES are unchanged: build_dashboard, create_alert, build_digest, build_agent and the like keep their own draft/confirm step, so always let the user confirm before anything is saved. Narrate briefly what you are doing as you drive.'
     : ''
-  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + localeDir
+  // Deterministic routing + clarification rules (static → cached with the system).
+  const routingBlock = '\n\n## Routing named things, and when to clarify (applies to every question)\n'
+    + '- A NAMED entity (a tenant, plant, line, machine/asset or sensor name such as "LMAT" or "VMC-101") must be routed by Mosaic\'s catalog, never guessed from wording. If a "Catalog routing for this message" note is present, follow it exactly. Otherwise call resolve_entity before querying any system about the named thing. If it is not found, say plainly that you don\'t know that name, offer the closest matches it returns, and ask what they meant — do NOT query a system on a guess. Words like "asset", "device" or "details" do NOT by themselves mean the IoT/Prism source.\n'
+    + '- Clarify only when it saves real work: if WHAT (metric), WHERE (which machines/lines/tenant), WHEN (time window) or SHAPE (a number, a per-machine table, a trend, a report) is genuinely ambiguous AND guessing would likely waste many tool calls or answer the wrong question, call ask_user with ONE question and up to 4 short chips — the single most constraining unknown first. Phrase the question and chips in plant terms; NEVER offer data-source names, connection ids or endpoints as choices. A specific question must be answered directly, never with a counter-question. If the user picks "Use your best guess", proceed at once with sensible defaults and state them in one line. After each answer, ask again only if another slot is still genuinely ambiguous (one question per round); otherwise state the plan in one line and execute.\n'
+    + '- Speak plant, not plumbing: no endpoint paths, HTTP status codes, connection ids or tool names in replies unless the user asks for technical detail.'
+  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + localeDir
+  // Resolve-before-route pre-pass: pin named entities in the user's message to the
+  // source that actually holds them (per-message → sent as an UNCACHED system block).
+  const catalogHint = catalogNote(await resolveFromCatalog(lastUserContent, allowedSources ?? userVisibleSourceIds))
   // Type 5 — content filtering (check before calling Claude at all)
   try {
     const contentCheck = await checkContentAllowed(lastUserContent)
@@ -771,6 +781,13 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
         let modelFailure: unknown = null
         let forceSynthesis = false   // no tools at all: finish in prose (max_tokens recovery, or hard stop)
         let buildOnly = false        // data budget reached: allow ONLY deliverable tools
+        // Stop-loss: rows of real data gathered this turn; at ≥60% budget with none,
+        // stop exploring and come back to the user (once per turn).
+        let dataRowsSeen = 0
+        let stopLossFired = false
+        // Scoping loop: set when the model calls ask_user — the clarify card is shown
+        // and the turn ends after this round, waiting for the user's chip/reply.
+        let clarify: { question: string; options: string[]; allow_best_guess: boolean } | null = null
         // Prompt caching: the tools block and the system prompt are identical
         // across every iteration of this agentic loop (synthesisNudge aside) and
         // largely across queries, so mark them cacheable. After the first call,
@@ -819,10 +836,14 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
           // mid-synthesis, force a final no-tools turn with a synthesis nudge
           // and generous max_tokens so the model can produce the rca_output JSON.
           const approachingCap = !forceSynthesis && !buildOnly && toolCallsUsed >= TOOL_CALL_BUDGET - 4
+          const stopLossNow = !forceSynthesis && !buildOnly && !stopLossFired && shouldStopLoss(toolCallsUsed, TOOL_CALL_BUDGET, dataRowsSeen)
+          if (stopLossNow) stopLossFired = true
           const turnNudge = forceSynthesis
             ? '\n\nYou have gathered sufficient data. Produce your final answer now in conversational prose. Any tabular data MUST be rendered with the render_chart tool (type "table") — never as a markdown table; the "|" pipe character must not appear in your text. If this was an RCA query, append the <rca_output> JSON block at the very end. Do not call any more tools.'
             : buildOnly
             ? '\n\nYou have reached this turn\'s data-gathering limit — do NOT query any data source again. Using ONLY the data already gathered, call render_chart (type "table" for any tabular data — never a markdown table, no "|" pipes in your text) / run_code / render_map to build and return the deliverable the user asked for, then give your final answer in prose. If a deliverable cannot be built from what you have, say so plainly and summarise what you found — never end silently.'
+            : stopLossNow
+            ? '\n\nYou have used most of this turn\'s budget and still have no actual data rows — stop exploring now. Reply to the user in plain, non-technical terms: what you CAN get for them, what is unavailable or not responding (no endpoint paths, HTTP codes or ids), then call ask_user with short chips for the next step (e.g. continue with what is available / upload a file / narrow the question / stop). Do not query any more sources this round.'
             : approachingCap
             ? '\n\nYou are close to this turn\'s tool-call limit. Stop opening new data sources and prioritise building the deliverable and your final answer from the data you already have.'
             : ''
@@ -882,6 +903,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             max_tokens: 16384,
             system: [
               { type: 'text' as const, text: fullSystem, cache_control: { type: 'ephemeral' as const } },
+              ...(catalogHint ? [{ type: 'text' as const, text: catalogHint }] : []),
               ...(turnNudge ? [{ type: 'text' as const, text: turnNudge }] : []),
             ],
             tools: buildOnly ? buildTools : cachedTools,
@@ -1234,6 +1256,30 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 finalToolCalls.push({ name: block.name, input: block.input, result: content })
                 return { type: 'tool_result' as const, tool_use_id: block.id, content }
               }
+              // Scoping loop: ask_user shows a clarify card (question + chips) and the
+              // turn ends after this round. Capped per conversation so Mosaic never
+              // interrogates — past the cap it must proceed on stated assumptions.
+              if (block.name === 'ask_user') {
+                const cq = normaliseClarify(block.input as Record<string, unknown>)
+                let rounds = 0
+                if (convId) {
+                  try {
+                    const rows = await dbSql`SELECT tool_calls FROM messages WHERE conversation_id = ${convId} AND role = 'assistant' AND tool_calls IS NOT NULL` as Array<{ tool_calls?: unknown }>
+                    rounds = countClarifyRounds(rows.map(r => r.tool_calls))
+                  } catch { rounds = 0 }
+                }
+                if (rounds >= MAX_CLARIFY_ROUNDS || clarify) {
+                  const content = `Clarify limit reached (${MAX_CLARIFY_ROUNDS} rounds in this conversation). Do not ask again — proceed with your best interpretation now and state your assumptions in one line.`
+                  send({ type: 'tool_result', name: block.name, result: { skipped: true } })
+                  finalToolCalls.push({ name: block.name, input: block.input, result: { skipped: true } })
+                  return { type: 'tool_result' as const, tool_use_id: block.id, content }
+                }
+                clarify = cq
+                send({ type: 'clarify', question: cq.question, options: cq.options, allow_best_guess: cq.allow_best_guess })
+                send({ type: 'tool_result', name: block.name, result: { asked: true } })
+                finalToolCalls.push({ name: block.name, input: block.input, result: { asked: true, question: cq.question, options: cq.options } })
+                return { type: 'tool_result' as const, tool_use_id: block.id, content: 'The question is shown to the user with answer chips. Stop here and wait for their reply.' }
+              }
               const guardrailCtx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
               const result = await runTool(block.name, block.input as Record<string, unknown>, guardrailCtx)
               // HITL: if tool requires confirmation, surface to client and halt
@@ -1270,6 +1316,11 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
               }
               send({ type: 'tool_result', name: block.name, result })
               finalToolCalls.push({ name: block.name, input: block.input, result })
+              dataRowsSeen += countDataRows(block.name, result)
+              // Learn-on-query: index any entity list this call returned (tenants,
+              // assets, lines…) into the catalog under its home source. Best-effort,
+              // never blocks or fails the reply.
+              if (block.name === 'call_api') void learnFromToolResult(block.name, block.input as Record<string, unknown>, result)
               return { type: 'tool_result' as const, tool_use_id: block.id, content: finalResult }
             } catch (err) {
               // Containment: one failing tool never ends the turn. The model gets
@@ -1285,6 +1336,17 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
           // Apply a mid-turn re-scope so subsequent rounds' queries are bounded to it (#1).
           if (scopedThisRound) allowedSources = scopedThisRound
           history = [...history, { role: 'assistant', content: [...thinkingBlocks, ...(text ? [{ type: 'text' as const, text }] : []), ...toolBlocks] }, { role: 'user', content: toolResults }]
+          if (clarify) {
+            // The question is the visible (and persisted) reply; chips ride on the
+            // clarify event. Stop the loop and wait for the user's answer.
+            const q = clarify.question
+            if (!finalText.includes(q)) {
+              const chunk = (finalText.trim() ? '\n\n' : '') + q
+              send({ type: 'text', text: chunk })
+              finalText += chunk
+            }
+            break
+          }
         }
         // Anti-silent-failure guard: never end a turn with zero visible output.
         // If the loop produced no final text (e.g. the tool-call budget tripped a

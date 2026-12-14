@@ -116,7 +116,7 @@ const SOURCE_CATEGORIES: { key: DataSource['type']; label: string }[] = [
 
 interface ToolCall { name: string; input: unknown; result?: unknown }
 interface MsgAttachment { name: string; type: string; preview?: string }
-interface Message { role: 'user' | 'assistant'; content: string; tools?: ToolCall[]; rca?: RcaBlock; actions?: RcaAction[]; suggestedViews?: import('@/lib/rca').SuggestedView[]; narration?: string; startedAt?: number; dashboardProposal?: DashboardProposal; dashboardSaved?: { id: string; title: string }; attachments?: MsgAttachment[]; failed?: string }
+interface Message { role: 'user' | 'assistant'; content: string; tools?: ToolCall[]; rca?: RcaBlock; actions?: RcaAction[]; suggestedViews?: import('@/lib/rca').SuggestedView[]; narration?: string; startedAt?: number; dashboardProposal?: DashboardProposal; dashboardSaved?: { id: string; title: string }; attachments?: MsgAttachment[]; failed?: string; clarify?: { question: string; options: string[]; allow_best_guess: boolean } }
 
 // Shown when a chat turn dies mid-stream (dropped connection, server error) —
 // never the raw transport error ("terminated", "Load failed").
@@ -241,6 +241,8 @@ function ToolCalls({
     query_database: 'Database query',
     call_api: 'API call',
     read_file_server: 'File read',
+    resolve_entity: 'Catalog lookup',
+    ask_user: 'Question for you',
     query_airbyte: 'Connector query',
   }
   const names = tools.map(t => toolLabel[t.name] || t.name)
@@ -1432,12 +1434,17 @@ export default function ChatPage({ user }: { user: SessionUser }) {
       .then(data => {
         if (data.messages) {
           setConvs(prev => prev.map(c => c.id === activeId
-            ? { ...c, messages: data.messages.map((m: { role: string; content: string; tool_calls?: unknown[]; rca_block?: unknown }) => ({
+            ? { ...c, messages: data.messages.map((m: { role: string; content: string; tool_calls?: unknown[]; rca_block?: unknown }) => {
+                const tools = (Array.isArray(m.tool_calls) ? m.tool_calls : (m.tool_calls ? JSON.parse(String(m.tool_calls)) : [])) as ToolCall[]
+                // Re-hydrate a scoping question's chips from its persisted ask_user call.
+                const ask = tools.find(t => t && t.name === 'ask_user' && (t.result as { asked?: boolean } | undefined)?.asked) as { result?: { question?: string; options?: unknown[] }; input?: { allow_best_guess?: boolean } } | undefined
+                return {
                 role: m.role as 'user' | 'assistant',
                 content: m.content,
-                tools: Array.isArray(m.tool_calls) ? m.tool_calls : (m.tool_calls ? JSON.parse(String(m.tool_calls)) : []),
+                tools,
+                ...(ask ? { clarify: { question: String(ask.result?.question || ''), options: Array.isArray(ask.result?.options) ? ask.result!.options!.map(String) : [], allow_best_guess: ask.input?.allow_best_guess !== false } } : {}),
                 ...(m.rca_block ? { rca: m.rca_block as import('@/lib/rca').RcaBlock, actions: (m.rca_block as import('@/lib/rca').RcaBlock).actions, suggestedViews: (m.rca_block as import('@/lib/rca').RcaBlock).suggested_views } : {}),
-              })) }
+              } }) }
             : c
           ))
         }
@@ -1668,6 +1675,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             else if (e.type === 'research_synthesizing') setResearch(r => r ? ({ ...r, phase: 'synthesizing' }) : r)
             else if (e.type === 'research_done') setResearch(r => r ? ({ ...r, phase: 'done', sourceCount: Number(e.sourceCount) || 0, subagentCount: Number(e.subagentCount) || r.subtasks.length, ms: Number(e.ms) || undefined, causes: Array.isArray(e.causes) ? e.causes as DiagCause[] : r.causes, checks: Array.isArray(e.checks) ? (e.checks as string[]) : r.checks }) : r)
             else if (e.type === 'done') gotDone = true
+            else if (e.type === 'clarify') updateLast(cid, m => ({ ...m, clarify: { question: String(e.question || ''), options: Array.isArray(e.options) ? (e.options as unknown[]).map(String) : [], allow_best_guess: e.allow_best_guess !== false } }))
             else if (e.type === 'turn_failed') updateLast(cid, m => ({ ...m, failed: String(e.message || STREAM_LOST_MSG) }))
             else if (e.type === 'error') updateLast(cid, m => settleFailed(m, String(e.message || STREAM_LOST_MSG)))
           } catch {}
@@ -2153,10 +2161,27 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     </div>
                   )}
 
+                  {/* Scoping question: answer chips (plant terms) + "Use your best guess".
+                      A tap sends the chip text as the next message. */}
+                  {msg.role === 'assistant' && msg.clarify && !msg.failed && (msg.clarify.options.length > 0 || msg.clarify.allow_best_guess) && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                      {[...msg.clarify.options, ...(msg.clarify.allow_best_guess ? ['Use your best guess'] : [])].map((opt, k, all) => {
+                        const live = i === active.messages.length - 1 && !streaming
+                        const guess = msg.clarify!.allow_best_guess && k === all.length - 1
+                        return (
+                          <button key={k} disabled={!live} onClick={() => send(opt)}
+                            style={{ padding: '5px 13px', border: '1px solid ' + (guess ? 'var(--border2)' : 'var(--accent)'), borderRadius: 'var(--radius-pill)', background: guess ? 'var(--surface)' : 'var(--accent-bg)', fontSize: 12.5, fontWeight: 550, color: guess ? 'var(--text2)' : 'var(--text)', cursor: live ? 'pointer' : 'default', opacity: live ? 1 : 0.55, fontFamily: 'inherit' }}>
+                            {opt}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
                   {/* Data-aware "next best view" chips — offer a structured view the
                       model has the data to populate, on one tap. Distinct styling
                       (accent tint + chart icon) from the generic follow-up actions. */}
-                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && !msg.failed && msg.suggestedViews && msg.suggestedViews.length > 0 && (
+                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && !msg.failed && !msg.clarify && msg.suggestedViews && msg.suggestedViews.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
                       {msg.suggestedViews.slice(0, 2).map(v => (
                         <button key={v.renderer} onClick={() => handleView(v.renderer, v.label)}
@@ -2171,7 +2196,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   )}
 
                   {/* Follow-up suggestions + RCA action buttons */}
-                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && !msg.failed && (
+                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && !msg.failed && !msg.clarify && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
                       {(msg.actions && msg.actions.length > 0 ? msg.actions : [
                           {id:'go_deeper',label:'Go deeper'},

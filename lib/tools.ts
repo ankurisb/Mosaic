@@ -511,6 +511,30 @@ Pass the user's description (include the base URL and endpoints if they gave the
     },
   },
   {
+    name: 'resolve_entity',
+    description: `Look up a NAMED thing (a tenant, plant, line, machine/asset or sensor — e.g. "LMAT", "VMC-101", "Line 1") in Mosaic's catalog to find WHICH connected system holds it. Call this BEFORE querying any system about a named entity that the "Catalog routing" note doesn't already resolve. Returns the entity's home source(s) and, when nothing matches, the closest names Mosaic knows. If there is no match, tell the user plainly you don't know that name and offer the closest matches — never guess a system.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'The entity name exactly as the user wrote it.' },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'ask_user',
+    description: `Ask the user ONE short clarifying question with up to 4 tappable answer chips, then stop and wait for their reply. Use ONLY when the request is genuinely ambiguous on what metric, which machine/line/tenant, what time window, or what form of answer — AND guessing would waste many tool calls or likely give the wrong answer. Never ask when the question is already specific. Phrase the question and every option in plant terms (machines, lines, tenants, metrics, time windows, a number vs a table vs a trend) — NEVER list data-source names, connection ids or endpoints as options. The user always also gets a "Use your best guess" chip.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'One short question in plain language.' },
+        options: { type: 'array', items: { type: 'string' }, description: 'Up to 4 short answer chips (≤ 6 words each), in plant vocabulary.' },
+        allow_best_guess: { type: 'boolean', description: 'Offer a "Use your best guess" chip (default true).' },
+      },
+      required: ['question', 'options'],
+    },
+  },
+  {
     name: 'diagnose_api_connection',
     description: `Troubleshoot a configured API connection that is failing or behaving wrong (e.g. calls returning 404/401, wrong or empty data, auth errors). Give the connection_id and a clear symptom. An investigation agent reproduces the failure against the live API with the stored credentials, re-reads the API's spec, root-causes it, and returns a plain-language explanation plus — when it's a fixable configuration problem — a proposed fix with a fix_id.
 
@@ -1022,6 +1046,32 @@ export async function runTool(
     case 'build_agent': return buildAgentTool(input, guardrailCtx)
     case 'onboard_datasource': return onboardDatasourceTool(input, guardrailCtx)
     case 'build_connector': return buildConnectorTool(input, guardrailCtx)
+    case 'resolve_entity': {
+      const nm = String(input.name || '').trim()
+      if (!nm) return { error: 'Provide the entity name to look up.' }
+      const { loadResolvableNodes, resolveEntities, suggestEntities } = await import('./entity-resolve')
+      const { nodes, labels } = await loadResolvableNodes(guardrailCtx?.allowedSources)
+      const r = resolveEntities(nm, nodes, labels)
+      if (r.matches.length || r.ambiguous.length) {
+        return {
+          found: true,
+          matches: r.matches,
+          ambiguous: r.ambiguous,
+          note: r.ambiguous.length
+            ? 'This name exists in more than one place — if the user\'s message doesn\'t make clear which, ask them with ask_user (describe each option by what it is, not by system name).'
+            : 'Query the matched home source for this entity; do not use other systems for it.',
+        }
+      }
+      return {
+        found: false,
+        suggestions: suggestEntities(nm, nodes, labels),
+        note: `Mosaic doesn't know anything called "${nm}". Tell the user so plainly and offer the closest names above (if any). Do NOT guess a system to query. If they believe it exists, they can name the system or ask you to list its entities (e.g. "list tenants in FactoryOS").`,
+      }
+    }
+    case 'ask_user':
+      // Handled by the interactive chat loop (it streams a clarify card and ends
+      // the turn). Reaching here means a non-interactive runner (e.g. an agent).
+      return { note: 'ask_user is only available in an interactive chat. Proceed with your best interpretation and state your assumptions.' }
     case 'run_code': return runCode(input, guardrailCtx)
     case 'save_memory': {
       if (!guardrailCtx?.userId) return { error: 'No user context for memory.' }

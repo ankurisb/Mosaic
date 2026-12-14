@@ -5,7 +5,7 @@ import AppShell from '@/components/AppShell'
 import PageHeader from '@/components/PageHeader'
 
 // -- types (mirror /api/graph) ------------------------------------------------
-type NodeKind = 'plant' | 'line' | 'asset' | 'sensor' | 'gateway' | 'source' | 'dimension' | 'other'
+type NodeKind = 'plant' | 'tenant' | 'line' | 'asset' | 'sensor' | 'gateway' | 'source' | 'dimension' | 'other'
 type EdgeType = 'contains' | 'measured_on' | 'same_as' | 'related'
 interface GNode { id: string; source_type: string; source_id: string; kind: NodeKind; natural_key: string; label: string; props: Record<string, unknown>; status: string }
 interface GEdge { id: string; src: string; dst: string; type: EdgeType; provenance: string; confidence: number | null; status: string; evidence: string }
@@ -14,6 +14,7 @@ interface GraphResp { nodes: GNode[]; edges: GEdge[]; run: Record<string, unknow
 // -- visual grammar -----------------------------------------------------------
 const KIND: Record<NodeKind, { c: string; label: string; r: number; mono?: boolean }> = {
   plant:     { c: 'var(--accent)', label: 'Plant', r: 24 },
+  tenant:    { c: 'var(--accent)', label: 'Tenant', r: 22 },
   line:      { c: 'var(--accent)', label: 'Line', r: 20 },
   dimension: { c: 'var(--blue)', label: 'Group', r: 18 },
   asset:     { c: 'var(--text3)', label: 'Asset', r: 21, mono: true },
@@ -36,7 +37,7 @@ function edgeStyleKey(e: GEdge): string {
   if (e.type === 'same_as') return e.status === 'verified' ? 'same_as_v' : e.status === 'rejected' ? 'same_as_r' : 'same_as_p'
   return e.type === 'measured_on' ? 'measured_on' : e.type === 'related' ? 'related' : 'contains'
 }
-const RANK: Record<NodeKind, number> = { plant: 0, source: 1, gateway: 1, line: 1, dimension: 1, asset: 2, other: 2, sensor: 3 }
+const RANK: Record<NodeKind, number> = { plant: 0, tenant: 0, source: 1, gateway: 1, line: 1, dimension: 1, asset: 2, other: 2, sensor: 3 }
 
 // -- layout: connected components, laid side by side; layered by kind rank ----
 interface Placed extends GNode { x: number; y: number }

@@ -62,6 +62,7 @@ interface Msg {
   onboard?: OnboardProposal
   connector?: ConnectorProposal; connectorSaving?: boolean; connectorSaveErr?: string
   failed?: string
+  clarify?: { question: string; options: string[]; allow_best_guess: boolean }
 }
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
@@ -75,6 +76,8 @@ const TRAIL_VERBS: Record<string, [string, string]> = {
   query_mcp: ['Querying MCP', 'Queried MCP'],
   query_airbyte: ['Querying Airbyte', 'Queried Airbyte'],
   call_api: ['Calling the API', 'Called the API'],
+  resolve_entity: ['Looking up', 'Looked up'],
+  ask_user: ['Asking you', 'Asked you'],
   list_endpoints: ['Listing endpoints', 'Listed endpoints'],
   list_operations: ['Listing operations', 'Listed operations'],
   check_data_sources: ['Checking data sources', 'Checked data sources'],
@@ -109,6 +112,7 @@ function toolDetail(name: string, input: unknown): string | undefined {
     case 'build_dashboard': case 'create_alert': case 'build_digest': case 'build_agent': {
       const t = s(o.name) || s(o.title); return t ? '“' + t + '”' : undefined }
     case 'build_connector': { const t = s(o.description); return t ? '· ' + t.slice(0, 40) : undefined }
+    case 'resolve_entity': { const t = s(o.name); return t ? '“' + t.slice(0, 40) + '”' : undefined }
     case 'onboard_datasource': { const t = s(o.source_type); return t ? '· ' + t : undefined }
     case 'web_search': case 'fetch_url': { const t = s(o.query) || s(o.url); return t ? '· ' + t.slice(0, 44) : undefined }
     default: return undefined
@@ -226,6 +230,7 @@ export default function CopilotPanel() {
             case 'onboard_proposal': if (e.proposal) patchLast(m => ({ ...m, onboard: e.proposal as OnboardProposal })); break
             case 'connector_proposal': if (e.proposal) patchLast(m => ({ ...m, connector: e.proposal as ConnectorProposal })); break
             case 'done': gotDone = true; break
+            case 'clarify': patchLast(m => ({ ...m, clarify: { question: String(e.question || ''), options: Array.isArray(e.options) ? (e.options as unknown[]).map(String) : [], allow_best_guess: e.allow_best_guess !== false } })); break
             case 'turn_failed': patchLast(m => ({ ...m, failed: String(e.message || STREAM_LOST_MSG) })); break
             case 'error': patchLast(m => settleFailed(m, String(e.message || STREAM_LOST_MSG))); break
             default: break
@@ -473,6 +478,18 @@ export default function CopilotPanel() {
                   <button onClick={() => send(msgs[i - 1].content, msgs.slice(0, i - 1))}
                     style={{ fontFamily: 'inherit', fontSize: 12, fontWeight: 600, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', padding: '4px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Retry</button>
                 )}
+              </div>
+            )}
+            {m.role === 'assistant' && m.clarify && (m.clarify.options.length > 0 || m.clarify.allow_best_guess) && (
+              <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {[...m.clarify.options, ...(m.clarify.allow_best_guess ? ['Use your best guess'] : [])].map((opt, k, all) => {
+                  const live = i === msgs.length - 1 && !busy
+                  const guess = m.clarify!.allow_best_guess && k === all.length - 1
+                  return (
+                    <button key={k} disabled={!live} onClick={() => send(opt)}
+                      style={{ fontFamily: 'inherit', fontSize: 12, fontWeight: 550, border: '1px solid ' + (guess ? 'var(--border2)' : 'var(--accent)'), background: guess ? 'var(--surface)' : 'var(--accent-bg)', color: guess ? 'var(--text2)' : 'var(--text)', padding: '4px 11px', borderRadius: 'var(--radius-pill)', cursor: live ? 'pointer' : 'default', opacity: live ? 1 : 0.55 }}>{opt}</button>
+                  )
+                })}
               </div>
             )}
             {m.proposal && (

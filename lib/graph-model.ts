@@ -8,7 +8,7 @@
 
 import { getDb, nowExpr } from './db'
 
-export type NodeKind = 'plant' | 'line' | 'asset' | 'sensor' | 'gateway' | 'source' | 'dimension' | 'other'
+export type NodeKind = 'plant' | 'tenant' | 'line' | 'asset' | 'sensor' | 'gateway' | 'source' | 'dimension' | 'other'
 export type EdgeType = 'contains' | 'measured_on' | 'same_as' | 'related'
 export type Provenance = 'data' | 'manual'
 export type EdgeStatus = 'verified' | 'pending' | 'rejected'

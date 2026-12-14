@@ -41,6 +41,7 @@ export function chatTurnMode(used: number, budget: number, grace: number): TurnM
 export const DISCOVERY_TOOL_NAMES: ReadonlySet<string> = new Set([
   'list_endpoints', 'list_operations', 'check_data_sources',
   'get_semantic_context', 'get_semantic_dictionary', 'list_semantic_sources',
+  'resolve_entity',
 ])
 export const DISCOVERY_CHARGED = 3
 
@@ -72,3 +73,42 @@ export function chargeToolCalls(state: ToolCharge, toolNames: readonly string[])
 
 /** Absolute ceiling on executed calls (charged or free) so free discovery can't loop forever. */
 export function hardCallCeiling(budget: number): number { return budget * 2 }
+
+
+/** Fraction of the budget after which a turn with NO data rows should stop and
+ *  come back to the user instead of grinding on (the ASK avoidable-loss runs spent
+ *  28–39 calls on metadata/erroring endpoints before answering thinly). */
+export const STOP_LOSS_FRACTION = 0.6
+
+/** True when a turn has spent ≥60% of its budget without a single data row. */
+export function shouldStopLoss(used: number, budget: number, dataRowsSeen: number): boolean {
+  if (budget <= 0 || dataRowsSeen > 0) return false
+  return used >= Math.ceil(budget * STOP_LOSS_FRACTION)
+}
+
+/** Clarify rounds allowed per conversation before Mosaic must proceed on stated assumptions. */
+export const MAX_CLARIFY_ROUNDS = 3
+
+/** Count prior ask_user rounds from persisted tool_calls JSON strings/arrays. */
+export function countClarifyRounds(toolCallsCells: unknown[]): number {
+  let n = 0
+  for (const cell of toolCallsCells) {
+    let arr: unknown = cell
+    if (typeof cell === 'string') { try { arr = JSON.parse(cell) } catch { arr = null } }
+    if (Array.isArray(arr) && arr.some(c => c && typeof c === 'object' && (c as { name?: unknown }).name === 'ask_user')) n++
+  }
+  return n
+}
+
+/** Normalise an ask_user tool input into a question + ≤4 short option chips. */
+export function normaliseClarify(input: Record<string, unknown>): { question: string; options: string[]; allow_best_guess: boolean } {
+  const question = String(input.question || '').trim() || 'Could you tell me a bit more about what you need?'
+  const raw = Array.isArray(input.options) ? input.options : []
+  const options: string[] = []
+  for (const o of raw) {
+    const t = String(o ?? '').replace(/\s+/g, ' ').trim()
+    if (t && t.length <= 80 && !options.includes(t)) options.push(t)
+    if (options.length >= 4) break
+  }
+  return { question, options, allow_best_guess: input.allow_best_guess !== false }
+}

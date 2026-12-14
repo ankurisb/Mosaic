@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.111] - 2026-12-14
+### Added — deterministic routing: catalog-backed entities + scoping loop
+- **API entity harvest:** graph rebuild now pulls tenants/assets/lines/plants from each API source's list
+  endpoints (≤6 ops, 500 rows, 10 s each, 25 s per source); learned entities survive rebuilds.
+- **Learn-on-query:** entity lists returned by `call_api` are indexed under their home source in the background
+  (so a tenant Mosaic has listed once — e.g. LMAT — is known in every later conversation).
+- **Resolve-before-route:** each message is matched against the catalog (sources the user can see); a match pins the
+  name to its home source; ambiguous names prompt one question. New `resolve_entity` tool; unknown names → "I don't
+  know that name" + closest matches, no guessed system.
+- **Scoping loop:** `ask_user` tool → `clarify` event → answer chips + "Use your best guess" in main chat and Copilot
+  panel; plant vocabulary only, never source names/ids; max 3 rounds per conversation.
+- **Stop-loss:** at 60% of the tool budget with no data rows, stop and report reachable vs unavailable in plain terms
+  with next-step chips. Design: `claude/mosaic-deterministic-routing-design.md`. Suite 797 passing; build clean.
+
 ## [1.6.110] - 2026-12-14
 ### Fixed — chat turns no longer die with "Error: terminated"
 - **Root cause (box logs, request 9qt672nh):** the model-provider stream for a turn stalled with no idle
