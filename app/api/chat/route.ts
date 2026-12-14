@@ -15,7 +15,8 @@ import { localeSystemDirectives } from '@/lib/locale'
 import { runResearch } from '@/lib/research'
 import { runDiagnose } from '@/lib/diagnose'
 import { mapLimit, TOOL_FANOUT_CONCURRENCY } from '@/lib/concurrency'
-import { parseToolBudget, chatTurnMode, BUILD_TOOL_NAMES } from '@/lib/chat-budget'
+import { parseToolBudget, chatTurnMode, BUILD_TOOL_NAMES, newToolCharge, chargeToolCalls, hardCallCeiling } from '@/lib/chat-budget'
+import { toolFailureContent, isTransientError, modelFailureNotice, friendlyRequestError, modelIdleTimeoutMs } from '@/lib/chat-resilience'
 import { resolveModelId, getModelPricing, getFastModelId, pickAutoModel, getAiClient, isAiConfigured, getProvider } from '@/lib/models'
 import { buildApiCatalog, type ApiConnRow } from '@/lib/chat-catalog'
 import { isRcaQuery, RCA_SYSTEM_PROMPT, RCA_CATALOG } from '@/lib/rca'
@@ -759,7 +760,15 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
         // cut off between gathering and building.
         const TOOL_CALL_BUDGET = parseToolBudget(process.env.CHAT_TOOL_CALL_BUDGET)
         const BUILD_GRACE = 6
-        let toolCallsUsed = 0
+        let toolCallsUsed = 0         // calls charged against the budget (drives the phase)
+        let toolCharge = newToolCharge() // discovery-metered accounting (see lib/chat-budget)
+        // Model-stream resilience: a stalled provider stream used to ride undici's
+        // 300 s body timeout and kill the turn with a raw "terminated" (v1.6.109,
+        // req 9qt672nh). Each call now has an idle watchdog; a stall before any
+        // output is retried once, otherwise the turn ends with a plain notice.
+        const MODEL_IDLE_MS = modelIdleTimeoutMs()
+        let modelRetries = 0
+        let modelFailure: unknown = null
         let forceSynthesis = false   // no tools at all: finish in prose (max_tokens recovery, or hard stop)
         let buildOnly = false        // data budget reached: allow ONLY deliverable tools
         // Prompt caching: the tools block and the system prompt are identical
@@ -846,6 +855,28 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
           // thinking without the beta (Bedrock/Vertex), where the block must stay.
           // This is what crashed the deepest multi-call RCA queries at synthesis.
           if (!thinkingOn) history = stripThinkingBlocks(history)
+          let text = '', stopReason = ''
+          const toolBlocks: Anthropic.ToolUseBlockParam[] = []
+          // Phase 6: thinking blocks produced this turn (stays empty unless
+          // RCA_THINKING is on). When tools are used these MUST be echoed back in
+          // the assistant history message, unmodified and before other blocks.
+          const thinkingBlocks: (Anthropic.ThinkingBlockParam | Anthropic.RedactedThinkingBlockParam)[] = []
+          let activeTool: { id: string; name: string; json: string } | null = null
+          let activeThinking: { thinking: string; signature: string } | null = null
+          // isToolTurn: true when this API call is not the final one (has tool use)
+          // We don't know this until message_delta, so we buffer text and decide after
+          const textChunks: string[] = []
+          // Idle watchdog: abort the provider stream after MODEL_IDLE_MS of silence
+          // (re-armed on every event), instead of hanging to undici's 300 s.
+          const modelAc = new AbortController()
+          let idleTimer: ReturnType<typeof setTimeout> | null = null
+          const armIdle = () => {
+            if (idleTimer) clearTimeout(idleTimer)
+            idleTimer = setTimeout(() => modelAc.abort(new Error(`model-idle: no response from the AI model for ${Math.round(MODEL_IDLE_MS / 1000)}s`)), MODEL_IDLE_MS)
+          }
+          let streamErr: unknown = null
+          try {
+          armIdle()
           const resp = await anthropic.messages.create({
             model,
             max_tokens: 16384,
@@ -860,21 +891,12 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             ...(thinkingOn
               ? { thinking: thinkingParam, output_config: { effort: RCA_THINKING_EFFORT } }
               : {}),
-          }, useThinkingBeta
-            ? { headers: { 'anthropic-beta': 'thinking-binding-controls-2026-08-01' } }
-            : undefined)
-          let text = '', stopReason = ''
-          const toolBlocks: Anthropic.ToolUseBlockParam[] = []
-          // Phase 6: thinking blocks produced this turn (stays empty unless
-          // RCA_THINKING is on). When tools are used these MUST be echoed back in
-          // the assistant history message, unmodified and before other blocks.
-          const thinkingBlocks: (Anthropic.ThinkingBlockParam | Anthropic.RedactedThinkingBlockParam)[] = []
-          let activeTool: { id: string; name: string; json: string } | null = null
-          let activeThinking: { thinking: string; signature: string } | null = null
-          // isToolTurn: true when this API call is not the final one (has tool use)
-          // We don't know this until message_delta, so we buffer text and decide after
-          const textChunks: string[] = []
+          }, {
+            ...(useThinkingBeta ? { headers: { 'anthropic-beta': 'thinking-binding-controls-2026-08-01' } } : {}),
+            signal: modelAc.signal,
+          })
           for await (const evt of resp) {
+            armIdle()
             if (evt.type === 'content_block_start' && evt.content_block.type === 'tool_use') {
               activeTool = { id: evt.content_block.id, name: evt.content_block.name, json: '' }
             } else if (evt.type === 'content_block_start' && evt.content_block.type === 'thinking') {
@@ -921,6 +943,27 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
               }
             }
           }
+          } catch (e) {
+            streamErr = e
+          } finally {
+            if (idleTimer) clearTimeout(idleTimer)
+          }
+          if (streamErr) {
+            // Resolve any tool pills already announced this turn so the trail
+            // never sits on a running step.
+            for (const b of toolBlocks) send({ type: 'tool_result', name: b.name, result: { error: 'interrupted' } })
+            if (streamClosed) break
+            // A stall/drop before ANY output is safe to retry once (same history).
+            const nothingEmitted = toolBlocks.length === 0 && !text
+            if (nothingEmitted && modelRetries < 1 && isTransientError(streamErr)) {
+              modelRetries++
+              reqLog.warn({ err: streamErr, attempt: modelRetries }, 'Model stream failed before output — retrying once')
+              continue
+            }
+            modelFailure = streamErr
+            reqLog.error({ err: streamErr }, 'Model stream failed — ending turn with a notice')
+            break
+          }
           // Now we know if this was an intermediate turn (has tool calls) or the final turn
           const isIntermediateTurn = stopReason === 'tool_use' && toolBlocks.length > 0
           if (isIntermediateTurn) {
@@ -948,12 +991,16 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
 
           // We have tool calls to execute. Bump the counter and decide whether
           // the NEXT turn should be a forced synthesis.
-          toolCallsUsed += toolBlocks.length
+          // Discovery-metered accounting: catalogue/metadata calls beyond the
+          // first few per turn don't consume the data budget (they're cached and
+          // cheap), but every call counts toward an absolute 2x-budget ceiling.
+          toolCharge = chargeToolCalls(toolCharge, toolBlocks.map(b => b.name))
+          toolCallsUsed = toolCharge.charged
           // Phase transition from how many tool calls have run: 'build' allows
           // only deliverable tools (so a report can still be produced from
           // gathered data); 'synthesis' past the grace stops all tools.
           const mode = chatTurnMode(toolCallsUsed, TOOL_CALL_BUDGET, BUILD_GRACE)
-          if (mode === 'synthesis') { forceSynthesis = true; buildOnly = false }
+          if (mode === 'synthesis' || toolCharge.total >= hardCallCeiling(TOOL_CALL_BUDGET)) { forceSynthesis = true; buildOnly = false }
           else if (mode === 'build') { buildOnly = true }
           // Bounded fan-out: cap how many tool calls run at once so a wide turn
           // (e.g. "check all data sources") can't stampede connection pools or
@@ -1225,10 +1272,14 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
               finalToolCalls.push({ name: block.name, input: block.input, result })
               return { type: 'tool_result' as const, tool_use_id: block.id, content: finalResult }
             } catch (err) {
-              const msg = err instanceof Error ? err.message : 'Tool failed'
-              send({ type: 'tool_result', name: block.name, result: { error: msg } })
-              finalToolCalls.push({ name: block.name, input: block.input, result: { error: msg } })
-              return { type: 'tool_result' as const, tool_use_id: block.id, content: 'Error: ' + msg }
+              // Containment: one failing tool never ends the turn. The model gets
+              // a plain-language error result telling it to carry on with what it
+              // has (or ask to retry); the trail marks the step done/failed.
+              const content = toolFailureContent(block.name, err)
+              reqLog.warn({ err, tool: block.name }, 'Tool call failed — contained')
+              send({ type: 'tool_result', name: block.name, result: { error: content } })
+              finalToolCalls.push({ name: block.name, input: block.input, result: { error: content } })
+              return { type: 'tool_result' as const, tool_use_id: block.id, content, is_error: true }
             }
           })
           // Apply a mid-turn re-scope so subsequent rounds' queries are bounded to it (#1).
@@ -1240,6 +1291,16 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
         // forced synthesis before a deliverable could be built), tell the user
         // what happened and how to proceed — and persist it — instead of a blank
         // reply. (If the client disconnected, there's no one to tell; skip.)
+        // Model stream died and could not be retried: say so in plain words
+        // (appended to any partial answer), never a raw "terminated".
+        if (modelFailure && !streamClosed) {
+          const partial = !!finalText.trim()
+          const notice = modelFailureNotice(modelFailure, partial)
+          for (const ch of notice.match(/[\s\S]{1,120}/g) || [notice]) send({ type: 'text', text: ch })
+          finalText = partial ? finalText + notice : notice
+          // Lets the client offer Retry on this turn (the notice is already in the text).
+          send({ type: 'turn_failed', message: notice, retryable: true })
+        }
         if (!finalText.trim() && !streamClosed) {
           const hitCap = toolCallsUsed >= TOOL_CALL_BUDGET
           const notice = hitCap
@@ -1342,7 +1403,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             VALUES
               (${session.id}, ${session.email}, 'chat', ${model}, ${totalInput}, ${totalOutput},
                ${totalCacheRead}, ${totalCacheWrite}, ${cost},
-               ${latencyMs}, ${convId || null}, ${toolCallsUsed},
+               ${latencyMs}, ${convId || null}, ${toolCharge.total},
                ${toolTypes.length ? JSON.stringify(toolTypes) : null},
                ${sourceTypes.length ? JSON.stringify(sourceTypes) : null})`
 
@@ -1356,7 +1417,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             cost_usd: cost,
             latency_ms: latencyMs,
             conversation_id: convId || undefined,
-            tool_calls_count: toolCallsUsed,
+            tool_calls_count: toolCharge.total,
             tool_types: toolTypes.length ? toolTypes : undefined,
             source_types: sourceTypes.length ? sourceTypes : undefined,
           } as Record<string, unknown>)
@@ -1399,10 +1460,11 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
         // when empty; the client can render these once citation UI lands.
         if (allCitations.length) send({ type: 'citations', citations: allCitations })
         send({ type: 'done' })
-        reqLog.info({ model, inputTokens: totalInput, outputTokens: totalOutput, toolCalls: toolCallsUsed }, 'Chat request completed')
+        reqLog.info({ model, inputTokens: totalInput, outputTokens: totalOutput, toolCalls: toolCharge.total, toolCallsCharged: toolCallsUsed }, 'Chat request completed')
       } catch (err) {
         reqLog.error({ err }, 'Chat request failed')
-        send({ type: 'error', message: err instanceof Error ? err.message : 'Something went wrong' })
+        // Never ship a raw error string ("terminated", stack messages) to the user.
+        send({ type: 'error', message: friendlyRequestError(err), retryable: true })
       } finally {
         clearInterval(heartbeat)
         if (!streamClosed) { try { ctrl.close() } catch { /* already closed */ } }

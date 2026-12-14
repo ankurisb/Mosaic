@@ -49,3 +49,33 @@ describe('BUILD_TOOL_NAMES', () => {
     expect(BUILD_TOOL_NAMES.has('query_database')).toBe(false)
   })
 })
+
+import { chargeToolCalls, newToolCharge, hardCallCeiling, DISCOVERY_CHARGED } from './chat-budget'
+
+describe('chargeToolCalls (discovery metering)', () => {
+  it('charges every data call', () => {
+    const s = chargeToolCalls(newToolCharge(), ['query_database', 'call_api', 'query_prism'])
+    expect(s).toEqual({ charged: 3, discovery: 0, total: 3 })
+  })
+  it('charges only the first DISCOVERY_CHARGED discovery calls per turn', () => {
+    let s = newToolCharge()
+    s = chargeToolCalls(s, ['list_operations', 'list_operations'])
+    s = chargeToolCalls(s, ['list_endpoints', 'list_operations', 'list_operations'])
+    expect(s.discovery).toBe(5)
+    expect(s.charged).toBe(DISCOVERY_CHARGED)
+    expect(s.total).toBe(5)
+  })
+  it('mixes discovery and data calls correctly', () => {
+    let s = chargeToolCalls(newToolCharge(), ['list_operations', 'list_operations', 'list_operations', 'list_operations'])
+    s = chargeToolCalls(s, ['call_api', 'list_endpoints'])
+    expect(s).toEqual({ charged: 4, discovery: 5, total: 6 })
+  })
+  it('is pure (does not mutate input)', () => {
+    const a = newToolCharge()
+    chargeToolCalls(a, ['call_api'])
+    expect(a).toEqual({ charged: 0, discovery: 0, total: 0 })
+  })
+  it('hard ceiling is 2x budget', () => {
+    expect(hardCallCeiling(40)).toBe(80)
+  })
+})

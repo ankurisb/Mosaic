@@ -18,6 +18,7 @@
 
 import { Agent, fetch as undiciFetch, type Dispatcher } from 'undici'
 import { createHash } from 'crypto'
+import { toolFetchTimeoutMs } from '@/lib/chat-resilience'
 
 export const MTLS_AUTH_TYPE = 'mtls'
 
@@ -101,8 +102,11 @@ export function fetchWithDispatcher(
   opts: Record<string, unknown>,
   dispatcher: Dispatcher | undefined,
 ): Promise<Response> {
+  // Bound every upstream call: if the caller didn't pass a signal, apply the
+  // default tool-fetch timeout so a hung source can't stall a chat turn.
+  const o = opts.signal ? opts : { ...opts, signal: AbortSignal.timeout(toolFetchTimeoutMs()) }
   if (dispatcher) {
-    return undiciFetch(url, { ...opts, dispatcher } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>
+    return undiciFetch(url, { ...o, dispatcher } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>
   }
-  return fetch(url, opts as RequestInit)
+  return fetch(url, o as RequestInit)
 }

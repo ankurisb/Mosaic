@@ -32,3 +32,43 @@ export function chatTurnMode(used: number, budget: number, grace: number): TurnM
   if (used >= budget - 4) return 'approaching'
   return 'normal'
 }
+
+/** Metadata/discovery tools: they read catalogues (cached server-side), not
+ *  source data. Charging them like data queries let discovery-heavy turns burn
+ *  most of the budget on re-listing endpoints (ASK runs: 28–39 calls, mostly
+ *  list_operations). Only the first FREE_DISCOVERY_CHARGED of them per turn
+ *  count toward the budget; the rest are free, under an absolute ceiling. */
+export const DISCOVERY_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'list_endpoints', 'list_operations', 'check_data_sources',
+  'get_semantic_context', 'get_semantic_dictionary', 'list_semantic_sources',
+])
+export const DISCOVERY_CHARGED = 3
+
+export interface ToolCharge {
+  /** calls counted against the budget (drives chatTurnMode) */
+  charged: number
+  /** discovery calls seen so far this turn */
+  discovery: number
+  /** every call executed, charged or not (logged; bounded by the hard ceiling) */
+  total: number
+}
+
+export function newToolCharge(): ToolCharge { return { charged: 0, discovery: 0, total: 0 } }
+
+/** Account for one round of tool calls. Returns a NEW state (pure). */
+export function chargeToolCalls(state: ToolCharge, toolNames: readonly string[]): ToolCharge {
+  let { charged, discovery, total } = state
+  for (const n of toolNames) {
+    total++
+    if (DISCOVERY_TOOL_NAMES.has(n)) {
+      discovery++
+      if (discovery <= DISCOVERY_CHARGED) charged++
+    } else {
+      charged++
+    }
+  }
+  return { charged, discovery, total }
+}
+
+/** Absolute ceiling on executed calls (charged or free) so free discovery can't loop forever. */
+export function hardCallCeiling(budget: number): number { return budget * 2 }

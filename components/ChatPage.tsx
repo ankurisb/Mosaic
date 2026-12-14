@@ -116,7 +116,16 @@ const SOURCE_CATEGORIES: { key: DataSource['type']; label: string }[] = [
 
 interface ToolCall { name: string; input: unknown; result?: unknown }
 interface MsgAttachment { name: string; type: string; preview?: string }
-interface Message { role: 'user' | 'assistant'; content: string; tools?: ToolCall[]; rca?: RcaBlock; actions?: RcaAction[]; suggestedViews?: import('@/lib/rca').SuggestedView[]; narration?: string; startedAt?: number; dashboardProposal?: DashboardProposal; dashboardSaved?: { id: string; title: string }; attachments?: MsgAttachment[] }
+interface Message { role: 'user' | 'assistant'; content: string; tools?: ToolCall[]; rca?: RcaBlock; actions?: RcaAction[]; suggestedViews?: import('@/lib/rca').SuggestedView[]; narration?: string; startedAt?: number; dashboardProposal?: DashboardProposal; dashboardSaved?: { id: string; title: string }; attachments?: MsgAttachment[]; failed?: string }
+
+// Shown when a chat turn dies mid-stream (dropped connection, server error) —
+// never the raw transport error ("terminated", "Load failed").
+const STREAM_LOST_MSG = 'Mosaic lost the connection while working on this — nothing was saved.'
+// Mark an assistant message failed and settle any tool pills still running, so
+// nothing sits on a spinner after the stream is gone.
+function settleFailed(m: Message, reason: string): Message {
+  return { ...m, failed: reason, tools: (m.tools || []).map(t => t.result === undefined ? { ...t, result: { error: 'interrupted' } } : t) }
+}
 interface Conv { id: string; title: string; messages: Message[]; folderId?: string | null; createdAt?: string; updatedAt?: string }
 interface Folder { id: string; name: string; position?: number }
 
@@ -1553,7 +1562,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     send(`Render a ${name} for the analysis above, using the data already established in this conversation. Output only that structured view.`)
   }
 
-    async function send(text: string) {
+    async function send(text: string, opts?: { retry?: boolean }) {
     if (streaming) return
     if (attachments.some(a => a.status === 'pending')) return  // still preparing a file — button is disabled too
     const readyAttachments = attachments.filter(a => a.status === 'ready' && a.data)
@@ -1566,11 +1575,15 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     const msgAttachments: MsgAttachment[] = readyAttachments.map(a => ({ name: a.name, type: a.type, preview: a.preview }))
     setConvs(p => p.map(c => {
       if (c.id !== cid) return c
-      return { ...c, title: isFirstMsg ? text.slice(0, 42) : c.title, messages: [...c.messages, { role: 'user', content: text, attachments: msgAttachments.length ? msgAttachments : undefined }, { role: 'assistant', content: '', tools: [], startedAt: Date.now() }] }
+      // Retry replaces the failed user/assistant pair instead of appending a duplicate.
+      const base = opts?.retry ? c.messages.slice(0, -2) : c.messages
+      return { ...c, title: isFirstMsg ? text.slice(0, 42) : c.title, messages: [...base, { role: 'user', content: text, attachments: msgAttachments.length ? msgAttachments : undefined }, { role: 'assistant', content: '', tools: [], startedAt: Date.now() }] }
     }))
     setInput(''); setStreaming(true)
     if (taRef.current) { taRef.current.style.height = 'auto' }
-    const history = [...(active?.messages || []), { role: 'user' as const, content: text }]
+    const priorMsgs = opts?.retry ? (active?.messages || []).slice(0, -2) : (active?.messages || [])
+    const history = [...priorMsgs, { role: 'user' as const, content: text }]
+    let gotDone = false
     try {
       // Build system prompt — inform the model of the pinned scope. This is now
       // backed by HARD server-side enforcement (allowed_sources below): calls to
@@ -1654,13 +1667,18 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             else if (e.type === 'subagent_result') setResearch(r => r ? ({ ...r, subtasks: r.subtasks.map(s => s.id === e.id ? { ...s, status: 'done', tool: undefined, summary: e.summary as string, headline: typeof e.headline === 'string' ? e.headline : undefined, bullets: Array.isArray(e.bullets) ? (e.bullets as string[]) : undefined, links: Array.isArray(e.links) ? (e.links as Array<{ title: string; url: string }>) : undefined, sources: Number(e.sources) || 0, toolCalls: Number(e.toolCalls) || 0, error: e.error as string | undefined, verdict: e.verdict as ResearchSubtask['verdict'], confidence: typeof e.confidence === 'number' ? e.confidence : undefined } : s) }) : r)
             else if (e.type === 'research_synthesizing') setResearch(r => r ? ({ ...r, phase: 'synthesizing' }) : r)
             else if (e.type === 'research_done') setResearch(r => r ? ({ ...r, phase: 'done', sourceCount: Number(e.sourceCount) || 0, subagentCount: Number(e.subagentCount) || r.subtasks.length, ms: Number(e.ms) || undefined, causes: Array.isArray(e.causes) ? e.causes as DiagCause[] : r.causes, checks: Array.isArray(e.checks) ? (e.checks as string[]) : r.checks }) : r)
-            else if (e.type === 'error') updateLast(cid, m => ({ ...m, content: 'Error: ' + e.message }))
+            else if (e.type === 'done') gotDone = true
+            else if (e.type === 'turn_failed') updateLast(cid, m => ({ ...m, failed: String(e.message || STREAM_LOST_MSG) }))
+            else if (e.type === 'error') updateLast(cid, m => settleFailed(m, String(e.message || STREAM_LOST_MSG)))
           } catch {}
         }
       }
+      // Stream ended without the server's 'done' — the connection died mid-turn.
+      if (!gotDone) updateLast(cid, m => m.failed ? m : settleFailed(m, STREAM_LOST_MSG))
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
-        updateLast(cid, m => ({ ...m, content: m.content || 'Error: ' + (err instanceof Error ? err.message : 'Something went wrong') }))
+        // Never show raw "terminated"/"Load failed" — a plain message + Retry.
+        updateLast(cid, m => settleFailed(m, STREAM_LOST_MSG))
       }
     }
     finally {
@@ -2121,10 +2139,24 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     </>
                   )}
 
+                  {/* Failed turn: plain message + Retry (re-sends the same question,
+                      replacing this failed pair). Never a raw transport error. */}
+                  {msg.role === 'assistant' && msg.failed && !isLastStreaming(i) && (
+                    <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13, color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '8px 12px' }}>
+                      {!(msg.content || '').includes(msg.failed.slice(0, 24)) && <span style={{ flex: '1 1 auto' }}>{msg.failed}</span>}
+                      {i === active.messages.length - 1 && !streaming && active.messages[i - 1]?.role === 'user' && (
+                        <button onClick={() => send(active.messages[i - 1].content, { retry: true })}
+                          style={{ padding: '5px 13px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', background: 'var(--surface)', fontSize: 12, fontWeight: 600, color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                          Retry
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* Data-aware "next best view" chips — offer a structured view the
                       model has the data to populate, on one tap. Distinct styling
                       (accent tint + chart icon) from the generic follow-up actions. */}
-                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && msg.suggestedViews && msg.suggestedViews.length > 0 && (
+                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && !msg.failed && msg.suggestedViews && msg.suggestedViews.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
                       {msg.suggestedViews.slice(0, 2).map(v => (
                         <button key={v.renderer} onClick={() => handleView(v.renderer, v.label)}
@@ -2139,7 +2171,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   )}
 
                   {/* Follow-up suggestions + RCA action buttons */}
-                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && (
+                  {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && !msg.failed && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
                       {(msg.actions && msg.actions.length > 0 ? msg.actions : [
                           {id:'go_deeper',label:'Go deeper'},

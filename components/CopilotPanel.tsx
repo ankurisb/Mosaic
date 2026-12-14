@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, useState, type Key, type ReactNode } from 'react'
 import { useCopilot, type UiIntent } from '@/lib/copilot-context'
 
-interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; detail?: string; status: 'running' | 'done' }
+interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; detail?: string; status: 'running' | 'done' | 'failed' }
 // Mirror of the server's dashboard proposal (the fields we persist). The panel
 // saves through the SAME /api/dashboards create_dashboard + add_panel path the
 // main chat page uses — never by re-prompting the model to "save".
@@ -61,6 +61,7 @@ interface Msg {
   agent?: AgentProposal; agentSaving?: boolean; agentSaved?: boolean; agentSaveErr?: string
   onboard?: OnboardProposal
   connector?: ConnectorProposal; connectorSaving?: boolean; connectorSaveErr?: string
+  failed?: string
 }
 
 const PANEL_W_KEY = 'mosaic.copilot.width'
@@ -113,11 +114,18 @@ function toolDetail(name: string, input: unknown): string | undefined {
     default: return undefined
   }
 }
+// Shown when a turn dies mid-stream — never the raw transport error.
+const STREAM_LOST_MSG = 'Mosaic lost the connection while working on this — nothing was saved.'
+// Mark a message failed and settle any trail steps still running.
+function settleFailed(m: Msg, reason: string): Msg {
+  return { ...m, failed: reason, trail: (m.trail || []).map(t => t.status === 'running' ? { ...t, status: 'failed' as const } : t) }
+}
 function trailLabel(it: TrailItem): string {
   if (it.kind === 'ui') return it.note || UI_LABELS[it.name] || it.name.replace(/_/g, ' ')
   const v = TRAIL_VERBS[it.name]
-  const base = v ? (it.status === 'done' ? v[1] : v[0]) : it.name.replace(/_/g, ' ')
-  return it.detail ? `${base} ${it.detail}` : base
+  const base = v ? (it.status === 'running' ? v[0] : v[1]) : it.name.replace(/_/g, ' ')
+  const withDetail = it.detail ? `${base} ${it.detail}` : base
+  return it.status === 'failed' ? `${withDetail} — failed` : withDetail
 }
 
 // A proposal panel is persistable when the server marked it ready, else when its
@@ -160,19 +168,21 @@ export default function CopilotPanel() {
     patchLast(m => ({ ...m, trail: [...(m.trail || []), item] }))
   }, [patchLast])
 
-  const markTrailDone = useCallback((name: string) => {
+  const markTrailDone = useCallback((name: string, failed = false) => {
     patchLast(m => {
       const trail = [...(m.trail || [])]
-      for (let i = trail.length - 1; i >= 0; i--) { if (trail[i].name === name && trail[i].status === 'running') { trail[i] = { ...trail[i], status: 'done' }; break } }
+      for (let i = trail.length - 1; i >= 0; i--) { if (trail[i].name === name && trail[i].status === 'running') { trail[i] = { ...trail[i], status: failed ? 'failed' : 'done' }; break } }
       return { ...m, trail }
     })
   }, [patchLast])
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, base?: Msg[]) => {
     const content = text.trim()
     if (!content || busy) return
     setInput('')
-    const history: Msg[] = [...msgs, { role: 'user', content }, { role: 'assistant', content: '' }]
+    // base: a retry passes the messages BEFORE the failed pair, replacing it.
+    const history: Msg[] = [...(base ?? msgs), { role: 'user', content }, { role: 'assistant', content: '' }]
+    let gotDone = false
     setMsgs(history)
     setBusy(true)
     const ac = new AbortController(); abortRef.current = ac
@@ -208,20 +218,25 @@ export default function CopilotPanel() {
               if (e.intent && typeof e.intent === 'object') applyIntent(e.intent as UiIntent)
               break
             }
-            case 'tool_result': markTrailDone(String(e.name)); break
+            case 'tool_result': markTrailDone(String(e.name), !!(e.result && typeof e.result === 'object' && (e.result as { error?: unknown }).error)); break
             case 'dashboard_proposal': if (e.proposal) patchLast(m => ({ ...m, proposal: e.proposal as Proposal })); break
             case 'rule_proposal': if (e.proposal) patchLast(m => ({ ...m, rule: e.proposal as RuleProposal })); break
             case 'digest_proposal': if (e.proposal) patchLast(m => ({ ...m, digest: e.proposal as DigestProposal })); break
             case 'agent_proposal': if (e.proposal) patchLast(m => ({ ...m, agent: e.proposal as AgentProposal })); break
             case 'onboard_proposal': if (e.proposal) patchLast(m => ({ ...m, onboard: e.proposal as OnboardProposal })); break
             case 'connector_proposal': if (e.proposal) patchLast(m => ({ ...m, connector: e.proposal as ConnectorProposal })); break
-            case 'error': patchLast(m => ({ ...m, content: m.content || ('Error: ' + String(e.message || 'failed')) })); break
+            case 'done': gotDone = true; break
+            case 'turn_failed': patchLast(m => ({ ...m, failed: String(e.message || STREAM_LOST_MSG) })); break
+            case 'error': patchLast(m => settleFailed(m, String(e.message || STREAM_LOST_MSG))); break
             default: break
           }
         }
       }
+      // Stream ended without the server's 'done' — the connection died mid-turn.
+      if (!gotDone) patchLast(m => m.failed ? m : settleFailed(m, STREAM_LOST_MSG))
     } catch (err) {
-      if ((err as Error).name !== 'AbortError') patchLast(m => ({ ...m, content: m.content || ('Error: ' + ((err as Error).message || 'something went wrong')) }))
+      // Never show raw "terminated"/"Load failed" — a plain message + Retry.
+      if ((err as Error).name !== 'AbortError') patchLast(m => settleFailed(m, STREAM_LOST_MSG))
     } finally { abortRef.current = null; setBusy(false) }
   }, [busy, msgs, scopedSources, applyIntent, patchLast, addTrail, markTrailDone])
 
@@ -408,7 +423,7 @@ export default function CopilotPanel() {
             {m.role === 'assistant' && m.trail && m.trail.length > 0 && (() => {
               // Collapse consecutive identical steps into one row with a ×N count.
               // A group is homogeneous in status because the label carries the tense.
-              const groups: { label: string; status: 'running' | 'done'; count: number }[] = []
+              const groups: { label: string; status: 'running' | 'done' | 'failed'; count: number }[] = []
               for (const t of m.trail!) {
                 const label = trailLabel(t)
                 const last = groups[groups.length - 1]
@@ -417,10 +432,11 @@ export default function CopilotPanel() {
               }
               const row = (g: typeof groups[number], key: Key) => {
                 const running = g.status === 'running'
+                const failed = g.status === 'failed'
                 return (
-                  <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12, color: running ? 'var(--text3)' : 'var(--text2)' }}>
-                    <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', border: running ? '1.5px solid var(--border2)' : 'none', background: running ? 'transparent' : 'var(--accent-bg)', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>
-                      {running ? <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--text3)', animation: 'blink 1s steps(1) infinite' }} /> : '✓'}
+                  <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12, color: running ? 'var(--text3)' : failed ? 'var(--red-t)' : 'var(--text2)' }}>
+                    <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', border: running ? '1.5px solid var(--border2)' : 'none', background: running ? 'transparent' : failed ? 'var(--red-t)' : 'var(--accent-bg)', color: failed ? 'var(--surface)' : 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700 }}>
+                      {running ? <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--text3)', animation: 'blink 1s steps(1) infinite' }} /> : failed ? '!' : '✓'}
                     </span>
                     <span>{g.label}{running ? '…' : ''}{g.count > 1 ? ` ×${g.count}` : ''}</span>
                   </div>
@@ -442,7 +458,7 @@ export default function CopilotPanel() {
                   <button onClick={() => setExpandedTrails(prev => { const n = new Set(prev); n.has(i) ? n.delete(i) : n.add(i); return n })}
                     style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '1px 0', fontSize: 12, color: 'var(--text2)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
                     <span style={{ width: 14, height: 14, flex: '0 0 14px', borderRadius: '50%', background: 'var(--accent-bg)', color: 'var(--accent-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9 }}>✓</span>
-                    <span>{groups.length} steps</span>
+                    <span>{groups.length} steps{(() => { const f = groups.filter(g => g.status === 'failed').length; return f ? ` · ${f} failed` : '' })()}</span>
                     <span style={{ color: 'var(--text4)', fontSize: 10 }}>{expanded ? '▾' : '▸'}</span>
                   </button>
                   {expanded && <div style={{ marginTop: 4 }}>{groups.map((g, j) => row(g, j))}</div>}
@@ -450,6 +466,15 @@ export default function CopilotPanel() {
               )
             })()}
             {m.content && <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{m.content}</div>}
+            {m.role === 'assistant' && m.failed && !(busy && i === msgs.length - 1) && (
+              <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px' }}>
+                {!(m.content || '').includes(m.failed.slice(0, 24)) && <span style={{ flex: '1 1 auto' }}>{m.failed}</span>}
+                {i === msgs.length - 1 && !busy && msgs[i - 1]?.role === 'user' && (
+                  <button onClick={() => send(msgs[i - 1].content, msgs.slice(0, i - 1))}
+                    style={{ fontFamily: 'inherit', fontSize: 12, fontWeight: 600, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', padding: '4px 11px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}>Retry</button>
+                )}
+              </div>
+            )}
             {m.proposal && (
               <div style={{ marginTop: 10, border: '1px solid var(--highlight-border)', borderRadius: 'var(--radius)', background: 'var(--surface)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
                 <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>

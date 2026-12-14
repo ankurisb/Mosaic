@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.110] - 2026-12-14
+### Fixed — chat turns no longer die with "Error: terminated"
+- **Root cause (box logs, request 9qt672nh):** the model-provider stream for a turn stalled with no idle
+  guard, rode undici's 300 s body timeout, and the raw `terminated` TypeError escaped to the user.
+  (Prism, initially suspected, answered in ~50 ms; tool failures were already contained.)
+- **Model-stream idle guard:** each model call has an AbortController + idle timer reset on every event
+  (`MODEL_STREAM_IDLE_MS`, default 90 s). Stall before output → one automatic retry; stall mid-answer →
+  partial answer kept with a "may be incomplete — reply continue" note; emits `turn_failed`.
+- **Tool failures:** thrown tools return `is_error` results in plain language naming the source and timeout;
+  trail marks the step failed (red `!`). Missing per-call timeouts added (Tavily, Perplexity, mTLS fetch
+  default `TOOL_FETCH_TIMEOUT_MS` 30 s).
+- **Failure UX:** no raw errors — "Mosaic lost the connection while working on this — nothing was saved."
+  + Retry (replaces the failed pair); spinners settle; generic follow-up chips hidden on failure.
+- **Discovery metering:** only the first 3 discovery/metadata calls per turn count toward the tool budget;
+  a hard ceiling of 2× budget still forces synthesis.
+- New `lib/chat-resilience.ts` + tests. Suite 773 passing; build clean.
+
 ## [1.6.109] - 2026-12-09
 ### Changed — Copilot trail: one live line while working, collapsed summary when done
 - While a reply is streaming, the trail now shows only the **current** step as a single line that

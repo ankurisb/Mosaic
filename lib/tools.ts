@@ -68,6 +68,7 @@ import { putProposal, getProposal, dropProposal } from '@/lib/ai/fix-proposals'
 import { audit, AUDIT } from '@/lib/audit'
 import { saveGeneratedFile, getGeneratedFileForUser, readGeneratedFileBytes, type StoredFileMeta } from '@/lib/generated-files'
 import { saveMemory, forgetMemory } from '@/lib/memory'
+import { toolFetchTimeoutMs } from '@/lib/chat-resilience'
 
 // list_operations cache. Discovering a service's real endpoints means fetching
 // and parsing its OpenAPI spec (or scraping the server route map), which is
@@ -1550,6 +1551,7 @@ async function tavilySearch(query: string, apiKey: string): Promise<SearchHit[]>
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ api_key: apiKey, query, max_results: 5 }),
+    signal: AbortSignal.timeout(toolFetchTimeoutMs()),
   })
   if (!res.ok) throw new Error(`Tavily error ${res.status}`)
   const data = await res.json()
@@ -1563,6 +1565,7 @@ async function perplexitySearch(query: string, apiKey: string): Promise<SearchHi
   // the answer comes back as message content and the sources as citations.
   const res = await fetch('https://api.perplexity.ai/chat/completions', {
     method: 'POST',
+    signal: AbortSignal.timeout(toolFetchTimeoutMs()),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: 'sonar',
