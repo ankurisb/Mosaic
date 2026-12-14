@@ -450,3 +450,10 @@ div[class*="superset"] iframe {
   min-height: calc(100vh - 52px) !important;
   border: none !important;
 }
+
+/* iOS Safari zooms the page when a focused field's text is under 16px — the chat
+   composer (14px) zoomed in and pushed the layout sideways on phones. Touch
+   devices get 16px fields; pinch-zoom stays enabled for accessibility. */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px !important; }
+}

@@ -2598,7 +2598,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   }
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) }
                 }}
-                placeholder="Message... (Enter to send, Shift+Enter for new line)"
+                placeholder={isMobile ? 'Message Mosaic…' : 'Message... (Enter to send, Shift+Enter for new line)'}
                 rows={1}
                 style={{ flex: 1, resize: 'none', background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: 'var(--text)', lineHeight: 1.6, fontFamily: 'inherit' }} />
               {streaming ? (

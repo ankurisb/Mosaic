@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.115] - 2026-12-14
+### Fixed — chat on phones
+- **No zoom on focus:** iOS Safari zoomed the page when the 14px composer was tapped, pushing the layout sideways
+  (cut-off Copilot button, no header, empty band). Touch devices now get 16px form fields; pinch-zoom stays on.
+- **Copilot launcher off the chat page on phones** — it sat on top of the composer and duplicated the chat.
+- **Copilot panel is full-screen on phones** instead of a ≥320px side column that crushed the main view.
+- Shorter composer placeholder on phones ("Message Mosaic…") — Enter/Shift+Enter hints are keyboard-only.
+
 ## [1.6.114] - 2026-12-14
 ### Fixed — acceptance-replay round 3
 - **call_api auto-pagination:** replay D answered from "the first page of the daily summary, 4 of 12 machines".

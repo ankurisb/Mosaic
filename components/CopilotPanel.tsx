@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Key, type ReactNode } from 'react'
 import { useCopilot, type UiIntent } from '@/lib/copilot-context'
+import { usePathname } from 'next/navigation'
 
 interface TrailItem { kind: 'tool' | 'ui'; name: string; note?: string; detail?: string; status: 'running' | 'done' | 'failed' }
 // Mirror of the server's dashboard proposal (the fields we persist). The panel
@@ -145,6 +146,17 @@ function readyCount(p: Proposal): number {
 
 export default function CopilotPanel() {
   const { open, setOpen, scopedSources, applyIntent } = useCopilot()
+  const pathname = usePathname() || '/'
+  // Phones: the panel takes the whole screen (a 320px side column would crush the
+  // main view), and the floating launcher stays off the chat page, where it sat on
+  // top of the composer and duplicated the chat itself.
+  const [mobile, setMobile] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 760px)')
+    const on = () => setMobile(mq.matches)
+    on(); mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -384,6 +396,7 @@ export default function CopilotPanel() {
 
   // Launcher when closed
   if (!open) {
+    if (mobile && pathname === '/') return null
     return (
       <button onClick={() => setOpen(true)} title="Open Copilot"
         style={{ position: 'fixed', right: 'max(16px, env(safe-area-inset-right, 0px))', bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', zIndex: 60, height: 44, padding: '0 16px', borderRadius: 'var(--radius-pill, 999px)', border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, boxShadow: 'var(--shadow-md)' }}>
@@ -393,7 +406,9 @@ export default function CopilotPanel() {
   }
 
   return (
-    <aside style={{ width, flex: `0 0 ${width}px`, height: '100%', borderLeft: '1px solid var(--border2)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+    <aside style={mobile
+      ? { position: 'fixed', inset: 0, zIndex: 100, width: '100%', height: '100dvh', background: 'var(--surface)', display: 'flex', flexDirection: 'column', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }
+      : { width, flex: `0 0 ${width}px`, height: '100%', borderLeft: '1px solid var(--border2)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <div onMouseDown={e => { dragFrom.current = { x: e.clientX, w: width } }}
         style={{ position: 'absolute', left: -3, top: 0, bottom: 0, width: 6, cursor: 'col-resize', zIndex: 2 }} />
       {/* header */}
