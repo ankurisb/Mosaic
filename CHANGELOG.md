@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.114] - 2026-12-14
+### Fixed — acceptance-replay round 3
+- **call_api auto-pagination:** replay D answered from "the first page of the daily summary, 4 of 12 machines".
+  A GET whose response advertises more pages (and didn't ask for a specific page) now follows them inside the same
+  call (≤10 pages, ≤200 rows) and adds a `_pagination_note` saying how much was read.
+- **Record hygiene:** replies describing a record no longer list id/uuid/key or blank fields (replay A still showed
+  a tenant UUID and empty fields).
+
 ## [1.6.113] - 2026-12-14
 ### Fixed — fewer wasted calls, cleaner answers (acceptance-replay round 2)
 - **call_api path recovery:** FactoryOS needs trailing slashes and its SPA answers unknown paths with an HTML page,

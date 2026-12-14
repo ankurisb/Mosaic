@@ -65,6 +65,7 @@ import { generateApiCandidate } from '@/lib/ai/api-builder-prompt'
 import { extractUrls, gatherMaterials } from '@/lib/doc-fetch'
 import { condenseApiMaterials } from '@/lib/ai/api-materials'
 import { callApiUrlVariants, looksLikeHtml } from '@/lib/api-path-variants'
+import { mergeRecords, recordArray, totalPages, withPage } from '@/lib/api-paging'
 import { putProposal, getProposal, dropProposal } from '@/lib/ai/fix-proposals'
 import { audit, AUDIT } from '@/lib/audit'
 import { saveGeneratedFile, getGeneratedFileForUser, readGeneratedFileBytes, type StoredFileMeta } from '@/lib/generated-files'
@@ -2715,9 +2716,31 @@ async function callApi(connectionId: string, method: string, path: string, body?
         } catch (e) { if ((e as Error).name === 'AbortError') throw e }
       }
     }
-    clearTimeout(timeout)
     let data: unknown
     try { data = JSON.parse(text) } catch { data = text }
+    // Auto-pagination (GET, non-SAP): APIs like FactoryOS page at 10 rows and the
+    // model rarely asks for page 2, so answers silently cover "4 of 12 machines".
+    // When the response advertises more pages and the caller didn't pick a page,
+    // follow them here (≤10 pages, ≤200 rows) and say how much was read.
+    const pagedFrom = resolvedUrl ?? url
+    if (res.ok && method === 'GET' && !isSap && data && typeof data === 'object' && !/[?&]page=/.test(pagedFrom)) {
+      const pages = totalPages(data)
+      if (pages > 1) {
+        let fetched = 1
+        try {
+          for (let pg = 2; pg <= Math.min(pages, 10) && recordArray(data).length < 200; pg++) {
+            const r = await doFetch(withPage(pagedFrom, pg))
+            if (!r.ok) break
+            const t = await r.text()
+            if (looksLikeHtml(t)) break
+            mergeRecords(data, JSON.parse(t)); fetched = pg
+          }
+        } catch { /* keep what we have */ }
+        if (!Array.isArray(data)) (data as Record<string, unknown>)._pagination_note =
+          `Mosaic fetched ${fetched} of ${pages} pages (${recordArray(data).length} records)` + (fetched < pages ? ' — remaining pages not read; narrow the query (filters/date) or pass page=N.' : ' — complete.')
+      }
+    }
+    clearTimeout(timeout)
     if (!res.ok) throw new Error(`API returned ${res.status}: ${looksLikeHtml(text) ? 'not found (no such path on this API — check list_operations)' : text.slice(0, 200)}`)
     if (looksLikeHtml(text)) throw new Error('API returned an HTML page, not data — that path does not exist on this API (check list_operations)')
     if (resolvedUrl && data && typeof data === 'object' && !Array.isArray(data)) {
