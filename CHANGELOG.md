@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.119] - 2026-12-15
+### Changed — mobile sweep across every main screen
+Swept chat, Agents, Dashboards (list + detail), Digests, Query Builder, Rules, Assets, Connectors and Settings at
+iPhone width (WebKit iPhone 13 profile locally + live data at 390px), flagging anything wider than the screen.
+- **Page headers** (shared `PageHeader`): description on its own line with the actions underneath on phones,
+  instead of a 2-words-per-line description squeezed beside the buttons.
+- **Data-dictionary banner:** one compact line on phones ("6 sources need a data dictionary · Configure · ✕")
+  instead of a five-line block at the top of every page.
+- **Copilot launcher:** 48px round ✦ button on phones (was a wide pill covering list content).
+- **Agents:** stacked cards on phones (name, status, goal, trigger, Run now / Manage) instead of a 640px table
+  clipped at the right edge.
+- **Digests:** row actions (Run now / Edit / Pause / Delete) wrap instead of running off-screen.
+- Result: no screen overflows the 390px viewport (the remaining chat table scrolls inside its own card).
+
 ## [1.6.118] - 2026-12-15
 ### Fixed — right edge cut off on phones in chats with result tables
 - A 6-column result table is ~440px wide; on a 390px iPhone, Safari sized the whole page to the widest content, so the

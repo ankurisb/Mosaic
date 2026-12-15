@@ -45,8 +45,9 @@ export default function PageHeader({
       padding: isMobile ? '12px 16px 0' : '16px 24px 0', flexShrink: 0,
     }}>
       <div style={{
-        display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
-        gap: 16, paddingBottom: hasTabs ? 10 : (isMobile ? 12 : 16),
+        display: 'flex', alignItems: isMobile ? 'stretch' : 'flex-start', justifyContent: 'space-between',
+        flexDirection: isMobile ? 'column' : 'row',
+        gap: isMobile ? 10 : 16, paddingBottom: hasTabs ? 10 : (isMobile ? 12 : 16),
       }}>
         <div style={{ minWidth: 0, flex: 1 }}>
           {!isMobile && (
@@ -57,7 +58,7 @@ export default function PageHeader({
           )}
         </div>
         {actions && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>{actions}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: isMobile ? 'flex-start' : undefined }}>{actions}</div>
         )}
       </div>
       {hasTabs && (

@@ -397,6 +397,12 @@ export default function CopilotPanel() {
   // Launcher when closed
   if (!open) {
     if (mobile && pathname === '/') return null
+    if (mobile) return (
+      <button onClick={() => setOpen(true)} title="Open Copilot" aria-label="Open Copilot"
+        style={{ position: 'fixed', right: 'max(16px, env(safe-area-inset-right, 0px))', bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', zIndex: 60, width: 48, height: 48, borderRadius: 'var(--radius-pill, 999px)', border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 18, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'var(--shadow-md)' }}>
+        ✦
+      </button>
+    )
     return (
       <button onClick={() => setOpen(true)} title="Open Copilot"
         style={{ position: 'fixed', right: 'max(16px, env(safe-area-inset-right, 0px))', bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', zIndex: 60, height: 44, padding: '0 16px', borderRadius: 'var(--radius-pill, 999px)', border: '1px solid var(--accent-bg)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, boxShadow: 'var(--shadow-md)' }}>

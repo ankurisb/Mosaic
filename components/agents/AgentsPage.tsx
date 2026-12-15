@@ -6,6 +6,7 @@ import AppShell from '@/components/AppShell'
 import PageHeader, { hbtnPrimary } from '@/components/PageHeader'
 import type { SessionUser } from '@/lib/auth'
 import { cachedJson } from '@/lib/api-cache'
+import { useIsMobile } from '@/lib/useIsMobile'
 
 // Agents surface. Views: Agents grid, Builder (goal -> AI suggest -> Test run -> Publish),
 // Detail (edit + version history/rollback + AI evolve), Run (step log + feedback), and the
@@ -142,6 +143,7 @@ function statusPill(s: string | undefined, running?: boolean): React.CSSProperti
 }
 
 export default function AgentsPage({ user }: { user: SessionUser }) {
+  const isMobile = useIsMobile()
   const [view, setView] = useState<'agents' | 'build' | 'run' | 'report' | 'detail'>('agents')
   const [agents, setAgents] = useState<Agent[]>([])
   const [loading, setLoading] = useState(true)
@@ -363,6 +365,24 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
             <div style={{ ...card, padding: 30, color: 'var(--text3)' }}>No agents yet. Click <b>New agent</b> to build one from a plain-English goal.</div>
           ) : (
             <>
+              {isMobile ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {pageAgents.map(a => (
+                    <div key={a.id} style={{ ...card, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</div>
+                        <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 99, whiteSpace: 'nowrap', background: a.status === 'active' ? 'var(--green-bg, #ecfdf5)' : 'var(--bg3)', color: a.status === 'active' ? 'var(--green-t, #0a8f5b)' : 'var(--text2)' }}>{a.status === 'active' ? 'Active' : 'Paused'}</span>
+                      </div>
+                      {a.goal && <div style={{ fontSize: 13, color: 'var(--text3)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.goal}</div>}
+                      <div style={{ fontSize: 12, color: 'var(--text2)', textTransform: 'capitalize' }}>{a.trigger_type} · {asArr(a.sources).length > 0 ? `${asArr(a.sources).length} scoped` : 'all sources'}</div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button style={{ ...btnPri, flex: 1, padding: '9px 12px', fontSize: 13 }} disabled={running || a.status === 'paused'} onClick={() => runNow(a)}>Run now</button>
+                        <button style={{ ...btn, flex: 1, padding: '9px 12px', fontSize: 13 }} onClick={() => openDetail(a)}>Manage</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
               <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 640 }}>
@@ -404,6 +424,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                   </table>
                 </div>
               </div>
+              )}
               {pageCount > 1 && (
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 20 }}>
                   <button style={{ ...btn, width: 36, height: 36, padding: 0 }} disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹</button>

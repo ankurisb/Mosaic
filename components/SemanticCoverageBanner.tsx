@@ -1,4 +1,5 @@
 'use client'
+import { useIsMobile } from '@/lib/useIsMobile'
 // Phase 7c: a dismissible, app-wide banner that appears when one or more database
 // sources have no verified semantic model yet. Admin-only (only admins configure
 // sources). Coverage comes from GET /api/semantic?view=coverage. Dismissal is remembered
@@ -11,6 +12,7 @@ interface SourceCoverage { source_id: string; label: string; needs_config: boole
 const DISMISS_KEY = 'mosaic.semanticBanner.dismissed'
 
 export default function SemanticCoverageBanner({ role }: { role?: string }) {
+  const isMobile = useIsMobile()
   const router = useRouter()
   const [sources, setSources] = useState<SourceCoverage[]>([])
   const [dismissed, setDismissed] = useState(true)
@@ -46,12 +48,14 @@ export default function SemanticCoverageBanner({ role }: { role?: string }) {
   return (
     <div style={bar}>
       <span style={{ fontSize: 14 }}>⚠</span>
-      <span style={{ flex: 1, fontSize: 13 }}>
-        <b>{n} data source{n === 1 ? '' : 's'}</b> need{n === 1 ? 's' : ''} a data dictionary ({names}).
-        Dashboards on {n === 1 ? 'it' : 'them'} won’t get units, roll-ups or acceleration until configured.
+      <span style={{ flex: 1, minWidth: 0, fontSize: isMobile ? 12.5 : 13 }}>
+        {isMobile
+          ? <><b>{n} source{n === 1 ? '' : 's'}</b> need{n === 1 ? 's' : ''} a data dictionary</>
+          : <><b>{n} data source{n === 1 ? '' : 's'}</b> need{n === 1 ? 's' : ''} a data dictionary ({names}).
+            Dashboards on {n === 1 ? 'it' : 'them'} won’t get units, roll-ups or acceleration until configured.</>}
       </span>
       <button onClick={() => router.push('/settings#data-sources')} style={cta}>Configure</button>
-      <button onClick={dismiss} style={later} aria-label="Dismiss">Later</button>
+      <button onClick={dismiss} style={later} aria-label="Dismiss">{isMobile ? '✕' : 'Later'}</button>
     </div>
   )
 }

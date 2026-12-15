@@ -172,12 +172,12 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
               const active = t.active === 1 || t.active === true || t.active === undefined
               return (
                 <div key={id} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: 'var(--shadow)', opacity: active ? 1 : 0.65, overflow: 'hidden' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', flexWrap: 'wrap' }}>
                     <button onClick={() => toggleExpand(id)} aria-label={isOpen ? 'Collapse' : 'Expand'}
                       style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', padding: 2, display: 'flex' }}>
                       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform .12s' }}><path d="M4 2.5L8 6l-4 3.5" /></svg>
                     </button>
-                    <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => toggleExpand(id)}>
+                    <div style={{ flex: '1 1 180px', minWidth: 0, cursor: 'pointer' }} onClick={() => toggleExpand(id)}>
                       <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 3, display: 'flex', alignItems: 'center', gap: 8 }}>
                         {String(t.name)}
                         {!active && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text4)', border: '1px solid var(--border2)', borderRadius: 999, padding: '1px 7px' }}>Paused</span>}
@@ -191,7 +191,7 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
                     </div>
                     {last ? <StatusBadge status={String(last.status)} /> : null}
                     {isAdmin && (
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button onClick={() => runTemplate(id, String(t.name))} disabled={running === id} style={btn}>
                           {running === id ? 'Running…' : <><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><polygon points="2,1 9,5 2,9" fill="currentColor" /></svg> Run now</>}
                         </button>
