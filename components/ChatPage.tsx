@@ -2325,7 +2325,9 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             {/* + menu */}
             <div ref={plusRef} style={{ position: 'relative', marginBottom: 6 }}>
               {plusOpen && (
-                <div style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 4, background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', minWidth: 220, zIndex: 100, overflow: 'hidden' }}>
+                <div style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 4, background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', minWidth: 220, maxWidth: isMobile ? 'calc(100vw - 24px)' : undefined, zIndex: 100, overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
+                  /* never taller than the space above the composer — on a phone with the keyboard up that's small */
+                  maxHeight: isMobile ? 'calc(var(--app-vh, 100dvh) - 150px - var(--safe-top))' : 'min(70vh, 640px)' }}>
 
                   <button onClick={() => { fileInputRef.current?.click(); setPlusOpen(false) }}
                     style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 13, color: 'var(--text)' }}
@@ -2562,7 +2564,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             </div>
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '10px 12px', boxShadow: 'var(--shadow)' }}>
-              <button onClick={() => { setPlusOpen(o => !o); setPlusSubmenu(null) }}
+              <button onClick={() => { if (isMobile) taRef.current?.blur(); setPlusOpen(o => !o); setPlusSubmenu(null) }}
                 style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 8, border: '1px solid var(--border)', background: plusOpen ? 'var(--bg3)' : 'var(--surface)', color: 'var(--text2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .12s' }}>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M7 2v10M2 7h10"/></svg>
               </button>

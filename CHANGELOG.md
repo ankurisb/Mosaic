@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.122] - 2026-12-15
+### Fixed — composer "+" menu cut off at the top on phones
+- With Data sources expanded (626 APIs), the menu grew upward past the header and off the top of the screen. It is
+  now capped to the space above the composer and scrolls inside itself (scroll contained), never wider than the
+  screen; on phones, opening it also dismisses the keyboard so there's room. Verified in WebKit at keyboard height.
+
 ## [1.6.121] - 2026-12-15
 ### Changed — mobile follow-ups
 - **Assets graph on phones:** the canvas gets ~58% of the screen height (it was squashed to a sliver), zoom controls
