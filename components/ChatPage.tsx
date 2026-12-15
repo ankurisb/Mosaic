@@ -406,7 +406,7 @@ interface GenFile { id: string; name: string; mime: string; size: number }
 // Live state of a deep-research / deep-diagnose run, driven by streamed SSE events.
 interface ResearchSubtask { id: string; title: string; brief?: string; status: 'queued' | 'running' | 'done'; tool?: string; summary?: string; headline?: string; bullets?: string[]; links?: Array<{ title: string; url: string }>; sources?: number; toolCalls?: number; error?: string; verdict?: 'supported' | 'refuted' | 'inconclusive'; confidence?: number }
 interface DiagCause { cause: string; confidence: number; evidence: string[] }
-interface ResearchState { mode: 'research' | 'diagnose'; question: string; phase: 'planning' | 'researching' | 'synthesizing' | 'done'; subtasks: ResearchSubtask[]; sourceCount?: number; subagentCount?: number; ms?: number; causes?: DiagCause[]; checks?: string[] }
+interface ResearchState { mode: 'research' | 'diagnose'; question: string; window?: { from: string; to: string; why?: string } | null; phase: 'planning' | 'researching' | 'synthesizing' | 'done'; subtasks: ResearchSubtask[]; sourceCount?: number; subagentCount?: number; ms?: number; causes?: DiagCause[]; checks?: string[] }
 
 // What the right-side panel is currently showing.
 type PanelItem = { kind: 'file'; file: GenFile } | { kind: 'map'; map: MapData } | { kind: 'research' } | { kind: 'dashboard_proposal'; proposal: DashboardProposal }
@@ -687,6 +687,9 @@ function ResearchPanel({ research, onClose, panelW, setPanelW, mobile }: { resea
     : research.phase === 'researching' ? (dx ? `Testing ${research.subtasks.length} hypotheses in parallel against your data.` : `Spun out ${research.subtasks.length} sub-agents, each with a focused brief and a tool budget.`)
     : research.phase === 'synthesizing' ? (dx ? 'All hypotheses tested — ranking the probable causes.' : 'All sub-agents done — synthesising a cited briefing.')
     : (dx ? `Diagnosis complete — ${research.causes?.length ?? 0} probable cause(s) ranked.` : `Research complete — ${research.sourceCount ?? 0} sources across ${research.subagentCount ?? research.subtasks.length} sub-agents.`)
+  // Lead-directed analysis window — shown so the user can see (and challenge) the period every sub-agent used.
+  const fmtD = (d: string) => { const t = new Date(d + 'T00:00:00'); return isNaN(+t) ? d : t.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }
+  const windowLine = research.window ? `Window: ${fmtD(research.window.from)}${research.window.to !== research.window.from ? ' – ' + fmtD(research.window.to) : ''}${research.window.why ? ` · ${research.window.why}` : ''}` : ''
   const sub = research.phase === 'done' ? (dx ? `complete · ${research.causes?.length ?? 0} ranked causes` : `complete · ${research.sourceCount ?? 0} sources`) : `${done}/${research.subtasks.length || '…'} ${noun} done`
   const bodyIds = research.subtasks.filter(s => s.status !== 'queued').map(s => s.id)
   const allOpen = bodyIds.length > 0 && bodyIds.every(id => expanded.has(id))
@@ -726,7 +729,7 @@ function ResearchPanel({ research, onClose, panelW, setPanelW, mobile }: { resea
       <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
         <div style={{ display: 'flex', gap: 11, alignItems: 'flex-start', padding: '12px 13px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--bg3)', marginBottom: 14 }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--surface)', display: 'grid', placeItems: 'center', flexShrink: 0, fontSize: 15 }}>{dx ? '🩺' : '◎'}</div>
-          <div><div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>Lead {dx ? 'diagnostician' : 'agent'}{research.phase !== 'done' ? <span style={{ color: 'var(--accent-bg)', marginLeft: 6, animation: 'blink 1s step-end infinite' }}>●</span> : null}</div><div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, lineHeight: 1.5 }}>{lead}</div></div>
+          <div><div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>Lead {dx ? 'diagnostician' : 'agent'}{research.phase !== 'done' ? <span style={{ color: 'var(--accent-bg)', marginLeft: 6, animation: 'blink 1s step-end infinite' }}>●</span> : null}</div><div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, lineHeight: 1.5 }}>{lead}</div>{windowLine && <div style={{ fontSize: 11.5, color: 'var(--text2)', marginTop: 3, fontWeight: 600 }}>{windowLine}</div>}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '4px 2px 9px' }}>
           <span style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{dx ? 'Hypotheses' : 'Sub-agents'}</span>
@@ -1673,7 +1676,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             else if (e.type === 'research_started') { setResearch({ mode: e.mode === 'diagnose' ? 'diagnose' : 'research', question: String(e.question || ''), phase: 'planning', subtasks: [] }); setPanel({ kind: 'research' }) }
             else if (e.type === 'research_plan') {
               const subs = (Array.isArray(e.subtasks) ? e.subtasks : []) as Array<{ id: string; title: string; brief?: string }>
-              setResearch(r => ({ mode: e.mode === 'diagnose' ? 'diagnose' : (r?.mode || 'research'), question: String(e.question || r?.question || ''), phase: 'researching', subtasks: subs.map(s => ({ id: s.id, title: s.title, brief: s.brief, status: 'queued' as const })) }))
+              setResearch(r => ({ mode: e.mode === 'diagnose' ? 'diagnose' : (r?.mode || 'research'), question: String(e.question || r?.question || ''), window: (e.window && typeof e.window === 'object') ? e.window as ResearchState['window'] : null, phase: 'researching', subtasks: subs.map(s => ({ id: s.id, title: s.title, brief: s.brief, status: 'queued' as const })) }))
               setPanel({ kind: 'research' })
             }
             else if (e.type === 'subagent_status') setResearch(r => r ? ({ ...r, subtasks: r.subtasks.map(s => s.id === e.id ? { ...s, status: (e.status as ResearchSubtask['status']) || s.status, tool: e.tool as string | undefined } : s) }) : r)

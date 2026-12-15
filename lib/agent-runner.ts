@@ -24,7 +24,7 @@ import { getAiClient, getDefaultModelId, getModelPricing } from './models'
 import { TOOLS, runTool } from './tools'
 import { toAnthropicTool, runCustomTool, type CustomToolDef } from './custom-tools'
 import { log } from './logger'
-import { DATA_DISCOVERY_GUIDE, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap } from './fleet'
+import { DATA_DISCOVERY_GUIDE, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, parseFleetPlan, todayIso, windowDirective, windowPlannerRules, type AnalysisWindow } from './fleet'
 
 // Side-effecting tools. Excluded entirely when read_only; gated behind approval
 // (when approve_writes) otherwise. Keep in sync with lib/tools.ts.
@@ -385,29 +385,30 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
 
   // ── 1. Lead: decompose the goal into independent sub-tasks ──
   let tasks: SubTask[] = []
+  let window: AnalysisWindow | null = null
+  const today = todayIso()
   try {
     budget.stepN++
     const planSys = `You are the LEAD of an autonomous Mosaic agent team. The agent's goal:\n${agent.goal}\n${learnBlock}\n` +
       `Break this into 2-${cap} INDEPENDENT, non-overlapping sub-tasks that can be worked in parallel against the live data layer. ` +
       `Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find or check. ` +
-      `Prefer fewer, well-scoped sub-tasks; make briefs concrete (name the plant/machine/system from the catalog context).${PLANNER_RULES} Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${catalogCtx}`
+      `Prefer fewer, well-scoped sub-tasks; make briefs concrete (name the plant/machine/system from the catalog context).${PLANNER_RULES}${windowPlannerRules(today)}${catalogCtx}`
     const resp = await client.messages.create({ model, max_tokens: 1200, system: planSys, messages: [{ role: 'user', content: `Decompose the goal into parallel sub-tasks.` }] })
     account(resp)
-    const txt = textOf(resp)
-    let arr: Array<{ title?: string; brief?: string }> = []
-    try { arr = JSON.parse(txt.slice(txt.indexOf('['), txt.lastIndexOf(']') + 1)) } catch { arr = [] }
-    tasks = arr.filter(t => t && t.title).slice(0, cap).map((t, i) => ({ id: `s${i + 1}`, title: String(t.title).slice(0, 120), brief: String(t.brief || t.title).slice(0, 400) }))
+    const plan = parseFleetPlan(textOf(resp), today)
+    window = plan.window
+    tasks = plan.subtasks.slice(0, cap).map((t, i) => ({ id: `s${i + 1}`, title: t.title.slice(0, 120), brief: t.brief.slice(0, 400) }))
   } catch (e) {
     steps.push({ type: 'error', result: 'plan failed: ' + (e instanceof Error ? e.message : String(e)), at: iso() })
   }
   if (tasks.length === 0) tasks = [{ id: 's1', title: 'Carry out the goal', brief: agent.goal.slice(0, 400) }]
   steps.push({ type: 'plan', result: JSON.stringify(tasks.map(t => ({ title: t.title, brief: t.brief }))), at: iso() })
-  emit({ type: 'plan', subtasks: tasks.map(t => ({ id: t.id, title: t.title, brief: t.brief })) })
+  emit({ type: 'plan', window, subtasks: tasks.map(t => ({ id: t.id, title: t.title, brief: t.brief })) })
   for (const t of tasks) emit({ type: 'subagent_status', id: t.id, status: 'queued', title: t.title })
 
   // ── 2. Fan out: each sub-task is a bounded, read-only agentic loop sharing the fleet budget ──
   const subSys = (task: SubTask) => `You are a focused sub-agent of the Mosaic agent "${agent.name}". Work ONLY this sub-task:\n${task.brief}\n${learnBlock}\n` +
-    `Use ONLY the provided tools against the live data layer (read-only — you cannot take actions). ${DATA_DISCOVERY_GUIDE}${catalogCtx} ` +
+    `Use ONLY the provided tools against the live data layer (read-only — you cannot take actions). ${DATA_DISCOVERY_GUIDE}${catalogCtx}${windowDirective(window)} ` +
     `Do not speculate beyond what the tools return. When you have the facts, give a concise findings summary (key numbers, names, specifics) and stop.`
 
   const subCap = perSubagentCap(g.max_tool_calls, tasks.length, oc.subagent_tool_budget)

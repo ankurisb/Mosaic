@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.128] - 2026-12-15
+### Changed — the lead sets the analysis window (no fixed 30 days)
+- Lead planners (Deep Research and the Agents orchestrator) now return `{ window, subtasks }`. The window comes from
+  the question: explicit dates/phrases ("yesterday", "last week", "since 3 Dec") are honoured; otherwise snapshot
+  questions get the last complete day and why/trend/underperformance questions get a span long enough to show a
+  pattern (typically 2–4 complete weeks). Windows always end on the last complete day; today (plant local time,
+  `MOSAIC_TZ`, default Asia/Kolkata) is clamped out. `null` for non-time-series questions.
+- Every sub-agent gets the same window as a directive (incl. the call_api `dates` range), so findings line up —
+  replay round 4 had one sub-agent stop at 2 Dec while others used other spans.
+- The Research panel shows "Window: 1 Dec – 14 Dec · <why>" under the lead so users can see and challenge it.
+- `parseFleetPlan` accepts the old bare-array plan too. Tests +3 (suite 823); research 24/24, diagnose 9/9 + 19/19.
+
 ## [1.6.127] - 2026-12-15
 ### Fixed — Deep Research replay round 3
 Round 3 (v1.6.126) got the 30-day trend in one call: VMC-89 averaged ~81.5% OEE over 15 Nov–14 Dec, availability

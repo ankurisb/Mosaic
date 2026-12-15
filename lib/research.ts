@@ -10,7 +10,7 @@ import { getAiClient } from '@/lib/models'
 import { TOOLS, runTool } from '@/lib/tools'
 import { audit, AUDIT } from '@/lib/audit'
 import { getModelPricing } from '@/lib/models'
-import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, CHAT_FLEET_LIMITS, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, type FleetBudget } from '@/lib/fleet'
+import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, CHAT_FLEET_LIMITS, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, parseFleetPlan, todayIso, windowDirective, windowPlannerRules, type FleetBudget, type AnalysisWindow } from '@/lib/fleet'
 
 export type Emit = (event: Record<string, unknown>) => void
 export interface ResearchCtx { userId: string; userEmail: string; userRole: string; conversationId?: string; allowedSources?: string[]; model: string }
@@ -100,19 +100,18 @@ export function harvestSources(result: unknown, acc: Source[]) {
   visit(result, 0)
 }
 
-async function planResearch(anthropic: Anthropic, model: string, question: string, context = ''): Promise<SubTask[]> {
+async function planResearch(anthropic: Anthropic, model: string, question: string, context = ''): Promise<{ tasks: SubTask[]; window: AnalysisWindow | null }> {
+  const today = todayIso()
   const resp = await anthropic.messages.create({
-    model, max_tokens: 1200,
-    system: `You are the lead of a research team. Break the user's question into ${MIN_SUBAGENTS}-${MAX_SUBAGENTS} focused, non-overlapping sub-tasks that can be researched independently and in parallel. Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find. When the question is about the user's own operations, make briefs concrete — name the plant/machine/system and time window from the catalog context — rather than generic.${PLANNER_RULES} Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${context}`,
+    model, max_tokens: 1400,
+    system: `You are the lead of a research team. Break the user's question into ${MIN_SUBAGENTS}-${MAX_SUBAGENTS} focused, non-overlapping sub-tasks that can be researched independently and in parallel. Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find. When the question is about the user's own operations, make briefs concrete — name the plant/machine/system from the catalog context — rather than generic.${PLANNER_RULES}${windowPlannerRules(today)}${context}`,
     messages: [{ role: 'user', content: question }],
   })
-  const txt = extractText(resp)
-  let arr: Array<{ title?: string; brief?: string }> = []
-  try { arr = JSON.parse(txt.slice(txt.indexOf('['), txt.lastIndexOf(']') + 1)) } catch { arr = [] }
-  const tasks = arr.filter(t => t && t.title).slice(0, MAX_SUBAGENTS).map((t, i) => ({ id: `s${i + 1}`, title: String(t.title).slice(0, 120), brief: String(t.brief || t.title).slice(0, 400) }))
-  if (tasks.length >= MIN_SUBAGENTS) return tasks
+  const plan = parseFleetPlan(extractText(resp), today)
+  const tasks = plan.subtasks.slice(0, MAX_SUBAGENTS).map((t, i) => ({ id: `s${i + 1}`, title: t.title.slice(0, 120), brief: t.brief.slice(0, 400) }))
+  if (tasks.length >= MIN_SUBAGENTS) return { tasks, window: plan.window }
   // Fallback: a single catch-all sub-task so research still proceeds.
-  return [{ id: 's1', title: 'Research the question', brief: question.slice(0, 400) }]
+  return { tasks: [{ id: 's1', title: 'Research the question', brief: question.slice(0, 400) }], window: plan.window }
 }
 
 async function runSubAgent(anthropic: Anthropic, ctx: ResearchCtx, task: SubTask, emit: Emit, exec: typeof runTool, fleet?: FleetBudget, context = '', toolCap = SUBAGENT_TOOL_BUDGET): Promise<SubResult> {
@@ -191,12 +190,13 @@ export async function runResearch(question: string, ctx: ResearchCtx, emit: Emit
   const fleet = makeFleetBudget(CHAT_FLEET_LIMITS, pricing)
   const guardCtx = { userId: ctx.userId, userEmail: ctx.userEmail, userRole: ctx.userRole, conversationId: ctx.conversationId, allowedSources: ctx.allowedSources }
   const context = deps?.client ? '' : await fleetContext(question, ctx.allowedSources, { exec, guardCtx })
-  const tasks = await planResearch(anthropic, ctx.model, question, context)
-  emit({ type: 'research_plan', question, subtasks: tasks.map(t => ({ id: t.id, title: t.title, brief: t.brief })) })
+  const { tasks, window } = await planResearch(anthropic, ctx.model, question, context)
+  const subContext = context + windowDirective(window)
+  emit({ type: 'research_plan', question, window, subtasks: tasks.map(t => ({ id: t.id, title: t.title, brief: t.brief })) })
   for (const t of tasks) emit({ type: 'subagent_status', id: t.id, status: 'queued' })
 
   const results = await mapLimit(tasks, CONCURRENCY, async (task) => {
-    const r = await runSubAgent(anthropic, ctx, task, emit, exec, fleet, context, perSubagentCap(CHAT_FLEET_LIMITS.max_tool_calls, tasks.length, SUBAGENT_TOOL_BUDGET))
+    const r = await runSubAgent(anthropic, ctx, task, emit, exec, fleet, subContext, perSubagentCap(CHAT_FLEET_LIMITS.max_tool_calls, tasks.length, SUBAGENT_TOOL_BUDGET))
     emit({ type: 'subagent_result', id: task.id, status: 'done', title: task.title, summary: r.summary, headline: r.headline, bullets: r.bullets, links: r.sources.slice(0, 3), sources: r.sources.length, toolCalls: r.toolCalls, error: r.error })
     return r
   })

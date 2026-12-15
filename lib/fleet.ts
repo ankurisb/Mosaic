@@ -125,3 +125,51 @@ Do NOT call list_endpoints/list_operations again for this service — go straigh
     return ''
   }
 }
+
+// ── Lead-directed analysis window ───────────────────────────────────────────
+// The LEAD decides the time window from the question ("last week", "since the
+// 3rd", a trend question, a snapshot question) — never a hard-coded 30 days —
+// and every sub-agent works that exact window, so findings line up.
+
+export interface AnalysisWindow { from: string; to: string; why: string }
+export interface FleetPlan { window: AnalysisWindow | null; subtasks: Array<{ title: string; brief: string }> }
+
+/** Today as YYYY-MM-DD in the deployment's local time (plants report local days). */
+export function todayIso(now: Date = new Date()): string {
+  const tz = process.env.MOSAIC_TZ || process.env.TZ || 'Asia/Kolkata'
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now) } catch { return now.toISOString().slice(0, 10) }
+}
+
+/** Planner instructions for choosing the window + the JSON shape the lead must return. */
+export function windowPlannerRules(today: string): string {
+  return ` Today is ${today}. Decide ONE analysis window for the whole team from the question: honour any explicit dates or phrases ("yesterday", "last week", "this month", "since 3 Dec"); otherwise pick what the question needs — a snapshot/"current status" question → the most recent complete day; a "why/underperforming/trend/pattern" question → a span long enough to show a pattern (typically the last 2–4 complete weeks). Windows end on the last COMPLETE day (never today). Use null only when the question is not about time-series operational data. ` +
+    `Reply with ONLY a JSON object: {"window":{"from":"YYYY-MM-DD","to":"YYYY-MM-DD","why":"<short reason>"}|null,"subtasks":[{"title":"...","brief":"..."}]}. No prose.`
+}
+
+const ISO_D = /^\d{4}-\d{2}-\d{2}$/
+/** Parse the lead's plan. Accepts the object form, or a bare subtasks array (older prompts). */
+export function parseFleetPlan(txt: string, today: string): FleetPlan {
+  const out: FleetPlan = { window: null, subtasks: [] }
+  const t = String(txt || '')
+  let obj: unknown = null
+  try { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) obj = JSON.parse(t.slice(a, b + 1)) } catch { obj = null }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !('subtasks' in (obj as object))) {
+    try { const a = t.indexOf('['), b = t.lastIndexOf(']'); if (a >= 0 && b > a) obj = { subtasks: JSON.parse(t.slice(a, b + 1)) } } catch { /* keep */ }
+  }
+  const o = (obj || {}) as { window?: { from?: string; to?: string; why?: string } | null; subtasks?: Array<{ title?: string; brief?: string }> }
+  if (Array.isArray(o.subtasks)) out.subtasks = o.subtasks.filter(s => s && s.title).map(s => ({ title: String(s.title), brief: String(s.brief || s.title) }))
+  const w = o.window
+  if (w && ISO_D.test(String(w.from)) && ISO_D.test(String(w.to))) {
+    let from = String(w.from), to = String(w.to)
+    if (to >= today) to = new Date(Date.parse(today + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10) // never today
+    if (from > to) from = to
+    out.window = { from, to, why: String(w.why || '').slice(0, 160) }
+  }
+  return out
+}
+
+/** Line every sub-agent gets so all findings cover the same period. */
+export function windowDirective(w: AnalysisWindow | null): string {
+  if (!w) return ''
+  return `\n\nAnalysis window set by the lead (use EXACTLY this for every data query — with call_api dates {from:"${w.from}", to:"${w.to}"} for day-by-day endpoints): ${w.from} → ${w.to}${w.why ? ` (${w.why})` : ''}. Report findings for this window only.`
+}

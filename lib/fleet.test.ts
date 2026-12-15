@@ -36,3 +36,23 @@ describe('fleet core', () => {
     expect(PLANNER_RULES).toMatch(/never put ids/)
   })
 })
+
+import { parseFleetPlan, windowDirective, windowPlannerRules } from './fleet'
+describe('lead-directed window', () => {
+  it('parses object plans with a window and clamps it to the last complete day', () => {
+    const p = parseFleetPlan('{"window":{"from":"2026-12-01","to":"2026-12-15","why":"last two weeks"},"subtasks":[{"title":"a","brief":"b"},{"title":"c"}]}', '2026-12-15')
+    expect(p.window).toEqual({ from: '2026-12-01', to: '2026-12-14', why: 'last two weeks' })
+    expect(p.subtasks).toEqual([{ title: 'a', brief: 'b' }, { title: 'c', brief: 'c' }])
+  })
+  it('accepts a bare array plan (no window) and a null window', () => {
+    expect(parseFleetPlan('[{"title":"x","brief":"y"}]', '2026-12-15')).toEqual({ window: null, subtasks: [{ title: 'x', brief: 'y' }] })
+    expect(parseFleetPlan('{"window":null,"subtasks":[{"title":"x"}]}', '2026-12-15').window).toBeNull()
+    expect(parseFleetPlan('garbage', '2026-12-15')).toEqual({ window: null, subtasks: [] })
+  })
+  it('rejects malformed dates and tells sub-agents the exact window', () => {
+    expect(parseFleetPlan('{"window":{"from":"last week","to":"now"},"subtasks":[]}', '2026-12-15').window).toBeNull()
+    expect(windowDirective({ from: '2026-12-08', to: '2026-12-14', why: 'last week' })).toMatch(/2026-12-08 → 2026-12-14 \(last week\)/)
+    expect(windowDirective(null)).toBe('')
+    expect(windowPlannerRules('2026-12-15')).toMatch(/Today is 2026-12-15/)
+  })
+})
