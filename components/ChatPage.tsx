@@ -1,4 +1,5 @@
 'use client'
+import TrendHero from '@/components/TrendHero'
 import React from 'react'
 import ChartArtifact from '@/components/ChartArtifact'
 import SourceHealthCard, { type HealthData } from '@/components/SourceHealthCard'
@@ -1159,6 +1160,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [panel, setPanel] = useState<PanelItem | null>(null)
   const [research, setResearch] = useState<ResearchState | null>(null)
+  // New-chat mode: 'analyse' (default chat) or 'deep_research' (forces the deep_research orchestrator for the next message).
+  const [chatMode, setChatMode] = useState<'analyse' | 'deep_research'>('analyse')
   const [workflows, setWorkflows] = useState<Array<{ id: string; name: string; description: string }>>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -1602,6 +1605,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
           '. Only these sources are available — queries to any other source will be rejected. Work exclusively within this scope; if a question needs a source outside it, say so and ask the user to add it.'
         : ''
       abortRef.current = new AbortController()
+      const turnMode = chatMode
+      if (chatMode !== 'analyse') setChatMode('analyse')   // Deep Research applies to this message only
       const res = await fetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: abortRef.current.signal,
@@ -1614,6 +1619,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
           // Hard scope: when the user has pinned sources, send their ids so the
           // server restricts tool calls to them (not just the prompt hint above).
           allowed_sources: pinnedSources.map(s => s.id),
+          mode: turnMode,
           // Uploaded files for this turn: images (native vision, already
           // downscaled/transcoded client-side) + documents (extracted to text
           // server-side). Only ready files are sent; errored/pending chips are
@@ -1992,10 +1998,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
             </button>
             <span style={{ fontFamily: 'var(--font-serif)', fontSize: 18, color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Chats</span>
-            <button onClick={newConv} title="New chat" aria-label="New chat"
-              style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', color: 'var(--text2)', cursor: 'pointer', flexShrink: 0 }}>
-              <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M7 2v10M2 7h10"/></svg>
-            </button>
+            {/* New chat lives in the menu drawer on phones — one entry point, not two. */}
           </div>
         )}
 
@@ -2006,8 +2009,27 @@ export default function ChatPage({ user }: { user: SessionUser }) {
           <div style={{ maxWidth: 720, margin: '0 auto', padding: isMobile ? '0 16px' : '0 32px' }}>
             {active.messages.length === 0 ? (
               <div className="fade-in">
-                <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 400, color: 'var(--text)', marginBottom: 8 }}>What can I help with?</h1>
-                <p style={{ fontSize: 14, color: 'var(--text3)', marginBottom: 24 }}>Web search · Database & API queries · Industrial AI</p>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 14, paddingTop: isMobile ? 24 : 48 }}>
+                  <TrendHero />
+                  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: isMobile ? 26 : 28, fontWeight: 400, color: 'var(--text)', margin: 0, textWrap: 'balance' }}>What should we analyse?</h1>
+                  <p style={{ fontSize: 14, color: 'var(--text3)', margin: 0, maxWidth: 440 }}>
+                    {chatMode === 'deep_research'
+                      ? 'Deep Research runs a full, multi-source investigation and returns a cited briefing.'
+                      : 'Analyse your live data, or run a Deep Research across every source.'}
+                  </p>
+                  <div role="radiogroup" aria-label="Mode" style={{ display: 'flex', gap: 8, marginTop: 2 }}>
+                    {([['analyse', 'Analyse'], ['deep_research', 'Deep Research']] as const).map(([k, label]) => {
+                      const on = chatMode === k
+                      return (
+                        <button key={k} role="radio" aria-checked={on} onClick={() => setChatMode(k)}
+                          style={{ padding: '7px 14px', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: on ? 600 : 500, fontFamily: 'inherit', cursor: 'pointer',
+                            border: `1px solid ${on ? 'var(--accent-bg)' : 'var(--border2)'}`, background: on ? 'var(--accent-bg)' : 'var(--surface)', color: on ? 'var(--accent-fg)' : 'var(--text2)' }}>
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
 
 
               </div>
@@ -2600,7 +2622,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   }
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) }
                 }}
-                placeholder={isMobile ? 'Message Mosaic…' : 'Message... (Enter to send, Shift+Enter for new line)'}
+                placeholder={chatMode === 'deep_research' && active.messages.length === 0 ? 'What should Mosaic research?' : isMobile ? 'Message Mosaic…' : 'Message... (Enter to send, Shift+Enter for new line)'}
                 rows={1}
                 style={{ flex: 1, minWidth: 0, width: 0, resize: 'none', background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: 'var(--text)', lineHeight: 1.6, fontFamily: 'inherit' }} />
               {streaming ? (

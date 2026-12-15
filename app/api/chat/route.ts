@@ -131,7 +131,7 @@ export async function POST(req: Request) {
 
   const reqLog = log.child({ requestId, userId: session.id, userEmail: session.email, service: 'chat' })
   reqLog.info('Chat request received')
-  const { messages, system, conversation_id, title, model: requestedModel, allowed_sources, attachments, dashboard_id, panel_id, ui_driving } = await req.json()
+  const { messages, system, conversation_id, title, model: requestedModel, allowed_sources, attachments, dashboard_id, panel_id, ui_driving, mode: chatMode } = await req.json()
   // Copilot panel: when the request comes from the docked panel AND the flag is
   // on, the agent is additionally given the read-only navigation tools so it can
   // drive the main view. Off by default; no effect on the normal chat page.
@@ -913,6 +913,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             system: [
               { type: 'text' as const, text: fullSystem, cache_control: { type: 'ephemeral' as const } },
               ...(catalogHint ? [{ type: 'text' as const, text: catalogHint }] : []),
+              ...(chatMode === 'deep_research' ? [{ type: 'text' as const, text: 'MODE: the user chose Deep Research for this message. Call deep_research once with a self-contained version of their question (carry over any plant, machine, source or time window from the conversation), then present its cited briefing as the answer. Do not answer from a quick lookup instead.' }] : []),
               ...(turnNudge ? [{ type: 'text' as const, text: turnNudge }] : []),
             ],
             tools: buildOnly ? buildTools : cachedTools,

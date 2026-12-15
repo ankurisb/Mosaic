@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.123] - 2026-12-15
+### Changed — new-chat screen
+- **Live-trend hero** (`components/TrendHero.tsx`): three process trends draw inside a normal-operating band; each
+  cycle one series breaks out of band and an anomaly marker flags it. Series shapes, which line misbehaves, where,
+  and spike-vs-dip are re-randomised every 4.2s, so it never visibly loops. Pure SVG/CSS (air-gap safe), token
+  colours (light + dark verified), static frame under reduced motion.
+- **Headline** "What should we analyse?" with an **Analyse / Deep Research** toggle. Deep Research applies to the
+  next message only: the request carries `mode: 'deep_research'` and the server instructs the model to run the
+  existing deep_research orchestrator (cited, multi-source briefing); the toggle then returns to Analyse. The
+  composer placeholder switches to "What should Mosaic research?" while it's on.
+- **Phones:** the new-chat (+) button is gone from the chat header — New conversation lives in the menu drawer.
+
 ## [1.6.122] - 2026-12-15
 ### Fixed — composer "+" menu cut off at the top on phones
 - With Data sources expanded (626 APIs), the menu grew upward past the header and off the top of the screen. It is
