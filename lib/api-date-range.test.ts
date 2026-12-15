@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { expandDates, withQueryParam, filterByMatch, MAX_RANGE_DAYS } from './api-date-range'
+import { expandDates, withQueryParam, filterByMatch, withoutPaging, MAX_RANGE_DAYS } from './api-date-range'
 
 describe('call_api date fan-out helpers', () => {
   it('expands an inclusive ISO range and caps it', () => {
@@ -17,5 +17,9 @@ describe('call_api date fan-out helpers', () => {
     const d = { status: 'ok', data: { records: [{ machine: 'VMC-89', oee: 63 }, { machine: 'VMC-101', oee: 95 }], pagination: { page: 1 } } }
     expect(filterByMatch(d, 'vmc-89')).toEqual({ status: 'ok', data: { records: [{ machine: 'VMC-89', oee: 63 }], pagination: { page: 1 } } })
     expect(filterByMatch([{ a: 'VMC-89' }, { a: 'x' }], 'VMC-89')).toEqual([{ a: 'VMC-89' }])
+  })
+  it('drops explicit page params so every page is fetched', () => {
+    expect(withoutPaging('/s/?page=1&page_size=500&date=x')).toBe('/s/?page_size=500&date=x')
+    expect(withoutPaging('/s/?page=2')).toBe('/s/')
   })
 })

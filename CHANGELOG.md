@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.127] - 2026-12-15
+### Fixed — Deep Research replay round 3
+Round 3 (v1.6.126) got the 30-day trend in one call: VMC-89 averaged ~81.5% OEE over 15 Nov–14 Dec, availability
+the only loss, 100% quality, two zero-output days. Two fan-out defects left gaps:
+- **8 of 30 days failed ("fetch failed")** under a 4-way burst → each day now retries once after 600ms; concurrency 3.
+- **"only page 1, which doesn't contain VMC-89"** → the fan-out strips any model-supplied `page=` so every day
+  auto-pages through all rows before `match` filters them.
+
 ## [1.6.126] - 2026-12-15
 ### Added — trends in one call (Deep Research replay round 2)
 Round 2 (v1.6.125) fixed the budget split (5 sub-agents × 6 calls, no re-discovery, no ids, no synthesis task;

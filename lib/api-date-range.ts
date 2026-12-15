@@ -50,3 +50,14 @@ export function filterByMatch(data: unknown, match: string): unknown {
   }
   return walk(data, 0)
 }
+
+/** Drop explicit paging params so the fan-out's per-day calls auto-page through ALL rows
+ *  (a model-supplied page=1 disables auto-pagination and hid VMC-89 on page 2). */
+export function withoutPaging(path: string): string {
+  const [base, qs = ''] = String(path || '').split('?')
+  if (!qs) return base
+  const params = new URLSearchParams(qs)
+  params.delete('page')
+  const q = params.toString()
+  return q ? `${base}?${q}` : base
+}

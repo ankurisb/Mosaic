@@ -66,7 +66,7 @@ import { extractUrls, gatherMaterials } from '@/lib/doc-fetch'
 import { condenseApiMaterials } from '@/lib/ai/api-materials'
 import { callApiUrlVariants, looksLikeHtml } from '@/lib/api-path-variants'
 import { mergeRecords, recordArray, totalPages, withPage } from '@/lib/api-paging'
-import { expandDates, withQueryParam, filterByMatch, type DateRange } from '@/lib/api-date-range'
+import { expandDates, withQueryParam, filterByMatch, withoutPaging, type DateRange } from '@/lib/api-date-range'
 import { putProposal, getProposal, dropProposal } from '@/lib/ai/fix-proposals'
 import { audit, AUDIT } from '@/lib/audit'
 import { saveGeneratedFile, getGeneratedFileForUser, readGeneratedFileBytes, type StoredFileMeta } from '@/lib/generated-files'
@@ -942,13 +942,18 @@ export async function runTool(
         const worker = async () => {
           while (next < days.length) {
             const d = days[next++]
-            try {
-              const v = await callApi(srcId, 'GET', withQueryParam(String(input.path || ''), r.param, d), undefined)
-              by_date[d] = match ? filterByMatch(v, match) : v
-            } catch (e) { failed++; by_date[d] = { error: e instanceof Error ? e.message.slice(0, 160) : 'failed' } }
+            const p = withQueryParam(withoutPaging(String(input.path || '')), r.param, d)
+            let v: unknown, lastErr: unknown
+            // Upstreams drop some of a burst ("fetch failed" on 8/30 days in replay) — retry once after a pause.
+            for (let attempt = 0; attempt < 2 && v === undefined; attempt++) {
+              try { v = await callApi(srcId, 'GET', p, undefined) }
+              catch (e) { lastErr = e; if (attempt === 0) await new Promise(res => setTimeout(res, 600)) }
+            }
+            if (v !== undefined) by_date[d] = match ? filterByMatch(v, match) : v
+            else { failed++; by_date[d] = { error: lastErr instanceof Error ? lastErr.message.slice(0, 160) : 'failed' } }
           }
         }
-        await Promise.all(Array.from({ length: Math.min(4, days.length) }, worker))
+        await Promise.all(Array.from({ length: Math.min(3, days.length) }, worker))
         const ordered: Record<string, unknown> = {}
         for (const d of days) ordered[d] = by_date[d]
         return { by_date: ordered, days: days.length, failed, ...(match ? { filtered_to: match } : {}) }
