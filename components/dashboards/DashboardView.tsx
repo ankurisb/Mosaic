@@ -354,7 +354,7 @@ export default function DashboardView({ id, user }: { id: string; user: SessionU
       {/* Header — on mobile the controls wrap onto multiple rows (and the right-aligning
           spacer is dropped) so every control stays visible and tappable instead of
           running off the edge; on desktop it stays a single 52px row. */}
-      <div style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: isMobile ? '8px 16px' : '0 24px', minHeight: 52, display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 12, rowGap: isMobile ? 8 : 0, flexWrap: isMobile ? 'wrap' : 'nowrap', flexShrink: 0 }}>
+      <div style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: isMobile ? 'calc(var(--safe-top) + 8px) 16px 8px' : '0 24px', minHeight: 52, display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 12, rowGap: isMobile ? 8 : 0, flexWrap: isMobile ? 'wrap' : 'nowrap', flexShrink: 0 }}>
         <button onClick={() => router.push('/dashboards')} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, color: 'var(--text3)', fontSize: 12, fontFamily: 'inherit', padding: 0 }}>
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M8 2L3 6.5l5 4.5"/></svg>
           Dashboards

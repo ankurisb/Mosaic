@@ -320,6 +320,7 @@ const AE_CSS = `
 .ae-muted{color:var(--text4);font-size:12px}
 .ae-stage{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:stretch;flex:1;min-height:0}
 @media (max-width:860px){.ae-stage{grid-template-columns:1fr;overflow:auto}}
+@media (max-width:760px){.ae-stage{gap:12px}.ae-canvas{min-height:58vh;flex:none}.ae-zoombar{top:8px;left:auto;right:8px;flex-direction:row}.ae-zoombar button{width:36px;height:36px}.ae-zoombar button.ae-fit{height:36px}.ae-legend{gap:6px 12px;padding:8px 12px;font-size:11px}.ae-hinttip{display:none}}
 .ae-card{background:var(--surface);border:1px solid var(--border);border-radius:14px}
 .ae-canvas{position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .ae-svg{flex:1;min-height:0;width:100%;display:block;cursor:grab;touch-action:none;

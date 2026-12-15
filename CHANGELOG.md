@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.121] - 2026-12-15
+### Changed — mobile follow-ups
+- **Assets graph on phones:** the canvas gets ~58% of the screen height (it was squashed to a sliver), zoom controls
+  move to a horizontal row top-right with 36px touch targets (they overlapped the legend), compact legend, and the
+  desktop-only "scroll to zoom" hint is hidden.
+- **Dashboard detail:** top bar clears the notch / status bar when installed as an app (safe-area inset). Detail
+  pages keep the back-link pattern rather than the hamburger app bar.
+
 ## [1.6.120] - 2026-12-15
 ### Fixed — smoother keyboard dismissal on phones
 - Tapping Done (✓) on the iOS keyboard left a blank band until iOS reported the final viewport size, then the
