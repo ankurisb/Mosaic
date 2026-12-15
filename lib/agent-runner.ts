@@ -24,7 +24,7 @@ import { getAiClient, getDefaultModelId, getModelPricing } from './models'
 import { TOOLS, runTool } from './tools'
 import { toAnthropicTool, runCustomTool, type CustomToolDef } from './custom-tools'
 import { log } from './logger'
-import { DATA_DISCOVERY_GUIDE, makeFleetBudget, fleetContext } from './fleet'
+import { DATA_DISCOVERY_GUIDE, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap } from './fleet'
 
 // Side-effecting tools. Excluded entirely when read_only; gated behind approval
 // (when approve_writes) otherwise. Keep in sync with lib/tools.ts.
@@ -381,7 +381,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
   const learnBlock = learnings ? `\n\nHuman-approved learnings (use them, but re-verify against current data):\n${learnings}\n` : ''
 
   emit({ type: 'run_started', execution: 'orchestrated', goal: agent.goal })
-  const catalogCtx = await fleetContext(agent.goal, guardCtx.allowedSources)
+  const catalogCtx = await fleetContext(agent.goal, guardCtx.allowedSources, { exec, guardCtx })
 
   // ── 1. Lead: decompose the goal into independent sub-tasks ──
   let tasks: SubTask[] = []
@@ -390,7 +390,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
     const planSys = `You are the LEAD of an autonomous Mosaic agent team. The agent's goal:\n${agent.goal}\n${learnBlock}\n` +
       `Break this into 2-${cap} INDEPENDENT, non-overlapping sub-tasks that can be worked in parallel against the live data layer. ` +
       `Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find or check. ` +
-      `Prefer fewer, well-scoped sub-tasks; make briefs concrete (name the plant/machine/system from the catalog context). Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${catalogCtx}`
+      `Prefer fewer, well-scoped sub-tasks; make briefs concrete (name the plant/machine/system from the catalog context).${PLANNER_RULES} Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${catalogCtx}`
     const resp = await client.messages.create({ model, max_tokens: 1200, system: planSys, messages: [{ role: 'user', content: `Decompose the goal into parallel sub-tasks.` }] })
     account(resp)
     const txt = textOf(resp)
@@ -410,6 +410,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
     `Use ONLY the provided tools against the live data layer (read-only — you cannot take actions). ${DATA_DISCOVERY_GUIDE}${catalogCtx} ` +
     `Do not speculate beyond what the tools return. When you have the facts, give a concise findings summary (key numbers, names, specifics) and stop.`
 
+  const subCap = perSubagentCap(g.max_tool_calls, tasks.length, oc.subagent_tool_budget)
   const results = await mapLimit(tasks, oc.concurrency, async (task): Promise<SubResult> => {
     const sub: AgentStep[] = []
     const messages: Anthropic.MessageParam[] = [{ role: 'user', content: `Investigate and report. Be efficient — at most ${oc.subagent_tool_budget} tool calls.` }]
@@ -430,6 +431,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
         const toolResults: Anthropic.ToolResultBlockParam[] = []
         let stop = false
         for (const tu of toolUses) {
+          if (localCalls >= subCap) { stop = true; break }   // fair share of the fleet budget
           if (!reserveTool()) { trip = trip || 'tool_call_limit'; err = err || 'tool_call_limit'; stop = true; break }
           localCalls++
           emit({ type: 'subagent_status', id: task.id, status: 'running', tool: tu.name })

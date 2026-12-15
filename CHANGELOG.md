@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.125] - 2026-12-15
+### Fixed — Deep Research live replay round 1 ("Why is VMC-89 underperforming at ASK?")
+v1.6.124 routed correctly (every sub-task targeted ASK; sub-agents used list_endpoints/list_operations) and answered
+honestly, but the 36-call fleet budget ran dry: the first three sub-agents used 9, 8 and 13 calls and the last
+three got 5, 4 and 2, so the 30-day trend, cycle-time and utilisation tasks returned nothing.
+- **Discover once:** the fleet pre-fetches the routed API service's connections + callable paths and hands them to
+  every sub-agent (previously each spent 2 calls re-discovering the same service).
+- **Fair share:** each sub-agent's tool calls are capped at fleet budget ÷ sub-agents (3–6), counted per call, not
+  per round — early sub-agents can no longer starve later ones. Same in the Agents orchestrator.
+- **Planner rules (all leads):** no "synthesis/recommendations" sub-task (the lead synthesises), and no ids in
+  sub-task titles/briefs (they're shown to users — the replay leaked a service id).
+
 ## [1.6.124] - 2026-12-15
 ### Changed — one multi-agent core for Agents, Deep Research and Deep Diagnose
 - New `lib/fleet.ts`, shared by the Agents orchestrator (`execution:'orchestrated'`), chat Deep Research and chat

@@ -10,7 +10,7 @@ import { getAiClient } from '@/lib/models'
 import { TOOLS, runTool } from '@/lib/tools'
 import { audit, AUDIT } from '@/lib/audit'
 import { getModelPricing } from '@/lib/models'
-import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, CHAT_FLEET_LIMITS, makeFleetBudget, fleetContext, type FleetBudget } from '@/lib/fleet'
+import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, CHAT_FLEET_LIMITS, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, type FleetBudget } from '@/lib/fleet'
 
 export type Emit = (event: Record<string, unknown>) => void
 export interface ResearchCtx { userId: string; userEmail: string; userRole: string; conversationId?: string; allowedSources?: string[]; model: string }
@@ -103,7 +103,7 @@ export function harvestSources(result: unknown, acc: Source[]) {
 async function planResearch(anthropic: Anthropic, model: string, question: string, context = ''): Promise<SubTask[]> {
   const resp = await anthropic.messages.create({
     model, max_tokens: 1200,
-    system: `You are the lead of a research team. Break the user's question into ${MIN_SUBAGENTS}-${MAX_SUBAGENTS} focused, non-overlapping sub-tasks that can be researched independently and in parallel. Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find. When the question is about the user's own operations, make briefs concrete — name the plant/machine/system and time window from the catalog context — rather than generic. Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${context}`,
+    system: `You are the lead of a research team. Break the user's question into ${MIN_SUBAGENTS}-${MAX_SUBAGENTS} focused, non-overlapping sub-tasks that can be researched independently and in parallel. Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find. When the question is about the user's own operations, make briefs concrete — name the plant/machine/system and time window from the catalog context — rather than generic.${PLANNER_RULES} Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${context}`,
     messages: [{ role: 'user', content: question }],
   })
   const txt = extractText(resp)
@@ -115,12 +115,12 @@ async function planResearch(anthropic: Anthropic, model: string, question: strin
   return [{ id: 's1', title: 'Research the question', brief: question.slice(0, 400) }]
 }
 
-async function runSubAgent(anthropic: Anthropic, ctx: ResearchCtx, task: SubTask, emit: Emit, exec: typeof runTool, fleet?: FleetBudget, context = ''): Promise<SubResult> {
+async function runSubAgent(anthropic: Anthropic, ctx: ResearchCtx, task: SubTask, emit: Emit, exec: typeof runTool, fleet?: FleetBudget, context = '', toolCap = SUBAGENT_TOOL_BUDGET): Promise<SubResult> {
   const tools = TOOLS.filter(t => SUBAGENT_TOOL_NAMES.has(t.name))
   const guardrailCtx = { userId: ctx.userId, userEmail: ctx.userEmail, userRole: ctx.userRole, conversationId: ctx.conversationId, allowedSources: ctx.allowedSources }
   const sources: Source[] = []
   let toolCalls = 0
-  const history: Anthropic.MessageParam[] = [{ role: 'user', content: `Research task: ${task.brief}\n\nGather evidence with the tools, then give a concise findings summary (the key facts, numbers, named players), citing what you found. Be efficient — at most ${SUBAGENT_TOOL_BUDGET} tool calls.` }]
+  const history: Anthropic.MessageParam[] = [{ role: 'user', content: `Research task: ${task.brief}\n\nGather evidence with the tools, then give a concise findings summary (the key facts, numbers, named players), citing what you found. Be efficient — at most ${toolCap} tool calls.` }]
   const system = `You are a focused research sub-agent. Use web_search and fetch_url for public sources, and the data tools for internal data. ${DATA_DISCOVERY_GUIDE} Do not speculate — report only what the tools return.${context}
 
 Your final message MUST have two parts:
@@ -148,8 +148,8 @@ Keep each bullet to one short line — a figure, a name, a specific fact — not
     for (const tu of toolUses) {
       emit({ type: 'subagent_status', id: task.id, status: 'running', tool: tu.name })
       let result: unknown
-      if (fleet && !fleet.reserveTool()) {
-        result = { error: 'Fleet tool-call budget reached — summarise what you have.' }
+      if (toolCalls >= toolCap || (fleet && !fleet.reserveTool())) {
+        result = { error: 'Tool-call budget for this sub-task reached — summarise what you have now.' }
       } else {
         toolCalls++
         try { result = await exec(tu.name, tu.input as Record<string, unknown>, guardrailCtx) }
@@ -189,13 +189,14 @@ export async function runResearch(question: string, ctx: ResearchCtx, emit: Emit
   let pricing = { input: 3 / 1e6, output: 15 / 1e6 }
   if (!deps?.client) { try { pricing = await getModelPricing(ctx.model) } catch { /* default pricing */ } }
   const fleet = makeFleetBudget(CHAT_FLEET_LIMITS, pricing)
-  const context = deps?.client ? '' : await fleetContext(question, ctx.allowedSources)
+  const guardCtx = { userId: ctx.userId, userEmail: ctx.userEmail, userRole: ctx.userRole, conversationId: ctx.conversationId, allowedSources: ctx.allowedSources }
+  const context = deps?.client ? '' : await fleetContext(question, ctx.allowedSources, { exec, guardCtx })
   const tasks = await planResearch(anthropic, ctx.model, question, context)
   emit({ type: 'research_plan', question, subtasks: tasks.map(t => ({ id: t.id, title: t.title, brief: t.brief })) })
   for (const t of tasks) emit({ type: 'subagent_status', id: t.id, status: 'queued' })
 
   const results = await mapLimit(tasks, CONCURRENCY, async (task) => {
-    const r = await runSubAgent(anthropic, ctx, task, emit, exec, fleet, context)
+    const r = await runSubAgent(anthropic, ctx, task, emit, exec, fleet, context, perSubagentCap(CHAT_FLEET_LIMITS.max_tool_calls, tasks.length, SUBAGENT_TOOL_BUDGET))
     emit({ type: 'subagent_result', id: task.id, status: 'done', title: task.title, summary: r.summary, headline: r.headline, bullets: r.bullets, links: r.sources.slice(0, 3), sources: r.sources.length, toolCalls: r.toolCalls, error: r.error })
     return r
   })

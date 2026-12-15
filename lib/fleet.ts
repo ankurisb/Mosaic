@@ -77,15 +77,48 @@ export const CHAT_FLEET_LIMITS: FleetLimits = { max_steps: 60, max_tool_calls: 3
  * generic ones, and stops sub-agents querying the wrong system. Advisory: any
  * failure returns ''.
  */
-export async function fleetContext(question: string, allowedSources?: string[]): Promise<string> {
+export interface FleetPrefetch {
+  exec: (name: string, input: Record<string, unknown>, ctx?: { userId: string; userEmail: string; userRole: string; conversationId?: string; allowedSources?: string[]; strictSources?: boolean }) => Promise<unknown>
+  guardCtx: { userId: string; userEmail: string; userRole: string; conversationId?: string; allowedSources?: string[]; strictSources?: boolean }
+}
+
+/** Planner rules shared by every lead (sub-tasks gather evidence; the lead synthesises). */
+export const PLANNER_RULES =
+  ` Every sub-task must GATHER evidence — never create a "synthesis", "summary", "root-cause synthesis" or "recommendations" sub-task (the lead does that afterwards). ` +
+  `Refer to systems, plants and machines by name only — never put ids in titles or briefs (they are shown to the user).`
+
+/** Fair share of the fleet's tool calls per sub-agent, so early sub-agents can't starve later ones. */
+export function perSubagentCap(fleetToolCalls: number, subagents: number, ceiling: number): number {
+  return Math.max(3, Math.min(ceiling, Math.floor(fleetToolCalls / Math.max(1, subagents))))
+}
+
+export async function fleetContext(question: string, allowedSources?: string[], prefetch?: FleetPrefetch): Promise<string> {
   try {
     const { nodes, labels } = await loadResolvableNodes(allowedSources)
     if (!nodes.length) return ''
-    const routed = catalogNote(resolveEntities(question, nodes, labels)).trim()
+    const res = resolveEntities(question, nodes, labels)
+    const routed = catalogNote(res).trim()
     const plants = plantScopes(nodes, labels).slice(0, 8).map(p => p.label)
     const parts: string[] = []
     if (routed) parts.push(routed)
     if (plants.length) parts.push(`Plants with data in Mosaic: ${plants.join('; ')}.`)
+    // Discover ONCE for the whole fleet: without this every sub-agent spent its first two
+    // tool calls on the same list_endpoints + list_operations (12 of a 36-call budget).
+    if (prefetch) {
+      const apiSvcs = [...new Set(res.matches.filter(m => m.source_type === 'api').map(m => m.source_id))].slice(0, 2)
+      for (const sid of apiSvcs) {
+        try {
+          const [eps, ops] = await Promise.all([
+            prefetch.exec('list_endpoints', { service_id: sid }, prefetch.guardCtx),
+            prefetch.exec('list_operations', { service_id: sid }, prefetch.guardCtx),
+          ])
+          const compact = (v: unknown, n: number) => { const t = JSON.stringify(v); return t.length > n ? t.slice(0, n) + ' …[truncated]' : t }
+          parts.push(`Pre-fetched for every sub-agent — API connections (use these connection ids with call_api): ${compact(eps, 2500)}
+Callable GET paths (from list_operations; paths need a trailing slash): ${compact(ops, 5000)}
+Do NOT call list_endpoints/list_operations again for this service — go straight to call_api.`)
+        } catch { /* best effort */ }
+      }
+    }
     return parts.length ? `\n\nMosaic catalog context:\n${parts.join('\n')}\n` : ''
   } catch {
     return ''

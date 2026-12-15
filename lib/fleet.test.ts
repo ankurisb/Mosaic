@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, makeFleetBudget } from './fleet'
+import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, PLANNER_RULES, makeFleetBudget, perSubagentCap } from './fleet'
 import { SUBAGENT_TOOL_NAMES } from './research'
 
 describe('fleet core', () => {
@@ -24,5 +24,15 @@ describe('fleet core', () => {
     t = 61_000; expect(h.trip()).toBe('time_limit'); t = 0
     const c = makeFleetBudget({ max_steps: 9, max_tool_calls: 9, max_minutes: 1, max_cost_usd: 1 }, { input: 0.01, output: 0.01 }, () => 0)
     c.account({ input_tokens: 60, output_tokens: 50 }); expect(c.trip()).toBe('cost_limit')
+  })
+  it('splits the fleet budget fairly so later sub-agents are not starved', () => {
+    expect(perSubagentCap(36, 6, 6)).toBe(6)
+    expect(perSubagentCap(36, 9, 6)).toBe(4)
+    expect(perSubagentCap(10, 8, 6)).toBe(3)   // floor of 3 so every sub-agent can do something
+    expect(perSubagentCap(36, 2, 6)).toBe(6)   // never above the per-sub-agent ceiling
+  })
+  it('planner rules forbid synthesis sub-tasks and ids in briefs', () => {
+    expect(PLANNER_RULES).toMatch(/never create a "synthesis"/)
+    expect(PLANNER_RULES).toMatch(/never put ids/)
   })
 })
