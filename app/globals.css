@@ -456,4 +456,6 @@ div[class*="superset"] iframe {
    devices get 16px fields; pinch-zoom stays enabled for accessibility. */
 @media (pointer: coarse) {
   input, textarea, select { font-size: 16px !important; }
+  /* Nothing should ever pan sideways on a phone. */
+  html, body { overflow-x: hidden; }
 }

@@ -51,6 +51,14 @@ export const viewport: Viewport = {
 // Not applied elsewhere: Android would honour it and block pinch-zoom.
 const iosNoFocusZoom = `(function(){try{var ua=navigator.userAgent;var ios=/iPad|iPhone|iPod/.test(ua)||(ua.indexOf('Macintosh')>-1&&navigator.maxTouchPoints>1);if(!ios)return;var m=document.querySelector('meta[name=viewport]');if(m&&m.content.indexOf('maximum-scale')<0)m.content+=', maximum-scale=1';}catch(e){}})()`
 
+// Keyboard-aware app shell (touch devices). iOS doesn't shrink the layout viewport
+// when the on-screen keyboard opens; it scrolls the whole page up instead, so the
+// header slid off-screen and the composer floated in a blank band. Size the shell
+// to the VISUAL viewport (--app-vh, divided by any display-size body zoom) and keep
+// the page pinned at the top — the header stays put and the composer sits right
+// above the keyboard, the way native chat apps behave.
+const keyboardAwareShell = `(function(){try{var vv=window.visualViewport;if(!vv||!window.matchMedia('(pointer: coarse)').matches)return;var d=document.documentElement;function z(){var b=document.body;return b?(parseFloat(getComputedStyle(b).zoom)||1):1}function fit(){d.style.setProperty('--app-vh',(vv.height/z())+'px');if(window.scrollY||window.scrollX)window.scrollTo(0,0)}vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,300)});document.addEventListener('DOMContentLoaded',fit);fit()}catch(e){}})()`
+
 const swRegister = `(function(){if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}})();`
 
 // Bug 4.3: blocking inline script that sets data-theme before React hydrates.
@@ -79,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script dangerouslySetInnerHTML={{ __html: swRegister }} />
         <script dangerouslySetInnerHTML={{ __html: iosNoFocusZoom }} />
+        <script dangerouslySetInnerHTML={{ __html: keyboardAwareShell }} />
       </head>
       <body>
         <ThemeProvider>

@@ -2615,9 +2615,9 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                 </button>
               )}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text4)', textAlign: 'center', marginTop: 8 }}>
+            {!isMobile && <div style={{ fontSize: 11, color: 'var(--text4)', textAlign: 'center', marginTop: 8 }}>
               Mosaic may make mistakes. Verify important information.
-            </div>
+            </div>}
           </div>
         </div>
       </div>

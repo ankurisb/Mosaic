@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.117] - 2026-12-15
+### Fixed — phone chat behaves like a native chat app when the keyboard opens
+- **Keyboard-aware shell:** iOS keeps the layout viewport full-height and scrolls the whole page up when the keyboard
+  opens, so the header slid away and the composer floated in a blank band. On touch devices the app shell is now
+  sized to the *visual* viewport (`--app-vh` from `visualViewport.height`, display-size zoom compensated) and the page
+  stays pinned at the top: header stays, composer sits directly above the keyboard. Verified in WebKit (iPhone 13
+  profile) at full height and at keyboard height.
+- No sideways panning on phones (`overflow-x: hidden` on html/body for coarse pointers).
+- Disclaimer line hidden on phones to give the composer room.
+
 ## [1.6.116] - 2026-12-14
 ### Fixed — iOS focus zoom, take two
 - 1.6.115's 16px-field rule wasn't enough on a real iPhone: Safari still zoomed ~1.3× and panned on focus,
