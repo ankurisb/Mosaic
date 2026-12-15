@@ -33,6 +33,7 @@ export const DATA_DISCOVERY_GUIDE =
   `For a REST/OData API source, that result also lists the source's connections, each with its own id and base_path; ` +
   `call_api takes a connection id (NOT the service id) plus a path, and reaches "base_url + base_path + your path". ` +
   `If you don't know the exact sub-path under a connection, call list_operations (service_id, optional base_path) to get the service's REAL callable GET paths from its spec/route map, then call_api one of them — do this instead of guessing paths that 404. ` +
+  `For a trend from an endpoint that returns one day per call, use call_api's dates range (one call for up to 31 days) and match (e.g. the machine name) instead of sampling a few days. Analyse COMPLETE days — never today, which is partial. ` +
   `Never pass a service id to call_api, and never invent numbers — if you cannot reach the data, say so.`
 
 export interface FleetLimits { max_steps: number; max_tool_calls: number; max_minutes: number; max_cost_usd: number }

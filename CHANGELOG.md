@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.126] - 2026-12-15
+### Added — trends in one call (Deep Research replay round 2)
+Round 2 (v1.6.125) fixed the budget split (5 sub-agents × 6 calls, no re-discovery, no ids, no synthesis task;
+$1.00 vs $1.22), but sub-agents still sampled 2 arbitrary days because ASK's daily summary returns ONE day per call —
+and missed the bad day (14 Dec, 63.5% OEE), concluding VMC-89 looked fine.
+- **call_api `dates`:** `{ param, from, to }` fetches every day of an inclusive range (≤31) server-side in ONE tool
+  call (4 in parallel, auto-paged) → `{ by_date: { day: data }, days, failed }`.
+- **call_api `match`:** keep only records mentioning e.g. "VMC-89" — a plant-wide daily summary shrinks to one row
+  per day, so 30 days fit in context.
+- Shared data guide: use dates+match for trends instead of sampling; analyse complete days only (never today).
+- New `lib/api-date-range.ts` + tests (+5); suite 819 passing.
+
 ## [1.6.125] - 2026-12-15
 ### Fixed — Deep Research live replay round 1 ("Why is VMC-89 underperforming at ASK?")
 v1.6.124 routed correctly (every sub-task targeted ASK; sub-agents used list_endpoints/list_operations) and answered

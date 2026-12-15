@@ -66,6 +66,7 @@ import { extractUrls, gatherMaterials } from '@/lib/doc-fetch'
 import { condenseApiMaterials } from '@/lib/ai/api-materials'
 import { callApiUrlVariants, looksLikeHtml } from '@/lib/api-path-variants'
 import { mergeRecords, recordArray, totalPages, withPage } from '@/lib/api-paging'
+import { expandDates, withQueryParam, filterByMatch, type DateRange } from '@/lib/api-date-range'
 import { putProposal, getProposal, dropProposal } from '@/lib/ai/fix-proposals'
 import { audit, AUDIT } from '@/lib/audit'
 import { saveGeneratedFile, getGeneratedFileForUser, readGeneratedFileBytes, type StoredFileMeta } from '@/lib/generated-files'
@@ -210,6 +211,8 @@ export const TOOLS: Anthropic.Tool[] = [
         method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], description: 'HTTP method' },
         path: { type: 'string', description: 'Path to append to the base path, e.g. /search or ?limit=10' },
         body: { type: 'object', description: 'Request body for POST/PUT/PATCH'},
+        dates: { type: 'object', description: 'GET only. For endpoints that return ONE day per call (e.g. a daily summary taking ?date=YYYY-MM-DD): fetch every day in an inclusive range in this single call. { "param": "date", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" } (max 31 days). Returns { by_date: { "<date>": data } }. Use this for trends instead of calling day by day.', properties: { param: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } } },
+        match: { type: 'string', description: 'Optional: keep only records that mention this text (e.g. one machine name such as "VMC-89") — cuts plant-wide responses down to the rows you need. Works with or without dates.' },
       },
       required: ['connection_id', 'method', 'path']
     },
@@ -928,7 +931,30 @@ export async function runTool(
           }
         }
       } catch { }
-      return callApi(srcId, String(input.method), String(input.path), input.body as Record<string, unknown> | undefined)
+      const match = typeof input.match === 'string' ? input.match : ''
+      if (input.dates && String(input.method || 'GET').toUpperCase() === 'GET') {
+        // Date fan-out: one tool call fetches every day of a range (≤31) server-side.
+        const r = input.dates as DateRange
+        const days = expandDates(r)
+        if (typeof days === 'string') return { error: days }
+        const by_date: Record<string, unknown> = {}
+        let next = 0, failed = 0
+        const worker = async () => {
+          while (next < days.length) {
+            const d = days[next++]
+            try {
+              const v = await callApi(srcId, 'GET', withQueryParam(String(input.path || ''), r.param, d), undefined)
+              by_date[d] = match ? filterByMatch(v, match) : v
+            } catch (e) { failed++; by_date[d] = { error: e instanceof Error ? e.message.slice(0, 160) : 'failed' } }
+          }
+        }
+        await Promise.all(Array.from({ length: Math.min(4, days.length) }, worker))
+        const ordered: Record<string, unknown> = {}
+        for (const d of days) ordered[d] = by_date[d]
+        return { by_date: ordered, days: days.length, failed, ...(match ? { filtered_to: match } : {}) }
+      }
+      const single = await callApi(srcId, String(input.method), String(input.path), input.body as Record<string, unknown> | undefined)
+      return match ? filterByMatch(single, match) : single
     }
 
     case 'diagnose_api_connection': {
