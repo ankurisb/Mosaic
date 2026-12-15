@@ -472,3 +472,9 @@ div[class*="superset"] iframe {
   pre { max-width: 100%; overflow-x: auto; }
 }
 
+
+/* Keyboard dismissal: let the app shell ease back to full height in step with the
+   iOS keyboard sliding away (class set briefly by the keyboard-aware shell script). */
+@media (pointer: coarse) {
+  html.kb-closing .app-vh-shell { transition: height 260ms cubic-bezier(.2, .8, .2, 1); }
+}

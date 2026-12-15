@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.120] - 2026-12-15
+### Fixed — smoother keyboard dismissal on phones
+- Tapping Done (✓) on the iOS keyboard left a blank band until iOS reported the final viewport size, then the
+  layout snapped. The shell now grows as soon as the field loses focus, easing over 260ms in step with the keyboard
+  sliding down; viewport updates are batched per animation frame. All full-height shells (chat, app pages, Copilot
+  root) share the same `--app-vh` and transition.
+- Verified the Large display size (body zoom 1.15) in WebKit iPhone profile: no page overflow.
+
 ## [1.6.119] - 2026-12-15
 ### Changed — mobile sweep across every main screen
 Swept chat, Agents, Dashboards (list + detail), Digests, Query Builder, Rules, Assets, Connectors and Settings at

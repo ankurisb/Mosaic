@@ -1770,7 +1770,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const toolLabel: Record<string, string> = { web_search: ' Web search', query_database: ' Database query', call_api: ' API call' }
 
   return (
-    <div style={{ display: 'flex', height: 'var(--app-vh, 100dvh)', width: '100%', maxWidth: '100vw', overflow: 'hidden', overflowX: 'clip', background: 'var(--bg)', position: 'relative' }}>
+    <div className="app-vh-shell" style={{ display: 'flex', height: 'var(--app-vh, 100dvh)', width: '100%', maxWidth: '100vw', overflow: 'hidden', overflowX: 'clip', background: 'var(--bg)', position: 'relative' }}>
       {/* Mobile drawer backdrop */}
       {isMobile && mobileNav && <div onClick={() => setMobileNav(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 99 }} />}
 

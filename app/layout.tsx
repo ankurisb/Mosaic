@@ -56,8 +56,11 @@ const iosNoFocusZoom = `(function(){try{var ua=navigator.userAgent;var ios=/iPad
 // header slid off-screen and the composer floated in a blank band. Size the shell
 // to the VISUAL viewport (--app-vh, divided by any display-size body zoom) and keep
 // the page pinned at the top — the header stays put and the composer sits right
-// above the keyboard, the way native chat apps behave.
-const keyboardAwareShell = `(function(){try{var vv=window.visualViewport;if(!vv||!window.matchMedia('(pointer: coarse)').matches)return;var d=document.documentElement;function z(){var b=document.body;return b?(parseFloat(getComputedStyle(b).zoom)||1):1}function fit(){d.style.setProperty('--app-vh',(vv.height/z())+'px');if(window.scrollY||window.scrollX)window.scrollTo(0,0)}vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,300)});document.addEventListener('DOMContentLoaded',fit);fit()}catch(e){}})()`
+// above the keyboard, the way native chat apps behave. Updates are batched per
+// frame; when the keyboard is dismissed (Done/tick) the shell grows straight away
+// with a short ease that tracks the keyboard sliding down, instead of snapping
+// once iOS reports the final size.
+const keyboardAwareShell = `(function(){try{var vv=window.visualViewport;if(!vv||!window.matchMedia('(pointer: coarse)').matches)return;var d=document.documentElement,raf=0,t=0;function z(){var b=document.body;return b?(parseFloat(getComputedStyle(b).zoom)||1):1}function set(h){d.style.setProperty('--app-vh',(h/z())+'px');if(window.scrollY||window.scrollX)window.scrollTo(0,0)}function fit(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;set(vv.height)})}function field(e){return e&&(e.tagName==='INPUT'||e.tagName==='TEXTAREA'||e.isContentEditable)}document.addEventListener('focusout',function(){setTimeout(function(){if(field(document.activeElement))return;d.classList.add('kb-closing');clearTimeout(t);t=setTimeout(function(){d.classList.remove('kb-closing')},400);set(window.innerHeight)},0)});vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,300)});document.addEventListener('DOMContentLoaded',fit);fit()}catch(e){}})()`
 
 const swRegister = `(function(){if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}})();`
 

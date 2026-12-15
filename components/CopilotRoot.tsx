@@ -23,7 +23,7 @@ export default function CopilotRoot({ enabled, children }: { enabled: boolean; c
 
   return (
     <CopilotProvider>
-      <div style={{ display: 'flex', width: '100%', height: '100dvh', overflow: 'hidden' }}>
+      <div className="app-vh-shell" style={{ display: 'flex', width: '100%', height: 'var(--app-vh, 100dvh)', overflow: 'hidden' }}>
         <div style={{ flex: 1, minWidth: 0, height: '100%' }}>{children}</div>
         <CopilotPanel />
       </div>
