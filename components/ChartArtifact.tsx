@@ -57,8 +57,8 @@ export default function ChartArtifact({ spec }: { spec: ChartSpec }) {
     const rows = spec.rows || []
     return (
       <CardWrap title={spec.title} subtitle={spec.subtitle}>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <div data-xscroll style={{ overflowX: 'auto', maxWidth: '100%' }}>
+          <table data-ctable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr>
                 {cols.map(c => (

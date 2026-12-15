@@ -1770,7 +1770,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const toolLabel: Record<string, string> = { web_search: ' Web search', query_database: ' Database query', call_api: ' API call' }
 
   return (
-    <div style={{ display: 'flex', height: 'var(--app-vh, 100dvh)', overflow: 'hidden', background: 'var(--bg)', position: 'relative' }}>
+    <div style={{ display: 'flex', height: 'var(--app-vh, 100dvh)', width: '100%', maxWidth: '100vw', overflow: 'hidden', overflowX: 'clip', background: 'var(--bg)', position: 'relative' }}>
       {/* Mobile drawer backdrop */}
       {isMobile && mobileNav && <div onClick={() => setMobileNav(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 99 }} />}
 
@@ -2109,7 +2109,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                           remarkPlugins={[remarkGfm]}
                           components={{
                             p: ({children}) => <p style={{ margin: '0 0 10px', lineHeight: 1.8 }}>{children}</p>,
-                            table: ({children}) => <div style={{ overflowX: 'auto', margin: '10px 0' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>{children}</table></div>,
+                            table: ({children}) => <div data-xscroll style={{ overflowX: 'auto', maxWidth: '100%', margin: '10px 0' }}><table data-ctable style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>{children}</table></div>,
                             thead: ({children}) => <thead>{children}</thead>,
                             tbody: ({children}) => <tbody>{children}</tbody>,
                             tr: ({children}) => <tr style={{ borderBottom: '1px solid var(--border)' }}>{children}</tr>,

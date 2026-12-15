@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.118] - 2026-12-15
+### Fixed — right edge cut off on phones in chats with result tables
+- A 6-column result table is ~440px wide; on a 390px iPhone, Safari sized the whole page to the widest content, so the
+  header's new-chat button, the answer text and the send button were cut off on the right. Wide tables/code now
+  scroll inside their own box (`contain: inline-size`, `max-width: 100%`) and can't widen the page; tables go compact
+  on phones (tighter padding, wrapping headers); the chat shell clips horizontal overflow. Verified in WebKit
+  (iPhone 13 profile) against a copy of the reported conversation.
+
 ## [1.6.117] - 2026-12-15
 ### Fixed — phone chat behaves like a native chat app when the keyboard opens
 - **Keyboard-aware shell:** iOS keeps the layout viewport full-height and scrolls the whole page up when the keyboard

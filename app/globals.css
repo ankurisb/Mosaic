@@ -459,3 +459,15 @@ div[class*="superset"] iframe {
   /* Nothing should ever pan sideways on a phone. */
   html, body { overflow-x: hidden; }
 }
+/* Phones: wide content (result tables, code) scrolls inside its own box and must
+   never widen the page. iOS Safari sizes the page to the widest content, so a
+   440px results table made the whole chat 440px wide on a 390px screen and cut
+   off the right edge. `contain: inline-size` stops the table's width leaking out;
+   tables also go compact so most fit without scrolling at all. */
+@media (max-width: 760px) {
+  [data-xscroll] { contain: inline-size; width: 100%; -webkit-overflow-scrolling: touch; }
+  [data-ctable] { font-size: 12px !important; }
+  [data-ctable] th, [data-ctable] td { padding: 6px 8px !important; }
+  [data-ctable] th { white-space: normal; vertical-align: bottom; }
+  pre { max-width: 100%; overflow-x: auto; }
+}
