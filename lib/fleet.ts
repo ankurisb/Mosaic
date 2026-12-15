@@ -1,0 +1,93 @@
+// lib/fleet.ts
+// ---------------------------------------------------------------------------
+// Shared core for Mosaic's multi-agent orchestrators (lead → parallel read-only
+// sub-agents → synthesis). Three orchestrators use it:
+//   • Agents, execution:'orchestrated'   (lib/agent-runner.ts)
+//   • Chat Deep Research                 (lib/research.ts)
+//   • Chat Deep Diagnose                 (lib/diagnose.ts)
+// Before this module they had drifted apart: Deep Research/Diagnose sub-agents
+// had no data-discovery tools (check_data_sources / list_endpoints /
+// list_operations), no fleet-wide budget and no catalog context, so on API
+// sources they guessed paths and could route to the wrong system. One toolset,
+// one discovery guide, one budget model and one catalog pre-pass now apply to all.
+// ---------------------------------------------------------------------------
+
+import { loadResolvableNodes, resolveEntities, catalogNote, plantScopes } from '@/lib/entity-resolve'
+
+/** Read-only tools every sub-agent may use (never writes, run_code or recursion). */
+export const FLEET_READ_TOOLS = new Set([
+  // discovery + routing
+  'check_data_sources', 'list_endpoints', 'list_operations', 'resolve_entity',
+  // data
+  'query_database', 'query_prism', 'call_api', 'read_file_server', 'query_airbyte', 'query_mcp',
+  'combine_sources', 'run_statistical_analysis',
+  // public sources
+  'web_search', 'fetch_url',
+])
+
+/** How to find and reach data — identical guidance for every agent/sub-agent. */
+export const DATA_DISCOVERY_GUIDE =
+  `When a data tool needs a source, target an explicit configured source. ` +
+  `If the task names a tenant, plant, line, machine or sensor, call resolve_entity first (unless a catalog note below already routes it) and query ONLY the system it resolves to — never route on wording. ` +
+  `To discover sources, call check_data_sources — it returns every configured source with its id and status. ` +
+  `For a REST/OData API source, that result also lists the source's connections, each with its own id and base_path; ` +
+  `call_api takes a connection id (NOT the service id) plus a path, and reaches "base_url + base_path + your path". ` +
+  `If you don't know the exact sub-path under a connection, call list_operations (service_id, optional base_path) to get the service's REAL callable GET paths from its spec/route map, then call_api one of them — do this instead of guessing paths that 404. ` +
+  `Never pass a service id to call_api, and never invent numbers — if you cannot reach the data, say so.`
+
+export interface FleetLimits { max_steps: number; max_tool_calls: number; max_minutes: number; max_cost_usd: number }
+export type FleetTrip = '' | 'step_limit' | 'time_limit' | 'cost_limit' | 'tool_call_limit'
+
+/**
+ * One budget shared by the WHOLE fleet (lead + every sub-agent + synthesis), so
+ * parallel sub-agents can't collectively overshoot. Tool calls are reserved
+ * atomically (check-then-increment, no await in between).
+ */
+export function makeFleetBudget(limits: FleetLimits, pricing: { input: number; output: number }, nowMs: () => number = () => Date.now()) {
+  const start = nowMs()
+  const deadline = start + limits.max_minutes * 60_000
+  const b = { stepN: 0, toolCalls: 0, inTok: 0, outTok: 0 }
+  const cost = () => b.inTok * pricing.input + b.outTok * pricing.output
+  const trip = (): FleetTrip => {
+    if (b.stepN >= limits.max_steps) return 'step_limit'
+    if (nowMs() > deadline) return 'time_limit'
+    if (cost() > limits.max_cost_usd) return 'cost_limit'
+    if (b.toolCalls >= limits.max_tool_calls) return 'tool_call_limit'
+    return ''
+  }
+  return {
+    budget: b,
+    cost,
+    trip,
+    step: () => { b.stepN++ },
+    reserveTool: (): boolean => { if (b.toolCalls >= limits.max_tool_calls) return false; b.toolCalls++; return true },
+    account: (usage?: { input_tokens?: number; output_tokens?: number } | null) => { b.inTok += usage?.input_tokens || 0; b.outTok += usage?.output_tokens || 0 },
+    elapsedMs: () => nowMs() - start,
+  }
+}
+export type FleetBudget = ReturnType<typeof makeFleetBudget>
+
+/** Default fleet limits for interactive chat runs (Deep Research / Diagnose). */
+export const CHAT_FLEET_LIMITS: FleetLimits = { max_steps: 60, max_tool_calls: 36, max_minutes: 8, max_cost_usd: 3 }
+
+/**
+ * Catalog context for a lead planner and its sub-agents: which named entities in
+ * the question resolve to which system, plus the plants that hold data. Lets the
+ * lead write concrete sub-tasks ("VMC-89 downtime in ASK, last 7 days") instead of
+ * generic ones, and stops sub-agents querying the wrong system. Advisory: any
+ * failure returns ''.
+ */
+export async function fleetContext(question: string, allowedSources?: string[]): Promise<string> {
+  try {
+    const { nodes, labels } = await loadResolvableNodes(allowedSources)
+    if (!nodes.length) return ''
+    const routed = catalogNote(resolveEntities(question, nodes, labels)).trim()
+    const plants = plantScopes(nodes, labels).slice(0, 8).map(p => p.label)
+    const parts: string[] = []
+    if (routed) parts.push(routed)
+    if (plants.length) parts.push(`Plants with data in Mosaic: ${plants.join('; ')}.`)
+    return parts.length ? `\n\nMosaic catalog context:\n${parts.join('\n')}\n` : ''
+  } catch {
+    return ''
+  }
+}

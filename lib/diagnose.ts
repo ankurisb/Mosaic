@@ -12,6 +12,7 @@ import { getAiClient } from '@/lib/models'
 import { localeSystemDirectives } from '@/lib/locale'
 import { TOOLS, runTool } from '@/lib/tools'
 import { audit, AUDIT } from '@/lib/audit'
+import { DATA_DISCOVERY_GUIDE } from '@/lib/fleet'
 import { mapLimit, harvestSources, SUBAGENT_TOOL_NAMES, SUBAGENT_TOOL_BUDGET, CONCURRENCY, type Emit, type ResearchCtx, type ResearchDeps, type Workspace } from '@/lib/research'
 
 export interface DiagnoseCtx extends ResearchCtx { catalog?: string }
@@ -60,7 +61,7 @@ async function runHypoSubAgent(anthropic: Anthropic, ctx: DiagnoseCtx, h: Hypoth
   const guardrailCtx = { userId: ctx.userId, userEmail: ctx.userEmail, userRole: ctx.userRole, conversationId: ctx.conversationId, allowedSources: ctx.allowedSources, strictSources: true }
   const sources: Source[] = []
   let toolCalls = 0
-  const system = `You are a diagnostic sub-agent testing ONE hypothesis about an equipment fault. Use the read-only data tools (telemetry, alarms, history) to gather evidence; use web_search/fetch_url only for reference specs. Do not speculate — report only what the tools return. When a data tool needs a source, target an explicit source from the catalog.\n\nAvailable data sources:\n${ctx.catalog || '(none described)'}\n\nEnd your reply with a line "===VERDICT===" then JSON: {"verdict":"supported|refuted|inconclusive","confidence":0.0-1.0,"evidence":["short fact","short fact"]}.`
+  const system = `You are a diagnostic sub-agent testing ONE hypothesis about an equipment fault. Use the read-only data tools (telemetry, alarms, history) to gather evidence; use web_search/fetch_url only for reference specs. Do not speculate — report only what the tools return. ${DATA_DISCOVERY_GUIDE}\n\nAvailable data sources:\n${ctx.catalog || '(none described)'}\n\nEnd your reply with a line "===VERDICT===" then JSON: {"verdict":"supported|refuted|inconclusive","confidence":0.0-1.0,"evidence":["short fact","short fact"]}.`
   const history: Anthropic.MessageParam[] = [{ role: 'user', content: `Hypothesis: ${h.hypothesis}\nHow to test: ${h.how_to_test}\n\nInvestigate and give your verdict with evidence. At most ${SUBAGENT_TOOL_BUDGET} tool calls.` }]
 
   for (let round = 0; round < SUBAGENT_TOOL_BUDGET; round++) {

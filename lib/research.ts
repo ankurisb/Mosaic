@@ -9,12 +9,16 @@ import { getKey } from '@/lib/keys'
 import { getAiClient } from '@/lib/models'
 import { TOOLS, runTool } from '@/lib/tools'
 import { audit, AUDIT } from '@/lib/audit'
+import { getModelPricing } from '@/lib/models'
+import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, CHAT_FLEET_LIMITS, makeFleetBudget, fleetContext, type FleetBudget } from '@/lib/fleet'
 
 export type Emit = (event: Record<string, unknown>) => void
 export interface ResearchCtx { userId: string; userEmail: string; userRole: string; conversationId?: string; allowedSources?: string[]; model: string }
 
 // Sub-agents get read-only research tools only — never write actions or run_code.
-export const SUBAGENT_TOOL_NAMES = new Set(['web_search', 'fetch_url', 'query_database', 'query_prism', 'call_api', 'read_file_server', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis'])
+// Shared with the Agents orchestrator (lib/fleet.ts): includes the data-discovery and
+// catalog-routing tools so sub-agents find real API paths instead of guessing.
+export const SUBAGENT_TOOL_NAMES = FLEET_READ_TOOLS
 const MIN_SUBAGENTS = 2, MAX_SUBAGENTS = 6
 export const SUBAGENT_TOOL_BUDGET = 6
 export const CONCURRENCY = 3
@@ -96,10 +100,10 @@ export function harvestSources(result: unknown, acc: Source[]) {
   visit(result, 0)
 }
 
-async function planResearch(anthropic: Anthropic, model: string, question: string): Promise<SubTask[]> {
+async function planResearch(anthropic: Anthropic, model: string, question: string, context = ''): Promise<SubTask[]> {
   const resp = await anthropic.messages.create({
     model, max_tokens: 1200,
-    system: `You are the lead of a research team. Break the user's question into ${MIN_SUBAGENTS}-${MAX_SUBAGENTS} focused, non-overlapping sub-tasks that can be researched independently and in parallel. Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find. Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.`,
+    system: `You are the lead of a research team. Break the user's question into ${MIN_SUBAGENTS}-${MAX_SUBAGENTS} focused, non-overlapping sub-tasks that can be researched independently and in parallel. Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find. When the question is about the user's own operations, make briefs concrete — name the plant/machine/system and time window from the catalog context — rather than generic. Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${context}`,
     messages: [{ role: 'user', content: question }],
   })
   const txt = extractText(resp)
@@ -111,13 +115,13 @@ async function planResearch(anthropic: Anthropic, model: string, question: strin
   return [{ id: 's1', title: 'Research the question', brief: question.slice(0, 400) }]
 }
 
-async function runSubAgent(anthropic: Anthropic, ctx: ResearchCtx, task: SubTask, emit: Emit, exec: typeof runTool): Promise<SubResult> {
+async function runSubAgent(anthropic: Anthropic, ctx: ResearchCtx, task: SubTask, emit: Emit, exec: typeof runTool, fleet?: FleetBudget, context = ''): Promise<SubResult> {
   const tools = TOOLS.filter(t => SUBAGENT_TOOL_NAMES.has(t.name))
   const guardrailCtx = { userId: ctx.userId, userEmail: ctx.userEmail, userRole: ctx.userRole, conversationId: ctx.conversationId, allowedSources: ctx.allowedSources }
   const sources: Source[] = []
   let toolCalls = 0
   const history: Anthropic.MessageParam[] = [{ role: 'user', content: `Research task: ${task.brief}\n\nGather evidence with the tools, then give a concise findings summary (the key facts, numbers, named players), citing what you found. Be efficient — at most ${SUBAGENT_TOOL_BUDGET} tool calls.` }]
-  const system = `You are a focused research sub-agent. Use web_search and fetch_url for public sources, and the data tools for internal data. Do not speculate — report only what the tools return.
+  const system = `You are a focused research sub-agent. Use web_search and fetch_url for public sources, and the data tools for internal data. ${DATA_DISCOVERY_GUIDE} Do not speculate — report only what the tools return.${context}
 
 Your final message MUST have two parts:
 1. A tight factual summary (one or two sentences).
@@ -126,10 +130,14 @@ Your final message MUST have two parts:
 Keep each bullet to one short line — a figure, a name, a specific fact — not a sentence of prose. Only include facts the tools returned.`
 
   for (let round = 0; round < SUBAGENT_TOOL_BUDGET; round++) {
-    const forceFinish = round === SUBAGENT_TOOL_BUDGET - 1
+    // Fleet budget (shared across all sub-agents): once tripped, stop calling tools and summarise.
+    const tripped = fleet?.trip() || ''
+    const forceFinish = round === SUBAGENT_TOOL_BUDGET - 1 || !!tripped
     let resp: Anthropic.Message
     try {
+      fleet?.step()
       resp = await anthropic.messages.create({ model: ctx.model, max_tokens: 2000, system, tools, messages: history, ...(forceFinish ? { tool_choice: { type: 'none' as const } } : {}) })
+      fleet?.account(resp.usage)
     } catch (e) { return { ...task, summary: `Sub-agent error: ${e instanceof Error ? e.message : 'failed'}`, sources, toolCalls, error: 'model' } }
     const toolUses = resp.content.filter(b => b.type === 'tool_use') as Anthropic.ToolUseBlock[]
     if (resp.stop_reason !== 'tool_use' || !toolUses.length) {
@@ -139,10 +147,14 @@ Keep each bullet to one short line — a figure, a name, a specific fact — not
     const results: Anthropic.ToolResultBlockParam[] = []
     for (const tu of toolUses) {
       emit({ type: 'subagent_status', id: task.id, status: 'running', tool: tu.name })
-      toolCalls++
       let result: unknown
-      try { result = await exec(tu.name, tu.input as Record<string, unknown>, guardrailCtx) }
-      catch (e) { result = { error: e instanceof Error ? e.message : 'tool failed' } }
+      if (fleet && !fleet.reserveTool()) {
+        result = { error: 'Fleet tool-call budget reached — summarise what you have.' }
+      } else {
+        toolCalls++
+        try { result = await exec(tu.name, tu.input as Record<string, unknown>, guardrailCtx) }
+        catch (e) { result = { error: e instanceof Error ? e.message : 'tool failed' } }
+      }
       harvestSources(result, sources)
       let s = JSON.stringify(result)
       if (s.length > 24000) s = s.slice(0, 24000) + ' …[truncated]'
@@ -174,12 +186,16 @@ export async function runResearch(question: string, ctx: ResearchCtx, emit: Emit
 
   emit({ type: 'research_started', question })
   const t0 = Date.now()
-  const tasks = await planResearch(anthropic, ctx.model, question)
+  let pricing = { input: 3 / 1e6, output: 15 / 1e6 }
+  if (!deps?.client) { try { pricing = await getModelPricing(ctx.model) } catch { /* default pricing */ } }
+  const fleet = makeFleetBudget(CHAT_FLEET_LIMITS, pricing)
+  const context = deps?.client ? '' : await fleetContext(question, ctx.allowedSources)
+  const tasks = await planResearch(anthropic, ctx.model, question, context)
   emit({ type: 'research_plan', question, subtasks: tasks.map(t => ({ id: t.id, title: t.title, brief: t.brief })) })
   for (const t of tasks) emit({ type: 'subagent_status', id: t.id, status: 'queued' })
 
   const results = await mapLimit(tasks, CONCURRENCY, async (task) => {
-    const r = await runSubAgent(anthropic, ctx, task, emit, exec)
+    const r = await runSubAgent(anthropic, ctx, task, emit, exec, fleet, context)
     emit({ type: 'subagent_result', id: task.id, status: 'done', title: task.title, summary: r.summary, headline: r.headline, bullets: r.bullets, links: r.sources.slice(0, 3), sources: r.sources.length, toolCalls: r.toolCalls, error: r.error })
     return r
   })
@@ -188,7 +204,7 @@ export async function runResearch(question: string, ctx: ResearchCtx, emit: Emit
   const sources: Source[] = []
   for (const r of results) harvestSources(r.sources, sources)
   const report = await synthesize(anthropic, ctx.model, question, results, sources)
-  emit({ type: 'research_done', sourceCount: sources.length, subagentCount: results.length, ms: Date.now() - t0 })
+  emit({ type: 'research_done', sourceCount: sources.length, subagentCount: results.length, ms: Date.now() - t0, toolCalls: fleet.budget.toolCalls, costUsd: Number(fleet.cost().toFixed(4)) })
 
   try { await audit(null, { id: ctx.userId, email: ctx.userEmail, role: ctx.userRole }, AUDIT.TOOL_CALL, 'deep_research', 'success', { subagents: results.length, sources: sources.length, toolCalls: results.reduce((a, r) => a + r.toolCalls, 0) }) } catch {}
 

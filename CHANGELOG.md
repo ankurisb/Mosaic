@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.124] - 2026-12-15
+### Changed — one multi-agent core for Agents, Deep Research and Deep Diagnose
+- New `lib/fleet.ts`, shared by the Agents orchestrator (`execution:'orchestrated'`), chat Deep Research and chat
+  Deep Diagnose. Deep Research had drifted from the Agents engine (built a month earlier, never upgraded):
+  - **Toolset:** one read-only set for every sub-agent, now including `check_data_sources`, `list_endpoints`,
+    `list_operations` and `resolve_entity` (Deep Research/Diagnose sub-agents previously guessed API paths and
+    could query the wrong system). Agents fleets always get the discovery/routing tools too.
+  - **Guidance:** one data-discovery guide (connection-id vs service-id, list_operations before guessing, resolve
+    named entities first) used by agents, sub-agents and diagnosis.
+  - **Budget:** one fleet-wide budget model (steps, tool calls reserved atomically, minutes, cost) — Deep Research
+    previously had only per-sub-agent caps; chat runs now cap at 36 tool calls / 8 min / $3 across the whole fleet.
+  - **Catalog context:** lead planners see which system each named plant/machine resolves to and which plants hold
+    data, so sub-tasks are concrete ("VMC-89 downtime, ASK") instead of generic.
+- Tests: lib/fleet.test.ts (+3), research 24/24, diagnose 9/9, diagnose-extreme 19/19; suite 814 passing.
+
 ## [1.6.123] - 2026-12-15
 ### Changed — new-chat screen
 - **Live-trend hero** (`components/TrendHero.tsx`): three process trends draw inside a normal-operating band; each

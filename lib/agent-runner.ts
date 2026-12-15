@@ -24,6 +24,7 @@ import { getAiClient, getDefaultModelId, getModelPricing } from './models'
 import { TOOLS, runTool } from './tools'
 import { toAnthropicTool, runCustomTool, type CustomToolDef } from './custom-tools'
 import { log } from './logger'
+import { DATA_DISCOVERY_GUIDE, makeFleetBudget, fleetContext } from './fleet'
 
 // Side-effecting tools. Excluded entirely when read_only; gated behind approval
 // (when approve_writes) otherwise. Keep in sync with lib/tools.ts.
@@ -74,7 +75,7 @@ export function clampGuardrails(input: unknown): Guardrails {
 // side-effect tools (run_code/fetch_url/web_search); those stay opt-in and are gated by
 // the approve_writes guardrail. call_api is a read here (GET against a configured connection),
 // so it belongs with the data tools, not the side-effect tools.
-export const DEFAULT_AGENT_TOOLS = ['check_data_sources', 'list_endpoints', 'list_operations', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
+export const DEFAULT_AGENT_TOOLS = ['check_data_sources', 'list_endpoints', 'list_operations', 'resolve_entity', 'query_database', 'query_prism', 'call_api', 'diagnose_api_connection', 'query_airbyte', 'query_mcp', 'combine_sources', 'run_statistical_analysis', 'render_chart']
 
 // Orchestration (execution:'orchestrated') — the agent acts as a LEAD that decomposes its
 // goal into independent sub-tasks, runs them in parallel as read-only sub-agents, and
@@ -152,12 +153,7 @@ function systemFor(agent: AgentDef): string {
   return `You are "${agent.name}", an autonomous Mosaic agent running headless (no human is watching live). ` +
     `Your task:\n${agent.goal}\n${learningsBlock}\n` +
     `Work in steps: use the available tools to gather what you need against the live data layer, reason over the results, then produce a concise final answer. ` +
-    `Use ONLY the tools provided. When a data tool needs a source, target an explicit configured source. ` +
-    `To discover sources, call check_data_sources — it returns every configured source with its id and status. ` +
-    `For a REST/OData API source, that result also lists the source's connections, each with its own id and base_path; ` +
-    `call_api takes a connection id (NOT the service id) plus a path, and reaches "base_url + base_path + your path". ` +
-    `If you don't know the exact sub-path under a connection, call list_operations (service_id, optional base_path) to get the service's REAL callable GET paths from its spec/route map, then call_api one of them — do this instead of guessing paths that 404. Use diagnose_api_connection only when list_operations and call_api both fail and you need a root-cause probe. ` +
-    `Never pass a service id to call_api, and never invent numbers — if you cannot reach the data, say so. ` +
+    `Use ONLY the tools provided. ${DATA_DISCOVERY_GUIDE} Use diagnose_api_connection only when list_operations and call_api both fail and you need a root-cause probe. ` +
     `Do not speculate beyond the evidence. When you have the answer, state it plainly and stop — do not keep calling tools once you can conclude.`
 }
 
@@ -359,23 +355,23 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
   const allow = new Set(agent.tools || [])
   let subTools = TOOLS.filter(t => allow.has(t.name) && !WRITE_TOOLS.has(t.name)) as Anthropic.Tool[]
   if (subTools.length === 0) subTools = TOOLS.filter(t => DEFAULT_AGENT_TOOLS.includes(t.name) && !WRITE_TOOLS.has(t.name)) as Anthropic.Tool[]
+  // Discovery + routing are read-only and are what keep sub-agents on the right system and
+  // the right API paths (shared fleet core, lib/fleet.ts) — every orchestrated fleet gets them.
+  for (const n of ['check_data_sources', 'list_operations', 'list_endpoints', 'resolve_entity']) {
+    if (!subTools.some(t => t.name === n)) { const t = TOOLS.find(x => x.name === n); if (t) subTools.push(t as Anthropic.Tool) }
+  }
   // Sub-agents are read-only, so only read-only custom tools are available to them.
   const subCustom = (agent.customTools || []).filter(c => c.read_only)
   if (subCustom.length) subTools = [...subTools, ...subCustom.map(toAnthropicTool)] as Anthropic.Tool[]
 
-  // Shared fleet budget. stepN counts every model call (lead plan + each sub-agent round +
-  // synthesis); toolCalls is reserved atomically (check-then-increment with no await between).
-  const budget = { stepN: 0, toolCalls: 0, inTok: 0, outTok: 0 }
-  const cost = () => budget.inTok * pricing.input + budget.outTok * pricing.output
-  const fleetTrip = (): string => {
-    if (budget.stepN >= g.max_steps) return 'step_limit'
-    if (nowMs() > deadline) return 'time_limit'
-    if (cost() > g.max_cost_usd) return 'cost_limit'
-    if (budget.toolCalls >= g.max_tool_calls) return 'tool_call_limit'
-    return ''
-  }
-  const reserveTool = (): boolean => { if (budget.toolCalls >= g.max_tool_calls) return false; budget.toolCalls++; return true }
-  const account = (resp: Anthropic.Message) => { budget.inTok += resp.usage?.input_tokens || 0; budget.outTok += resp.usage?.output_tokens || 0 }
+  // Shared fleet budget (lib/fleet.ts — same model as chat Deep Research/Diagnose). stepN counts
+  // every model call (lead plan + each sub-agent round + synthesis); tool calls are reserved atomically.
+  const fleet = makeFleetBudget(g, pricing, nowMs)
+  const budget = fleet.budget
+  const cost = fleet.cost
+  const fleetTrip = (): string => fleet.trip()
+  const reserveTool = fleet.reserveTool
+  const account = (resp: Anthropic.Message) => fleet.account(resp.usage)
 
   const steps: AgentStep[] = []
   let trip = ''
@@ -385,6 +381,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
   const learnBlock = learnings ? `\n\nHuman-approved learnings (use them, but re-verify against current data):\n${learnings}\n` : ''
 
   emit({ type: 'run_started', execution: 'orchestrated', goal: agent.goal })
+  const catalogCtx = await fleetContext(agent.goal, guardCtx.allowedSources)
 
   // ── 1. Lead: decompose the goal into independent sub-tasks ──
   let tasks: SubTask[] = []
@@ -393,7 +390,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
     const planSys = `You are the LEAD of an autonomous Mosaic agent team. The agent's goal:\n${agent.goal}\n${learnBlock}\n` +
       `Break this into 2-${cap} INDEPENDENT, non-overlapping sub-tasks that can be worked in parallel against the live data layer. ` +
       `Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find or check. ` +
-      `Prefer fewer, well-scoped sub-tasks. Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.`
+      `Prefer fewer, well-scoped sub-tasks; make briefs concrete (name the plant/machine/system from the catalog context). Reply with ONLY a JSON array: [{"title":"...","brief":"..."}]. No prose.${catalogCtx}`
     const resp = await client.messages.create({ model, max_tokens: 1200, system: planSys, messages: [{ role: 'user', content: `Decompose the goal into parallel sub-tasks.` }] })
     account(resp)
     const txt = textOf(resp)
@@ -410,7 +407,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
 
   // ── 2. Fan out: each sub-task is a bounded, read-only agentic loop sharing the fleet budget ──
   const subSys = (task: SubTask) => `You are a focused sub-agent of the Mosaic agent "${agent.name}". Work ONLY this sub-task:\n${task.brief}\n${learnBlock}\n` +
-    `Use ONLY the provided tools against the live data layer (read-only — you cannot take actions). When a data tool needs a source, target an explicit configured source. ` +
+    `Use ONLY the provided tools against the live data layer (read-only — you cannot take actions). ${DATA_DISCOVERY_GUIDE}${catalogCtx} ` +
     `Do not speculate beyond what the tools return. When you have the facts, give a concise findings summary (key numbers, names, specifics) and stop.`
 
   const results = await mapLimit(tasks, oc.concurrency, async (task): Promise<SubResult> => {
