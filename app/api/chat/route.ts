@@ -913,7 +913,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
             system: [
               { type: 'text' as const, text: fullSystem, cache_control: { type: 'ephemeral' as const } },
               ...(catalogHint ? [{ type: 'text' as const, text: catalogHint }] : []),
-              ...(chatMode === 'deep_research' ? [{ type: 'text' as const, text: 'MODE: the user chose Deep Research for this message. Call deep_research once with a self-contained version of their question (carry over any plant, machine, source or time window from the conversation), then present its cited briefing as the answer. Do not answer from a quick lookup instead.' }] : []),
+              ...(chatMode === 'deep_research' ? [{ type: 'text' as const, text: 'MODE: the user chose Deep Research for this message. Call deep_research once with a self-contained version of their question (carry over any plant, machine, source or time window from the conversation), then present its cited briefing as the answer. Do not answer from a quick lookup instead. Exception: if the catalog routing note marks a named entity as existing in several places, or asks which plant to look at, call ask_user FIRST (one question) and run deep_research after the user answers — a research run spread across the wrong systems wastes the whole budget.' }] : []),
               ...(turnNudge ? [{ type: 'text' as const, text: turnNudge }] : []),
             ],
             tools: buildOnly ? buildTools : cachedTools,

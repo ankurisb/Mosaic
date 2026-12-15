@@ -25,7 +25,7 @@ export interface Resolution {
 }
 
 // Kinds that name things a user asks about. Structural/meta nodes are excluded.
-const RESOLVABLE = new Set(['tenant', 'plant', 'line', 'asset', 'sensor'])
+const RESOLVABLE = new Set(['source', 'tenant', 'plant', 'line', 'asset', 'sensor'])
 
 // Common words that also appear as entity labels (a tenant called "user", a line
 // called "main"…). A bare match on these is noise, not intent.
@@ -90,8 +90,16 @@ export function resolveEntities(text: string, nodes: GraphNode[], sourceLabels: 
     const bySource = new Map<string, GraphNode>()
     for (const n of ns) if (!bySource.has(`${n.source_type}:${n.source_id}`)) bySource.set(`${n.source_type}:${n.source_id}`, n)
     const uniq = [...bySource.values()]
-    if (uniq.length === 1) res.matches.push(toMatch(uniq[0], sourceLabels))
-    else res.ambiguous.push({ label: uniq[0].label, candidates: uniq.map(n => toMatch(n, sourceLabels)) })
+    if (uniq.length === 1) { res.matches.push(toMatch(uniq[0], sourceLabels)); continue }
+    // A dedicated system named after the entity (an API/DB source "Echjay") beats the
+    // same name appearing as a TENANT row inside other multi-tenant systems. Without this,
+    // Deep Research spread "downtime at Echjay" across three systems and found nothing.
+    const dedicated = uniq.filter(n => n.kind === 'source' || n.kind === 'plant')
+    if (dedicated.length === 1 && uniq.every(n => n === dedicated[0] || n.kind === 'tenant')) {
+      res.matches.push(toMatch(dedicated[0], sourceLabels))
+      continue
+    }
+    res.ambiguous.push({ label: uniq[0].label, candidates: uniq.map(n => toMatch(n, sourceLabels)) })
   }
   return res
 }

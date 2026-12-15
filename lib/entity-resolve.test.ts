@@ -13,11 +13,21 @@ const NODES: GraphNode[] = [
   node('db', 'D1', 'asset', 'VMC'),
   node('db', 'D1', 'asset', 'PRESS-01'),
   node('prism', 'P1', 'asset', 'PRESS-01'),
-  node('db', 'D1', 'source', 'LMAT'),          // non-resolvable kind
+  node('db', 'D1', 'source', 'Plant DB'),      // sources resolve by name too
 ]
 const LABELS = new Map([['FOS', 'Dev FactoryOS'], ['P1', 'Prism'], ['D1', 'Plant DB']])
 
 describe('resolveEntities', () => {
+  it('prefers a dedicated source over same-named tenant rows in multi-tenant systems', () => {
+    const N = [node('api', 'FOS', 'tenant', 'ECHJAY'), node('api', 'ASK', 'tenant', 'ECHJAY'), node('api', 'EJ', 'source', 'Echjay')]
+    const r = resolveEntities('main downtime reasons at Echjay', N, new Map([['EJ', 'Echjay']]))
+    expect(r.ambiguous).toEqual([])
+    expect(r.matches[0]).toMatchObject({ kind: 'source', source_id: 'EJ' })
+  })
+  it('stays ambiguous when two tenants share a name and no dedicated source exists', () => {
+    const N = [node('api', 'FOS', 'tenant', 'ECHJAY'), node('api', 'ASK', 'tenant', 'ECHJAY')]
+    expect(resolveEntities('downtime at Echjay', N).ambiguous).toHaveLength(1)
+  })
   it('resolves a named tenant to its single home source, case-insensitively', () => {
     const r = resolveEntities('get the asset details of lmat', NODES, LABELS)
     expect(r.matches).toHaveLength(1)

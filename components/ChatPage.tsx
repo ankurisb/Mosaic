@@ -1684,7 +1684,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             else if (e.type === 'research_synthesizing') setResearch(r => r ? ({ ...r, phase: 'synthesizing' }) : r)
             else if (e.type === 'research_done') setResearch(r => r ? ({ ...r, phase: 'done', sourceCount: Number(e.sourceCount) || 0, subagentCount: Number(e.subagentCount) || r.subtasks.length, ms: Number(e.ms) || undefined, causes: Array.isArray(e.causes) ? e.causes as DiagCause[] : r.causes, checks: Array.isArray(e.checks) ? (e.checks as string[]) : r.checks }) : r)
             else if (e.type === 'done') gotDone = true
-            else if (e.type === 'clarify') updateLast(cid, m => ({ ...m, clarify: { question: String(e.question || ''), options: Array.isArray(e.options) ? (e.options as unknown[]).map(String) : [], allow_best_guess: e.allow_best_guess !== false } }))
+            else if (e.type === 'clarify') { if (turnMode === 'deep_research') setChatMode('deep_research') /* the answer to the question continues the research */; updateLast(cid, m => ({ ...m, clarify: { question: String(e.question || ''), options: Array.isArray(e.options) ? (e.options as unknown[]).map(String) : [], allow_best_guess: e.allow_best_guess !== false } })) }
             else if (e.type === 'turn_failed') updateLast(cid, m => ({ ...m, failed: String(e.message || STREAM_LOST_MSG) }))
             else if (e.type === 'error') updateLast(cid, m => settleFailed(m, String(e.message || STREAM_LOST_MSG)))
           } catch {}

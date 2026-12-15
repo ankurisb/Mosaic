@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.129] - 2026-12-15
+### Fixed — Echjay Deep Research replays
+- **Lead-set window verified live:** "…OP20 at Echjay last week?" → window 7–13 Dec ("most recent complete Mon–Sun
+  week"); "main downtime reasons at Echjay and how have they changed?" → 16 Oct–14 Dec (last 30 complete days + prior
+  30 for comparison). Every sub-agent used the lead's window.
+- **"Echjay" was split across three systems** (tenant rows in Dev FactoryOS and ASK + the dedicated Echjay API), so
+  the comparison run ($2.02) spent its budget on the wrong systems. Sources are now resolvable by name, and a
+  dedicated source named after the entity wins over same-named tenant rows inside multi-tenant systems.
+- **Deep Research asks before researching** when an entity is still ambiguous (or the plant is unclear) — one
+  ask_user question; the user's answer keeps Deep Research mode for the follow-up turn.
+- Tests +2 (suite 825).
+
 ## [1.6.128] - 2026-12-15
 ### Changed — the lead sets the analysis window (no fixed 30 days)
 - Lead planners (Deep Research and the Agents orchestrator) now return `{ window, subtasks }`. The window comes from
