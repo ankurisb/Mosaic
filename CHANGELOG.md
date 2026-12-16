@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.130] - 2026-12-16
+### Fixed — chats filed in folders disappeared
+- `GET /api/conversations` returned only the 100 most recently updated chats, and folder contents/counts are built
+  from that list — so once newer chats piled up, older chats filed in a folder (e.g. "Testing", from October) vanished
+  from the sidebar and the folder showed 0. Nothing was deleted (verified in the DB: both chats still carry the
+  folder id). The list now always includes every chat filed in a folder, plus the 200 most recent unfiled chats.
+
 ## [1.6.129] - 2026-12-15
 ### Fixed — Echjay Deep Research replays
 - **Lead-set window verified live:** "…OP20 at Echjay last week?" → window 7–13 Dec ("most recent complete Mon–Sun

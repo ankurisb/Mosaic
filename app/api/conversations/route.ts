@@ -12,9 +12,13 @@ export async function GET() {
     FROM conversations c
     LEFT JOIN messages m ON m.conversation_id = c.id
     WHERE c.user_id = ${session.id}
+      -- Chats the user filed into a folder are always listed, however old: a plain
+      -- "most recent 100" cut silently emptied folders once newer chats piled up.
+      AND (c.folder_id IS NOT NULL
+           OR c.id IN (SELECT r.id FROM conversations r WHERE r.user_id = ${session.id}
+                       ORDER BY r.updated_at DESC LIMIT 200))
     GROUP BY c.id
-    ORDER BY c.updated_at DESC
-    LIMIT 100`
+    ORDER BY c.updated_at DESC`
   return Response.json({ conversations: rows })
 }
 
