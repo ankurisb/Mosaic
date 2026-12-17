@@ -1,5 +1,6 @@
 'use client'
 import TrendHero from '@/components/TrendHero'
+import { useNavMore, NavMoreToggle, SECONDARY_NAV_PATHS } from '@/components/NavMore'
 import React from 'react'
 import ChartArtifact from '@/components/ChartArtifact'
 import SourceHealthCard, { type HealthData } from '@/components/SourceHealthCard'
@@ -1156,6 +1157,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null)
   const [renamingConv, setRenamingConv] = useState<string | null>(null)
   const [convSort, setConvSort] = useState<'recent' | 'oldest' | 'az'>('recent')
+  const navMore = useNavMore('/')
+  const [sortMenu, setSortMenu] = useState(false)
   // Paged chat list: next page cursor from /api/conversations, and server-side search hits
   // (title OR message text across ALL chats, not just the loaded ones).
   const [convCursor, setConvCursor] = useState<string | null>(null)
@@ -1895,6 +1898,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             { label: 'Assets',        href: '/assets',         active: false, icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="7" cy="2.5" r="1.5"/><circle cx="2.5" cy="11" r="1.5"/><circle cx="11.5" cy="11" r="1.5"/><path d="M7 4v2.5M7 6.5L3.2 9.8M7 6.5l3.8 3.3"/></svg> },
           ] as { label: string; href: string | null; active: boolean; enterpriseOnly?: boolean; icon: React.ReactNode }[])
             .filter(item => !(deploy.edition === 'personal' && item.enterpriseOnly))
+            // Chats / Agents / Dashboards always; the rest behind "More" (the icon rail shows all).
+            .filter(item => sidebarCollapsed || navMore.open || !SECONDARY_NAV_PATHS.includes(item.href || ''))
             .map(item => (
             <button key={item.label}
               onClick={() => item.href ? router.push(item.href) : undefined}
@@ -1906,6 +1911,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               {!sidebarCollapsed && item.label}
             </button>
           ))}
+          {!sidebarCollapsed && <NavMoreToggle open={navMore.open} forced={navMore.forced} onToggle={navMore.toggle} compact={isMobile} />}
         </div>
 
         {/* Conversations */}
@@ -1917,31 +1923,44 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             </button>
           ) : (
             <>
-              <div style={{ position: 'relative', marginBottom: 6 }}>
+              {/* One toolbar row (was three): search · sort · new folder. */}
+              <style>{`@media (hover: hover) and (pointer: fine){.conv-row:hover .conv-row-btn{opacity:1 !important}} .conv-row{touch-action:manipulation;-webkit-tap-highlight-color:transparent} .nav-icon-btn:hover{background:var(--nav-hover)}`}</style>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 8 }}>
+                <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--text4)', pointerEvents: 'none' }}><circle cx="5" cy="5" r="3.5"/><path d="M8 8l2 2"/></svg>
-                <input value={convSearch} onChange={e => setConvSearch(e.target.value)} placeholder="Search chats..."
-                  style={{ width: '100%', padding: '6px 8px 6px 26px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text)', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
-                {convSearch && (
-                  <button onClick={() => setConvSearch('')} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: 0, display: 'flex' }}>
-                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg>
+                  <input value={convSearch} onChange={e => setConvSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats"
+                    style={{ width: '100%', height: isMobile ? 36 : 28, padding: '0 22px 0 26px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text)', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+                  {convSearch && (
+                    <button onClick={() => setConvSearch('')} aria-label="Clear search" style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: 0, display: 'flex' }}>
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg>
+                    </button>
+                  )}
+                </div>
+                <div style={{ position: 'relative', flexShrink: 0 }}>
+                  <button className="nav-icon-btn" onClick={() => setSortMenu(o => !o)} title={`Sort: ${convSort === 'recent' ? 'Recent' : convSort === 'oldest' ? 'Oldest' : 'A–Z'}`} aria-label="Sort chats" aria-expanded={sortMenu}
+                    style={{ width: isMobile ? 36 : 28, height: isMobile ? 36 : 28, display: 'flex', alignItems: 'center', justifyContent: 'center', background: convSort !== 'recent' ? 'var(--nav-active-bg)' : 'none', border: `1px solid ${convSort !== 'recent' ? 'var(--nav-border)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--nav-muted)' }}>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 2v10M1.8 9.8L4 12l2.2-2.2M10 12V2M7.8 4.2L10 2l2.2 2.2"/></svg>
                   </button>
-                )}
+                  {sortMenu && (
+                    <>
+                      <div onClick={() => setSortMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
+                      <div role="menu" style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 61, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: 4, width: 140 }}>
+                        <div style={{ fontSize: 10, color: 'var(--text4)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Sort by</div>
+                        {([['recent', 'Recent'], ['oldest', 'Oldest'], ['az', 'A–Z']] as const).map(([k, label]) => (
+                          <button key={k} role="menuitemradio" aria-checked={convSort === k} onClick={() => { setConvSort(k); setSortMenu(false) }}
+                            style={{ ...fMenuItem, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: convSort === k ? 600 : 400 }}>
+                            {label}{convSort === k && <span aria-hidden>✓</span>}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+                <button className="nav-icon-btn" onClick={createFolder} title="New folder" aria-label="New folder"
+                  style={{ width: isMobile ? 36 : 28, height: isMobile ? 36 : 28, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid transparent', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--nav-muted)' }}>
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 4h4.2l1.3 1.6h7.5v7.4H1.5z"/><path d="M10 9.3h3M11.5 7.8v3"/></svg>
+                </button>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5, marginBottom: 6 }}>
-                <span style={{ fontSize: 10.5, color: 'var(--nav-muted)' }}>Sort</span>
-                <select value={convSort} onChange={e => setConvSort(e.target.value as 'recent' | 'oldest' | 'az')}
-                  style={{ fontSize: 11, color: 'var(--nav-text)', background: 'var(--bg)', border: '1px solid var(--nav-border)', borderRadius: 4, padding: '2px 4px', cursor: 'pointer', fontFamily: 'inherit', outline: 'none' }}>
-                  <option value="recent">Recent</option>
-                  <option value="oldest">Oldest</option>
-                  <option value="az">A–Z</option>
-                </select>
-              </div>
-              <style>{`@media (hover: hover) and (pointer: fine){.conv-row:hover .conv-row-btn{opacity:1 !important}} .conv-row{touch-action:manipulation;-webkit-tap-highlight-color:transparent}`}</style>
-              <button onClick={createFolder} title="New folder"
-                style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '5px 8px', marginBottom: 6, background: 'none', border: '1px dashed var(--nav-border)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--nav-muted)', fontSize: 11, fontFamily: 'inherit' }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'var(--nav-hover)')} onMouseLeave={e => (e.currentTarget.style.background = 'none')}>
-                <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M7 3.5v7M3.5 7h7"/></svg> New folder
-              </button>
               {(() => {
                 const q = convSearch.toLowerCase()
                 const match = (c: Conv) => !q || c.title.toLowerCase().includes(q) || !!searchHits?.has(c.id)

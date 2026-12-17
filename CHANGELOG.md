@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.134] - 2026-12-17
+### Changed — tidier left menu
+- **Nav:** Chats, Agents and Dashboards are always shown; Digests, Query Builder, Rules and Assets sit behind a
+  "More / Less" toggle (remembered per browser). It opens by itself on those pages so the active item is never
+  hidden; the collapsed icon rail still shows every icon. Same behaviour on the chat page and all other pages
+  (new `components/NavMore.tsx`).
+- **Chat list toolbar:** search, sort and new folder now share one row (was three): a search box plus two icon
+  buttons — sort (menu: Recent / Oldest / A–Z with a check; highlighted when not Recent) and new folder.
+  36px touch targets on phones.
+- Verified in WebKit: desktop light + dark, iPhone 13.
+
 ## [1.6.133] - 2026-12-17
 ### Fixed — chat rows needed several taps on phones
 Three compounding causes in the sidebar/drawer:
