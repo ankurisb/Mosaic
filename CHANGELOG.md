@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.131] - 2026-12-17
+### Changed — every chat reachable from the sidebar
+- `GET /api/conversations` is paged instead of capped: first load returns every chat filed in a folder plus the
+  newest 50 unfiled chats and a `next_cursor` (keyset on `updated_at, id`, stable under inserts);
+  `?cursor=` returns the next 50; `?q=` searches ALL the user's chats by title **and message text** (LIKE wildcards
+  escaped, 100 results).
+- Sidebar: infinite scroll (loads the next page as the end of the list comes into view) with a "Load older chats"
+  fallback button; search queries the server (debounced 250ms) and merges hits, so old chats are findable even when
+  not loaded; "Oldest" and "A–Z" sorts page through the full list so the order is correct.
+- Verified locally in WebKit with 130 chats: 52 on first load (incl. 2 filed), all 130 via 2 further pages, scroll
+  loads +50, a search for text inside a 4-month-old message finds it.
+
 ## [1.6.130] - 2026-12-16
 ### Fixed — chats filed in folders disappeared
 - `GET /api/conversations` returned only the 100 most recently updated chats, and folder contents/counts are built

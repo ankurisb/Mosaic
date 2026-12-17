@@ -1156,6 +1156,13 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null)
   const [renamingConv, setRenamingConv] = useState<string | null>(null)
   const [convSort, setConvSort] = useState<'recent' | 'oldest' | 'az'>('recent')
+  // Paged chat list: next page cursor from /api/conversations, and server-side search hits
+  // (title OR message text across ALL chats, not just the loaded ones).
+  const [convCursor, setConvCursor] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [searchHits, setSearchHits] = useState<Set<string> | null>(null)
+  const [searching, setSearching] = useState(false)
+  const moreRef = useRef<HTMLDivElement | null>(null)
   const [plusOpen, setPlusOpen] = useState(false)
   const [plusSubmenu, setPlusSubmenu] = useState<'sources'|'workflows'|'model'|'system'|null>(null)
   const [srcSearch, setSrcSearch] = useState('')
@@ -1311,11 +1318,30 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     setOpenCats(open)
   }, [dataSources])
 
+  type ConvRow = { id: string; title: string; folder_id?: string | null; created_at?: string; updated_at?: string }
+  const rowToConv = (c: ConvRow): Conv => ({ id: c.id, title: c.title, messages: [], folderId: c.folder_id ?? null, createdAt: c.created_at, updatedAt: c.updated_at })
+  /** Add chats from the server that aren't loaded yet (never clobbers a loaded chat's messages). */
+  const mergeConvs = (rows: ConvRow[]) => setConvs(prev => {
+    const have = new Set(prev.map(c => c.id))
+    const add = rows.filter(r => !have.has(r.id)).map(rowToConv)
+    return add.length ? [...prev, ...add] : prev
+  })
+  const loadMoreConvs = useCallback(() => {
+    if (!convCursor || loadingMore) return
+    setLoadingMore(true)
+    fetch(`/api/conversations?cursor=${encodeURIComponent(convCursor)}`)
+      .then(r => r.json())
+      .then(d => { if (Array.isArray(d.conversations)) mergeConvs(d.conversations); setConvCursor(d.next_cursor || null) })
+      .catch(() => {})
+      .finally(() => setLoadingMore(false))
+  }, [convCursor, loadingMore])
+
   // Load conversations from DB on mount
   useEffect(() => {
     fetch('/api/conversations')
       .then(r => r.json())
       .then(data => {
+        setConvCursor(data.next_cursor || null)
         if (data.conversations?.length) {
           // Keep any unsaved local conversations + prepend with DB ones
           setConvs(prev => {
@@ -1333,6 +1359,33 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     // Load the user's chat folders.
     fetch('/api/folders').then(r => r.json()).then(d => { if (Array.isArray(d.folders)) setFolders(d.folders) }).catch(() => {})
   }, [])
+
+  // Server-side search across every chat (debounced); results are merged into the list.
+  useEffect(() => {
+    const q = convSearch.trim()
+    if (!q) { setSearchHits(null); setSearching(false); return }
+    setSearching(true)
+    const t = setTimeout(() => {
+      fetch(`/api/conversations?q=${encodeURIComponent(q)}`)
+        .then(r => r.json())
+        .then(d => { const rows = Array.isArray(d.conversations) ? d.conversations as ConvRow[] : []; mergeConvs(rows); setSearchHits(new Set(rows.map(r => r.id))) })
+        .catch(() => {})
+        .finally(() => setSearching(false))
+    }, 250)
+    return () => clearTimeout(t)
+  }, [convSearch])
+
+  // Oldest-first / A–Z need the whole list to be correct — page through the rest.
+  useEffect(() => { if (convSort !== 'recent' && convCursor && !loadingMore) loadMoreConvs() }, [convSort, convCursor, loadingMore, loadMoreConvs])
+
+  // Infinite scroll: load the next page when the end of the list comes into view.
+  useEffect(() => {
+    const el = moreRef.current
+    if (!el || !convCursor) return
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMoreConvs() }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [convCursor, loadMoreConvs])
 
   // Persist folder collapse state.
   useEffect(() => {
@@ -1874,7 +1927,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               </button>
               {(() => {
                 const q = convSearch.toLowerCase()
-                const match = (c: Conv) => !q || c.title.toLowerCase().includes(q)
+                const match = (c: Conv) => !q || c.title.toLowerCase().includes(q) || !!searchHits?.has(c.id)
                 // Sort by chosen order. A brand-new unsaved (local-) chat has no
                 // timestamp — treat it as newest so it stays at the top under "Recent".
                 const ts = (c: Conv) => c.updatedAt ? Date.parse(c.updatedAt) : (c.id.startsWith('local-') ? Number.MAX_SAFE_INTEGER : 0)
@@ -1917,6 +1970,16 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     })}
                     {folders.length > 0 && ungrouped.length > 0 && <div style={{ fontSize: 10, color: 'var(--nav-muted)', padding: '8px 8px 3px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Ungrouped</div>}
                     {ungrouped.map(renderConvRow)}
+                    {q && searching && <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '6px 10px' }}>Searching all chats…</div>}
+                    {q && !searching && visible.length === 0 && <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '6px 10px' }}>No chats match “{convSearch.trim()}”.</div>}
+                    {!q && convCursor && (
+                      <div ref={moreRef} style={{ padding: '6px 8px' }}>
+                        <button onClick={loadMoreConvs} disabled={loadingMore}
+                          style={{ width: '100%', padding: '6px 8px', background: 'none', border: '1px dashed var(--nav-border)', borderRadius: 'var(--radius-sm)', color: 'var(--nav-muted)', fontSize: 11, cursor: loadingMore ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                          {loadingMore ? 'Loading older chats…' : 'Load older chats'}
+                        </button>
+                      </div>
+                    )}
                   </>
                 )
               })()}
