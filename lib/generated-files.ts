@@ -38,7 +38,10 @@ export async function saveGeneratedFile(params: {
   const name = (params.name || 'file').split(/[\\/]/).pop() || 'file'
   const sql = getDb()
   await sql`INSERT INTO generated_files (id, conversation_id, user_id, name, mime, size, path, expires_at)
-    VALUES (${id}, ${params.conversationId || null}, ${params.userId || null}, ${name}, ${params.mime || 'application/octet-stream'}, ${params.bytes.length}, ${diskPath}, ${isoIn(params.ttlDays ?? DEFAULT_TTL_DAYS)})`
+    VALUES (${id}, ${params.conversationId || null}, ${params.userId || null}, ${name}, ${params.mime || 'application/octet-stream'}, ${params.bytes.length}, ${diskPath},
+            ${/* A file saved into a chat (e.g. a run_code chart) lives as long as that chat — it is part of the
+                 answer. Only files with no chat expire. They used to expire after 7 days, so charts vanished
+                 from older chats. */ params.conversationId && params.ttlDays === undefined ? null : isoIn(params.ttlDays ?? DEFAULT_TTL_DAYS)})`
   return { id, name, mime: params.mime, size: params.bytes.length }
 }
 
@@ -47,10 +50,13 @@ export interface GeneratedFileRow { id: string; name: string; mime: string; size
 /** Fetch a file's metadata if the requester may read it (owner or admin). */
 export async function getGeneratedFileForUser(id: string, userId: string, role: string): Promise<GeneratedFileRow | null> {
   const sql = getDb()
-  const rows = await sql`SELECT id, name, mime, size, path, user_id, conversation_id, expires_at FROM generated_files WHERE id = ${id}`
+  const rows = await sql`SELECT f.id, f.name, f.mime, f.size, f.path, f.user_id, f.conversation_id, f.expires_at,
+      CASE WHEN c.id IS NULL THEN 0 ELSE 1 END AS in_chat
+    FROM generated_files f LEFT JOIN conversations c ON c.id = f.conversation_id WHERE f.id = ${id}`
   if (!rows.length) return null
-  const r = rows[0] as unknown as GeneratedFileRow
-  if (r.expires_at && new Date(r.expires_at).getTime() < Date.now()) return null
+  const r = rows[0] as unknown as GeneratedFileRow & { in_chat?: number }
+  // Files that belong to a chat that still exists never expire (older rows were stamped with a 7-day TTL).
+  if (!Number(r.in_chat) && r.expires_at && new Date(r.expires_at).getTime() < Date.now()) return null
   if (role !== 'admin' && r.user_id && r.user_id !== userId) return null
   return r
 }
@@ -64,7 +70,22 @@ export async function readGeneratedFileBytes(row: GeneratedFileRow): Promise<Buf
 export async function pruneExpiredGeneratedFiles(): Promise<number> {
   const sql = getDb()
   const now = new Date().toISOString()
-  const rows = await sql`SELECT id, path FROM generated_files WHERE expires_at IS NOT NULL AND expires_at < ${now}` as Array<{ id: string; path: string }>
+  // Expired files that are NOT part of a surviving chat, plus files whose chat was deleted.
+  const rows = await sql`SELECT f.id, f.path FROM generated_files f LEFT JOIN conversations c ON c.id = f.conversation_id
+    WHERE (c.id IS NULL AND f.conversation_id IS NOT NULL)
+       OR (c.id IS NULL AND f.expires_at IS NOT NULL AND f.expires_at < ${now})` as Array<{ id: string; path: string }>
+  let n = 0
+  for (const r of rows) {
+    try { await fs.unlink(r.path) } catch {}
+    try { await sql`DELETE FROM generated_files WHERE id = ${r.id}`; n++ } catch {}
+  }
+  return n
+}
+
+/** Remove every file saved into a chat (disk + rows) — called when the chat is deleted. */
+export async function deleteGeneratedFilesForConversation(conversationId: string): Promise<number> {
+  const sql = getDb()
+  const rows = await sql`SELECT id, path FROM generated_files WHERE conversation_id = ${conversationId}` as Array<{ id: string; path: string }>
   let n = 0
   for (const r of rows) {
     try { await fs.unlink(r.path) } catch {}

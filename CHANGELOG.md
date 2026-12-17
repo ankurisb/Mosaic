@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.132] - 2026-12-17
+### Fixed — charts disappeared from older chats
+- Charts and files produced by run_code (e.g. "VVDN_Downtime_Chart_Month.png") were saved with a 7-day expiry, and
+  `/api/files/<id>` refused them once expired — so every older chat lost its charts, although the bytes were still
+  on disk. A file saved into a chat now lives as long as that chat (new files: no expiry; existing files: expiry
+  ignored while their chat exists), so the October charts come back with no data restore.
+- Deleting a chat now deletes its files (disk + rows); the prune sweep removes files whose chat is gone and
+  chat-less files past their expiry.
+
 ## [1.6.131] - 2026-12-17
 ### Changed — every chat reachable from the sidebar
 - `GET /api/conversations` is paged instead of capped: first load returns every chat filed in a folder plus the
