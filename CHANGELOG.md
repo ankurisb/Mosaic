@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.133] - 2026-12-17
+### Fixed — chat rows needed several taps on phones
+Three compounding causes in the sidebar/drawer:
+- **Tiny nested scroll box:** on phones the chat list was its own scroll area squeezed under the nav (≈1 row tall),
+  so most taps on a row were read as scroll gestures. The whole drawer now scrolls as one; the list is a plain block.
+- **Hover-gated taps (iOS):** `.conv-row:hover` revealed the row buttons, so iOS spent the first tap on "hover".
+  The reveal now applies only to devices that really hover (`@media (hover: hover) and (pointer: fine)`); rows get
+  `touch-action: manipulation`.
+- **Invisible but tappable buttons:** Rename/Move/Delete (and folder rename/delete) sat at opacity 0 on the right of
+  each row and caught taps. On phones they're replaced by one visible ⋯ that opens Rename · Delete · Move to.
+- Verified in WebKit (iPhone 13 profile, touch taps): 4/4 single taps opened the chat (filed and unfiled rows, top
+  and deep in the list); ⋯ opens the actions menu.
+
 ## [1.6.132] - 2026-12-17
 ### Fixed — charts disappeared from older chats
 - Charts and files produced by run_code (e.g. "VVDN_Downtime_Chart_Month.png") were saved with a 7-day expiry, and

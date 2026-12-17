@@ -1447,7 +1447,16 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         <span onDoubleClick={e => { e.stopPropagation(); setRenamingConv(conv.id) }} title="Double-click to rename"
           style={{ fontSize: isMobile ? 14.5 : 12, color: conv.id === activeId ? 'var(--nav-text-strong)' : 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{conv.title}</span>
       )}
-      {renamingConv !== conv.id && (
+      {renamingConv !== conv.id && isMobile && (
+        // Touch: the desktop hover-revealed buttons were invisible but still tappable (a tap near the
+        // right edge hit Rename/Move/Delete), and the :hover reveal made iOS spend the first tap on
+        // "hover" — so rows needed several taps. One visible ⋯ opens the same actions.
+        <button onClick={e => { e.stopPropagation(); setMoveMenuFor(moveMenuFor === conv.id ? null : conv.id) }} title="Chat actions" aria-label="Chat actions"
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, margin: '-8px -6px -8px 0' }}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg>
+        </button>
+      )}
+      {renamingConv !== conv.id && !isMobile && (
         <>
           <button onClick={e => { e.stopPropagation(); setRenamingConv(conv.id) }} title="Rename" className="conv-row-btn"
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', paddingLeft: 2, flexShrink: 0, opacity: 0, display: 'flex' }}>
@@ -1469,6 +1478,11 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         <>
           <div onClick={e => { e.stopPropagation(); setMoveMenuFor(null) }} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
           <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 'calc(100% + 2px)', right: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: 5, width: 184, zIndex: 61, maxHeight: 280, overflowY: 'auto' }}>
+            {isMobile && <>
+              <button style={fMenuItem} onClick={() => { setMoveMenuFor(null); setRenamingConv(conv.id) }}>Rename</button>
+              <button style={{ ...fMenuItem, color: 'var(--red)' }} onClick={e => { setMoveMenuFor(null); delConv(conv.id, e) }}>Delete</button>
+              <div style={{ borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+            </>}
             <div style={{ fontSize: 10, color: 'var(--text4)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Move to</div>
             {conv.folderId && <button style={fMenuItem} onClick={() => moveConv(conv.id, null)}>Remove from folder</button>}
             {folders.filter(f => f.id !== conv.folderId).map(f => (
@@ -1839,7 +1853,10 @@ export default function ChatPage({ user }: { user: SessionUser }) {
       {showUpdate && <UpdateModal deploy={deploy} onClose={() => setShowUpdate(false)} />}
       {/* -- Sidebar -- */}
       <div style={isMobile
-        ? { position: 'fixed', top: 0, left: 0, bottom: 0, width: 'min(84vw, 320px)', zIndex: 100, transform: mobileNav ? 'translateX(0)' : 'translateX(-100%)', transition: 'transform .25s ease', display: 'flex', flexDirection: 'column', background: 'var(--nav-bg)', borderRight: '1px solid var(--nav-border)', boxShadow: mobileNav ? 'var(--shadow-lg)' : 'none', paddingTop: 'var(--safe-top)' }
+        ? { position: 'fixed', top: 0, left: 0, bottom: 0, width: 'min(84vw, 320px)', zIndex: 100, transform: mobileNav ? 'translateX(0)' : 'translateX(-100%)', transition: 'transform .25s ease', display: 'flex', flexDirection: 'column', background: 'var(--nav-bg)', borderRight: '1px solid var(--nav-border)', boxShadow: mobileNav ? 'var(--shadow-lg)' : 'none', paddingTop: 'var(--safe-top)', paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            /* Phones: ONE scroll for the whole drawer. The chat list used to be its own scroll box squeezed under the
+               nav (≈1 row tall), so taps on rows were read as scroll gestures and needed several attempts. */
+            overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }
         : { width: sidebarCollapsed ? 56 : sidebarWidth, flexShrink: 0, position: 'relative', display: 'flex', flexDirection: 'column', background: 'var(--nav-bg)', borderRight: '1px solid var(--nav-border)', transition: sidebarCollapsed ? 'width .2s ease' : 'none', overflow: 'visible' }}>
         {!isMobile && !sidebarCollapsed && <ResizeHandle width={sidebarWidth} setWidth={setSidebarWidth} min={200} max={460} dir={1} side="right" />}
 
@@ -1892,7 +1909,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         </div>
 
         {/* Conversations */}
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px' }}>
+        <div style={isMobile ? { flex: 'none', padding: '8px' } : { flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px' }}>
           {sidebarCollapsed ? (
             <button onClick={newConv} title="New conversation"
               style={{ width: '100%', padding: '8px 0', background: 'none', border: '1px solid transparent', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--text3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1919,7 +1936,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   <option value="az">A–Z</option>
                 </select>
               </div>
-              <style>{`.conv-row:hover .conv-row-btn{opacity:1 !important}`}</style>
+              <style>{`@media (hover: hover) and (pointer: fine){.conv-row:hover .conv-row-btn{opacity:1 !important}} .conv-row{touch-action:manipulation;-webkit-tap-highlight-color:transparent}`}</style>
               <button onClick={createFolder} title="New folder"
                 style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '5px 8px', marginBottom: 6, background: 'none', border: '1px dashed var(--nav-border)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--nav-muted)', fontSize: 11, fontFamily: 'inherit' }}
                 onMouseEnter={e => (e.currentTarget.style.background = 'var(--nav-hover)')} onMouseLeave={e => (e.currentTarget.style.background = 'none')}>
@@ -1955,14 +1972,14 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                               <span style={{ flex: 1, fontSize: 12, fontWeight: 500, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
                             )}
                             <span style={{ fontSize: 10, color: 'var(--nav-muted)', flexShrink: 0 }}>{items.length}</span>
-                            <button onClick={e => { e.stopPropagation(); setRenamingFolder(f.id) }} title="Rename folder" className="conv-row-btn"
+                            {!isMobile && <><button onClick={e => { e.stopPropagation(); setRenamingFolder(f.id) }} title="Rename folder" className="conv-row-btn"
                               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', padding: '0 1px', display: 'flex', opacity: 0, flexShrink: 0 }}>
                               <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2l3 3-7 7H2v-3z"/></svg>
                             </button>
                             <button onClick={e => { e.stopPropagation(); if (confirm(`Delete folder "${f.name}"? Chats inside move to Ungrouped (they are not deleted).`)) deleteFolder(f.id) }} title="Delete folder" className="conv-row-btn"
                               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', padding: '0 1px', display: 'flex', opacity: 0, flexShrink: 0 }}>
                               <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3.5h10M5 3.5V2h4v1.5M3.5 3.5l.6 8.5h5.8l.6-8.5"/></svg>
-                            </button>
+                            </button></>}
                           </div>
                           {open && <div style={{ paddingLeft: 10 }}>{items.length ? items.map(renderConvRow) : <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '4px 10px' }}>Empty — move chats here from the ⋯ menu</div>}</div>}
                         </div>
