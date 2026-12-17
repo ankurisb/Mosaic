@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.136] - 2026-12-17
+### Changed — chats are kept forever by default
+- Chat retention (`conversations`, `messages`) now defaults to **0 days = keep forever** (was 90 days, counted from
+  when a chat was *created*, so even active chats and folder chats were purged). Admins can still set a limit in
+  Settings → Data retention.
+- One-time migration (`app_flags.retention_chats_forever_v1`): installs still on the old 90-day default move to
+  keep-forever; any other value an admin chose is left untouched. Other datasets (usage, egress, RCA, query
+  history, rule runs) keep their existing defaults.
+- Data-retention API falls back to per-dataset defaults (`defaultRetentionDays`) instead of a flat 90.
+
 ## [1.6.135] - 2026-12-17
 ### Added — All chats page, built for ~10,000 chats per user
 - **`/chats`:** full-text search over titles *and* message text (ranked, with highlighted snippets), filters

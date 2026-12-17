@@ -9,6 +9,7 @@ import { log } from './logger'
 export async function runDataMigrations(sql: ReturnType<typeof import('./db').getDb>): Promise<void> {
   await migrateInlineAlertsToSavedQueries(sql)
   await migrateReportSectionsToSavedQueries(sql)
+  await keepChatsForeverByDefault(sql)
   try { const { ensureChatIndex } = await import('./chat-index'); await ensureChatIndex(sql) }
   catch (e) { log.warn({ service: 'chat-index', err: String(e) }, 'Chat search index setup failed — search falls back to LIKE') }
 }
@@ -87,4 +88,20 @@ async function migrateReportSectionsToSavedQueries(sql: ReturnType<typeof import
   } catch (e) {
     log.warn({ service: 'migrate-data', err: (e as Error).message }, 'report-section -> saved-query migration skipped')
   }
+}
+
+// v1.6.135+: chats used to be purged after 90 days (by created_at) by default. Chats are
+// now kept forever by default. One-time: installs still on the OLD default (90 days)
+// move to 0 = keep forever. Any other value was chosen by an admin and is left alone.
+async function keepChatsForeverByDefault(sql: ReturnType<typeof import('./db').getDb>): Promise<void> {
+  const flag = 'retention_chats_forever_v1'
+  try {
+    await sql`CREATE TABLE IF NOT EXISTS app_flags (key TEXT PRIMARY KEY, done_at TEXT)`
+    const done = await sql`SELECT key FROM app_flags WHERE key = ${flag}` as Array<{ key: string }>
+    if (done.length) return
+    await sql`UPDATE data_retention_settings SET retention_days = 0, updated_at = ${new Date().toISOString()}
+              WHERE dataset IN ('conversations', 'messages') AND retention_days = 90`.catch(() => {})
+    await sql`INSERT INTO app_flags (key, done_at) VALUES (${flag}, ${new Date().toISOString()})`
+    log.info({ service: 'data-retention' }, 'Chat retention default changed to keep forever')
+  } catch (e) { log.warn({ service: 'data-retention', err: String(e) }, 'Chat retention default migration failed') }
 }

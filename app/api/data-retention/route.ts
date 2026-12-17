@@ -2,7 +2,7 @@
 // Data retention policy management — per-dataset configurable purge schedules.
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
-import { DATASETS, runDataRetentionPurge } from '@/lib/data-retention'
+import { DATASETS, runDataRetentionPurge, defaultRetentionDays } from '@/lib/data-retention'
 import { audit, AUDIT } from '@/lib/audit'
 export const runtime = 'nodejs'
 
@@ -43,7 +43,7 @@ export async function GET() {
   // Merge metadata + settings + counts
   const datasets = DATASETS.map(meta => ({
     ...meta,
-    ...(settingsMap[meta.dataset] || { enabled: 1, retention_days: 90, last_purge_at: null, last_purge_count: 0 }),
+    ...(settingsMap[meta.dataset] || { enabled: 1, retention_days: defaultRetentionDays(meta.dataset), last_purge_at: null, last_purge_count: 0 }),
     row_count: countMap[meta.dataset] ?? 0,
   }))
 
@@ -72,7 +72,7 @@ export async function PATCH(req: Request) {
   const sql = getDb()
   await sql`
     INSERT INTO data_retention_settings (dataset, enabled, retention_days, updated_at)
-    VALUES (${dataset}, ${enabled !== undefined ? (enabled ? 1 : 0) : 1}, ${retention_days ?? 90}, ${new Date().toISOString()})
+    VALUES (${dataset}, ${enabled !== undefined ? (enabled ? 1 : 0) : 1}, ${retention_days ?? defaultRetentionDays(dataset)}, ${new Date().toISOString()})
     ON CONFLICT(dataset) DO UPDATE SET
       enabled        = COALESCE(${enabled !== undefined ? (enabled ? 1 : 0) : null}, enabled),
       retention_days = COALESCE(${retention_days ?? null}, retention_days),

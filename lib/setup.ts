@@ -1129,8 +1129,8 @@ export async function setupDatabase() {
   // Seed defaults — connector tier gets minimal defaults, full AI tier gets fuller ones.
   // Admin can override any of these from the UI.
   const retentionDefaults: Array<[string, number]> = [
-    ['conversations',    90],   // Chat history
-    ['messages',         90],   // Chat messages (follows conversations)
+    ['conversations',     0],   // Chat history — keep forever by default (admin may set a limit)
+    ['messages',          0],   // Chat messages — keep forever by default (follows conversations)
     ['usage_events',     365],  // Token/cost metering (ISO 27001 — keep 1yr)
     ['egress_events',    365],  // Data egress log (ISO 27001)
     ['rca_sessions',     180],  // RCA analysis sessions

@@ -70,6 +70,16 @@ export const DATASETS: DatasetMeta[] = [
   },
 ]
 
+/** Default retention when an admin hasn't set one. Chats are kept forever (0) — users
+ *  rely on old chats and folders; admins can still set a limit per deployment. */
+export function defaultRetentionDays(dataset: string): number {
+  if (dataset === 'conversations' || dataset === 'messages') return 0
+  if (dataset === 'usage_events' || dataset === 'egress_events') return 365
+  if (dataset === 'rca_sessions') return 180
+  if (dataset === 'integration_runs') return 30
+  return 90
+}
+
 export interface PurgeResult {
   dataset: string
   purged: number
