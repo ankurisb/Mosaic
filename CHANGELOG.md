@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.137] - 2026-12-17
+### Changed
+- Empty-chat hero illustration: removed the filled grey band behind the trend lines; the dashed limit lines remain,
+  so the illustration sits directly on the page background (light and dark).
+
 ## [1.6.136] - 2026-12-17
 ### Changed — chats are kept forever by default
 - Chat retention (`conversations`, `messages`) now defaults to **0 days = keep forever** (was 90 days, counted from

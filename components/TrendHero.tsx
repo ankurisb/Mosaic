@@ -81,8 +81,7 @@ export default function TrendHero() {
         @keyframes th-halo{0%,55%{opacity:0;transform:scale(.4)}66%{opacity:.35;transform:scale(1.6)}80%,100%{opacity:0;transform:scale(2.2)}}
         @media (prefers-reduced-motion: reduce){.th-line{animation:none;stroke-dashoffset:0}.th-dot{animation:none;opacity:1}.th-halo{display:none}}
       `}</style>
-      {/* normal operating band + limits */}
-      <rect x="0" y={BAND_TOP} width={W} height={BAND_BOT - BAND_TOP} rx="6" fill="var(--bg3)" />
+      {/* normal operating limits (no filled band — keeps the hero on the page background) */}
       <line x1="0" x2={W} y1={BAND_TOP} y2={BAND_TOP} stroke="var(--border)" strokeDasharray="3 4" />
       <line x1="0" x2={W} y1={BAND_BOT} y2={BAND_BOT} stroke="var(--border)" strokeDasharray="3 4" />
       <g key={cycle}>
