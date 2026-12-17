@@ -9,7 +9,7 @@ import { useIsMobile } from '@/lib/useIsMobile'
 
 interface Conv { id: string; title: string }
 
-const SECTION_TITLES: Record<string, string> = { '/': 'Chats', '/dashboards': 'Dashboards', '/assets': 'Asset Explorer', '/reports': 'Digests', '/query-builder': 'Query Builder', '/rules': 'Rules', '/agents': 'Agents', '/connectors': 'Connectors', '/settings': 'Settings' }
+const SECTION_TITLES: Record<string, string> = { '/': 'Chats', '/chats': 'All chats', '/dashboards': 'Dashboards', '/assets': 'Asset Explorer', '/reports': 'Digests', '/query-builder': 'Query Builder', '/rules': 'Rules', '/agents': 'Agents', '/connectors': 'Connectors', '/settings': 'Settings' }
 
 export default function AppShell({ user, children }: { user: SessionUser; children: React.ReactNode }) {
   const router   = useRouter()
@@ -25,9 +25,9 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
   const [showUpdate, setShowUpdate] = useState(false)
 
   useEffect(() => {
-    fetch('/api/conversations')
+    fetch('/api/chats?sort=recent&limit=30')
       .then(r => r.json())
-      .then(d => { if (d.conversations?.length) setConvs(d.conversations.slice(0, 30)) })
+      .then(d => { if (Array.isArray(d.items)) setConvs(d.items) })
       .catch(() => {})
     fetch('/api/deployment').then(r => r.json()).then(setDeploy).catch(() => {})
   }, [])
@@ -38,7 +38,7 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
   }
 
   function navBtn(path: string, icon: React.ReactNode, label: string) {
-    const active = path === '/' ? pathname === '/' : pathname.startsWith(path)
+    const active = path === '/' ? (pathname === '/' || pathname.startsWith('/chats')) : pathname.startsWith(path)
     const showCollapsed = collapsed && !isMobile
     return (
       <button onClick={() => { router.push(path); setMobileNav(false) }} title={showCollapsed ? label : undefined}
@@ -114,7 +114,7 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
           {!(collapsed && !isMobile) && <NavMoreToggle open={navMore.open} forced={navMore.forced} onToggle={navMore.toggle} compact={isMobile} />}
         </div>
         {/* Conversations */}
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px', opacity: isChat ? 1 : 0.5 }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px', opacity: isChat || pathname === '/chats' ? 1 : 0.5 }}>
           {!collapsed && convs.map(c => (
             <div key={c.id} onClick={() => { router.push(`/?conv=${c.id}`); setMobileNav(false) }}
               style={{ display: 'flex', alignItems: 'center', padding: isMobile ? '11px 10px' : '8px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', marginBottom: 2, transition: 'background .12s' }}
@@ -123,6 +123,12 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
               <span style={{ fontSize: isMobile ? 14.5 : 12, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.title}</span>
             </div>
           ))}
+          {!collapsed && (
+            <button onClick={() => { router.push('/chats'); setMobileNav(false) }}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginTop: 2, background: pathname === '/chats' ? 'var(--nav-active-bg)' : 'none', border: 'none', color: 'var(--nav-muted)', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 'var(--radius-sm)' }}>
+              All chats →
+            </button>
+          )}
         </div>
         {/* User */}
         <div style={{ borderTop: '1px solid var(--nav-border)', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>

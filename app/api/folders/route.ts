@@ -13,9 +13,10 @@ export async function GET() {
   if (!session) return Response.json({ error: 'Not signed in' }, { status: 401 })
   const sql = getDb()
   const rows = await sql`
-    SELECT id, name, position, created_at
-    FROM chat_folders WHERE user_id = ${session.id}
-    ORDER BY position ASC, created_at ASC`
+    SELECT f.id, f.name, f.position, f.created_at,
+      (SELECT COUNT(*) FROM conversations c WHERE c.user_id = ${session.id} AND c.folder_id = f.id) AS count
+    FROM chat_folders f WHERE f.user_id = ${session.id}
+    ORDER BY f.position ASC, f.created_at ASC`
   return Response.json({ folders: rows })
 }
 

@@ -1,3 +1,4 @@
+import { noteMessageSaved } from '@/lib/chat-index'
 import Anthropic from '@anthropic-ai/sdk'
 import { log, newRequestId } from '@/lib/logger'
 import { audit, AUDIT } from '@/lib/audit'
@@ -188,6 +189,7 @@ export async function POST(req: Request) {
       await dbSql`
         INSERT INTO messages (conversation_id, role, content)
         VALUES (${convId}, 'user', ${lastUserMsg.content})`
+      await noteMessageSaved(convId)
     }
   } catch { /* don't block chat on DB errors */ }
 
@@ -1421,6 +1423,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
               RETURNING id`
             persistedMessageId = (msgRows[0] as { id: string } | undefined)?.id ?? null
             await persistSql`UPDATE conversations SET updated_at = ${nowExpr()} WHERE id = ${convId}`
+            await noteMessageSaved(convId, finalToolCalls)
           }
         } catch { /* don't block on persistence failure */ }
 

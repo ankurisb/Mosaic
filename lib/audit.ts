@@ -36,6 +36,9 @@ export const AUDIT = {
   CREDENTIAL_VIEW:     'CREDENTIAL_VIEW',
   // Chat
   CHAT_START:          'CHAT_START',
+  CHAT_DELETE:         'CHAT_DELETE',
+  CHAT_BULK_MOVE:      'CHAT_BULK_MOVE',
+  CHAT_EXPORT:         'CHAT_EXPORT',
   TOOL_CALL:           'TOOL_CALL',
   RCA_TRIGGER:         'RCA_TRIGGER',
   // Copilot panel — agent-driven UI navigation (read-only intents, logged so the

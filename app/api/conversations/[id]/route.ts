@@ -1,6 +1,7 @@
 import { getSession } from '@/lib/auth'
 import { getDb, nowExpr } from '@/lib/db'
 import { deleteGeneratedFilesForConversation } from '@/lib/generated-files'
+import { audit, AUDIT } from '@/lib/audit'
 export const runtime = 'nodejs'
 
 // GET /api/conversations/[id] -- load messages for a conversation
@@ -66,5 +67,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   await sql`DELETE FROM conversations WHERE id = ${id} AND user_id = ${session.id}`
   // The chat's files (run_code charts, exports) go with it.
   if (owned.length) { try { await deleteGeneratedFilesForConversation(id) } catch { /* best effort */ } }
+  if (owned.length) audit(_req, { id: session.id, email: session.email, role: session.role }, AUDIT.CHAT_DELETE, `conversation:${id}`, 'success', { count: 1 })
   return Response.json({ ok: true })
 }

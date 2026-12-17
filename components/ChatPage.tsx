@@ -129,7 +129,7 @@ function settleFailed(m: Message, reason: string): Message {
   return { ...m, failed: reason, tools: (m.tools || []).map(t => t.result === undefined ? { ...t, result: { error: 'interrupted' } } : t) }
 }
 interface Conv { id: string; title: string; messages: Message[]; folderId?: string | null; createdAt?: string; updatedAt?: string }
-interface Folder { id: string; name: string; position?: number }
+interface Folder { id: string; name: string; position?: number; count?: number }
 
 // True on phone-width viewports. Drives the mobile chat shell (drawer sidebar,
 // full-screen panels, bottom-docked composer) without touching desktop.
@@ -1165,6 +1165,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
   const [loadingMore, setLoadingMore] = useState(false)
   const [searchHits, setSearchHits] = useState<Set<string> | null>(null)
   const [searching, setSearching] = useState(false)
+  const [searchMore, setSearchMore] = useState(false)
   const moreRef = useRef<HTMLDivElement | null>(null)
   const [plusOpen, setPlusOpen] = useState(false)
   const [plusSubmenu, setPlusSubmenu] = useState<'sources'|'workflows'|'model'|'system'|null>(null)
@@ -1339,23 +1340,27 @@ export default function ChatPage({ user }: { user: SessionUser }) {
       .finally(() => setLoadingMore(false))
   }, [convCursor, loadingMore])
 
-  // Load conversations from DB on mount
+  // Load conversations on mount. The sidebar is a quick-access list — the 30 most recent
+  // unfiled chats; folders load their chats when opened; everything else is on /chats
+  // (built for ~10k chats per user). ?conv=<id> opens a specific chat (from /chats or links).
   useEffect(() => {
-    fetch('/api/conversations')
+    const deepLink = (() => { try { return new URLSearchParams(window.location.search).get('conv') } catch { return null } })()
+    fetch('/api/chats?sort=recent&folder=none&limit=30')
       .then(r => r.json())
-      .then(data => {
-        setConvCursor(data.next_cursor || null)
-        if (data.conversations?.length) {
-          // Keep any unsaved local conversations + prepend with DB ones
-          setConvs(prev => {
-            const dbConvs: Conv[] = data.conversations.map((c: { id: string; title: string; folder_id?: string | null; created_at?: string; updated_at?: string }) => ({
-              id: c.id, title: c.title, messages: [], folderId: c.folder_id ?? null, createdAt: c.created_at, updatedAt: c.updated_at,
-            }))
-            const localUnsaved = prev.filter(c => c.id.startsWith('local-') && c.messages.length > 0)
-            return [...localUnsaved, ...dbConvs]
-          })
-          setActiveId(data.conversations[0].id)
+      .then(async data => {
+        const rows: ConvRow[] = Array.isArray(data.items) ? data.items : []
+        setConvs(prev => {
+          const localUnsaved = prev.filter(c => c.id.startsWith('local-') && c.messages.length > 0)
+          return [...localUnsaved, ...rows.map(rowToConv)]
+        })
+        if (deepLink) {
+          try {
+            const d = await fetch(`/api/conversations/${encodeURIComponent(deepLink)}`).then(r => r.ok ? r.json() : null)
+            const c = d?.conversation
+            if (c?.id) { mergeConvs([{ id: c.id, title: c.title, folder_id: c.folder_id ?? null, created_at: c.created_at, updated_at: c.updated_at }]); setActiveId(c.id); return }
+          } catch { /* fall through to most recent */ }
         }
+        if (rows.length) setActiveId(rows[0].id)
       })
       .catch(() => {})
       .finally(() => setLoadingConvs(false))
@@ -1369,26 +1374,25 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     if (!q) { setSearchHits(null); setSearching(false); return }
     setSearching(true)
     const t = setTimeout(() => {
-      fetch(`/api/conversations?q=${encodeURIComponent(q)}`)
+      fetch(`/api/chats?q=${encodeURIComponent(q)}&limit=8`)
         .then(r => r.json())
-        .then(d => { const rows = Array.isArray(d.conversations) ? d.conversations as ConvRow[] : []; mergeConvs(rows); setSearchHits(new Set(rows.map(r => r.id))) })
+        .then(d => { const rows = Array.isArray(d.items) ? d.items as ConvRow[] : []; mergeConvs(rows); setSearchHits(new Set(rows.map(r => r.id))); setSearchMore(!!d.next_cursor) })
         .catch(() => {})
         .finally(() => setSearching(false))
     }, 250)
     return () => clearTimeout(t)
   }, [convSearch])
 
-  // Oldest-first / A–Z need the whole list to be correct — page through the rest.
-  useEffect(() => { if (convSort !== 'recent' && convCursor && !loadingMore) loadMoreConvs() }, [convSort, convCursor, loadingMore, loadMoreConvs])
-
-  // Infinite scroll: load the next page when the end of the list comes into view.
+  // Folders load their chats when opened (first 20; "View all" goes to /chats?folder=…).
+  const [folderLoaded, setFolderLoaded] = useState<Set<string>>(() => new Set())
   useEffect(() => {
-    const el = moreRef.current
-    if (!el || !convCursor) return
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMoreConvs() }, { rootMargin: '200px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [convCursor, loadMoreConvs])
+    for (const f of folders) {
+      if (collapsedFolders.has(f.id) || folderLoaded.has(f.id)) continue
+      setFolderLoaded(prev => new Set(prev).add(f.id))
+      fetch(`/api/chats?folder=${encodeURIComponent(f.id)}&sort=recent&limit=20`).then(r => r.json())
+        .then(d => { if (Array.isArray(d.items)) mergeConvs(d.items) }).catch(() => {})
+    }
+  }, [folders, collapsedFolders, folderLoaded])
 
   // Persist folder collapse state.
   useEffect(() => {
@@ -1434,6 +1438,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     setCollapsedFolders(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   }
 
+  const linkBtn: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginTop: 2, background: 'none', border: 'none', color: 'var(--nav-muted)', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 'var(--radius-sm)' }
   const fMenuItem: React.CSSProperties = { width: '100%', padding: '6px 8px', background: 'none', border: 'none', fontSize: 12, color: 'var(--text2)', cursor: 'pointer', textAlign: 'left', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 
   // One conversation row, with a move-to-folder menu and delete. Shared by the
@@ -1936,26 +1941,10 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     </button>
                   )}
                 </div>
-                <div style={{ position: 'relative', flexShrink: 0 }}>
-                  <button className="nav-icon-btn" onClick={() => setSortMenu(o => !o)} title={`Sort: ${convSort === 'recent' ? 'Recent' : convSort === 'oldest' ? 'Oldest' : 'A–Z'}`} aria-label="Sort chats" aria-expanded={sortMenu}
-                    style={{ width: isMobile ? 36 : 28, height: isMobile ? 36 : 28, display: 'flex', alignItems: 'center', justifyContent: 'center', background: convSort !== 'recent' ? 'var(--nav-active-bg)' : 'none', border: `1px solid ${convSort !== 'recent' ? 'var(--nav-border)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--nav-muted)' }}>
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 2v10M1.8 9.8L4 12l2.2-2.2M10 12V2M7.8 4.2L10 2l2.2 2.2"/></svg>
-                  </button>
-                  {sortMenu && (
-                    <>
-                      <div onClick={() => setSortMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
-                      <div role="menu" style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 61, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: 4, width: 140 }}>
-                        <div style={{ fontSize: 10, color: 'var(--text4)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Sort by</div>
-                        {([['recent', 'Recent'], ['oldest', 'Oldest'], ['az', 'A–Z']] as const).map(([k, label]) => (
-                          <button key={k} role="menuitemradio" aria-checked={convSort === k} onClick={() => { setConvSort(k); setSortMenu(false) }}
-                            style={{ ...fMenuItem, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: convSort === k ? 600 : 400 }}>
-                            {label}{convSort === k && <span aria-hidden>✓</span>}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
+                <button className="nav-icon-btn" onClick={() => router.push('/chats')} title="All chats" aria-label="All chats"
+                  style={{ width: isMobile ? 36 : 28, height: isMobile ? 36 : 28, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid transparent', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--nav-muted)' }}>
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3.5h12M2 8h12M2 12.5h8"/></svg>
+                </button>
                 <button className="nav-icon-btn" onClick={createFolder} title="New folder" aria-label="New folder"
                   style={{ width: isMobile ? 36 : 28, height: isMobile ? 36 : 28, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid transparent', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--nav-muted)' }}>
                   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 4h4.2l1.3 1.6h7.5v7.4H1.5z"/><path d="M10 9.3h3M11.5 7.8v3"/></svg>
@@ -1969,7 +1958,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                 const ts = (c: Conv) => c.updatedAt ? Date.parse(c.updatedAt) : (c.id.startsWith('local-') ? Number.MAX_SAFE_INTEGER : 0)
                 const sortFn = (a: Conv, b: Conv) => convSort === 'az' ? a.title.localeCompare(b.title) : convSort === 'oldest' ? ts(a) - ts(b) : ts(b) - ts(a)
                 const visible = convs.filter(match).slice().sort(sortFn)
-                const ungrouped = visible.filter(c => !c.folderId)
+                const RECENTS = 30
+                const ungrouped = visible.filter(c => !c.folderId).slice(0, q ? 8 : RECENTS)
                 return (
                   <>
                     {folders.map(f => {
@@ -1990,7 +1980,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                             ) : (
                               <span style={{ flex: 1, fontSize: 12, fontWeight: 500, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
                             )}
-                            <span style={{ fontSize: 10, color: 'var(--nav-muted)', flexShrink: 0 }}>{items.length}</span>
+                            <span style={{ fontSize: 10, color: 'var(--nav-muted)', flexShrink: 0 }}>{q ? items.length : (f.count ?? items.length)}</span>
                             {!isMobile && <><button onClick={e => { e.stopPropagation(); setRenamingFolder(f.id) }} title="Rename folder" className="conv-row-btn"
                               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', padding: '0 1px', display: 'flex', opacity: 0, flexShrink: 0 }}>
                               <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2l3 3-7 7H2v-3z"/></svg>
@@ -2000,7 +1990,10 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                               <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3.5h10M5 3.5V2h4v1.5M3.5 3.5l.6 8.5h5.8l.6-8.5"/></svg>
                             </button></>}
                           </div>
-                          {open && <div style={{ paddingLeft: 10 }}>{items.length ? items.map(renderConvRow) : <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '4px 10px' }}>Empty — move chats here from the ⋯ menu</div>}</div>}
+                          {open && <div style={{ paddingLeft: 10 }}>
+                            {items.length ? items.slice(0, 20).map(renderConvRow) : <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '4px 10px' }}>{(f.count ?? 0) > 0 ? 'Loading…' : 'Empty — move chats here from the ⋯ menu'}</div>}
+                            {!q && (f.count ?? 0) > 20 && <button onClick={() => router.push(`/chats?folder=${encodeURIComponent(f.id)}`)} style={linkBtn}>View all {f.count} →</button>}
+                          </div>}
                         </div>
                       )
                     })}
@@ -2008,14 +2001,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     {ungrouped.map(renderConvRow)}
                     {q && searching && <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '6px 10px' }}>Searching all chats…</div>}
                     {q && !searching && visible.length === 0 && <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '6px 10px' }}>No chats match “{convSearch.trim()}”.</div>}
-                    {!q && convCursor && (
-                      <div ref={moreRef} style={{ padding: '6px 8px' }}>
-                        <button onClick={loadMoreConvs} disabled={loadingMore}
-                          style={{ width: '100%', padding: '6px 8px', background: 'none', border: '1px dashed var(--nav-border)', borderRadius: 'var(--radius-sm)', color: 'var(--nav-muted)', fontSize: 11, cursor: loadingMore ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-                          {loadingMore ? 'Loading older chats…' : 'Load older chats'}
-                        </button>
-                      </div>
-                    )}
+                    {q && !searching && (searchMore || visible.length > 0) && <button onClick={() => router.push(`/chats?q=${encodeURIComponent(convSearch.trim())}`)} style={linkBtn}>See all results for “{convSearch.trim()}” →</button>}
+                    {!q && <button onClick={() => router.push('/chats')} style={linkBtn}>All chats →</button>}
                   </>
                 )
               })()}

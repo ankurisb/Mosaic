@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.135] - 2026-12-17
+### Added — All chats page, built for ~10,000 chats per user
+- **`/chats`:** full-text search over titles *and* message text (ranked, with highlighted snippets), filters
+  (folder incl. "Not in a folder", date range, Has charts, Deep Research), sort (Best match / Recent / Oldest /
+  A–Z), infinite scroll in keyset pages of 50, and bulk **Move / Export (Markdown) / Delete** with an in-page
+  confirm. Rows open the chat via `/?conv=<id>` deep link. Phone layout: cards + one scrolling filter row.
+- **Index:** SQLite FTS5 table `chat_fts` kept in sync by triggers (messages + titles); Postgres uses GIN
+  `to_tsvector` indexes. New per-chat stats columns (message_count, has_chart, has_research, last_message_at)
+  and `(user_id, folder_id, updated_at)` index. One-time backfill (`app_flags.chat_index_backfill_v1`).
+  Search hits are filtered by user and filters *before* the hit cap, so other users' data can't starve results.
+- **APIs:** `GET /api/chats` (search/browse/filter/sort/cursor), `POST /api/chats/bulk` (move|delete|export,
+  ≤1000 ids, ownership-scoped). Deletes (single and bulk) now remove the chat's generated files and are
+  audited (`CHAT_DELETE`, `CHAT_BULK_MOVE`, `CHAT_EXPORT`). `/api/folders` returns per-folder counts.
+- **Sidebar:** shows the 30 most recent unfiled chats; folders load lazily (20, then "View all N →");
+  "All chats →" and "See all results" link to the new page.
+- Dark mode: native selects/date pickers/scrollbars now follow the theme (`color-scheme`).
+- Load test (10k chats / 200k messages, local SQLite): browse pages 0–5 ms, typical search 10–75 ms
+  (worst case single-letter prefix ~300 ms), bulk move 1,000 in 26 ms, delete 1,000 in 240 ms,
+  export 500 (2 MB) in 54 ms; index backfill of 200k messages 1.1 s.
+
 ## [1.6.134] - 2026-12-17
 ### Changed — tidier left menu
 - **Nav:** Chats, Agents and Dashboards are always shown; Digests, Query Builder, Rules and Assets sit behind a

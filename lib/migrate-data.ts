@@ -9,6 +9,8 @@ import { log } from './logger'
 export async function runDataMigrations(sql: ReturnType<typeof import('./db').getDb>): Promise<void> {
   await migrateInlineAlertsToSavedQueries(sql)
   await migrateReportSectionsToSavedQueries(sql)
+  try { const { ensureChatIndex } = await import('./chat-index'); await ensureChatIndex(sql) }
+  catch (e) { log.warn({ service: 'chat-index', err: String(e) }, 'Chat search index setup failed — search falls back to LIKE') }
 }
 
 // Step 3b: legacy alerts stored inline SQL (integration_rules.query). Move each to a
