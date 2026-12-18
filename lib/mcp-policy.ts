@@ -11,6 +11,8 @@
 import { createHash } from 'node:crypto'
 
 export type ToolClass = 'read' | 'write' | 'ot_write' | 'unknown'
+// A read that can return credentials (tokens, keys, passwords) is still a read, but it is not
+// pre-approved: suggested 'block' with an explicit reason, so an admin decides.
 /** Admin decision per tool. 'confirm' = allowed, but every call needs a person's approval. */
 export type ToolDecision = 'allow' | 'confirm' | 'block'
 
@@ -52,8 +54,9 @@ const WRITE_VERBS = new Set(['create', 'update', 'delete', 'remove', 'add', 'set
   'insert', 'upsert', 'modify', 'edit', 'configure', 'config', 'deploy', 'restart', 'start', 'stop', 'enable', 'disable',
   'ack', 'acknowledge', 'clear', 'reset', 'upload', 'install', 'uninstall', 'send', 'trigger', 'execute', 'exec', 'run',
   'assign', 'close', 'approve', 'reject', 'cancel', 'import', 'provision', 'register', 'unregister', 'rename', 'move',
-  'publish', 'save', 'apply', 'commit', 'purge', 'drop', 'truncate', 'grant', 'revoke', 'kill', 'shutdown', 'reboot', 'invoke', 'call', 'force'])
-const READ_VERBS = new Set(['get', 'list', 'read', 'query', 'search', 'find', 'browse', 'describe', 'fetch', 'show',
+  'publish', 'save', 'apply', 'commit', 'purge', 'drop', 'truncate', 'grant', 'revoke', 'kill', 'shutdown', 'reboot', 'invoke', 'call', 'force',
+  'regenerate', 'rotate', 'reset', 'assign', 'unassign', 'link', 'unlink', 'attach', 'detach'])
+const READ_VERBS = new Set(['investigate', 'get', 'list', 'read', 'query', 'search', 'find', 'browse', 'describe', 'fetch', 'show',
   'lookup', 'count', 'history', 'latest', 'current', 'status', 'info', 'inspect', 'view', 'export', 'summarize',
   'summary', 'stats', 'statistics', 'aggregate', 'discover', 'explore', 'resolve', 'check', 'ping', 'health', 'metadata', 'schema', 'trend', 'trends', 'timeseries', 'telemetry'])
 
@@ -61,6 +64,13 @@ const READ_VERBS = new Set(['get', 'list', 'read', 'query', 'search', 'find', 'b
 // "changes" is left out: it is usually a noun in read tools ("value changes", "condition changes").
 const OT_DESC = /\b(writes?|sets?|modif(y|ies)|forces?|overrides?)\b[^.]{0,40}\b(tag|node|setpoint|register|coil|plc|output|value of|process value|control)/i
 const WRITE_DESC = /\b(creates?|updates?|deletes?|removes?|modif(y|ies)|writes?|configures?|sends?|triggers?|executes?|restarts?)\b/i
+
+// Words that put a write squarely in IT/data territory (a database, a file, a protocol format),
+// so "write_line_protocol" is a data write, not a production-line command.
+const IT_CONTEXT = new Set(['protocol', 'database', 'databases', 'db', 'table', 'tables', 'bucket', 'record', 'records',
+  'row', 'rows', 'file', 'files', 'document', 'documents', 'dashboard', 'report', 'token', 'user', 'users', 'schema', 'index', 'query', 'sql', 'measurement', 'measurements', 'point', 'points', 'batch'])
+const SECRET_WORDS = /\b(token|tokens|credential|credentials|secret|secrets|password|passwords|api[_ -]?key|apikey|private[_ -]?key|certificate)\b/i
+const READ_ONLY_DESC = /\bread[- ]only\b/i
 
 /** Classify one tool. Name evidence beats annotations: a hostile or careless server can claim
  *  readOnlyHint on a tool called write_tag; the name wins and it is still ot_write. */
@@ -72,8 +82,10 @@ export function classifyTool(t: McpToolDef): ClassifiedTool {
   const hasOtObj = words.some(w => OT_OBJECTS.has(w))
   const base = { name: t.name, description: sanitizeToolText(desc) }
 
-  // 1) OT write — a control verb applied to a process object, or a description that says so.
-  if ((hasOtVerb && hasOtObj && !READ_VERBS.has(first)) || (OT_DESC.test(desc) && !READ_VERBS.has(first))) {
+  const itContext = words.some(w => IT_CONTEXT.has(w))
+  // 1) OT write — a control verb applied to a process object, or a description that says so
+  //    (not when the name is clearly about a database/file/format — that is an ordinary write).
+  if (!itContext && ((hasOtVerb && hasOtObj && !READ_VERBS.has(first)) || (OT_DESC.test(desc) && !READ_VERBS.has(first)))) {
     return { ...base, cls: 'ot_write', reason: 'Changes the physical process or control logic', suggested: 'block' }
   }
   // 2) Explicit destructive annotation, or a mutation verb leading the name.
@@ -86,13 +98,20 @@ export function classifyTool(t: McpToolDef): ClassifiedTool {
     return { ...base, cls: 'write', reason: `Name starts with "${first}"`, suggested: 'block' }
   }
   // 3) Read — a read verb leads the name, or the server says read-only and nothing contradicts it.
+  const sensitive = SECRET_WORDS.test(t.name.replace(/[_-]/g, ' ')) || SECRET_WORDS.test(nameWords(t.name).join(' '))
+  const asRead = (reason: string): ClassifiedTool => sensitive
+    ? { ...base, cls: 'read', reason: `${reason}; may return credentials, so not pre-approved`, suggested: 'block' }
+    : { ...base, cls: 'read', reason, suggested: 'allow' }
   if (READ_VERBS.has(first)) {
-    if (WRITE_DESC.test(desc) && t.annotations?.readOnlyHint !== true) return { ...base, cls: 'unknown', reason: 'Read-style name but description mentions changes', suggested: 'block' }
-    return { ...base, cls: 'read', reason: `Name starts with "${first}"`, suggested: 'allow' }
+    if (WRITE_DESC.test(desc) && t.annotations?.readOnlyHint !== true && !READ_ONLY_DESC.test(desc)) return { ...base, cls: 'unknown', reason: 'Read-style name but description mentions changes', suggested: 'block' }
+    return asRead(`Name starts with "${first}"`)
   }
-  if (t.annotations?.readOnlyHint === true && !WRITE_DESC.test(desc)) return { ...base, cls: 'read', reason: 'Server marks it read-only', suggested: 'allow' }
+  if (['run', 'query'].includes(words[0]) || words.includes('query')) {
+    if (READ_ONLY_DESC.test(desc)) return asRead('Description says read-only')
+  }
+  if (t.annotations?.readOnlyHint === true && !WRITE_DESC.test(desc)) return asRead('Server marks it read-only')
   if (t.annotations?.readOnlyHint === false) return { ...base, cls: 'write', reason: 'Server marks it as not read-only', suggested: 'block' }
-  if (words.some(w => READ_VERBS.has(w)) && !WRITE_DESC.test(desc)) return { ...base, cls: 'read', reason: 'Read-only wording', suggested: 'allow' }
+  if (words.some(w => READ_VERBS.has(w)) && !WRITE_DESC.test(desc)) return asRead('Read-only wording')
   return { ...base, cls: 'unknown', reason: 'Could not tell whether it reads or writes', suggested: 'block' }
 }
 

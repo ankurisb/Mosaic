@@ -24,6 +24,17 @@ export function validateAssetMap(m: unknown): { ok: true; map: AssetMap } | { ok
   if (!a.tags?.count || !a.tags?.state) return { ok: false, error: `Asset "${a.name}": tags.count and tags.state are required.` }
   if (!a.states?.running?.length) return { ok: false, error: `Asset "${a.name}": states.running must list the state value(s) that mean the machine is running.` }
   if (!(Number(a.ideal_cycle_s) > 0)) return { ok: false, error: `Asset "${a.name}": ideal_cycle_s must be a positive number (seconds per part).` }
+  if (a.history) {
+    const h = a.history
+    if (h.kind !== 'sql' || !h.query) return { ok: false, error: `Asset "${a.name}": history must be { kind: "sql", query: "SELECT … {table} … {tag} … {from} … {to}" }.` }
+    if (!/^\s*select\b/i.test(h.query) || /;\s*\S/.test(h.query) || /\b(insert|update|delete|drop|alter|create|grant|truncate)\b/i.test(h.query)) return { ok: false, error: `Asset "${a.name}": the history query must be a single SELECT.` }
+    if (/\blimit\b|\boffset\b/i.test(h.query)) return { ok: false, error: `Asset "${a.name}": leave LIMIT/OFFSET out of the history query — Mosaic pages through results itself.` }
+    if (!/order\s+by/i.test(h.query)) return { ok: false, error: `Asset "${a.name}": the history query must ORDER BY time.` }
+    for (const k of ['{tag}', '{from}', '{to}']) if (!h.query.includes(k)) return { ok: false, error: `Asset "${a.name}": the history query must contain ${k}.` }
+    const ident = /^[A-Za-z0-9_.\-]+$/
+    for (const v of [h.database, ...Object.values(h.tables || {})]) if (v && !ident.test(v)) return { ok: false, error: `Asset "${a.name}": "${v}" is not a valid database/table name.` }
+  }
+  for (const v of Object.values(a.tags)) if (v && /['"\\;]/.test(String(v))) return { ok: false, error: `Asset "${a.name}": tag "${v}" contains characters that are not allowed (quotes, semicolons, backslashes).` }
   return { ok: true, map: { ...a, ideal_cycle_s: Number(a.ideal_cycle_s) } }
 }
 
@@ -85,6 +96,55 @@ async function readHistory(connectionId: string, plan: HistoryPlan, nodes: strin
   return out
 }
 
+const DB_KEYS = ['database', 'db', 'bucket', 'schema']
+const SQL_KEYS = ['query', 'q', 'sql', 'statement']
+
+/** SQL historians: run the admin-defined SELECT per tag through an approved read-only query tool. */
+async function readHistorySql(connectionId: string, m: AssetMap, fromMs: number, toMs: number, ctx?: McpCallCtx): Promise<Record<string, Sample[]> | { error: string; tool?: string }> {
+  const h = m.history!
+  const inv = await refreshTools(connectionId)
+  const pick = (name: string) => {
+    const snap = inv.snapshot[name]; if (!snap || snap.cls !== 'read' || inv.policy[name] !== 'allow') return null
+    const props = ((snap.input_schema as { properties?: Record<string, unknown> })?.properties) || {}
+    const sqlKey = SQL_KEYS.find(k => k in props); if (!sqlKey) return null
+    return { name, sqlKey, dbKey: DB_KEYS.find(k => k in props) }
+  }
+  const tool = h.tool ? pick(h.tool) : inv.tools.map(t => pick(t.name)).find(x => x && /sql|query/i.test(x.name)) || null
+  if (!tool) return { error: h.tool ? `The query tool "${h.tool}" is not approved as a read on this connection.` : 'No approved read-only SQL query tool on this connection.' }
+  const out: Record<string, Sample[]> = {}
+  for (const [role, tag] of Object.entries(m.tags) as Array<[string, string]>) {
+    if (!tag) continue
+    const table = h.tables?.[role as keyof NonNullable<typeof h.tables>] || ''
+    const q = h.query.replace(/\{table\}/g, table).replace(/\{tag\}/g, tag)
+      .replace(/\{from\}/g, new Date(fromMs).toISOString()).replace(/\{to\}/g, new Date(toMs).toISOString())
+    // Query tools cap their rows (InfluxDB's MCP server marks a capped result "truncated"). Never
+    // compute on a partial series: page with LIMIT/OFFSET until a page comes back complete.
+    const series: Sample[] = []
+    let pageSize = 0
+    for (let page = 0; page < 200; page++) {
+      const paged = pageSize ? `${q} LIMIT ${pageSize} OFFSET ${page * pageSize}` : q
+      const args: Record<string, unknown> = { [tool.sqlKey]: paged }
+      if (tool.dbKey && h.database) args[tool.dbKey] = h.database
+      const r = await callMcpTool(connectionId, tool.name, args, ctx, { raw: true }) as Record<string, unknown>
+      if (r.error) return { error: String(r.error), tool: tool.name }
+      const rows = extractSeries(r.result, tag)
+      const meta = ((r.result as { metadata?: Record<string, unknown> } | null)?.metadata) || {}
+      const capped = meta.truncated === true || meta.completeness === 'capped'
+      if (!pageSize) {
+        if (!capped) { series.push(...rows); break }
+        pageSize = Number(meta.cap) || rows.length            // first answer was capped: restart in pages of that size
+        if (!pageSize) return { error: 'The query tool returned a capped result without saying how many rows it allows.', tool: tool.name }
+        page = -1; continue
+      }
+      series.push(...rows)
+      if (rows.length < pageSize) break
+      if (page === 199) return { error: 'History too long to page through (over 200 pages); use a shorter window.', tool: tool.name }
+    }
+    out[tag] = series
+  }
+  return out
+}
+
 export interface OeeToolResult { result?: OeeResult; provenance?: Record<string, unknown>; error?: string; available_assets?: string[] }
 
 export async function computeOeeFromMcp(input: { connection_id: string; asset?: string; from: string; to: string; mapping?: unknown }, ctx?: McpCallCtx): Promise<OeeToolResult> {
@@ -101,16 +161,22 @@ export async function computeOeeFromMcp(input: { connection_id: string; asset?: 
     map = maps.find(m => m.name.toLowerCase() === String(input.asset || '').toLowerCase())
     if (!map) return { error: maps.length ? `No asset map for "${input.asset}".` : 'No asset maps are saved for this connection. An administrator can add them (which tag is the part counter, the machine state, the downtime reason, and the ideal cycle time).', available_assets: maps.map(m => m.name) }
   }
-  const plan = await planHistory(input.connection_id)
-  if ('error' in plan) return { error: plan.error }
   const tagList = Object.entries(map.tags).filter(([, v]) => !!v) as Array<[string, string]>
-  const series = await readHistory(input.connection_id, plan, tagList.map(([, v]) => v), fromMs - LOOKBACK_MS, toMs, ctx)
+  let plan: HistoryPlan | { error: string } | null = null
+  let series: Record<string, Sample[]> | { error: string; tool?: string }
+  if (map.history?.kind === 'sql') {
+    series = await readHistorySql(input.connection_id, map, fromMs - LOOKBACK_MS, toMs, ctx)
+  } else {
+    plan = await planHistory(input.connection_id)
+    if ('error' in plan) return { error: plan.error }
+    series = await readHistory(input.connection_id, plan, tagList.map(([, v]) => v), fromMs - LOOKBACK_MS, toMs, ctx)
+  }
   if ('error' in series) return { error: `Reading tag history failed: ${series.error}` }
   const by = Object.fromEntries(tagList.map(([k, v]) => [k, series[v] || []])) as Record<string, Sample[]>
   if (!by.count.length || !by.state.length) return { error: `No history returned for ${!by.count.length ? `the part counter (${map.tags.count})` : `the state tag (${map.tags.state})`}. Check the tag IDs and that the server keeps history for them.` }
   const result = computeOee(map, { count: by.count, scrap: by.scrap, good: by.good, state: by.state, reason: by.reason }, input.from, input.to)
   return {
     result,
-    provenance: { connection_id: input.connection_id, history_tool: plan.tool, tags: map.tags, state_mapping: map.states, ideal_cycle_s: map.ideal_cycle_s, read_window: { from: new Date(fromMs - LOOKBACK_MS).toISOString(), to: new Date(toMs).toISOString() }, mapping_source: input.mapping ? 'inline (not saved)' : 'saved asset map', computed_by: 'Mosaic OEE engine (code), not the language model' },
+    provenance: { connection_id: input.connection_id, history_tool: plan && !('error' in plan) ? plan.tool : `${map.history?.tool || 'SQL query tool'} (SQL: ${map.history?.query})`, tags: map.tags, state_mapping: map.states, ideal_cycle_s: map.ideal_cycle_s, read_window: { from: new Date(fromMs - LOOKBACK_MS).toISOString(), to: new Date(toMs).toISOString() }, mapping_source: input.mapping ? 'inline (not saved)' : 'saved asset map', computed_by: 'Mosaic OEE engine (code), not the language model' },
   }
 }

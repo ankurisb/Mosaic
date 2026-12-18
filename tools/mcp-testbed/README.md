@@ -14,3 +14,13 @@ cd tools/mcp-testbed && npm install && node plant-sim.mjs &
 cd ../.. && OPCUA_SERVER_URL=opc.tcp://localhost:4840/UA/Plant \
   OPCUA_MCP_CMD="node tools/mcp-testbed/opcua-mcp-bridge.mjs" npx vitest run lib/mcp-opcua.sim.test.ts
 ```
+
+## InfluxDB 3 (official MCP server)
+- `influx-shift.mjs` writes the same shift (same seed, same `truth.json`) as line protocol (`shift.lp`):
+  tables `counters` (PartCount, ScrapCount at minute end), `states` (State, DownReason at minute start), `analog`.
+- Run InfluxDB 3 Core, load `shift.lp` into database `plant`, then:
+```
+INFLUX_DB_PRODUCT_TYPE=core INFLUX_DB_INSTANCE_URL=http://127.0.0.1:8181 INFLUX_DB_TOKEN=<admin token> \
+OEE_TRUTH=tools/mcp-testbed/truth.json INFLUX_MCP_CMD="npx -y @influxdata/influxdb3-mcp-server@2.1.0" \
+  npx vitest run lib/mcp-influx.sim.test.ts
+```

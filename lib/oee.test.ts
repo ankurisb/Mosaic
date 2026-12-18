@@ -52,5 +52,7 @@ describe('extractSeries — common MCP history shapes', () => {
     expect(extractSeries(perNode, 'b')).toEqual([{ t: T0 + 2 * M, v: 3, q: 'Bad' }])
     expect(extractSeries({ data: { points: [{ sourceTimestamp: T0 / 1000, Value: 'RUN', statusCode: { name: 'Good' } }] } })).toEqual([{ t: T0, v: 'RUN', q: 'Good' }])
     expect(extractSeries({ nothing: true })).toEqual([])
+    // InfluxDB 3 MCP: { rows: [{ time: "2026-12-18T06:00:00", value }] } — zone-less times are UTC
+    expect(extractSeries({ ok: true, rows: [{ time: '2026-12-18T06:00:00', value: 0 }, { time: '2026-12-18T06:01:00.5', value: 9 }] })).toEqual([{ t: T0, v: 0, q: undefined }, { t: T0 + M + 500, v: 9, q: undefined }])
   })
 })

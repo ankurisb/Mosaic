@@ -31,6 +31,18 @@ describe('MCP tool classification', () => {
     expect(cls('subscribe_events', 'Start buffering OPC UA events (alarms, condition changes, plain events) from a notifier node.')).not.toBe('ot_write')
     expect(cls('list_subscriptions', 'List subscriptions, each with the value changes buffered for it')).toBe('read')
   })
+  it('real InfluxDB 3 MCP tool names: data writes are writes, not process control; read-only queries are reads', () => {
+    expect(cls('write_line_protocol', 'Write data to InfluxDB using line protocol format')).toBe('write')
+    expect(cls('start_line', 'Start production line 2')).toBe('ot_write')
+    expect(cls('query_influxql', 'Run one bounded, read-only InfluxQL query against an InfluxDB 3 database. Rejects statements that would modify data.')).toBe('read')
+    expect(cls('regenerate_operator_token', 'Regenerate the operator token')).toBe('write')
+    expect(cls('investigate_database', 'Discover tables and schemas')).toBe('read')
+  })
+  it('reads that can return credentials are not pre-approved', () => {
+    for (const n of ['getDeviceCredentialsByDeviceId', 'list_admin_tokens', 'cloud_get_database_token', 'get_api_key'])
+      expect(classifyTool({ name: n, description: 'Returns details' }), n).toMatchObject({ cls: 'read', suggested: 'block' })
+    expect(classifyTool({ name: 'getTenantDevices' }).suggested).toBe('allow')
+  })
   it('treats ambiguous tools as unknown (blocked by default)', () => {
     expect(cls('process', 'Does stuff')).toBe('unknown')
     expect(cls('get_or_update', 'Gets a record, or updates it if missing')).toBe('unknown')

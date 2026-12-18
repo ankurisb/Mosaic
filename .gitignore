@@ -73,3 +73,4 @@ tb-mcp.env
 *-mcp.env
 tools/mcp-testbed/node_modules/
 tools/mcp-testbed/truth.json
+tools/mcp-testbed/shift.lp

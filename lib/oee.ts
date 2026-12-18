@@ -15,6 +15,9 @@ export interface AssetMap {
   /** Raw state values per class, e.g. { running: ['RUNNING', 1], down: ['DOWN', 2], idle: ['IDLE'] } */
   states: Partial<Record<Exclude<StateClass, 'unknown'>, Array<string | number>>>
   ideal_cycle_s: number
+  /** For SQL historians (InfluxDB 3, TimescaleDB …) served through a query tool instead of a
+   *  node/tag history tool. {table}, {tag}, {from}, {to} are filled in by Mosaic (validated). */
+  history?: { kind: 'sql'; database?: string; query: string; tables?: Partial<Record<'count' | 'scrap' | 'good' | 'state' | 'reason', string>>; tool?: string }
 }
 
 export interface OeeResult {
@@ -38,7 +41,11 @@ const isGood = (q?: string) => !q || /^good/i.test(q)
 
 export function parseTime(t: unknown): number {
   if (typeof t === 'number') return t < 1e12 ? t * 1000 : t
-  const n = Date.parse(String(t))
+  // ISO date-times without a zone (InfluxDB 3 returns "2026-12-18T06:00:00") are UTC — never the
+  // server's local zone, which would shift every sample by the plant's UTC offset.
+  let str = String(t).trim()
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(str)) str = str.replace(' ', 'T') + 'Z'
+  const n = Date.parse(str)
   return Number.isFinite(n) ? n : NaN
 }
 
@@ -76,7 +83,7 @@ export function extractSeries(raw: unknown, nodeId?: string): Sample[] {
     }
     if (typeof x === 'object') {
       const o = x as Record<string, unknown>
-      for (const k of ['values', 'result', 'data', 'history', 'points', 'samples', 'items', 'dataValues']) if (k in o) { const r = walk(o[k], depth + 1); if (r) return r }
+      for (const k of ['values', 'rows', 'records', 'result', 'data', 'history', 'points', 'samples', 'items', 'dataValues']) if (k in o) { const r = walk(o[k], depth + 1); if (r) return r }
     }
     return null
   }
