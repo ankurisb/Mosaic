@@ -18,7 +18,7 @@ import { audit } from './audit'
 import { getSetting, createPendingAction } from './guardrails'
 import { saveGeneratedFile } from './generated-files'
 import { log } from './logger'
-import { decrypt } from './encrypt'
+import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
@@ -31,8 +31,15 @@ export interface McpCallCtx {
   userRole?: string
   conversationId?: string
 }
+/** Internal only (never reachable from the model): set when an administrator approved a recorded
+ *  pending call; lets exactly that call pass the "needs approval" step once. */
+interface InternalOpts { approvedPendingId?: string; /** return the full result (no preview/spill) — for in-process computations like OEE */ raw?: boolean }
+
+const PENDING_TTL_MS = 30 * 60_000
 
 interface ConnRow {
+  asset_map?: string | null
+  oauth_enc?: string | null
   id: string; label: string; endpoint_url: string; token_enc: string | null; enabled: number | boolean
   transport: string | null; tool_policy: string | null; tools_snapshot: string | null; tools_fingerprint: string | null
   tools_checked_at: string | null; policy_state: string | null; drift_detail: string | null
@@ -60,7 +67,7 @@ async function loadConn(id: string): Promise<ConnRow> {
     schemaReady = true
   }
   const rows = await getDb()`SELECT id, label, endpoint_url, token_enc, enabled, transport, tool_policy, tools_snapshot,
-      tools_fingerprint, tools_checked_at, policy_state, drift_detail, max_calls_per_min, max_concurrency, call_timeout_ms
+      tools_fingerprint, tools_checked_at, policy_state, drift_detail, max_calls_per_min, max_concurrency, call_timeout_ms, asset_map, oauth_enc
     FROM mcp_connections WHERE id=${id}`
   if (!rows.length) throw new Error('MCP connection not found')
   return rows[0] as unknown as ConnRow
@@ -75,6 +82,39 @@ async function auditMcp(ctx: McpCallCtx | undefined, action: string, resource: s
 async function settingOn(key: string): Promise<boolean> {
   try { return (await getSetting(key, 'false')) === 'true' } catch { return false }
 }
+
+// ── OAuth 2.0 client credentials (Cognite, Siemens, Azure-hosted servers …) ───────
+// The client secret is stored encrypted; access tokens live only in memory and are renewed a
+// minute before they expire, or at once if the server answers 401.
+export interface OAuthConfig { token_url: string; client_id: string; client_secret: string; scope?: string; audience?: string; resource?: string }
+const tokens = new Map<string, { token: string; exp: number }>()
+export async function fetchOAuthToken(cfg: OAuthConfig): Promise<{ token: string; expiresIn: number }> {
+  const { assertUrlSafe } = await import('./ssrf-guard')
+  const safe = await assertUrlSafe(cfg.token_url, 'lan')
+  if (!safe.ok) throw new Error(`OAuth token URL blocked: ${safe.reason}`)
+  const form = new URLSearchParams({ grant_type: 'client_credentials', client_id: cfg.client_id, client_secret: cfg.client_secret })
+  if (cfg.scope) form.set('scope', cfg.scope)
+  if (cfg.audience) form.set('audience', cfg.audience)
+  if (cfg.resource) form.set('resource', cfg.resource)
+  const res = await fetch(cfg.token_url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: form, signal: AbortSignal.timeout(15_000) })
+  const text = await res.text()
+  let j: Record<string, unknown> = {}
+  try { j = JSON.parse(text) } catch { /* non-JSON */ }
+  if (!res.ok || !j.access_token) throw new Error(`OAuth token request failed (HTTP ${res.status}${j.error ? `: ${String(j.error)}` : ''})`)   // never echo the body: it may contain secrets
+  return { token: String(j.access_token), expiresIn: Number(j.expires_in) > 0 ? Number(j.expires_in) : 3600 }
+}
+async function tokenFor(c: ConnRow, forceNew = false): Promise<string | undefined> {
+  if (c.oauth_enc) {
+    const cached = tokens.get(c.id)
+    if (!forceNew && cached && cached.exp - Date.now() > 60_000) return cached.token
+    const cfg = JSON.parse(decrypt(c.oauth_enc)) as OAuthConfig
+    const t = await fetchOAuthToken(cfg)
+    tokens.set(c.id, { token: t.token, exp: Date.now() + t.expiresIn * 1000 })
+    return t.token
+  }
+  return c.token_enc ? decrypt(c.token_enc) : undefined
+}
+const is401 = (e: unknown) => /HTTP 401|HTTP 403|unauthori[sz]ed|invalid[_ ]token|expired/i.test(String(e instanceof Error ? e.message : e))
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
 interface Pooled { client: McpClient; key: string; lastUsed: number; inflight: number; timer?: ReturnType<typeof setTimeout> }
@@ -93,15 +133,16 @@ function scheduleIdleClose(id: string) {
 }
 // Concurrent first calls on a connection share ONE handshake (no thundering herd of sessions).
 const connecting = new Map<string, Promise<McpClient>>()
-async function getClient(c: ConnRow): Promise<McpClient> {
-  const key = `${c.endpoint_url}|${c.transport || 'http'}|${c.token_enc || ''}`
+async function getClient(c: ConnRow, forceNewToken = false): Promise<McpClient> {
+  const token = await tokenFor(c, forceNewToken)
+  const { createHash } = await import('node:crypto')
+  const key = `${c.endpoint_url}|${c.transport || 'http'}|${createHash('sha256').update(token || '').digest('hex').slice(0, 16)}`
   const p = pool.get(c.id)
   if (p && p.key === key) return p.client
   const inflight = connecting.get(`${c.id}|${key}`)
   if (inflight) return inflight
   if (p) closePooled(c.id)
   const job = (async () => {
-    const token = c.token_enc ? decrypt(c.token_enc) : undefined
     return mcpConnect(c.endpoint_url, token, 15_000, (c.transport as McpTransport) || 'http', MAX_RESPONSE_BYTES)
   })()
   connecting.set(`${c.id}|${key}`, job)
@@ -114,7 +155,7 @@ async function getClient(c: ConnRow): Promise<McpClient> {
   return client
 }
 /** Drop any pooled session (after config changes or deletion). */
-export function resetMcpSession(id: string) { closePooled(id) }
+export function resetMcpSession(id: string) { closePooled(id); tokens.delete(id) }
 
 // ── Rate limit + concurrency ─────────────────────────────────────────────────
 const toolsCache = new Map<string, { at: number; tools: McpToolDef[] }>()
@@ -144,13 +185,18 @@ async function acquire(id: string, perMin: number, conc: number): Promise<{ ok: 
 /** Test hook. */
 export function _resetLimiters() { windows.clear(); active.clear() }
 /** Test hook: forget cached tool lists and sessions. */
-export function _resetCaches() { toolsCache.clear(); for (const id of [...pool.keys()]) closePooled(id) }
+export function _resetCaches() { toolsCache.clear(); tokens.clear(); for (const id of [...pool.keys()]) closePooled(id) }
 
 // ── Tool inventory, drift ────────────────────────────────────────────────────
 
 async function fetchTools(c: ConnRow): Promise<McpToolDef[]> {
-  const client = await getClient(c)
-  const body = await client.rpc('tools/list', {}, false, 15_000)
+  let body: Record<string, unknown> | null
+  try { body = await (await getClient(c)).rpc('tools/list', {}, false, 15_000) }
+  catch (e) {
+    if (!c.oauth_enc || !is401(e)) throw e
+    closePooled(c.id); tokens.delete(c.id)
+    body = await (await getClient(c, true)).rpc('tools/list', {}, false, 15_000)
+  }
   const raw = ((body?.result as { tools?: Array<Record<string, unknown>> })?.tools) || []
   return raw.map(t => ({
     name: String(t.name),
@@ -313,7 +359,8 @@ function wrapUntrusted(label: string, v: unknown, extra: Record<string, unknown>
 }
 
 /** Call a tool through every guardrail. Returns data, a {blocked} error, or a {__hitl_required} request. */
-export async function callMcpTool(id: string, toolName: string, args: Record<string, unknown>, ctx?: McpCallCtx): Promise<unknown> {
+export type { InternalOpts as McpInternalOpts }
+export async function callMcpTool(id: string, toolName: string, args: Record<string, unknown>, ctx?: McpCallCtx, _internal: InternalOpts = {}): Promise<unknown> {
   const started = Date.now()
   const c = await loadConn(id)
   const resource = `mcp:${id}:${toolName}`
@@ -343,20 +390,24 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: verdict.rule, ms: Date.now() - started })
     return { error: verdict.reason, blocked: true, rule: verdict.rule }
   }
-  if (verdict.needsApproval) {
-    // Writes approved as 'confirm' need a person every time. Mosaic records the request for an
-    // administrator (Settings → Guardrails → pending actions) and does NOT execute it from chat.
+  if (verdict.needsApproval && !_internal.approvedPendingId) {
+    // Writes approved as 'confirm' need a person every time: the exact call is recorded (arguments
+    // encrypted) and an administrator approves or rejects it from the chat card or Guardrails.
+    // Approval runs exactly the recorded call, once. Nothing runs from the model's side.
     let pendingId: string | null = null
+    const preview = redactArgs(args) as Record<string, unknown>
     if (ctx?.userId) {
       try {
         pendingId = await createPendingAction({ userId: ctx.userId, userEmail: ctx.userEmail || '', userRole: ctx.userRole || 'user', conversationId: ctx.conversationId },
-          'query_mcp', { connection_id: id, tool_name: toolName, arguments: redactArgs(args) as Record<string, unknown> }, `MCP "${toolName}" on ${c.label}`)
+          'query_mcp', { connection_id: id, tool_name: toolName, arguments_preview: preview, args_enc: encrypt(JSON.stringify(args || {})) } as Record<string, unknown>,
+          `MCP "${toolName}" on ${c.label}`)
       } catch { /* table may be absent on very old installs */ }
     }
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'needs_approval', pending_id: pendingId, ms: Date.now() - started })
     return {
-      error: `"${toolName}" can change data on ${c.label}, so it needs a person's approval and was not run. The request has been recorded for an administrator${pendingId ? ` (reference ${pendingId})` : ''}. Tell the user plainly that nothing was changed.`,
+      error: `"${toolName}" can change data on ${c.label}, so it needs an administrator's approval and has NOT run. ${pendingId ? 'An approval card is shown to the user; it runs only if an administrator approves it there (valid 30 minutes).' : 'It could not be recorded for approval.'} Tell the user plainly that nothing has changed yet.`,
       blocked: true, rule: 'needs_approval',
+      ...(pendingId ? { approval: { pending_id: pendingId, connection: c.label, tool: toolName, arguments_preview: preview } } : {}),
     }
   }
 
@@ -381,7 +432,10 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
         break
       } catch (e) {
         closePooled(id)
-        // Only reads are retried: a write that may have reached the server is never sent twice.
+        // An expired/refused token means the server rejected the request without running it, so a
+        // retry with a fresh token is safe for reads and writes alike.
+        if (c.oauth_enc && attempt === 0 && is401(e)) { tokens.delete(id); attempt++; continue }
+        // Otherwise only reads are retried: a write that may have reached the server is never sent twice.
         if (isRead && attempt === 0 && looksTransient(e)) { attempt++; continue }
         throw e
       }
@@ -409,7 +463,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   const extra: Record<string, unknown> = {}
   if (norm.nonText.length) extra.omitted_content = `${norm.nonText.length} non-text block(s) (${[...new Set(norm.nonText)].join(', ')}) not shown`
 
-  if (chars > MAX_INLINE_CHARS) {
+  if (chars > MAX_INLINE_CHARS && !_internal.raw) {
     const pv = previewOf(norm.value)
     let file: { id: string; name: string } | null = null
     if (ctx?.userId) {
@@ -473,4 +527,48 @@ export async function setLimits(id: string, l: { max_calls_per_min?: number; max
   const a = clamp(l.max_calls_per_min, 1, 600), b = clamp(l.max_concurrency, 1, 8), t = clamp(l.call_timeout_ms, 5000, 300000)
   await getDb()`UPDATE mcp_connections SET max_calls_per_min=${a}, max_concurrency=${b}, call_timeout_ms=${t} WHERE id=${id}`
   await auditMcp(ctx, 'MCP_POLICY_UPDATE', `mcp:${id}`, 'success', { limits: { max_calls_per_min: a, max_concurrency: b, call_timeout_ms: t } })
+}
+
+// ── Approval of recorded write calls ─────────────────────────────────────────
+export interface PendingView { id: string; status: string; connection_id: string; connection: string; tool: string; arguments_preview: unknown; created_at: string; requested_by: string; expired: boolean; result?: unknown }
+
+export async function getPendingMcp(pendingId: string): Promise<PendingView | null> {
+  const rows = await getDb()`SELECT p.id, p.status, p.tool_input, p.created_at, p.user_id, u.email AS requester FROM guardrail_pending_actions p
+    LEFT JOIN users u ON u.id = p.user_id WHERE p.id=${pendingId} AND p.tool_name='query_mcp'` as Array<Record<string, unknown>>
+  if (!rows.length) return null
+  const r = rows[0]; const ti = jparse<Record<string, unknown>>(r.tool_input, {})
+  let label = String(ti.connection_id || '')
+  try { label = (await loadConn(String(ti.connection_id))).label } catch { /* connection deleted */ }
+  const created = Date.parse(String(r.created_at).replace(' ', 'T') + (String(r.created_at).match(/Z|\+/) ? '' : 'Z'))
+  return { id: String(r.id), status: String(r.status), connection_id: String(ti.connection_id || ''), connection: label, tool: String(ti.tool_name || ''),
+    arguments_preview: ti.arguments_preview, created_at: String(r.created_at), requested_by: String(r.requester || r.user_id || ''),
+    expired: String(r.status) === 'pending' && Date.now() - created > PENDING_TTL_MS, result: ti.result }
+}
+
+/** Approve (run exactly the recorded call, once) or reject a pending MCP write. Admin only. */
+export async function resolvePendingMcp(pendingId: string, approve: boolean, approver: McpCallCtx): Promise<{ ok: boolean; status: string; result?: unknown; error?: string }> {
+  if (approver.userRole !== 'admin') return { ok: false, status: 'pending', error: 'Only an administrator can approve changes made through MCP.' }
+  const p = await getPendingMcp(pendingId)
+  if (!p) return { ok: false, status: 'missing', error: 'Approval request not found.' }
+  if (p.status !== 'pending') return { ok: false, status: p.status, error: `This request was already ${p.status}.` }
+  if (p.expired) {
+    await getDb()`UPDATE guardrail_pending_actions SET status='expired', resolved_at=${new Date().toISOString()} WHERE id=${pendingId} AND status='pending'`
+    return { ok: false, status: 'expired', error: 'This request expired (30 minutes). Ask Mosaic again if it is still needed.' }
+  }
+  // Claim atomically so two clicks (or two admins) can never run it twice.
+  const claim = approve ? 'executing' : 'rejected'
+  const upd = await getDb()`UPDATE guardrail_pending_actions SET status=${claim}, resolved_at=${new Date().toISOString()} WHERE id=${pendingId} AND status='pending' RETURNING id` as unknown[]
+  if (!upd.length) return { ok: false, status: 'taken', error: 'Someone else already resolved this request.' }
+  await auditMcp(approver, 'MCP_POLICY_UPDATE', `mcp_pending:${pendingId}`, 'success', { decision: approve ? 'approved' : 'rejected', tool: p.tool, connection: p.connection, requested_by: p.requested_by })
+  if (!approve) return { ok: true, status: 'rejected' }
+  const rows = await getDb()`SELECT tool_input FROM guardrail_pending_actions WHERE id=${pendingId}` as Array<{ tool_input: unknown }>
+  const ti = jparse<Record<string, unknown>>(rows[0]?.tool_input, {})
+  let args: Record<string, unknown> = {}
+  try { args = JSON.parse(decrypt(String(ti.args_enc || ''))) } catch { /* fall through to a failure below */ }
+  // Every other guardrail is re-checked at execution (policy may have changed since the request).
+  const result = await callMcpTool(String(ti.connection_id), String(ti.tool_name), args, approver, { approvedPendingId: pendingId }) as Record<string, unknown>
+  const failed = !!(result && (result.error || result.blocked))
+  const summary = failed ? { error: result.error, rule: result.rule } : { ok: true, result: typeof result.result === 'string' ? String(result.result).slice(0, 500) : JSON.stringify(result.result ?? null).slice(0, 500) }
+  await getDb()`UPDATE guardrail_pending_actions SET status=${failed ? 'failed' : 'executed'}, tool_input=${JSON.stringify({ ...ti, args_enc: undefined, result: summary })} WHERE id=${pendingId}`
+  return { ok: !failed, status: failed ? 'failed' : 'executed', result: summary, error: failed ? String(result.error) : undefined }
 }

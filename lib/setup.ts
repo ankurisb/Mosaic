@@ -301,6 +301,8 @@ export async function setupDatabase() {
   await sql`ALTER TABLE mcp_connections ADD COLUMN max_calls_per_min INTEGER`.catch(mcpCol)
   await sql`ALTER TABLE mcp_connections ADD COLUMN max_concurrency   INTEGER`.catch(mcpCol)
   await sql`ALTER TABLE mcp_connections ADD COLUMN call_timeout_ms   INTEGER`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN asset_map         TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN oauth_enc         TEXT`.catch(mcpCol)
 
   // -- Analytics dashboards --------------------------------------
   await sql`CREATE TABLE IF NOT EXISTS dashboards (

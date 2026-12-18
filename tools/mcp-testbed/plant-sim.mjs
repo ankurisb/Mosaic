@@ -39,9 +39,13 @@ for (const m of machines) {
 }
 fs.writeFileSync(new URL('./truth.json', import.meta.url), JSON.stringify({ window: { from: new Date(SHIFT_START).toISOString(), to: new Date(SHIFT_START + MINUTES * MIN).toISOString() }, machines: truth }, null, 2))
 
-const server = new OPCUAServer({ port: 4840, resourcePath: '/UA/Plant', buildInfo: { productName: 'MosaicPlantSim' }, allowAnonymous: true })
+const server = new OPCUAServer({ port: 4840, resourcePath: '/UA/Plant', buildInfo: { productName: 'MosaicPlantSim' }, allowAnonymous: true,
+  serverCapabilities: { historyServerCapabilities: { accessHistoryDataCapability: true, accessHistoryEventsCapability: false } } })
 await server.initialize()
 const as = server.engine.addressSpace, ns = as.getOwnNamespace()
+// Advertise raw history access (HistoryServerCapabilities.AccessHistoryDataCapability, ns=0;i=11193)
+// so clients that check capabilities before reading history (e.g. opcua-mcp-server) will do so.
+const cap = as.findNode('ns=0;i=11193'); if (cap) cap.bindVariable({ get: () => new Variant({ dataType: DataType.Boolean, value: true }) }, true)
 const plant = ns.addFolder(as.rootFolder.objects, { browseName: 'Plant' })
 for (const m of machines) {
   const f = ns.addFolder(plant, { browseName: m.name })
@@ -53,11 +57,15 @@ for (const m of machines) {
   const nodes = { PartCount: mk('PartCount', 'UInt32', 'parts, cumulative'), ScrapCount: mk('ScrapCount', 'UInt32', 'parts, cumulative'), State: mk('State', 'String'), DownReason: mk('DownReason', 'String'), Temperature: mk('Temperature', 'Double', '°C') }
   const ideal = ns.addVariable({ componentOf: f, browseName: 'IdealCycleTime', nodeId: `s=${m.name}.IdealCycleTime`, dataType: 'Double', description: 'Ideal cycle time (s/part)', value: { dataType: DataType.Double, value: m.ideal } })
   const sp = ns.addVariable({ componentOf: f, browseName: 'SpeedSetpoint', nodeId: `s=${m.name}.SpeedSetpoint`, dataType: 'Double', description: 'Line speed setpoint (%) — writable', accessLevel: 'CurrentRead | CurrentWrite', userAccessLevel: 'CurrentRead | CurrentWrite', value: { dataType: DataType.Double, value: 100 } })
+  // Counters are cumulative and stamped at the END of each minute (06:00 = 0 at shift start), so the
+  // value at 14:00 is the shift total. State / reason / temperature are stamped at the START of the minute.
+  nodes.PartCount.setValueFromSource({ dataType: DataType.UInt32, value: 0 }, StatusCodes.Good, new Date(SHIFT_START))
+  nodes.ScrapCount.setValueFromSource({ dataType: DataType.UInt32, value: 0 }, StatusCodes.Good, new Date(SHIFT_START))
   for (const p of series[m.name]) {
     const sc = p.quality === 'Bad' ? StatusCodes.BadSensorFailure : p.quality === 'Uncertain' ? StatusCodes.UncertainLastUsableValue : StatusCodes.Good
-    const at = new Date(p.ts)
-    nodes.PartCount.setValueFromSource({ dataType: DataType.UInt32, value: p.count }, StatusCodes.Good, at)
-    nodes.ScrapCount.setValueFromSource({ dataType: DataType.UInt32, value: p.scrap }, StatusCodes.Good, at)
+    const at = new Date(p.ts), end = new Date(p.ts + MIN)
+    nodes.PartCount.setValueFromSource({ dataType: DataType.UInt32, value: p.count }, StatusCodes.Good, end)
+    nodes.ScrapCount.setValueFromSource({ dataType: DataType.UInt32, value: p.scrap }, StatusCodes.Good, end)
     nodes.State.setValueFromSource({ dataType: DataType.String, value: p.state }, StatusCodes.Good, at)
     nodes.DownReason.setValueFromSource({ dataType: DataType.String, value: p.reason }, StatusCodes.Good, at)
     nodes.Temperature.setValueFromSource({ dataType: DataType.Double, value: p.temp }, sc, at)

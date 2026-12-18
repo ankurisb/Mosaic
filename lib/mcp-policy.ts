@@ -58,8 +58,9 @@ const READ_VERBS = new Set(['get', 'list', 'read', 'query', 'search', 'find', 'b
   'summary', 'stats', 'statistics', 'aggregate', 'discover', 'explore', 'resolve', 'check', 'ping', 'health', 'metadata', 'schema', 'trend', 'trends', 'timeseries', 'telemetry'])
 
 // Phrases in a description that reveal an OT write even when the name is bland ("node_value").
-const OT_DESC = /\b(writes?|sets?|changes?|modif(y|ies)|forces?|overrides?)\b[^.]{0,40}\b(tag|node|setpoint|register|coil|plc|output|value of|process value|control)/i
-const WRITE_DESC = /\b(creates?|updates?|deletes?|removes?|modif(y|ies)|writes?|changes?|configures?|sends?|triggers?|executes?|restarts?)\b/i
+// "changes" is left out: it is usually a noun in read tools ("value changes", "condition changes").
+const OT_DESC = /\b(writes?|sets?|modif(y|ies)|forces?|overrides?)\b[^.]{0,40}\b(tag|node|setpoint|register|coil|plc|output|value of|process value|control)/i
+const WRITE_DESC = /\b(creates?|updates?|deletes?|removes?|modif(y|ies)|writes?|configures?|sends?|triggers?|executes?|restarts?)\b/i
 
 /** Classify one tool. Name evidence beats annotations: a hostile or careless server can claim
  *  readOnlyHint on a tool called write_tag; the name wins and it is still ot_write. */

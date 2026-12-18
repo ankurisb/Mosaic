@@ -10,6 +10,7 @@ interface McpConn {
   description: string | null
   enabled: number | boolean
   has_token: number | boolean
+  has_oauth?: number | boolean
   managed?: number | boolean
   catalog_id?: string | null
   sidecar_name?: string | null
@@ -38,7 +39,7 @@ const CLS_LABEL: Record<ReviewTool['cls'], { label: string; color: 'green' | 'am
 interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string }
 interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; fields: CatalogField[] }
 
-const EMPTY = { id: '', label: '', endpoint_url: '', transport: 'http', token: '', description: '', enabled: true }
+const EMPTY = { id: '', label: '', endpoint_url: '', transport: 'http', token: '', description: '', enabled: true, auth_type: 'bearer' as 'none' | 'bearer' | 'oauth', oauth: { token_url: '', client_id: '', client_secret: '', scope: '', audience: '' } }
 
 // The managed (catalog-driven) form: the user fills descriptor fields; Mosaic provisions a sidecar.
 interface CatForm { id: string; catalog_id: string; name: string; label: string; values: Record<string, string> }
@@ -61,6 +62,26 @@ export default function TabMcp({ user }: { user: SessionUser }) {
   const [toolsModal, setToolsModal] = useState<{ id: string; label: string; busy: boolean; tools?: { name: string; description: string }[]; error?: string; filter: string } | null>(null)
 
   const [review, setReview] = useState<Review | null>(null)
+  // Asset maps for compute_oee: which tag is the part counter / state / reason per machine.
+  const [assetEdit, setAssetEdit] = useState<{ id: string; label: string; text: string; busy: boolean; error?: string } | null>(null)
+  async function openAssets(c: McpConn) {
+    setAssetEdit({ id: c.id, label: c.label, text: '', busy: true })
+    const r = await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get-asset-maps', id: c.id }) })
+    const d = await r.json().catch(() => ({}))
+    const example = [{ name: 'PRESS-77', tags: { count: 'ns=2;s=PRESS-77.PartCount', scrap: 'ns=2;s=PRESS-77.ScrapCount', state: 'ns=2;s=PRESS-77.State', reason: 'ns=2;s=PRESS-77.DownReason' }, states: { running: ['RUNNING', 1], down: ['DOWN', 2], idle: ['IDLE', 0], planned_stop: ['BREAK'] }, ideal_cycle_s: 6 }]
+    setAssetEdit({ id: c.id, label: c.label, busy: false, text: JSON.stringify(d.maps?.length ? d.maps : example, null, 2) })
+  }
+  async function saveAssets() {
+    if (!assetEdit) return
+    let maps: unknown
+    try { maps = JSON.parse(assetEdit.text) } catch { setAssetEdit({ ...assetEdit, error: 'Not valid JSON.' }); return }
+    if (!Array.isArray(maps)) { setAssetEdit({ ...assetEdit, error: 'Expected a list of machines: [ { … }, { … } ]' }); return }
+    setAssetEdit({ ...assetEdit, busy: true, error: undefined })
+    const r = await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-asset-maps', id: assetEdit.id, maps }) })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok || !d.ok) { setAssetEdit({ ...assetEdit, busy: false, error: d.error || 'Could not save' }); return }
+    setMsg({ ok: true, text: `Machine tag map saved for ${assetEdit.label}.` }); setAssetEdit(null)
+  }
   const [paused, setPaused] = useState<boolean | null>(null)
   const isAdmin = user.role === 'admin'
   useEffect(() => {
@@ -118,7 +139,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
 
   function startAdd() { setForm({ ...EMPTY }); setTestResult(null); setMsg(null); setPicking(false); setCatForm(null) }
   function startEdit(c: McpConn) {
-    setForm({ id: c.id, label: c.label, endpoint_url: c.endpoint_url, transport: c.transport, token: '', description: c.description || '', enabled: !!c.enabled })
+    setForm({ ...EMPTY, id: c.id, label: c.label, endpoint_url: c.endpoint_url, transport: c.transport, token: '', description: c.description || '', enabled: !!c.enabled, auth_type: c.has_oauth ? 'oauth' : 'bearer' })
     setTestResult(null); setMsg(null); setPicking(false); setCatForm(null)
   }
   function startPick() { setPicking(true); setForm(null); setCatForm(null); setTestResult(null); setMsg(null) }
@@ -139,7 +160,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
       const action = form.id ? 'update' : 'create'
       const r = await fetch('/api/mcp-connections', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, ...form }),
+        body: JSON.stringify({ action, ...form, oauth: form.auth_type === 'oauth' && form.oauth.token_url ? form.oauth : undefined, token: form.auth_type === 'bearer' ? form.token : '' }),
       })
       const d = await r.json()
       if (!r.ok) throw new Error(d.error || 'Save failed')
@@ -155,7 +176,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
     try {
       const r = await fetch('/api/mcp-connections', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'test', endpoint_url: form.endpoint_url, token: form.token || undefined, transport: form.transport || 'http' }),
+        body: JSON.stringify({ action: 'test', id: form.id || undefined, endpoint_url: form.endpoint_url, token: form.auth_type === 'bearer' ? (form.token || undefined) : undefined, oauth: form.auth_type === 'oauth' && form.oauth.token_url ? form.oauth : undefined, transport: form.transport || 'http' }),
       })
       setTestResult(await r.json())
     } catch (e) { setTestResult({ ok: false, error: (e as Error).message }) }
@@ -347,9 +368,29 @@ export default function TabMcp({ user }: { user: SessionUser }) {
             <input style={INP} value={form.endpoint_url} onChange={e => setForm({ ...form, endpoint_url: e.target.value })}
               placeholder={form.transport === 'stdio' ? 'docker run -i --rm -e THINGSBOARD_URL -e THINGSBOARD_API_KEY thingsboard/mcp' : form.transport === 'sse' ? 'http://host:8000/sse' : 'https://mcp.internal:8080/rpc'} />
           </Field>
-          <Field label={form.transport === 'stdio' ? 'Bearer token (unused for stdio)' : 'Bearer token (optional)'}>
-            <input style={INP} type="password" value={form.token} onChange={e => setForm({ ...form, token: e.target.value })} placeholder={form.id ? 'Leave blank to keep existing' : 'Optional auth token'} />
-          </Field>
+          {form.transport !== 'stdio' && (
+            <Field label="Authentication">
+              <select style={SEL} value={form.auth_type} onChange={e => setForm({ ...form, auth_type: e.target.value as typeof form.auth_type })}>
+                <option value="none">None</option>
+                <option value="bearer">Bearer token</option>
+                <option value="oauth">OAuth 2.0 client credentials (renews automatically)</option>
+              </select>
+            </Field>
+          )}
+          {form.transport !== 'stdio' && form.auth_type === 'bearer' && (
+            <Field label="Bearer token">
+              <input style={INP} type="password" value={form.token} onChange={e => setForm({ ...form, token: e.target.value })} placeholder={form.id ? 'Leave blank to keep existing' : 'Auth token'} />
+            </Field>
+          )}
+          {form.transport !== 'stdio' && form.auth_type === 'oauth' && (<>
+            <Field label="Token URL" hint="The identity provider's token endpoint, e.g. https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token">
+              <input style={INP} value={form.oauth.token_url} onChange={e => setForm({ ...form, oauth: { ...form.oauth, token_url: e.target.value } })} placeholder={form.id && form.auth_type === 'oauth' ? 'Leave blank to keep the saved OAuth settings' : 'https://…/oauth2/token'} />
+            </Field>
+            <Field label="Client ID"><input style={INP} value={form.oauth.client_id} onChange={e => setForm({ ...form, oauth: { ...form.oauth, client_id: e.target.value } })} /></Field>
+            <Field label="Client secret"><input style={INP} type="password" value={form.oauth.client_secret} onChange={e => setForm({ ...form, oauth: { ...form.oauth, client_secret: e.target.value } })} placeholder={form.id ? 'Leave blank to keep existing' : ''} /></Field>
+            <Field label="Scope (optional)"><input style={INP} value={form.oauth.scope} onChange={e => setForm({ ...form, oauth: { ...form.oauth, scope: e.target.value } })} placeholder="e.g. https://<cluster>.cognitedata.com/.default" /></Field>
+            <Field label="Audience (optional)"><input style={INP} value={form.oauth.audience} onChange={e => setForm({ ...form, oauth: { ...form.oauth, audience: e.target.value } })} /></Field>
+          </>)}
           <Field label="Description (optional)">
             <input style={INP} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="What this server exposes" />
           </Field>
@@ -403,12 +444,13 @@ export default function TabMcp({ user }: { user: SessionUser }) {
                     <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{c.label}</span>
                     {c.managed ? <Badge label="managed" /> : null}
                     {!c.enabled && <Badge label="disabled" />}
-                    {c.has_token ? <Badge label="auth" /> : null}
+                    {c.has_oauth ? <Badge label="oauth" /> : c.has_token ? <Badge label="auth" /> : null}
                     {c.drift_pending ? <Badge label="tools changed — review" color="red" /> : c.policy_state === 'pending' ? <Badge label="tools need review" color="amber" /> : null}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.managed ? (c.description || catEntry(c.catalog_id)?.blurb || 'Managed server') : `${c.endpoint_url}${c.description ? ` · ${c.description}` : ''}`}</div>
                 </div>
                 {isAdmin && <Btn onClick={() => openReview(c)}>Tool access</Btn>}
+                {isAdmin && <Btn onClick={() => openAssets(c)}>Machine tags</Btn>}
                 <Btn onClick={() => testRow(c)} disabled={rowTest?.id === c.id && rowTest.busy}>{rowTest?.id === c.id && rowTest.busy ? 'Testing…' : 'Test'}</Btn>
                 <Btn onClick={() => c.managed ? startEditManaged(c) : startEdit(c)}>Edit</Btn>
                 <Btn onClick={() => remove(c)}>Delete</Btn>
@@ -429,6 +471,25 @@ export default function TabMcp({ user }: { user: SessionUser }) {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* ── Machine tag maps (for OEE computed in code) ─────────── */}
+      {assetEdit && (
+        <div onClick={() => !assetEdit.busy && setAssetEdit(null)} style={{ position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', width: 'min(760px, 100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{assetEdit.label} — machine tags</div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>For each machine: the cumulative part counter, optional scrap counter, the state tag and its values for running / down / idle / planned stop, the downtime-reason tag and the ideal cycle time in seconds per part. Mosaic then computes OEE and downtime from the tag history in code, not by estimation.</div>
+            </div>
+            <textarea value={assetEdit.text} onChange={e => setAssetEdit({ ...assetEdit, text: e.target.value })} spellCheck={false} aria-label="Machine tag map (JSON)"
+              style={{ ...INP, flex: 1, minHeight: 320, margin: 16, width: 'auto', fontFamily: 'var(--font-mono, monospace)', fontSize: 12, lineHeight: 1.5, resize: 'vertical' }} />
+            {assetEdit.error && <div style={{ padding: '0 20px 12px' }}><Alert variant="error">{assetEdit.error}</Alert></div>}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>
+              <Btn onClick={() => setAssetEdit(null)} disabled={assetEdit.busy}>Cancel</Btn>
+              <Btn variant="primary" onClick={saveAssets} disabled={assetEdit.busy}>{assetEdit.busy ? 'Saving…' : 'Save'}</Btn>
+            </div>
+          </div>
         </div>
       )}
 

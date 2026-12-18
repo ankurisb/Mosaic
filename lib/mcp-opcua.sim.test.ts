@@ -26,7 +26,7 @@ describe.skipIf(!CMD)('OPC UA MCP server (real protocol) through the Mosaic gate
     d.exec(`CREATE TABLE mcp_connections (id TEXT PRIMARY KEY, label TEXT NOT NULL, endpoint_url TEXT NOT NULL, transport TEXT NOT NULL DEFAULT 'http',
       token_enc TEXT, description TEXT, enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT, updated_at TEXT, managed INTEGER DEFAULT 0, catalog_id TEXT,
       sidecar_name TEXT, env_enc TEXT, tool_policy TEXT, tools_snapshot TEXT, tools_fingerprint TEXT, tools_checked_at TEXT, policy_state TEXT,
-      drift_detail TEXT, protocol_version TEXT, max_calls_per_min INTEGER, max_concurrency INTEGER, call_timeout_ms INTEGER)`)
+      drift_detail TEXT, protocol_version TEXT, max_calls_per_min INTEGER, max_concurrency INTEGER, call_timeout_ms INTEGER, asset_map TEXT, oauth_enc TEXT)`)
     d.prepare(`INSERT INTO mcp_connections (id,label,endpoint_url,transport,enabled,policy_state) VALUES ('OPC','Plant OPC UA',?, 'stdio',1,'pending')`).run(CMD)
     d.close()
     gw = await import('./mcp-gateway')

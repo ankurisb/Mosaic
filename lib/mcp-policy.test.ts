@@ -27,6 +27,10 @@ describe('MCP tool classification', () => {
     expect(cls('run_query', 'Runs a read-only SQL query', { readOnlyHint: true })).toBe('read')
     expect(cls('telemetry_window', '', { readOnlyHint: true })).toBe('read')
   })
+  it('does not mistake "value changes" wording for a process write', () => {
+    expect(cls('subscribe_events', 'Start buffering OPC UA events (alarms, condition changes, plain events) from a notifier node.')).not.toBe('ot_write')
+    expect(cls('list_subscriptions', 'List subscriptions, each with the value changes buffered for it')).toBe('read')
+  })
   it('treats ambiguous tools as unknown (blocked by default)', () => {
     expect(cls('process', 'Does stuff')).toBe('unknown')
     expect(cls('get_or_update', 'Gets a record, or updates it if missing')).toBe('unknown')

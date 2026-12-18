@@ -397,7 +397,7 @@ export async function setupDatabasePostgres(): Promise<void> {
   await sql`ALTER TABLE mcp_connections ADD COLUMN IF NOT EXISTS env_enc      TEXT`.catch(() => {})
   // MCP gateway (v1.6.138): per-tool policy, tool-list snapshot/fingerprint, drift, limits.
   for (const col of ['tool_policy TEXT', 'tools_snapshot TEXT', 'tools_fingerprint TEXT', 'tools_checked_at TEXT',
-    'policy_state TEXT', 'drift_detail TEXT', 'protocol_version TEXT', 'max_calls_per_min INTEGER', 'max_concurrency INTEGER', 'call_timeout_ms INTEGER']) {
+    'policy_state TEXT', 'drift_detail TEXT', 'protocol_version TEXT', 'max_calls_per_min INTEGER', 'max_concurrency INTEGER', 'call_timeout_ms INTEGER', 'asset_map TEXT', 'oauth_enc TEXT']) {
     await queryRaw(`ALTER TABLE mcp_connections ADD COLUMN IF NOT EXISTS ${col}`).catch(() => {})
   }
 

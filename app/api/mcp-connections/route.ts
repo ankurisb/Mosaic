@@ -22,6 +22,17 @@ function buildSidecarEnv(entry: ReturnType<typeof getCatalogEntry>, values: Reco
   return env
 }
 
+// OAuth client-credentials config from the form → validated object (secret kept only encrypted).
+function oauthFrom(body: Record<string, unknown>): { cfg?: Record<string, string>; error?: string } {
+  const o = body.oauth as Record<string, string> | undefined
+  if (!o || !o.token_url) return {}
+  if (!o.client_id) return { error: 'OAuth needs a client ID.' }
+  try { new URL(o.token_url) } catch { return { error: 'OAuth token URL is not a valid URL.' } }
+  const cfg: Record<string, string> = { token_url: o.token_url, client_id: o.client_id, client_secret: o.client_secret || '' }
+  for (const k of ['scope', 'audience', 'resource']) if (o[k]) cfg[k] = o[k]
+  return { cfg }
+}
+
 const actor = (s: { id: string; email: string; role: string }) => ({ userId: s.id, userEmail: s.email, userRole: s.role })
 
 // MCP connections: first-class Model Context Protocol data sources.
@@ -38,7 +49,7 @@ export async function GET() {
     SELECT id, label, endpoint_url, transport, description, enabled,
            (token_enc IS NOT NULL) AS has_token,
            managed, catalog_id, sidecar_name, created_at, updated_at,
-           policy_state, (drift_detail IS NOT NULL) AS drift_pending, protocol_version
+           policy_state, (drift_detail IS NOT NULL) AS drift_pending, protocol_version, (oauth_enc IS NOT NULL) AS has_oauth
     FROM mcp_connections ORDER BY created_at ASC`
   return Response.json({ mcp_connections: rows })
 }
@@ -66,6 +77,17 @@ export async function POST(req: Request) {
       transport = (rows[0] as { transport: string | null }).transport || 'http'
     }
     if (!endpoint) return Response.json({ error: 'endpoint_url required' }, { status: 400 })
+    // OAuth: use the config from the form, or (for a saved connection with a blank secret) the stored one.
+    let oauthCfg = oauthFrom(body).cfg
+    if (body.id) {
+      const rows = await sql`SELECT oauth_enc FROM mcp_connections WHERE id=${body.id}`
+      const enc = (rows[0] as { oauth_enc?: string | null } | undefined)?.oauth_enc
+      if (enc) { const stored = JSON.parse(decrypt(enc)); oauthCfg = oauthCfg ? { ...stored, ...oauthCfg, client_secret: oauthCfg.client_secret || stored.client_secret } : (body.endpoint_url ? oauthCfg : stored) }
+    }
+    if (oauthCfg) {
+      try { const { fetchOAuthToken } = await import('@/lib/mcp-gateway'); token = (await fetchOAuthToken(oauthCfg as never)).token }
+      catch (e) { return Response.json({ ok: false, error: e instanceof Error ? e.message : String(e) }) }
+    }
     const result = await testMcpEndpoint(endpoint, token, (transport as 'http' | 'sse' | 'stdio') || 'http')
     return Response.json(result)
   }
@@ -100,6 +122,21 @@ export async function POST(req: Request) {
       const r = await setToolPolicy(id, decisions, actor(session), { acceptDrift: !!accept_drift })
       return Response.json({ ok: true, policy: r.policy })
     } catch (e) { return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 }) }
+  }
+
+  // -- ASSET MAPS -- which tags are counter/state/reason per machine, for compute_oee --
+  if (action === 'get-asset-maps') {
+    const { id } = body as { id?: string }
+    if (!id) return Response.json({ error: 'id required' }, { status: 400 })
+    const { getAssetMaps } = await import('@/lib/mcp-oee')
+    return Response.json({ ok: true, maps: await getAssetMaps(id) })
+  }
+  if (action === 'set-asset-maps') {
+    const { id, maps } = body as { id?: string; maps?: unknown[] }
+    if (!id || !Array.isArray(maps)) return Response.json({ error: 'id and maps[] required' }, { status: 400 })
+    const { saveAssetMaps } = await import('@/lib/mcp-oee')
+    const r = await saveAssetMaps(id, maps, actor(session))
+    return Response.json(r, { status: r.ok ? 200 : 400 })
   }
 
   // -- SET LIMITS -- per-connection calls/minute, concurrency, timeout --
@@ -207,9 +244,13 @@ export async function POST(req: Request) {
       if (!safe.ok) return Response.json({ error: safe.reason }, { status: 400 })
     }
     const tokenEnc = token ? encrypt(token) : null
+    const oa = oauthFrom(body)
+    if (oa.error) return Response.json({ error: oa.error }, { status: 400 })
+    if (oa.cfg && !oa.cfg.client_secret) return Response.json({ error: 'OAuth needs a client secret.' }, { status: 400 })
+    const oauthEnc = oa.cfg ? encrypt(JSON.stringify(oa.cfg)) : null
     const rows = await sql`
-      INSERT INTO mcp_connections (label, endpoint_url, transport, token_enc, description, policy_state)
-      VALUES (${label}, ${endpoint_url}, ${transport || 'http'}, ${tokenEnc}, ${description || null}, 'pending')
+      INSERT INTO mcp_connections (label, endpoint_url, transport, token_enc, description, policy_state, oauth_enc)
+      VALUES (${label}, ${endpoint_url}, ${transport || 'http'}, ${tokenEnc}, ${description || null}, 'pending', ${oauthEnc})
       RETURNING id`
     return Response.json({ ok: true, id: (rows[0] as { id: string })?.id })
   }
@@ -220,6 +261,20 @@ export async function POST(req: Request) {
     if (!id) return Response.json({ error: 'id required' }, { status: 400 })
     const prevRows = await sql`SELECT endpoint_url FROM mcp_connections WHERE id=${id}`
     const prevEndpoint = (prevRows[0] as { endpoint_url?: string } | undefined)?.endpoint_url
+    // OAuth: a new config replaces the old (a blank secret keeps the stored one); auth_type 'none'|'bearer' clears it.
+    const oa = oauthFrom(body)
+    if (oa.error) return Response.json({ error: oa.error }, { status: 400 })
+    if (oa.cfg) {
+      const cur = await sql`SELECT oauth_enc FROM mcp_connections WHERE id=${id}`
+      const enc = (cur[0] as { oauth_enc?: string | null } | undefined)?.oauth_enc
+      const prev = enc ? JSON.parse(decrypt(enc)) : {}
+      const merged = { ...oa.cfg, client_secret: oa.cfg.client_secret || prev.client_secret || '' }
+      if (!merged.client_secret) return Response.json({ error: 'OAuth needs a client secret.' }, { status: 400 })
+      await sql`UPDATE mcp_connections SET oauth_enc=${encrypt(JSON.stringify(merged))} WHERE id=${id}`
+    } else if (body.auth_type === 'none' || body.auth_type === 'bearer') {
+      await sql`UPDATE mcp_connections SET oauth_enc=NULL WHERE id=${id}`
+      if (body.auth_type === 'none') await sql`UPDATE mcp_connections SET token_enc=NULL WHERE id=${id}`
+    }
     // Only re-encrypt the token if a new one was supplied (empty = leave as-is).
     if (token) {
       await sql`UPDATE mcp_connections SET token_enc=${encrypt(token)} WHERE id=${id}`

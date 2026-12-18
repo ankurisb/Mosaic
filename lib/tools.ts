@@ -624,6 +624,22 @@ Limits: ~30s wall clock, 1 GB memory, no network. For large datasets, aggregate 
     },
   },
   {
+    name: 'compute_oee',
+    description: `Compute OEE (availability × performance × quality), run/down/idle minutes and the downtime Pareto for ONE machine over a time window, from raw machine tags on an MCP connection (OPC UA, Ignition, Litmus, historians). The arithmetic is done in code from the full tag history — use this instead of reading history and calculating yourself whenever the user asks for OEE, availability, downtime by reason or parts produced from MCP tag data.
+The connection must have an asset map for the machine (saved by an administrator: part counter tag, state tag, reason tag, which state values mean running/down/idle, ideal cycle time). If none is saved you may pass "mapping" inline after confirming the tags with the user (browse the server first) — the result will say the mapping was not saved. Present the figures with the window, the data-quality notes and the provenance; never adjust the numbers.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        connection_id: { type: 'string', description: 'MCP connection id' },
+        asset: { type: 'string', description: 'Machine name as in the saved asset map, e.g. "PRESS-77"' },
+        from: { type: 'string', description: 'Window start, ISO-8601 with timezone' },
+        to: { type: 'string', description: 'Window end, ISO-8601 with timezone' },
+        mapping: { type: 'object', description: 'Optional inline asset map: { name, tags: { count, scrap?, good?, state, reason? }, states: { running: [...], down: [...], idle?: [...], planned_stop?: [...] }, ideal_cycle_s }' },
+      },
+      required: ['connection_id', 'from', 'to'],
+    },
+  },
+  {
     name: 'draft_quality_report',
     description: `Draft a Nonconformance Report (NCR) or an 8D report as a Word document for the quality engineer to review and approve in Mosaic. Use when the user reports bad parts / a failed inspection ("we found bad parts", "raise an NCR", "write the 8D", "customer complaint on part X").
 
@@ -1157,6 +1173,11 @@ export async function runTool(
       // the turn). Reaching here means a non-interactive runner (e.g. an agent).
       return { note: 'ask_user is only available in an interactive chat. Proceed with your best interpretation and state your assumptions.' }
     case 'run_code': return runCode(input, guardrailCtx)
+    case 'compute_oee': {
+      const { computeOeeFromMcp } = await import('./mcp-oee')
+      return computeOeeFromMcp({ connection_id: String(input.connection_id || ''), asset: input.asset ? String(input.asset) : undefined, from: String(input.from || ''), to: String(input.to || ''), mapping: input.mapping },
+        guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
+    }
     case 'draft_quality_report': {
       const { draftQualityReport } = await import('./quality-report')
       return draftQualityReport(input, { userId: guardrailCtx?.userId, userEmail: guardrailCtx?.userEmail, userRole: guardrailCtx?.userRole, conversationId: guardrailCtx?.conversationId })

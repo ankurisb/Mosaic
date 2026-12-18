@@ -194,6 +194,13 @@ export async function POST(req: Request) {
   // ── Pending action resolution (HITL) ──────────────────────────────────────
   if (action === 'resolve_pending') {
     const { pending_id, approved } = body
+    const kind = await sql`SELECT tool_name FROM guardrail_pending_actions WHERE id=${pending_id}` as Array<{ tool_name: string }>
+    if (kind[0]?.tool_name === 'query_mcp') {
+      // MCP writes: approval runs exactly the recorded call once, through every MCP guardrail.
+      const { resolvePendingMcp } = await import('@/lib/mcp-gateway')
+      const r = await resolvePendingMcp(String(pending_id), !!approved, { userId: session.id, userEmail: session.email, userRole: session.role })
+      return Response.json(r, { status: r.ok || r.status === 'rejected' ? 200 : 409 })
+    }
     await sql`UPDATE guardrail_pending_actions SET status=${approved?'approved':'rejected'}, resolved_at=${nowExpr()} WHERE id=${pending_id}`
     audit(req, { id: session.id, email: session.email, role: session.role }, AUDIT.GUARDRAIL_UPDATE, `guardrail_pending:${pending_id}`, approved ? 'success' : 'failure', { approved })
     return Response.json({ ok: true })

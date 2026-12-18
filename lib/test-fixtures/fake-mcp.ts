@@ -17,6 +17,8 @@ export interface FakeMcp {
   stats: { initialize: number; calls: Record<string, number>; maxInflight: number; inflight: number; lastProtocolHeader?: string }
   /** When set, the next N tools/call requests fail at the HTTP layer (simulates a dropped session). */
   failNextCalls: number
+  /** When set, every request must carry a bearer token this accepts, else HTTP 401. */
+  requireToken?: (token: string) => boolean
   close(): Promise<void>
 }
 
@@ -31,6 +33,10 @@ export async function startFakeMcp(init: Partial<Pick<FakeMcp, 'tools' | 'handle
     if (req.method !== 'POST') { res.writeHead(405).end(); return }
     let raw = ''
     for await (const chunk of req) raw += chunk
+    if (state.requireToken) {
+      const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+      if (!state.requireToken(tok)) { res.writeHead(401, { 'Content-Type': 'application/json' }).end('{"error":"invalid_token"}'); return }
+    }
     const msg = JSON.parse(raw || '{}') as { id?: number; method: string; params?: Record<string, unknown> }
     state.stats.lastProtocolHeader = String(req.headers['mcp-protocol-version'] || '')
     const reply = (obj: unknown, headers: Record<string, string> = {}) => {
@@ -101,4 +107,29 @@ export async function startFakeSseMcp(tools: FakeTool[], handlers: Record<string
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/sse`
   return { url, initialize: () => inits, close: () => new Promise<void>(r => { for (const s of streams.values()) s.end(); server.closeAllConnections?.(); server.close(() => r()) }) }
+}
+
+/** Minimal OAuth 2.0 token endpoint (client_credentials). Tokens expire after `ttlSec`. */
+export async function startFakeOAuth(clientId: string, clientSecret: string, ttlSec = 3600): Promise<{ url: string; issued: number; valid: (t: string) => boolean; revokeAll: () => void; setTtl: (s: number) => void; close: () => Promise<void> }> {
+  let n = 0, ttl = ttlSec
+  const live = new Map<string, number>()
+  const server = http.createServer(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c
+    const f = new URLSearchParams(raw)
+    if (f.get('grant_type') !== 'client_credentials' || f.get('client_id') !== clientId || f.get('client_secret') !== clientSecret) {
+      res.writeHead(401, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'invalid_client', error_description: `bad secret ${f.get('client_secret')}` })); return
+    }
+    const tok = `tok-${++n}`
+    live.set(tok, Date.now() + ttl * 1000)
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ access_token: tok, token_type: 'Bearer', expires_in: ttl }))
+  })
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/token`,
+    get issued() { return n },
+    valid: (t: string) => (live.get(t) || 0) > Date.now(),
+    revokeAll: () => live.clear(),
+    setTtl: (s: number) => { ttl = s },
+    close: () => new Promise<void>(r => { server.closeAllConnections?.(); server.close(() => r()) }),
+  }
 }

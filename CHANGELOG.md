@@ -33,9 +33,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   addresses a D4 cause, containment exists, an escape cause is named; D6/D8 are left for the engineer.
 - Drafts stored in `quality_reports`; an Approve / Reject card in chat stamps the approver and re-issues the document.
   Nothing is sent to customers or suppliers.
+### Added — OEE from raw tags, write approvals, OAuth
+- **`compute_oee`**: OEE (A × P × Q), run/down/idle minutes and downtime Pareto for one machine from raw MCP tag
+  history, computed in code (`lib/oee.ts`): state step-functions, counter deltas with reset handling, Bad/Uncertain
+  samples excluded and reported, unmapped states and >100 % performance flagged. History tool and argument names
+  are detected from the server's schema. Per-connection **machine tag maps** (Settings → MCP servers → Machine tags).
+- **Approve and run** for MCP tools set to "Needs approval": the exact call is recorded (arguments encrypted); an
+  administrator approves from a chat card or Guardrails; it runs once, with every guardrail re-checked; 30-minute
+  expiry; non-admins see "waiting for an administrator".
+- **OAuth 2.0 client credentials** for MCP connections (Cognite, Siemens, Azure-hosted servers): secret stored
+  encrypted, tokens renewed a minute before expiry or on 401, identity-provider error bodies never echoed.
 ### Tests
-- 35 MCP tests (policy, fake misbehaving servers over HTTP and SSE, OPC UA simulator chain) and 9 NCR/8D tests with
-  known answers. Full suite 870 passed.
+- MCP: 18 gateway tests (fake servers over HTTP/SSE, approvals, OAuth with a fake identity provider), 16 policy tests,
+  OPC UA simulator chains through a self-written bridge AND the third-party npm `opcua-mcp-server` (default and
+  write-enabled profiles). OEE engine: 5 unit tests + simulator check — OEE, A/P/Q, parts, scrap and downtime Pareto
+  match the simulator's ground truth exactly for both machines, via both servers. NCR/8D: 9 tests with known answers.
+  Postgres: new tables, gateway, approvals, quality reports and chat search verified on PostgreSQL 16.
+  Full suite 878 passed.
 
 ## [1.6.137] - 2026-12-17
 ### Changed

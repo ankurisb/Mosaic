@@ -849,6 +849,46 @@ function QualityReportCard({ data, onOpen }: { data: QrResult; onOpen: (f: GenFi
   )
 }
 
+// MCP write approval card: a change requested through an MCP server runs only when an
+// administrator approves it here (exactly the recorded call, once). Others see its status.
+interface McpApprovalResult { approval?: { pending_id: string; connection: string; tool: string; arguments_preview?: unknown } }
+function McpApprovalCard({ data }: { data: McpApprovalResult }) {
+  const a = data.approval
+  const [st, setSt] = useState<{ status: string; can: boolean; expired?: boolean; result?: unknown; err?: string; busy?: boolean }>({ status: 'pending', can: false })
+  useEffect(() => {
+    if (!a) return
+    fetch(`/api/mcp-approvals?id=${encodeURIComponent(a.pending_id)}`).then(r => r.json()).then(d => { if (d?.pending) setSt({ status: d.pending.expired ? 'expired' : d.pending.status, can: !!d.can_approve, result: d.pending.result }) }).catch(() => {})
+  }, [a?.pending_id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!a) return null
+  const act = async (action: 'approve' | 'reject') => {
+    setSt(s => ({ ...s, busy: true, err: undefined }))
+    try {
+      const r = await fetch('/api/mcp-approvals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.pending_id, action }) })
+      const d = await r.json()
+      setSt(s => ({ ...s, busy: false, status: d.status || s.status, result: d.result, err: d.ok || d.status === 'rejected' ? undefined : (d.error || 'Failed') }))
+    } catch (e) { setSt(s => ({ ...s, busy: false, err: e instanceof Error ? e.message : 'Failed' })) }
+  }
+  const label: Record<string, string> = { pending: 'Waiting for approval', executing: 'Running…', executed: 'Approved and run', failed: 'Approved — the server refused it', rejected: 'Rejected — nothing changed', expired: 'Expired — nothing changed' }
+  const tone = st.status === 'executed' ? 'var(--green-t)' : st.status === 'pending' ? 'var(--amber-t)' : st.status === 'failed' ? 'var(--red-t)' : 'var(--text3)'
+  return (
+    <div style={{ margin: '4px 0 10px', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Change via {a.connection}</span>
+        <code style={{ fontSize: 12, color: 'var(--text2)' }}>{a.tool}</code>
+        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: tone }}>{label[st.status] || st.status}</span>
+      </div>
+      {a.arguments_preview != null && <pre style={{ margin: 0, fontSize: 11.5, color: 'var(--text2)', background: 'var(--bg3)', borderRadius: 'var(--radius-sm)', padding: '6px 8px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 140, overflow: 'auto' }}>{JSON.stringify(a.arguments_preview, null, 1)}</pre>}
+      {st.status === 'pending' && (st.can
+        ? <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button disabled={st.busy} onClick={() => act('reject')} style={{ padding: '5px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Reject</button>
+            <button disabled={st.busy} onClick={() => act('approve')} style={{ padding: '5px 12px', fontSize: 12, fontWeight: 600, borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: 'pointer', fontFamily: 'inherit' }}>{st.busy ? 'Running…' : 'Approve and run'}</button>
+          </div>
+        : <span style={{ fontSize: 12, color: 'var(--text3)' }}>An administrator needs to approve this before anything changes.</span>)}
+      {st.err && <span style={{ fontSize: 12, color: 'var(--red-t)' }}>{st.err}</span>}
+    </div>
+  )
+}
+
 // Gather produced files across all run_code calls in a message.
 function collectGeneratedFiles(tools?: ToolCall[]): GenFile[] {
   if (!Array.isArray(tools)) return []
@@ -2194,6 +2234,12 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   {msg.role === 'assistant' && Array.isArray(msg.tools) && msg.tools
                     .filter(t => t.name === 'check_data_sources' && t.result && typeof t.result === 'object' && Array.isArray((t.result as { sources?: unknown }).sources))
                     .map((t, k) => <SourceHealthCard key={k} data={t.result as HealthData} />)
+                  }
+
+                  {/* MCP changes waiting for an administrator */}
+                  {msg.role === 'assistant' && Array.isArray(msg.tools) && msg.tools
+                    .filter(t => t.name === 'query_mcp' && t.result && typeof t.result === 'object' && (t.result as McpApprovalResult).approval)
+                    .map((t, k) => <McpApprovalCard key={k} data={t.result as McpApprovalResult} />)
                   }
 
                   {/* NCR / 8D drafts — status and approval */}

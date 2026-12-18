@@ -5,7 +5,7 @@ import Database from 'better-sqlite3'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { randomBytes } from 'crypto'
-import { startFakeMcp, startFakeSseMcp, text, sleep, type FakeMcp } from './test-fixtures/fake-mcp'
+import { startFakeMcp, startFakeSseMcp, startFakeOAuth, text, sleep, type FakeMcp } from './test-fixtures/fake-mcp'
 
 const dbPath = join(tmpdir(), `mcp-gw-${randomBytes(6).toString('hex')}.db`)
 process.env.DATABASE_URL = `sqlite://${dbPath}`
@@ -17,7 +17,13 @@ const settings: Record<string, string> = {}
 const pending: Array<Record<string, unknown>> = []
 vi.mock('./guardrails', () => ({
   getSetting: async (k: string, fb = '') => settings[k] ?? fb,
-  createPendingAction: async (_ctx: unknown, tool: string, input: Record<string, unknown>, desc: string) => { pending.push({ tool, input, desc }); return `P${pending.length}` },
+  createPendingAction: async (ctx: { userId: string; conversationId?: string }, tool: string, input: Record<string, unknown>, desc: string) => {
+    pending.push({ tool, input, desc })
+    const id = `P${pending.length}`
+    const d = new Database(dbPath)
+    d.prepare('INSERT INTO guardrail_pending_actions (id, conversation_id, user_id, tool_name, tool_input, description) VALUES (?,?,?,?,?,?)').run(id, ctx.conversationId || '', ctx.userId, tool, JSON.stringify(input), desc)
+    d.close(); return id
+  },
 }))
 const audits: Array<{ action: string; resource: string; outcome: string; detail: Record<string, unknown> }> = []
 vi.mock('./audit', () => ({ audit: async (_r: unknown, _a: unknown, action: string, resource: string, outcome: string, detail: Record<string, unknown>) => { audits.push({ action, resource, outcome, detail }) } }))
@@ -53,7 +59,10 @@ beforeAll(async () => {
   d.exec(`CREATE TABLE mcp_connections (id TEXT PRIMARY KEY, label TEXT NOT NULL, endpoint_url TEXT NOT NULL, transport TEXT NOT NULL DEFAULT 'http',
     token_enc TEXT, description TEXT, enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT, updated_at TEXT, managed INTEGER DEFAULT 0, catalog_id TEXT,
     sidecar_name TEXT, env_enc TEXT, tool_policy TEXT, tools_snapshot TEXT, tools_fingerprint TEXT, tools_checked_at TEXT, policy_state TEXT,
-    drift_detail TEXT, protocol_version TEXT, max_calls_per_min INTEGER, max_concurrency INTEGER, call_timeout_ms INTEGER)`)
+    drift_detail TEXT, protocol_version TEXT, max_calls_per_min INTEGER, max_concurrency INTEGER, call_timeout_ms INTEGER, asset_map TEXT, oauth_enc TEXT)`)
+  d.exec(`CREATE TABLE guardrail_pending_actions (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, user_id TEXT NOT NULL, tool_name TEXT NOT NULL, tool_input TEXT NOT NULL,
+    description TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), resolved_at TEXT);
+    CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT); INSERT INTO users VALUES ('U1','u@x');`)
   d.close()
   srv = await startFakeMcp({
     tools: [...READ_TOOLS, ...WRITE_TOOLS],
@@ -111,7 +120,9 @@ describe('MCP gateway — guardrails', () => {
     expect(r).toMatchObject({ blocked: true, rule: 'needs_approval' })
     expect(srv.stats.calls.create_work_order).toBeUndefined()
     expect(pending.at(-1)).toMatchObject({ tool: 'query_mcp' })
-    expect(JSON.stringify(pending.at(-1))).not.toContain('hunter2')     // credentials redacted
+    expect(JSON.stringify((pending.at(-1)!.input as Record<string, unknown>).arguments_preview)).not.toContain('hunter2')     // preview redacted
+    expect(JSON.stringify(pending.at(-1))).not.toContain('hunter2')                                                         // real args only encrypted
+    expect(r.approval).toMatchObject({ connection: 'Plant W1', tool: 'create_work_order' })
   })
 
   it('global kill switch, disabled connection and read-only mode all stop calls', async () => {
@@ -262,5 +273,64 @@ describe('MCP gateway — client hardening', () => {
       expect(sse.initialize()).toBe(1)
       expect(row('SSE1').protocol_version).toBe('2024-11-05')
     } finally { gw._resetCaches(); await sse.close() }
+  })
+
+  it('approval runs exactly the recorded call once; non-admins, repeats, expiry and later policy changes are refused', async () => {
+    addConn('AP1', srv.url)
+    await gw.setToolPolicy('AP1', { create_work_order: 'confirm' }, ctx)
+    const calls0 = srv.stats.calls.create_work_order || 0
+    let seen: Record<string, unknown> | null = null
+    srv.handlers.create_work_order = (a) => { seen = a; return text({ id: 'WO-77' }) }
+    const req = await gw.callMcpTool('AP1', 'create_work_order', { asset: 'PRESS-77', priority: 2, api_key: 'k-secret' }, { ...ctx, userRole: 'user' }) as Record<string, any>
+    const pid = req.approval.pending_id
+    expect(srv.stats.calls.create_work_order || 0).toBe(calls0)
+
+    expect(await gw.resolvePendingMcp(pid, true, { ...ctx, userRole: 'user' })).toMatchObject({ ok: false, error: expect.stringMatching(/administrator/) })
+    const ok = await gw.resolvePendingMcp(pid, true, { userId: 'ADM', userEmail: 'admin@x', userRole: 'admin' })
+    expect(ok).toMatchObject({ ok: true, status: 'executed' })
+    expect(srv.stats.calls.create_work_order).toBe(calls0 + 1)
+    expect(seen).toEqual({ asset: 'PRESS-77', priority: 2, api_key: 'k-secret' })                  // exact recorded args, decrypted only at execution
+    expect(await gw.resolvePendingMcp(pid, true, { userId: 'ADM', userRole: 'admin' })).toMatchObject({ ok: false, status: 'executed' })
+    expect(srv.stats.calls.create_work_order).toBe(calls0 + 1)                                       // never twice
+    const d = new Database(dbPath); const stored = String((d.prepare('SELECT tool_input FROM guardrail_pending_actions WHERE id=?').get(pid) as { tool_input: string }).tool_input); d.close()
+    expect(stored).not.toContain('args_enc')                                                         // encrypted args dropped after use
+
+    const r2 = await gw.callMcpTool('AP1', 'create_work_order', { asset: 'X' }, ctx) as Record<string, any>
+    const d2 = new Database(dbPath); d2.prepare(`UPDATE guardrail_pending_actions SET created_at='2026-01-01T00:00:00Z' WHERE id=?`).run(r2.approval.pending_id); d2.close()
+    expect(await gw.resolvePendingMcp(r2.approval.pending_id, true, { userId: 'ADM', userRole: 'admin' })).toMatchObject({ ok: false, status: 'expired' })
+
+    const r3 = await gw.callMcpTool('AP1', 'create_work_order', { asset: 'Y' }, ctx) as Record<string, any>
+    await gw.setToolPolicy('AP1', { create_work_order: 'block' }, ctx)                               // admin changes their mind
+    expect(await gw.resolvePendingMcp(r3.approval.pending_id, true, { userId: 'ADM', userRole: 'admin' })).toMatchObject({ ok: false, status: 'failed' })
+
+    await gw.setToolPolicy('AP1', { create_work_order: 'confirm' }, ctx)
+    const r4 = await gw.callMcpTool('AP1', 'create_work_order', { asset: 'Z' }, ctx) as Record<string, any>
+    expect(await gw.resolvePendingMcp(r4.approval.pending_id, false, { userId: 'ADM', userRole: 'admin' })).toMatchObject({ ok: true, status: 'rejected' })
+    expect(srv.stats.calls.create_work_order).toBe(calls0 + 1)                                       // nothing else ever ran
+  })
+
+  it('OAuth client credentials: token fetched once, reused, renewed before expiry and after a 401; secrets never echoed', async () => {
+    const { encrypt } = await import('./encrypt')
+    const idp = await startFakeOAuth('mosaic-client', 's3cret-value', 3600)
+    const secured = await startFakeMcp({ tools: READ_TOOLS, handlers: { list_tags: () => text(['A']), read_history: () => text({ ok: 1 }) } })
+    secured.requireToken = idp.valid
+    try {
+      addConn('OA1', secured.url, { oauth_enc: encrypt(JSON.stringify({ token_url: idp.url, client_id: 'mosaic-client', client_secret: 's3cret-value', scope: 'mcp.read' })) })
+      for (let i = 0; i < 3; i++) expect(await gw.callMcpTool('OA1', 'list_tags', {}, ctx)).toMatchObject({ via: 'mcp' })
+      expect(idp.issued).toBe(1)                                   // one token for all calls
+      idp.revokeAll()                                              // server-side revocation → 401 on next call
+      expect(await gw.callMcpTool('OA1', 'read_history', {}, ctx)).toMatchObject({ via: 'mcp' })
+      expect(idp.issued).toBe(2)                                   // renewed and retried transparently
+      idp.setTtl(30)                                               // tokens now live 30 s: inside the 60 s renewal margin
+      gw._resetCaches()
+      await gw.callMcpTool('OA1', 'list_tags', {}, ctx); await gw.callMcpTool('OA1', 'list_tags', {}, ctx)
+      expect(idp.issued).toBe(5)                                   // tool list + 2 calls: a token inside the renewal margin is never reused
+
+      addConn('OA2', secured.url, { oauth_enc: encrypt(JSON.stringify({ token_url: idp.url, client_id: 'mosaic-client', client_secret: 'wrong-secret' })) })
+      const bad = await gw.callMcpTool('OA2', 'list_tags', {}, ctx) as Record<string, unknown>
+      expect(String(bad.error)).toMatch(/OAuth token request failed \(HTTP 401: invalid_client\)/)
+      expect(JSON.stringify(bad)).not.toContain('wrong-secret')    // the IdP echoed it; Mosaic does not
+      expect(JSON.stringify(audits)).not.toContain('s3cret-value')
+    } finally { gw._resetCaches(); await secured.close(); await idp.close() }
   })
 })
