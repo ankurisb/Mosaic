@@ -812,12 +812,49 @@ function ResearchPanel({ research, onClose, panelW, setPanelW, mobile }: { resea
   )
 }
 
+// NCR / 8D draft card: status + approve / reject. Approval re-issues the Word document stamped
+// with the approver; nothing is sent to any customer or supplier.
+interface QrResult { report?: { id: string; ref: string; type: 'ncr' | '8d'; status: string; from_ncr?: string | null }; review_notes?: Array<{ level: string; text: string }> }
+function QualityReportCard({ data, onOpen }: { data: QrResult; onOpen: (f: GenFile) => void }) {
+  const r = data.report
+  const [status, setStatus] = useState<string>(r?.status || 'draft')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => { if (!r) return; fetch(`/api/quality-reports?id=${encodeURIComponent(r.id)}`).then(x => x.json()).then(d => { if (d?.report?.status) setStatus(d.report.status) }).catch(() => {}) }, [r?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!r) return null
+  const mustFix = (data.review_notes || []).filter(n => n.level === 'error').length
+  const act = async (action: 'approve' | 'reject') => {
+    setBusy(true); setErr('')
+    try {
+      const res = await fetch('/api/quality-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, id: r.id }) })
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.error || 'Failed')
+      setStatus(action === 'approve' ? 'approved' : 'rejected')
+      if (d.file) onOpen(d.file as GenFile)
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Failed') } finally { setBusy(false) }
+  }
+  const tone = status === 'approved' ? 'var(--green-t)' : status === 'rejected' ? 'var(--red-t)' : 'var(--amber-t)'
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '4px 0 10px', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)' }}>
+      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{r.ref}</span>
+      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: tone }}>{status}</span>
+      {mustFix > 0 && status === 'draft' && <span style={{ fontSize: 12, color: 'var(--red-t)' }}>{mustFix} item{mustFix === 1 ? '' : 's'} to fix before approval</span>}
+      <span style={{ flex: 1 }} />
+      {status === 'draft' && <>
+        <button disabled={busy} onClick={() => act('reject')} style={{ padding: '5px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Reject</button>
+        <button disabled={busy} onClick={() => act('approve')} title="Stamps your name and re-issues the document. Nothing is sent to anyone." style={{ padding: '5px 12px', fontSize: 12, fontWeight: 600, borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: 'pointer', fontFamily: 'inherit' }}>{busy ? 'Saving…' : 'Approve'}</button>
+      </>}
+      {err && <span style={{ fontSize: 12, color: 'var(--red-t)', width: '100%' }}>{err}</span>}
+    </div>
+  )
+}
+
 // Gather produced files across all run_code calls in a message.
 function collectGeneratedFiles(tools?: ToolCall[]): GenFile[] {
   if (!Array.isArray(tools)) return []
   const out: GenFile[] = []
   for (const t of tools) {
-    if (t.name !== 'run_code' || !t.result || typeof t.result !== 'object') continue
+    if ((t.name !== 'run_code' && t.name !== 'draft_quality_report') || !t.result || typeof t.result !== 'object') continue
     const files = (t.result as { files?: unknown }).files
     if (Array.isArray(files)) {
       for (const f of files) {
@@ -2157,6 +2194,12 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   {msg.role === 'assistant' && Array.isArray(msg.tools) && msg.tools
                     .filter(t => t.name === 'check_data_sources' && t.result && typeof t.result === 'object' && Array.isArray((t.result as { sources?: unknown }).sources))
                     .map((t, k) => <SourceHealthCard key={k} data={t.result as HealthData} />)
+                  }
+
+                  {/* NCR / 8D drafts — status and approval */}
+                  {msg.role === 'assistant' && Array.isArray(msg.tools) && msg.tools
+                    .filter(t => t.name === 'draft_quality_report' && t.result && typeof t.result === 'object' && (t.result as QrResult).report)
+                    .map((t, k) => <QualityReportCard key={k} data={t.result as QrResult} onOpen={f => setPanel({ kind: 'file', file: f })} />)
                   }
 
                   {/* Files produced by run_code — download chips + inline images */}

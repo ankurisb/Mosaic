@@ -66,6 +66,7 @@ const TOOL_SUBJECT: Record<string, string> = {
   web_search: 'web search',
   fetch_url: 'the web page',
   run_code: 'the code sandbox',
+  draft_quality_report: 'the quality report drafter',
   run_statistical_analysis: 'the statistics engine',
 }
 

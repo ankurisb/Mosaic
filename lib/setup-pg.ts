@@ -1,3 +1,4 @@
+import { queryRaw } from './db'
 // lib/setup-pg.ts
 // Postgres-compatible schema setup (used on Vercel / Neon)
 // Called from lib/setup.ts when isPostgres() === true
@@ -394,6 +395,11 @@ export async function setupDatabasePostgres(): Promise<void> {
   await sql`ALTER TABLE mcp_connections ADD COLUMN IF NOT EXISTS catalog_id   TEXT`.catch(() => {})
   await sql`ALTER TABLE mcp_connections ADD COLUMN IF NOT EXISTS sidecar_name TEXT`.catch(() => {})
   await sql`ALTER TABLE mcp_connections ADD COLUMN IF NOT EXISTS env_enc      TEXT`.catch(() => {})
+  // MCP gateway (v1.6.138): per-tool policy, tool-list snapshot/fingerprint, drift, limits.
+  for (const col of ['tool_policy TEXT', 'tools_snapshot TEXT', 'tools_fingerprint TEXT', 'tools_checked_at TEXT',
+    'policy_state TEXT', 'drift_detail TEXT', 'protocol_version TEXT', 'max_calls_per_min INTEGER', 'max_concurrency INTEGER', 'call_timeout_ms INTEGER']) {
+    await queryRaw(`ALTER TABLE mcp_connections ADD COLUMN IF NOT EXISTS ${col}`).catch(() => {})
+  }
 
   // -- Prism instances (Postgres) --------------------------------
   await sql`CREATE TABLE IF NOT EXISTS prism_instances (
@@ -824,6 +830,27 @@ export async function setupDatabasePostgres(): Promise<void> {
   )`.catch(() => {})
   await sql`CREATE INDEX IF NOT EXISTS idx_generated_files_user ON generated_files(user_id)`.catch(() => {})
   await sql`CREATE INDEX IF NOT EXISTS idx_generated_files_conv ON generated_files(conversation_id)`.catch(() => {})
+
+  // NCR / 8D drafts (quality-report skill). Content is the structured input + computed facts;
+  // status draft → approved | rejected by a person. Used for recurrence checks across reports.
+  await sql`CREATE TABLE IF NOT EXISTS quality_reports (
+    id              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    ref             TEXT NOT NULL,
+    report_type     TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'draft',
+    title           TEXT NOT NULL,
+    part_number     TEXT,
+    characteristic  TEXT,
+    ncr_id          TEXT,
+    content         TEXT NOT NULL,
+    file_id         TEXT,
+    conversation_id TEXT,
+    created_by      TEXT,
+    created_at      TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+    approved_by     TEXT,
+    approved_at     TEXT
+  )`.catch(() => {})
+  await sql`CREATE INDEX IF NOT EXISTS idx_quality_reports_part ON quality_reports(part_number, created_at)`.catch(() => {})
 
   // Cross-conversation memory: durable per-user facts/preferences/project context.
   await sql`CREATE TABLE IF NOT EXISTS user_memory (

@@ -290,6 +290,17 @@ export async function setupDatabase() {
   await sql`ALTER TABLE mcp_connections ADD COLUMN catalog_id   TEXT`.catch(mcpCol)
   await sql`ALTER TABLE mcp_connections ADD COLUMN sidecar_name TEXT`.catch(mcpCol)
   await sql`ALTER TABLE mcp_connections ADD COLUMN env_enc      TEXT`.catch(mcpCol)
+  // MCP gateway (v1.6.138): per-tool policy, tool-list snapshot/fingerprint, drift, limits.
+  await sql`ALTER TABLE mcp_connections ADD COLUMN tool_policy       TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN tools_snapshot    TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN tools_fingerprint TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN tools_checked_at  TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN policy_state      TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN drift_detail      TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN protocol_version  TEXT`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN max_calls_per_min INTEGER`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN max_concurrency   INTEGER`.catch(mcpCol)
+  await sql`ALTER TABLE mcp_connections ADD COLUMN call_timeout_ms   INTEGER`.catch(mcpCol)
 
   // -- Analytics dashboards --------------------------------------
   await sql`CREATE TABLE IF NOT EXISTS dashboards (
@@ -1112,6 +1123,27 @@ export async function setupDatabase() {
     created_at      TEXT DEFAULT (datetime('now')),
     expires_at      TEXT
   )`.catch(() => {})
+
+  // NCR / 8D drafts (quality-report skill). Content is the structured input + computed facts;
+  // status draft → approved | rejected by a person. Used for recurrence checks across reports.
+  await sql`CREATE TABLE IF NOT EXISTS quality_reports (
+    id              TEXT PRIMARY KEY DEFAULT (hex(randomblob(16))),
+    ref             TEXT NOT NULL,
+    report_type     TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'draft',
+    title           TEXT NOT NULL,
+    part_number     TEXT,
+    characteristic  TEXT,
+    ncr_id          TEXT,
+    content         TEXT NOT NULL,
+    file_id         TEXT,
+    conversation_id TEXT,
+    created_by      TEXT,
+    created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    approved_by     TEXT,
+    approved_at     TEXT
+  )`.catch(() => {})
+  await sql`CREATE INDEX IF NOT EXISTS idx_quality_reports_part ON quality_reports(part_number, created_at)`.catch(() => {})
 
   // Cross-conversation memory: durable per-user facts/preferences/project context.
   await sql`CREATE TABLE IF NOT EXISTS user_memory (

@@ -40,6 +40,11 @@ export const AUDIT = {
   CHAT_BULK_MOVE:      'CHAT_BULK_MOVE',
   CHAT_EXPORT:         'CHAT_EXPORT',
   TOOL_CALL:           'TOOL_CALL',
+  // MCP gateway — every call, every block, tool-list drift and admin policy changes
+  MCP_CALL:            'MCP_CALL',
+  MCP_BLOCKED:         'MCP_BLOCKED',
+  MCP_TOOLS_DRIFT:     'MCP_TOOLS_DRIFT',
+  MCP_POLICY_UPDATE:   'MCP_POLICY_UPDATE',
   RCA_TRIGGER:         'RCA_TRIGGER',
   // Copilot panel — agent-driven UI navigation (read-only intents, logged so the
   // "drive" trail is fully reconstructable alongside write actions).

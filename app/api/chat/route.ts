@@ -2,7 +2,7 @@ import { noteMessageSaved } from '@/lib/chat-index'
 import Anthropic from '@anthropic-ai/sdk'
 import { log, newRequestId } from '@/lib/logger'
 import { audit, AUDIT } from '@/lib/audit'
-import { TOOLS, runTool, getOrFetchSchema, formatSchemaForPrompt, getMcpTools, extractMarkdownTables } from '@/lib/tools'
+import { TOOLS, runTool, getOrFetchSchema, formatSchemaForPrompt, extractMarkdownTables } from '@/lib/tools'
 import { uiActionTools, runUiAction, isUiAction, copilotPanelEnabled } from '@/lib/ui-actions'
 import { getSchemaHints } from '@/lib/semantic'
 import { enrichPlan } from '@/lib/dashboard-build'
@@ -317,11 +317,13 @@ export async function POST(req: Request) {
   const mcpList = (mcpConns as Record<string,unknown>[]).length
     ? '\n\n## MCP servers (query_mcp tool — use connection_id + tool_name)\n' +
       (await Promise.all((mcpConns as Record<string,unknown>[]).map(async (m: Record<string,unknown>) => {
-        const tools = await getMcpTools(String(m.id), String(m.endpoint_url))
-        const descNote = m.description ? ` — ${m.description}` : ''
-        const toolLines = tools.length
-          ? tools.map(t => `    • ${t.name}${t.description ? `: ${String(t.description).slice(0, 120)}` : ''}`).join('\n')
-          : '    (no tools discovered — server may be unreachable)'
+        let listed: { tools: Array<{ name: string; description: string; needs_approval: boolean }>; note?: string } = { tools: [] }
+        let unreachable = false
+        try { const { listToolsForPrompt } = await import('@/lib/mcp-gateway'); listed = await listToolsForPrompt(String(m.id)) } catch { unreachable = true }
+        const descNote = m.description ? ` — ${String(m.description).slice(0, 160)}` : ''
+        const toolLines = listed.tools.length
+          ? listed.tools.map(t => `    • ${t.name}${t.description ? `: ${t.description}` : ''}${t.needs_approval ? ' (changes data — needs a person\'s approval; will not run from chat)' : ''}`).join('\n') + (listed.note ? `\n    (${listed.note})` : '')
+          : unreachable ? '    (server unreachable right now)' : `    (${listed.note || 'no approved tools'})`
         return `- connection_id:"${m.id}" | "${m.label}"${descNote}\n${toolLines}`
       }))).join('\n')
     : ''

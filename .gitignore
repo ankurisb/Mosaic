@@ -71,3 +71,5 @@ scratch-*.mjs
 # MCP sidecar secrets (see docs/MCP_SIDECARS.md)
 tb-mcp.env
 *-mcp.env
+tools/mcp-testbed/node_modules/
+tools/mcp-testbed/truth.json

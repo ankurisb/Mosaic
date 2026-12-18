@@ -22,6 +22,8 @@ function buildSidecarEnv(entry: ReturnType<typeof getCatalogEntry>, values: Reco
   return env
 }
 
+const actor = (s: { id: string; email: string; role: string }) => ({ userId: s.id, userEmail: s.email, userRole: s.role })
+
 // MCP connections: first-class Model Context Protocol data sources.
 // CRUD + a live "test" that lists the server's tools. Admin-only (Data
 // sources is admin scoped). Secrets (bearer token) stored encrypted.
@@ -35,7 +37,8 @@ export async function GET() {
   const rows = await sql`
     SELECT id, label, endpoint_url, transport, description, enabled,
            (token_enc IS NOT NULL) AS has_token,
-           managed, catalog_id, sidecar_name, created_at, updated_at
+           managed, catalog_id, sidecar_name, created_at, updated_at,
+           policy_state, (drift_detail IS NOT NULL) AS drift_pending, protocol_version
     FROM mcp_connections ORDER BY created_at ASC`
   return Response.json({ mcp_connections: rows })
 }
@@ -78,6 +81,36 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, tools: tools.map(t => ({ name: t.name, description: t.description || '' })) })
   }
 
+  // -- TOOL REVIEW -- classified tools + current decisions, drift, limits (MCP gateway) --
+  if (action === 'tools-review') {
+    const { id } = body as { id?: string }
+    if (!id) return Response.json({ error: 'id required' }, { status: 400 })
+    try {
+      const { toolReview } = await import('@/lib/mcp-gateway')
+      return Response.json({ ok: true, ...(await toolReview(id, actor(session))) })
+    } catch (e) { return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 }) }
+  }
+
+  // -- SET POLICY -- admin decisions per tool (allow | confirm | block); OT writes stay blocked --
+  if (action === 'set-policy') {
+    const { id, decisions, accept_drift } = body as { id?: string; decisions?: Record<string, 'allow' | 'confirm' | 'block'>; accept_drift?: boolean }
+    if (!id || !decisions || typeof decisions !== 'object') return Response.json({ error: 'id and decisions required' }, { status: 400 })
+    try {
+      const { setToolPolicy } = await import('@/lib/mcp-gateway')
+      const r = await setToolPolicy(id, decisions, actor(session), { acceptDrift: !!accept_drift })
+      return Response.json({ ok: true, policy: r.policy })
+    } catch (e) { return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 }) }
+  }
+
+  // -- SET LIMITS -- per-connection calls/minute, concurrency, timeout --
+  if (action === 'set-limits') {
+    const { id, max_calls_per_min, max_concurrency, call_timeout_ms } = body
+    if (!id) return Response.json({ error: 'id required' }, { status: 400 })
+    const { setLimits } = await import('@/lib/mcp-gateway')
+    await setLimits(id, { max_calls_per_min, max_concurrency, call_timeout_ms }, actor(session))
+    return Response.json({ ok: true })
+  }
+
   // -- CATALOG -- list the provisionable managed-server descriptors (redacted) --
   if (action === 'catalog') {
     return Response.json({ catalog: catalogForClient(), manager_ready: managerConfigured() })
@@ -107,8 +140,8 @@ export async function POST(req: Request) {
     const endpoint = sidecarEndpoint(entry, sidecarName)
     const envEnc = encrypt(JSON.stringify(vals))
     const rows = await sql`
-      INSERT INTO mcp_connections (label, endpoint_url, transport, description, managed, catalog_id, sidecar_name, env_enc)
-      VALUES (${label || entry.name}, ${endpoint}, ${entry.transport}, ${entry.blurb}, 1, ${entry.id}, ${sidecarName}, ${envEnc})
+      INSERT INTO mcp_connections (label, endpoint_url, transport, description, managed, catalog_id, sidecar_name, env_enc, policy_state)
+      VALUES (${label || entry.name}, ${endpoint}, ${entry.transport}, ${entry.blurb}, 1, ${entry.id}, ${sidecarName}, ${envEnc}, 'pending')
       RETURNING id`
     return Response.json({ ok: true, id: (rows[0] as { id: string })?.id, sidecar_name: sidecarName, endpoint_url: endpoint })
   }
@@ -175,8 +208,8 @@ export async function POST(req: Request) {
     }
     const tokenEnc = token ? encrypt(token) : null
     const rows = await sql`
-      INSERT INTO mcp_connections (label, endpoint_url, transport, token_enc, description)
-      VALUES (${label}, ${endpoint_url}, ${transport || 'http'}, ${tokenEnc}, ${description || null})
+      INSERT INTO mcp_connections (label, endpoint_url, transport, token_enc, description, policy_state)
+      VALUES (${label}, ${endpoint_url}, ${transport || 'http'}, ${tokenEnc}, ${description || null}, 'pending')
       RETURNING id`
     return Response.json({ ok: true, id: (rows[0] as { id: string })?.id })
   }
@@ -185,6 +218,8 @@ export async function POST(req: Request) {
   if (action === 'update') {
     const { id, label, endpoint_url, transport, token, description, enabled } = body
     if (!id) return Response.json({ error: 'id required' }, { status: 400 })
+    const prevRows = await sql`SELECT endpoint_url FROM mcp_connections WHERE id=${id}`
+    const prevEndpoint = (prevRows[0] as { endpoint_url?: string } | undefined)?.endpoint_url
     // Only re-encrypt the token if a new one was supplied (empty = leave as-is).
     if (token) {
       await sql`UPDATE mcp_connections SET token_enc=${encrypt(token)} WHERE id=${id}`
@@ -195,6 +230,12 @@ export async function POST(req: Request) {
         description=${description || null}, enabled=${enabled ? 1 : 0},
         updated_at=${new Date().toISOString()}
       WHERE id=${id}`
+    // Endpoint/token changes must not reuse an old session; a new endpoint is a new server, so its
+    // tool list is re-baselined as 'pending' (nothing callable until an admin reviews it).
+    const { resetMcpSession } = await import('@/lib/mcp-gateway'); resetMcpSession(id)
+    if (endpoint_url && prevEndpoint && endpoint_url !== prevEndpoint) {
+      await sql`UPDATE mcp_connections SET tools_fingerprint=NULL, tools_snapshot=NULL, tool_policy=NULL, drift_detail=NULL, policy_state='pending' WHERE id=${id}`
+    }
     return Response.json({ ok: true })
   }
 
@@ -210,6 +251,7 @@ export async function POST(req: Request) {
       try { await removeSidecar(row.sidecar_name) } catch { /* best-effort cleanup */ }
     }
     await sql`DELETE FROM mcp_connections WHERE id=${id}`
+    const { resetMcpSession } = await import('@/lib/mcp-gateway'); resetMcpSession(id)
     return Response.json({ ok: true })
   }
 

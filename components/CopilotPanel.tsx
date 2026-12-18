@@ -87,6 +87,7 @@ const TRAIL_VERBS: Record<string, [string, string]> = {
   render_chart: ['Rendering a chart', 'Rendered a chart'],
   render_map: ['Rendering a map', 'Rendered a map'],
   run_code: ['Running code', 'Ran code'],
+  draft_quality_report: ['Drafting quality report', 'Drafted quality report'],
   web_search: ['Searching the web', 'Searched the web'],
   fetch_url: ['Fetching a page', 'Fetched a page'],
   diagnose_api_connection: ['Diagnosing the API', 'Diagnosed the API'],

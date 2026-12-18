@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { SessionUser } from '@/lib/auth'
-import { PageTitle, PageSub, INP, Btn, Badge, Field, Alert, Spinner } from './ui'
+import { PageTitle, PageSub, INP, SEL, Btn, Badge, Field, Alert, Spinner, Toggle } from './ui'
 
 interface McpConn {
   id: string
@@ -14,6 +14,25 @@ interface McpConn {
   catalog_id?: string | null
   sidecar_name?: string | null
   created_at: string
+  policy_state?: string | null
+  drift_pending?: number | boolean
+  protocol_version?: string | null
+}
+
+type Decision = 'allow' | 'confirm' | 'block'
+interface ReviewTool { name: string; description: string; cls: 'read' | 'write' | 'ot_write' | 'unknown'; reason: string; decision: Decision; drift: 'added' | 'changed' | null }
+interface Review {
+  id: string; label: string; busy: boolean; saving?: boolean; error?: string; filter: string
+  tools?: ReviewTool[]; edits: Record<string, Decision>
+  drift?: { added: string[]; changed: string[]; removed: string[]; at: string } | null
+  policy_state?: string; protocol_version?: string | null
+  limits?: { max_calls_per_min: number; max_concurrency: number; call_timeout_ms: number }
+}
+const CLS_LABEL: Record<ReviewTool['cls'], { label: string; color: 'green' | 'amber' | 'red' | 'gray' }> = {
+  read: { label: 'reads', color: 'green' },
+  write: { label: 'changes data', color: 'amber' },
+  unknown: { label: 'unclear', color: 'gray' },
+  ot_write: { label: 'controls the process', color: 'red' },
 }
 
 interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string }
@@ -40,6 +59,42 @@ export default function TabMcp({ user }: { user: SessionUser }) {
   const [rowTest, setRowTest] = useState<{ id: string; busy: boolean; ok?: boolean; tools?: string[]; error?: string } | null>(null)
   // Full tool inventory viewer (name + description), opened per connection.
   const [toolsModal, setToolsModal] = useState<{ id: string; label: string; busy: boolean; tools?: { name: string; description: string }[]; error?: string; filter: string } | null>(null)
+
+  const [review, setReview] = useState<Review | null>(null)
+  const [paused, setPaused] = useState<boolean | null>(null)
+  const isAdmin = user.role === 'admin'
+  useEffect(() => {
+    fetch('/api/guardrails?type=settings').then(r => r.json()).then(d => setPaused(d?.settings?.mcp_disabled === 'true')).catch(() => setPaused(false))
+  }, [])
+  async function setPausedAll(v: boolean) {
+    setPaused(v)
+    await fetch('/api/guardrails', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update_settings', settings: { mcp_disabled: v ? 'true' : 'false' } }) })
+  }
+
+  async function openReview(c: McpConn) {
+    setReview({ id: c.id, label: c.label, busy: true, filter: '', edits: {} })
+    try {
+      const r = await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tools-review', id: c.id }) })
+      const d = await r.json()
+      if (!r.ok || !d.ok) throw new Error(d.error || 'Could not load tools')
+      setReview({ id: c.id, label: c.label, busy: false, filter: '', edits: {}, tools: d.tools, drift: d.drift, policy_state: d.policy_state, protocol_version: d.protocol_version, limits: d.limits })
+    } catch (e) { setReview({ id: c.id, label: c.label, busy: false, filter: '', edits: {}, error: (e as Error).message }) }
+  }
+  async function saveReview() {
+    if (!review?.tools) return
+    setReview({ ...review, saving: true, error: undefined })
+    const decisions: Record<string, Decision> = {}
+    for (const t of review.tools) decisions[t.name] = review.edits[t.name] ?? t.decision
+    try {
+      const r = await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-policy', id: review.id, decisions, accept_drift: true }) })
+      const d = await r.json()
+      if (!r.ok || !d.ok) throw new Error(d.error || 'Could not save')
+      if (review.limits) {
+        await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-limits', id: review.id, ...review.limits }) })
+      }
+      setReview(null); setMsg({ ok: true, text: `Tool access saved for ${review.label}.` }); load()
+    } catch (e) { setReview({ ...review, saving: false, error: (e as Error).message }) }
+  }
 
   async function load() {
     const r = await fetch('/api/mcp-connections')
@@ -315,6 +370,16 @@ export default function TabMcp({ user }: { user: SessionUser }) {
         </div>
       )}
 
+      {isAdmin && paused !== null && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', marginBottom: 16, background: paused ? 'var(--red-bg)' : 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: paused ? 'var(--red-t)' : 'var(--text)' }}>{paused ? 'All MCP connections are paused' : 'Pause all MCP connections'}</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Stops every MCP tool call immediately, for chat, agents and digests. Use it if a server misbehaves.</div>
+          </div>
+          <Toggle on={paused} onChange={setPausedAll} />
+        </div>
+      )}
+
       {/* Entry actions */}
       {!anyForm && (
         <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
@@ -339,9 +404,11 @@ export default function TabMcp({ user }: { user: SessionUser }) {
                     {c.managed ? <Badge label="managed" /> : null}
                     {!c.enabled && <Badge label="disabled" />}
                     {c.has_token ? <Badge label="auth" /> : null}
+                    {c.drift_pending ? <Badge label="tools changed — review" color="red" /> : c.policy_state === 'pending' ? <Badge label="tools need review" color="amber" /> : null}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.managed ? (c.description || catEntry(c.catalog_id)?.blurb || 'Managed server') : `${c.endpoint_url}${c.description ? ` · ${c.description}` : ''}`}</div>
                 </div>
+                {isAdmin && <Btn onClick={() => openReview(c)}>Tool access</Btn>}
                 <Btn onClick={() => testRow(c)} disabled={rowTest?.id === c.id && rowTest.busy}>{rowTest?.id === c.id && rowTest.busy ? 'Testing…' : 'Test'}</Btn>
                 <Btn onClick={() => c.managed ? startEditManaged(c) : startEdit(c)}>Edit</Btn>
                 <Btn onClick={() => remove(c)}>Delete</Btn>
@@ -364,6 +431,80 @@ export default function TabMcp({ user }: { user: SessionUser }) {
           ))}
         </div>
       )}
+
+      {/* ── Tool access review ─────────────────────────────────── */}
+      {review && (() => {
+        const all = review.tools || []
+        const q = review.filter.trim().toLowerCase()
+        const shown = q ? all.filter(t => t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)) : all
+        const dec = (t: ReviewTool): Decision => review.edits[t.name] ?? t.decision
+        const counts = { allow: all.filter(t => dec(t) === 'allow').length, confirm: all.filter(t => dec(t) === 'confirm').length }
+        const setAllReads = () => { const e = { ...review.edits }; for (const t of all) if (t.cls === 'read') e[t.name] = 'allow'; setReview({ ...review, edits: e }) }
+        return (
+          <div onClick={() => !review.saving && setReview(null)} style={{ position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', width: 'min(820px, 100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{review.label} — tool access</div>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>
+                  Mosaic can only use tools you allow here. Tools that change data always need a person&apos;s approval and never run from chat. Tools that control the process (writing tags, setpoints, PLC logic) are always blocked.
+                  {review.protocol_version ? ` Server protocol ${review.protocol_version}.` : ''}
+                </div>
+              </div>
+              {review.busy ? <div style={{ padding: 40, textAlign: 'center' }}><Spinner size={16} /></div>
+              : review.error && !review.tools ? <div style={{ padding: 20 }}><Alert variant="error">{review.error}</Alert></div>
+              : (<>
+                {review.drift && (review.drift.added.length + review.drift.changed.length > 0) && (
+                  <div style={{ padding: '12px 20px 0' }}><Alert variant="warning">This server changed its tools{review.drift.added.length ? ` — added: ${review.drift.added.join(', ')}` : ''}{review.drift.changed.length ? ` — changed: ${review.drift.changed.join(', ')}` : ''}{review.drift.removed.length ? ` — removed: ${review.drift.removed.join(', ')}` : ''}. New and changed tools are blocked until you save this review.</Alert></div>
+                )}
+                {review.policy_state === 'pending' && <div style={{ padding: '12px 20px 0' }}><Alert variant="info">Nothing on this server can be used yet. Choose which tools to allow, then save.</Alert></div>}
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '12px 20px', borderBottom: '1px solid var(--border)' }}>
+                  <input style={{ ...INP, flex: '1 1 220px', width: 'auto' }} value={review.filter} onChange={e => setReview({ ...review, filter: e.target.value })} placeholder="Filter tools…" />
+                  <Btn size="sm" onClick={setAllReads}>Allow all read tools</Btn>
+                  <span style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.allow} allowed · {counts.confirm} need approval · {all.length - counts.allow - counts.confirm} blocked</span>
+                </div>
+                <div style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
+                  {shown.map((t, i) => {
+                    const cl = CLS_LABEL[t.cls]
+                    return (
+                      <div key={t.name} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 20px', borderTop: i > 0 ? '1px solid var(--border)' : 'none', flexWrap: 'wrap' }}>
+                        <div style={{ flex: '1 1 300px', minWidth: 0 }}>
+                          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-mono, monospace)', wordBreak: 'break-all' }}>{t.name}</span>
+                            <Badge label={cl.label} color={cl.color} />
+                            {t.drift && <Badge label={t.drift === 'added' ? 'new' : 'changed'} color="red" />}
+                          </div>
+                          {t.description && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3, lineHeight: 1.45 }}>{t.description}</div>}
+                          <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 2 }}>{t.reason}</div>
+                        </div>
+                        {t.cls === 'ot_write'
+                          ? <span style={{ fontSize: 12, color: 'var(--red-t)', fontWeight: 600, paddingTop: 4 }}>Always blocked</span>
+                          : <select aria-label={`Access for ${t.name}`} value={dec(t)} onChange={e => setReview({ ...review, edits: { ...review.edits, [t.name]: e.target.value as Decision } })} style={{ ...SEL, width: 190 }}>
+                              {t.cls === 'read' && <option value="allow">Allow</option>}
+                              <option value="confirm">Needs approval each time</option>
+                              <option value="block">Block</option>
+                            </select>}
+                      </div>
+                    )
+                  })}
+                </div>
+                {review.limits && (
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '12px 20px', borderTop: '1px solid var(--border)', alignItems: 'flex-end' }}>
+                    <label style={{ fontSize: 12, color: 'var(--text3)' }}>Calls per minute<input type="number" min={1} max={600} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={review.limits.max_calls_per_min} onChange={e => setReview({ ...review, limits: { ...review.limits!, max_calls_per_min: Number(e.target.value) } })} /></label>
+                    <label style={{ fontSize: 12, color: 'var(--text3)' }}>At the same time<input type="number" min={1} max={8} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={review.limits.max_concurrency} onChange={e => setReview({ ...review, limits: { ...review.limits!, max_concurrency: Number(e.target.value) } })} /></label>
+                    <label style={{ fontSize: 12, color: 'var(--text3)' }}>Timeout (seconds)<input type="number" min={5} max={300} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={Math.round(review.limits.call_timeout_ms / 1000)} onChange={e => setReview({ ...review, limits: { ...review.limits!, call_timeout_ms: Number(e.target.value) * 1000 } })} /></label>
+                    <span style={{ fontSize: 11, color: 'var(--text4)', flex: '1 1 200px' }}>Keeps Mosaic from overloading a historian or SCADA server.</span>
+                  </div>
+                )}
+                {review.error && <div style={{ padding: '0 20px 12px' }}><Alert variant="error">{review.error}</Alert></div>}
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>
+                  <Btn onClick={() => setReview(null)} disabled={review.saving}>Cancel</Btn>
+                  <Btn variant="primary" onClick={saveReview} disabled={review.saving}>{review.saving ? 'Saving…' : 'Save tool access'}</Btn>
+                </div>
+              </>)}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* ── Tool inventory modal ───────────────────────────────── */}
       {toolsModal && (() => {

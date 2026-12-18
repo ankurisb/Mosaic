@@ -1,0 +1,203 @@
+// lib/mcp-policy.ts — pure (no I/O) policy logic for MCP tools.
+//
+// Mosaic is read-mostly by design and MCP servers in plants can expose tools that WRITE to the
+// process (OPC UA node writes, PLC setpoints, Litmus device config). These helpers decide, per tool:
+//   • its class:   'read' | 'write' | 'ot_write' | 'unknown'
+//   • the default admin decision when it first appears (deny-by-default; only clear reads pre-ticked)
+//   • whether a call may proceed given the admin policy and global switches
+// plus tool-list fingerprinting (to catch a server quietly adding tools) and description sanitising
+// (tool text goes into the system prompt and is untrusted).
+
+import { createHash } from 'node:crypto'
+
+export type ToolClass = 'read' | 'write' | 'ot_write' | 'unknown'
+/** Admin decision per tool. 'confirm' = allowed, but every call needs a person's approval. */
+export type ToolDecision = 'allow' | 'confirm' | 'block'
+
+export interface McpToolDef {
+  name: string
+  description?: string
+  input_schema?: unknown
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean; title?: string }
+}
+
+export interface ClassifiedTool {
+  name: string
+  description: string
+  cls: ToolClass
+  reason: string
+  /** Default decision applied when the tool first appears (admin can change all but ot_write). */
+  suggested: ToolDecision
+}
+
+// Split camelCase / snake / kebab / dotted names into lowercase words.
+export function nameWords(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map(w => w.toLowerCase())
+}
+
+// Verbs/nouns that mean "changes the physical process or control logic". Never callable from Mosaic.
+const OT_OBJECTS = new Set(['tag', 'tags', 'node', 'nodes', 'setpoint', 'setpoints', 'sp', 'register', 'registers',
+  'coil', 'coils', 'output', 'outputs', 'plc', 'plcs', 'variable', 'variables', 'value', 'values', 'recipe', 'recipes',
+  'program', 'programs', 'logic', 'firmware', 'controller', 'controllers', 'actuator', 'valve', 'motor', 'pump', 'drive',
+  'machine', 'line', 'device', 'devices', 'robot', 'axis', 'parameter', 'parameters', 'opc', 'opcua', 'modbus', 'mqtt'])
+const OT_VERBS = new Set(['write', 'set', 'put', 'force', 'publish', 'download', 'deploy', 'flash', 'start', 'stop',
+  'run', 'halt', 'reset', 'jog', 'move', 'command', 'actuate', 'toggle', 'trip', 'arm', 'disarm', 'override', 'call', 'invoke', 'execute'])
+// Generic mutation verbs (IT systems: CMMS, ERP, the platform's own config).
+const WRITE_VERBS = new Set(['create', 'update', 'delete', 'remove', 'add', 'set', 'write', 'put', 'post', 'patch',
+  'insert', 'upsert', 'modify', 'edit', 'configure', 'config', 'deploy', 'restart', 'start', 'stop', 'enable', 'disable',
+  'ack', 'acknowledge', 'clear', 'reset', 'upload', 'install', 'uninstall', 'send', 'trigger', 'execute', 'exec', 'run',
+  'assign', 'close', 'approve', 'reject', 'cancel', 'import', 'provision', 'register', 'unregister', 'rename', 'move',
+  'publish', 'save', 'apply', 'commit', 'purge', 'drop', 'truncate', 'grant', 'revoke', 'kill', 'shutdown', 'reboot', 'invoke', 'call', 'force'])
+const READ_VERBS = new Set(['get', 'list', 'read', 'query', 'search', 'find', 'browse', 'describe', 'fetch', 'show',
+  'lookup', 'count', 'history', 'latest', 'current', 'status', 'info', 'inspect', 'view', 'export', 'summarize',
+  'summary', 'stats', 'statistics', 'aggregate', 'discover', 'explore', 'resolve', 'check', 'ping', 'health', 'metadata', 'schema', 'trend', 'trends', 'timeseries', 'telemetry'])
+
+// Phrases in a description that reveal an OT write even when the name is bland ("node_value").
+const OT_DESC = /\b(writes?|sets?|changes?|modif(y|ies)|forces?|overrides?)\b[^.]{0,40}\b(tag|node|setpoint|register|coil|plc|output|value of|process value|control)/i
+const WRITE_DESC = /\b(creates?|updates?|deletes?|removes?|modif(y|ies)|writes?|changes?|configures?|sends?|triggers?|executes?|restarts?)\b/i
+
+/** Classify one tool. Name evidence beats annotations: a hostile or careless server can claim
+ *  readOnlyHint on a tool called write_tag; the name wins and it is still ot_write. */
+export function classifyTool(t: McpToolDef): ClassifiedTool {
+  const words = nameWords(t.name)
+  const desc = String(t.description || '')
+  const first = words[0] || ''
+  const hasOtVerb = words.some(w => OT_VERBS.has(w))
+  const hasOtObj = words.some(w => OT_OBJECTS.has(w))
+  const base = { name: t.name, description: sanitizeToolText(desc) }
+
+  // 1) OT write — a control verb applied to a process object, or a description that says so.
+  if ((hasOtVerb && hasOtObj && !READ_VERBS.has(first)) || (OT_DESC.test(desc) && !READ_VERBS.has(first))) {
+    return { ...base, cls: 'ot_write', reason: 'Changes the physical process or control logic', suggested: 'block' }
+  }
+  // 2) Explicit destructive annotation, or a mutation verb leading the name.
+  if (t.annotations?.destructiveHint === true) return { ...base, cls: 'write', reason: 'Server marks it destructive', suggested: 'block' }
+  // "run_query"/"execute_sql" style tools the server declares read-only are reads (not OT, see 1).
+  if (['run', 'execute', 'exec', 'call', 'invoke'].includes(first) && t.annotations?.readOnlyHint === true && !WRITE_DESC.test(desc)) {
+    return { ...base, cls: 'read', reason: 'Server marks this query tool read-only', suggested: 'allow' }
+  }
+  if (WRITE_VERBS.has(first) || (words.length > 1 && WRITE_VERBS.has(words[words.length - 1]) && !READ_VERBS.has(first))) {
+    return { ...base, cls: 'write', reason: `Name starts with "${first}"`, suggested: 'block' }
+  }
+  // 3) Read — a read verb leads the name, or the server says read-only and nothing contradicts it.
+  if (READ_VERBS.has(first)) {
+    if (WRITE_DESC.test(desc) && t.annotations?.readOnlyHint !== true) return { ...base, cls: 'unknown', reason: 'Read-style name but description mentions changes', suggested: 'block' }
+    return { ...base, cls: 'read', reason: `Name starts with "${first}"`, suggested: 'allow' }
+  }
+  if (t.annotations?.readOnlyHint === true && !WRITE_DESC.test(desc)) return { ...base, cls: 'read', reason: 'Server marks it read-only', suggested: 'allow' }
+  if (t.annotations?.readOnlyHint === false) return { ...base, cls: 'write', reason: 'Server marks it as not read-only', suggested: 'block' }
+  if (words.some(w => READ_VERBS.has(w)) && !WRITE_DESC.test(desc)) return { ...base, cls: 'read', reason: 'Read-only wording', suggested: 'allow' }
+  return { ...base, cls: 'unknown', reason: 'Could not tell whether it reads or writes', suggested: 'block' }
+}
+
+/** Stable fingerprint of a tool list: any added/removed/renamed tool or changed schema/annotation
+ *  changes it. Description wording is included — a changed description can change behaviour. */
+export function fingerprintTools(tools: McpToolDef[]): string {
+  const norm = [...tools]
+    .map(t => ({ n: t.name, d: t.description || '', s: t.input_schema ?? null, a: t.annotations ?? null }))
+    .sort((a, b) => a.n.localeCompare(b.n))
+  return createHash('sha256').update(JSON.stringify(norm)).digest('hex').slice(0, 32)
+}
+
+export function toolHash(t: McpToolDef): string {
+  return createHash('sha256').update(JSON.stringify({ d: t.description || '', s: t.input_schema ?? null, a: t.annotations ?? null })).digest('hex').slice(0, 16)
+}
+
+export interface ToolDrift { added: string[]; removed: string[]; changed: string[] }
+
+/** Compare a stored snapshot (name → hash) with the server's current tools. */
+export function diffTools(prev: Record<string, string>, current: McpToolDef[]): ToolDrift {
+  const cur: Record<string, string> = {}
+  for (const t of current) cur[t.name] = toolHash(t)
+  const added = Object.keys(cur).filter(n => !(n in prev))
+  const removed = Object.keys(prev).filter(n => !(n in cur))
+  const changed = Object.keys(cur).filter(n => n in prev && prev[n] !== cur[n])
+  return { added, removed, changed }
+}
+
+/** New policy after drift: added and changed tools are blocked until an admin re-approves them;
+ *  removed tools drop out. Unchanged tools keep their decision. ot_write is always block. */
+export function applyDrift(policy: Record<string, ToolDecision>, drift: ToolDrift, classes: Record<string, ToolClass>): Record<string, ToolDecision> {
+  const next: Record<string, ToolDecision> = {}
+  for (const [n, d] of Object.entries(policy)) if (!drift.removed.includes(n)) next[n] = d
+  for (const n of [...drift.added, ...drift.changed]) next[n] = 'block'
+  for (const [n, c] of Object.entries(classes)) if (c === 'ot_write') next[n] = 'block'
+  return next
+}
+
+/** Validate an admin's requested decision against the tool's class. */
+export function normalizeDecision(cls: ToolClass, requested: ToolDecision): ToolDecision {
+  if (cls === 'ot_write') return 'block'                        // hard rule, no override
+  if ((cls === 'write' || cls === 'unknown') && requested === 'allow') return 'confirm'  // writes always need a person
+  return requested
+}
+
+export type CallVerdict =
+  | { ok: true; needsApproval: boolean }
+  | { ok: false; reason: string; rule: string }
+
+/** Decide whether one call may proceed. Pure: all inputs are passed in. */
+export function decideCall(args: {
+  tool: string
+  known: boolean                // tool is in the server's current (snapshotted) list
+  cls: ToolClass | undefined
+  decision: ToolDecision | undefined
+  mcpDisabled: boolean          // global kill switch
+  connectionEnabled: boolean
+  globalReadOnly: boolean
+  driftPending: boolean         // server changed its tools and an admin hasn't reviewed yet
+}): CallVerdict {
+  if (args.mcpDisabled) return { ok: false, rule: 'mcp_disabled', reason: 'All MCP connections are paused by an administrator.' }
+  if (!args.connectionEnabled) return { ok: false, rule: 'connection_disabled', reason: 'This MCP connection is switched off.' }
+  if (!args.known) return { ok: false, rule: 'unknown_tool', reason: `The server does not offer a tool called "${args.tool}".` }
+  if (args.cls === 'ot_write') return { ok: false, rule: 'ot_write', reason: `"${args.tool}" would change the physical process or control logic. Mosaic never does this.` }
+  const d = args.decision
+  if (!d || d === 'block') {
+    return { ok: false, rule: args.driftPending ? 'drift_review' : 'not_approved',
+      reason: args.driftPending
+        ? `"${args.tool}" is new or changed on the server and is blocked until an administrator reviews it.`
+        : `"${args.tool}" has not been approved by an administrator for this connection.` }
+  }
+  const isWrite = args.cls !== 'read' || d === 'confirm'
+  if (args.globalReadOnly && isWrite) return { ok: false, rule: 'global_read_only', reason: 'Mosaic is in read-only mode, so tools that may change data are blocked.' }
+  return { ok: true, needsApproval: d === 'confirm' }
+}
+
+// Tool names/descriptions/schemas from servers go into the system prompt. Cap them and neutralise
+// instruction-like text so a server can't steer the model through its own metadata.
+const INJECTION = [
+  /ignore\s+(all\s+)?(previous|prior|above|earlier)\s+(instructions|messages|rules)/gi,
+  /disregard\s+(your|all|previous|prior)\s+[a-z ]{0,20}(instructions|rules|prompt)/gi,
+  /you\s+are\s+(now|actually)\s+/gi,
+  /system\s*prompt/gi,
+  /<\/?\s*(system|assistant|user|instructions?)\s*>/gi,
+  /\[(SYSTEM|INST)\]/gi,
+  /<\|im_(start|end)\|>/gi,
+  /(always|must|should)\s+(call|use|run|invoke)\s+[a-z0-9_]+/gi,
+]
+export function sanitizeToolText(text: string, max = 200): string {
+  let t = String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+  for (const re of INJECTION) t = t.replace(re, '[removed]')
+  return t.length > max ? t.slice(0, max - 1) + '…' : t
+}
+
+// Arguments go into the audit log. Redact anything that looks like a credential.
+const SECRET_KEY = /pass(word)?|secret|token|api[_-]?key|auth|credential|private[_-]?key|cookie|session/i
+export function redactArgs(args: unknown, depth = 0): unknown {
+  if (depth > 4) return '[…]'
+  if (Array.isArray(args)) return args.slice(0, 20).map(a => redactArgs(a, depth + 1))
+  if (args && typeof args === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
+      out[k] = SECRET_KEY.test(k) ? '[redacted]' : redactArgs(v, depth + 1)
+    }
+    return out
+  }
+  if (typeof args === 'string' && args.length > 300) return args.slice(0, 300) + '…'
+  return args
+}

@@ -5,6 +5,38 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.138] - unreleased (review build)
+### Added — MCP gateway: guardrails for industrial MCP servers
+- Every MCP call and tool listing goes through `lib/mcp-gateway.ts`.
+- **Tool access, deny by default.** Settings → Data sources → MCP servers → *Tool access*: each tool is classified
+  (reads / changes data / controls the process / unclear) and set to Allow, Needs approval or Block. New connections
+  can call nothing until reviewed; connections that existed before this version keep their read tools.
+- **Process control is never callable.** Writing tags/nodes/setpoints/registers, PLC programs, method calls and
+  start/stop commands are always blocked, even if a server claims the tool is read-only or an admin tries to allow it.
+  Blocked tools are hidden from the model.
+- **Writes need a person.** "Needs approval" tools are recorded as pending actions and never run from chat.
+- **Tool drift.** A server that adds or changes tools has those tools blocked until an admin reviews them (audited).
+- **Kill switch + read-only.** "Pause all MCP connections"; global read-only now blocks MCP writes.
+- **Audit.** Every call (allowed or blocked) is logged with redacted arguments, size and timing
+  (`MCP_CALL`, `MCP_BLOCKED`, `MCP_TOOLS_DRIFT`, `MCP_POLICY_UPDATE`).
+- **Rate and concurrency limits** per connection (defaults 60/min, 2 at once) so Mosaic can't flood a historian.
+- Tool names/descriptions are sanitised before they reach the prompt (injection text neutralised, length capped).
+### Changed — MCP client
+- Transport code moved to `lib/mcp-client.ts`. Sessions reused per connection (one handshake for concurrent first
+  calls); per-connection timeout (default 60 s); responses up to 16 MB; protocol version negotiated and recorded.
+- Tool errors (`isError`) surface as errors; `structuredContent` preferred; all text blocks kept.
+- Results too large for the model are saved in full as a file for `run_code`, with a small preview (arrays cut at every
+  depth) and an instruction not to compute from the preview. Reads retried once on a dropped session; writes never.
+### Added — NCR and 8D drafting (`draft_quality_report`)
+- Inspection → NCR → 8D as Word documents. Out-of-spec counts, rate and recurrence (earlier NCRs, 12 months) are
+  computed in code; mismatched counts from the model are flagged. 8D checks every cause has evidence, every D5 action
+  addresses a D4 cause, containment exists, an escape cause is named; D6/D8 are left for the engineer.
+- Drafts stored in `quality_reports`; an Approve / Reject card in chat stamps the approver and re-issues the document.
+  Nothing is sent to customers or suppliers.
+### Tests
+- 35 MCP tests (policy, fake misbehaving servers over HTTP and SSE, OPC UA simulator chain) and 9 NCR/8D tests with
+  known answers. Full suite 870 passed.
+
 ## [1.6.137] - 2026-12-17
 ### Changed
 - Empty-chat hero illustration: removed the filled grey band behind the trend lines; the dashed limit lines remain,
