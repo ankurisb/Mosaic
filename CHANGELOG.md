@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.148] - 2026-12-19
+### Security — MCP guardrails hardened against the real Litmus Edge MCP server (62 tools)
+- **Argument-level checks.** A read tool can carry an argument that changes the system (Litmus
+  `get_mcp_server_info` + `upgrade_cli` upgrades the CLI binary). Calls that set such an argument (upgrade, install,
+  apply, delete, reset, restart, flash, force, …) now need a person's approval and are blocked in read-only mode.
+  The tool stays usable as a read otherwise, and these calls are never auto-retried.
+- **Approval flags set by the model are not approval.** `litmus_sdk_write` takes `user_approved`; any call
+  setting an approval-style argument (declared or not) goes to Mosaic's own approval flow.
+- **Running containers, shells, scripts or commands on the edge is hard-blocked** like an OT write, with no admin
+  override (`run_docker_container_on_litmusedge`).
+- All 62 Litmus tools are classified with none unknown, covered by a fixture test. The 124 live ThingsBoard tools are unchanged.
+
 ## [1.6.147] - 2026-12-19
 ### Fixed — silent truncation inside the InfluxDB parsers
 - InfluxQL: a `GROUP BY` returns one series per group, but only the first series was read, so "average temp per

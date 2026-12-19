@@ -22,7 +22,7 @@ import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
-  type McpToolDef, type ToolClass, type ToolDecision,
+  riskyArgsInCall, type McpToolDef, type ToolClass, type ToolDecision,
 } from './mcp-policy'
 
 export interface McpCallCtx {
@@ -418,6 +418,9 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     connectionEnabled: !!Number(c.enabled) || c.enabled === true,
     globalReadOnly,
     driftPending: !!inv?.drift && (inv.drift.added.includes(toolName) || inv.drift.changed.includes(toolName)),
+    // Argument-level: e.g. get_mcp_server_info is a read, but setting upgrade_cli upgrades a binary;
+    // user_approved:true set by the model is not approval. Such calls go to a person.
+    riskyArgsSet: riskyArgsInCall(inv?.snapshot[toolName]?.input_schema, args),
   })
   if (verdict.ok === false) {
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: verdict.rule, ms: Date.now() - started })
@@ -452,7 +455,9 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'rate_limit', ms: Date.now() - started })
     return { error: slot.reason, blocked: true, rule: 'rate_limit' }
   }
-  const isRead = inv?.snapshot[toolName]?.cls === 'read' && inv.policy[toolName] === 'allow'
+  // Only plain reads are retried on a transient error — never a call that sets a risky argument
+  // (an approved upgrade_cli must not run twice).
+  const isRead = inv?.snapshot[toolName]?.cls === 'read' && inv.policy[toolName] === 'allow' && !riskyArgsInCall(inv.snapshot[toolName]?.input_schema, args).length
   let body: Record<string, unknown> | null = null
   let attempt = 0
   try {

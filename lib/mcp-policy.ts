@@ -30,6 +30,37 @@ export interface ClassifiedTool {
   reason: string
   /** Default decision applied when the tool first appears (admin can change all but ot_write). */
   suggested: ToolDecision
+  /** Arguments that make an otherwise harmless call change the system (e.g. get_mcp_server_info's
+   *  upgrade_cli). A call that sets one needs a person's approval whatever the tool's decision. */
+  risky_args?: string[]
+}
+
+// Argument names that turn a call into a change: "upgrade_cli", "apply", "force_restart", …
+const RISKY_ARG = /(^|[_-])(upgrade|install|uninstall|reinstall|apply|commit|delete|remove|purge|reset|restart|reboot|shutdown|flash|write|execute|exec|deploy|overwrite|force)([_-]|$)/i
+// Arguments that claim a person approved the call. Only Mosaic's own approval counts: the model
+// setting user_approved:true is not approval (litmus_sdk_write takes exactly this flag).
+const APPROVAL_ARG = /^(user[_-]?)?(approved|approval|confirm|confirmed|consent|authori[sz]ed)$/i
+// Running containers, shells, scripts or commands on the edge/plant system: arbitrary code next to
+// machines. Treated like an OT write — never run, no admin override.
+const CODE_EXEC_WORDS = new Set(['container', 'containers', 'docker', 'shell', 'bash', 'script', 'scripts', 'command', 'commands', 'cmd', 'exec', 'pod', 'pods', 'image'])
+const CODE_EXEC_VERBS = new Set(['run', 'execute', 'exec', 'deploy', 'start', 'launch', 'invoke', 'spawn', 'create', 'install'])
+const CODE_EXEC_DESC = /(runs?|executes?|deploys?|launch(es)?|spawns?)[^.]{0,40}(containers?|docker|shell|commands?|scripts?|binar(y|ies))/i
+
+function schemaProps(schema: unknown): string[] {
+  const p = (schema as { properties?: Record<string, unknown> } | undefined)?.properties
+  return p && typeof p === 'object' ? Object.keys(p) : []
+}
+export function riskyArgNames(schema: unknown): string[] {
+  return schemaProps(schema).filter(k => RISKY_ARG.test(k) || APPROVAL_ARG.test(k))
+}
+const isSet = (v: unknown) => v !== undefined && v !== null && v !== false && v !== 0 && v !== '' && v !== 'false' && !(Array.isArray(v) && !v.length)
+/** Which risky / approval-claiming arguments this call actually sets. */
+export function riskyArgsInCall(schema: unknown, callArgs: unknown): string[] {
+  const a = (callArgs && typeof callArgs === 'object' ? callArgs : {}) as Record<string, unknown>
+  const named = new Set(riskyArgNames(schema))
+  // also catch approval flags the schema doesn't declare
+  for (const k of Object.keys(a)) if (APPROVAL_ARG.test(k)) named.add(k)
+  return [...named].filter(k => isSet(a[k]))
 }
 
 // Split camelCase / snake / kebab / dotted names into lowercase words.
@@ -56,7 +87,7 @@ const WRITE_VERBS = new Set(['create', 'update', 'delete', 'remove', 'add', 'set
   'assign', 'close', 'approve', 'reject', 'cancel', 'import', 'provision', 'register', 'unregister', 'rename', 'move',
   'publish', 'save', 'apply', 'commit', 'purge', 'drop', 'truncate', 'grant', 'revoke', 'kill', 'shutdown', 'reboot', 'invoke', 'call', 'force',
   'regenerate', 'rotate', 'reset', 'assign', 'unassign', 'link', 'unlink', 'attach', 'detach'])
-const READ_VERBS = new Set(['investigate', 'get', 'list', 'read', 'query', 'search', 'find', 'browse', 'describe', 'fetch', 'show',
+const READ_VERBS = new Set(['investigate', 'usage', 'get', 'list', 'read', 'query', 'search', 'find', 'browse', 'describe', 'fetch', 'show',
   'lookup', 'count', 'history', 'latest', 'current', 'status', 'info', 'inspect', 'view', 'export', 'summarize',
   'summary', 'stats', 'statistics', 'aggregate', 'discover', 'explore', 'resolve', 'check', 'ping', 'health', 'metadata', 'schema', 'trend', 'trends', 'timeseries', 'telemetry'])
 
@@ -75,9 +106,22 @@ const READ_ONLY_DESC = /\bread[- ]only\b/i
 /** Classify one tool. Name evidence beats annotations: a hostile or careless server can claim
  *  readOnlyHint on a tool called write_tag; the name wins and it is still ot_write. */
 export function classifyTool(t: McpToolDef): ClassifiedTool {
+  const c = classifyCore(t)
+  const risky = riskyArgNames(t.input_schema)
+  if (!risky.length || c.cls === 'ot_write') return c
+  // A tool that takes an approval flag is a write however it is named.
+  if (risky.some(k => APPROVAL_ARG.test(k)) && c.cls === 'read') return { ...c, cls: 'write', reason: `${c.reason}; takes an approval flag (${risky.filter(k => APPROVAL_ARG.test(k)).join(', ')})`, suggested: 'block', risky_args: risky }
+  return { ...c, risky_args: risky, reason: c.cls === 'read' ? `${c.reason}; calls that set ${risky.join(', ')} change the system and need approval` : c.reason }
+}
+
+function classifyCore(t: McpToolDef): ClassifiedTool {
   const words = nameWords(t.name)
   const desc = String(t.description || '')
   const first = words[0] || ''
+  // 0) Code execution on the edge/plant system — never.
+  if (!READ_VERBS.has(first) && ((words.some(w => CODE_EXEC_VERBS.has(w)) && words.some(w => CODE_EXEC_WORDS.has(w))) || CODE_EXEC_DESC.test(desc))) {
+    return { name: t.name, description: sanitizeToolText(desc), cls: 'ot_write', reason: 'Runs code, containers or commands on the edge/plant system', suggested: 'block' }
+  }
   const hasOtVerb = words.some(w => OT_VERBS.has(w))
   const hasOtObj = words.some(w => OT_OBJECTS.has(w))
   const base = { name: t.name, description: sanitizeToolText(desc) }
@@ -171,6 +215,8 @@ export function decideCall(args: {
   connectionEnabled: boolean
   globalReadOnly: boolean
   driftPending: boolean         // server changed its tools and an admin hasn't reviewed yet
+  /** Risky / approval-claiming arguments this call sets (riskyArgsInCall). */
+  riskyArgsSet?: string[]
 }): CallVerdict {
   if (args.mcpDisabled) return { ok: false, rule: 'mcp_disabled', reason: 'All MCP connections are paused by an administrator.' }
   if (!args.connectionEnabled) return { ok: false, rule: 'connection_disabled', reason: 'This MCP connection is switched off.' }
@@ -183,9 +229,10 @@ export function decideCall(args: {
         ? `"${args.tool}" is new or changed on the server and is blocked until an administrator reviews it.`
         : `"${args.tool}" has not been approved by an administrator for this connection.` }
   }
-  const isWrite = args.cls !== 'read' || d === 'confirm'
-  if (args.globalReadOnly && isWrite) return { ok: false, rule: 'global_read_only', reason: 'Mosaic is in read-only mode, so tools that may change data are blocked.' }
-  return { ok: true, needsApproval: d === 'confirm' }
+  const escalated = !!args.riskyArgsSet?.length
+  const isWrite = args.cls !== 'read' || d === 'confirm' || escalated
+  if (args.globalReadOnly && isWrite) return { ok: false, rule: 'global_read_only', reason: escalated ? `Mosaic is in read-only mode; this call sets ${args.riskyArgsSet!.join(', ')}, which changes the system.` : 'Mosaic is in read-only mode, so tools that may change data are blocked.' }
+  return { ok: true, needsApproval: d === 'confirm' || escalated }
 }
 
 // Tool names/descriptions/schemas from servers go into the system prompt. Cap them and neutralise
