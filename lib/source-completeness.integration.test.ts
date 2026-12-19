@@ -178,5 +178,7 @@ describe('Scope and directory', () => {
     const scoped = await sourceDirectory(['D1'])
     expect(scoped).toContain('Plant DB'); expect(scoped).not.toContain('Plant TB')
     expect(scoped).toMatch(/prod/)   // pinned → schema inline
+    const unpinned = await sourceDirectory()
+    expect(unpinned).toMatch(/tables: prod/)   // every database lists its tables, scoped or not
   })
 })

@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.146] - 2026-12-19
+### Fixed
+- Database object lists covered only SQL tables. MongoDB **collections** (with their keys) and InfluxDB
+  **measurements** (tags + fields) were never shown, so the model guessed collection names ("events", "alarms" for a
+  collection called machine_events) and missed fields (temp, vib). Chat (unpinned databases) and the
+  research/agent directory now list every object type from the schema cache.
+
 ## [1.6.145] - 2026-12-19
 ### Fixed — found by live Deep Research on the demo databases
 - **Research plans were silently cut.** Planner budgets (1,200–1,400 tokens) cut detailed plans mid-JSON. The

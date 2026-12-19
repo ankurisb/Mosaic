@@ -34,8 +34,11 @@ export async function sourceDirectory(allowedSources?: string[]): Promise<string
       // Scoped sources: full schema. Others: the exact (schema-qualified) table names, so a query
       // never fails on "relation … does not exist" for want of the schema prefix.
       if (pinned(c)) { const block = formatSchemaForPrompt(schema, { maxChars: 5000 }); return block ? `${head}\n${block}` : head }
-      const names = (schema?.tables || []).map(t => (t.schema && t.schema !== 'public' ? `${t.schema}.${t.name}` : t.name))
-      return names.length ? `${head}\n  tables: ${names.slice(0, 40).join(', ')}${names.length > 40 ? ` (+${names.length - 40} more)` : ''}` : head
+      // Every schema shape: SQL tables (qualified), Mongo collections (with keys), Influx
+      // measurements (tags + fields). Sub-agents used to guess "events"/"alarms" for a Mongo
+      // collection called machine_events because only `tables` was read.
+      const sum = schemaSummary(schema)
+      return sum ? `${head}\n${sum}` : head
     }))
     parts.push(`Databases (query_database — aggregate in SQL; results are capped at 200 rows, to_file:true pulls up to 100k rows into a data file):\n${lines.join('\n')}${dbIn.length > 40 ? `\n(+${dbIn.length - 40} more — check_data_sources lists all)` : ''}`)
   }
@@ -66,3 +69,15 @@ export const COMPLETENESS_RULE =
   `Completeness: any tool result with incomplete_result is PART of the data — never compute totals, averages, trends, rankings or Pareto from it as if complete. ` +
   `If it carries a data_file_id, the full data is saved: analyse it with combine_sources (tables: {t: {data_file_id}}), run_statistical_analysis (data_file_id) or run_code (input_file_ids) — never copy values by hand. ` +
   `Otherwise aggregate at the source (SQL GROUP BY, PRISM agg+interval, compute_oee group_by) or narrow the window, and say in the answer what the figures cover.`
+
+/** Compact object list for a database: qualified SQL tables, Mongo collections with keys, Influx
+ *  measurements with tags/fields. Used by chat (unpinned DBs) and the research/agent directory. */
+export function schemaSummary(schema: { tables?: Array<{ schema?: string; name: string }>; collections?: Array<{ name: string; sample_keys?: Array<{ name: string }> }>; measurements?: Array<{ name: string; tag_keys?: string[]; field_keys?: Array<{ name: string }> }> } | null): string {
+  if (!schema) return ''
+  const lines: string[] = []
+  const tables = (schema.tables || []).map(t => (t.schema && t.schema !== 'public' ? `${t.schema}.${t.name}` : t.name))
+  if (tables.length) lines.push(`tables: ${tables.slice(0, 40).join(', ')}${tables.length > 40 ? ` (+${tables.length - 40} more)` : ''}`)
+  for (const c of (schema.collections || []).slice(0, 15)) lines.push(`collection ${c.name}: ${(c.sample_keys || []).map(k => k.name).filter(n => n !== '_id').slice(0, 15).join(', ')}`)
+  for (const m of (schema.measurements || []).slice(0, 15)) lines.push(`measurement ${m.name}: tags ${(m.tag_keys || []).join(', ') || '—'}; fields ${(m.field_keys || []).map(f => f.name).join(', ') || '—'}`)
+  return lines.length ? `  ${lines.join('\n  ')}` : ''
+}

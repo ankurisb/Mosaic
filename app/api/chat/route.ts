@@ -254,7 +254,11 @@ export async function POST(req: Request) {
         // databases. A full schema can be large (hundreds of tables); inlining it
         // for every database is what overflows context when a deployment is
         // schema-heavy. Unpinned databases show the header and are discovered on use.
-        if (!isPinnedConn(c)) return header
+        if (!isPinnedConn(c)) {
+          // Unpinned: still list the objects (qualified tables, Mongo collections, Influx
+          // measurements) from the schema cache, so queries don't guess names.
+          try { const sum = (await import('@/lib/source-directory')).schemaSummary(await getOrFetchSchema(c.id as string)); return sum ? `${header}\n${sum}` : header } catch { return header }
+        }
         try {
           const schema = await getOrFetchSchema(c.id as string)
           const hints = await getSchemaHints('database', c.id as string)
