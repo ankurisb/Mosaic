@@ -52,6 +52,8 @@ export type Snapshot = Record<string, SnapshotEntry>
 const DEFAULTS = { callsPerMin: 60, concurrency: 2, timeoutMs: 60_000 }
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 export const MAX_INLINE_CHARS = 40_000
+/** Results larger than this also get a data file for run_code (see callMcpTool). */
+export const DATA_FILE_MIN_CHARS = 3_000
 const TOOLS_TTL_MS = 60_000
 const SESSION_IDLE_MS = 60_000
 
@@ -281,20 +283,35 @@ async function notifyDrift(label: string, d: { added: string[]; changed: string[
 
 /** Tools the model may see for a connection: approved ones only, with sanitised descriptions.
  *  Blocked and OT-write tools are not shown at all (the model can't ask for what it can't see). */
-export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ name: string; description: string; needs_approval: boolean }>; note?: string }> {
+export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ name: string; description: string; needs_approval: boolean; args?: string }>; note?: string }> {
   const inv = await refreshTools(id)
-  const out: Array<{ name: string; description: string; needs_approval: boolean }> = []
+  const out: Array<{ name: string; description: string; needs_approval: boolean; args?: string }> = []
   for (const t of inv.tools) {
     const d = inv.policy[t.name]
     const cls = inv.snapshot[t.name]?.cls
     if (cls === 'ot_write' || !d || d === 'block') continue
-    out.push({ name: t.name, description: sanitizeToolText(t.description || '', 160), needs_approval: d === 'confirm' })
+    out.push({ name: t.name, description: sanitizeToolText(t.description || '', 160), needs_approval: d === 'confirm', args: argSummary(inv.snapshot[t.name]?.input_schema ?? (t as { input_schema?: unknown }).input_schema) })
   }
   const hidden = inv.tools.length - out.length
   const note = inv.policyState === 'pending' && !out.length
     ? 'An administrator has not yet approved any tools on this server.'
     : hidden ? `${hidden} tool(s) on this server are not approved for use.` : undefined
   return { tools: out, note }
+}
+
+/** "node_id*, start_time, aggregate_function (Interpolative|Minimum|Maximum|Average)" — exact argument
+ *  names (required marked *) so the model stops guessing names like "search" or "processing_interval_ms". */
+export function argSummary(schema: unknown): string | undefined {
+  const sc = schema as { properties?: Record<string, { type?: unknown; enum?: unknown[] }>; required?: string[] } | undefined
+  if (!sc?.properties || typeof sc.properties !== 'object') return undefined
+  const req = new Set(Array.isArray(sc.required) ? sc.required : [])
+  const parts = Object.entries(sc.properties).slice(0, 12).map(([k, v]) => {
+    const name = sanitizeToolText(k, 40)
+    const en = Array.isArray(v?.enum) && v.enum.length <= 8 ? ` (${v.enum.map(x => sanitizeToolText(String(x), 30)).join('|')})` : ''
+    const ty = typeof v?.type === 'string' && v.type !== 'string' ? `:${v.type}` : ''
+    return `${name}${req.has(k) ? '*' : ''}${ty}${en}`
+  })
+  return parts.length ? parts.join(', ') : undefined
 }
 
 // ── Calls ────────────────────────────────────────────────────────────────────
@@ -507,7 +524,21 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
         : 'Only a preview is shown and the full result could not be saved. Narrow the request (shorter time range, fewer tags) before computing any figures.',
     })
   }
-  await auditMcp(ctx, 'MCP_CALL', resource, 'success', { ...base, chars, ms: Date.now() - started, retried: attempt > 0 })
+  // Mid-size results come back whole, but a calculation over them (Cpk, a regression, a custom
+  // aggregate) should read the data, not have the model retype hundreds of values into code — one
+  // transcription slip silently changes the answer. Save a copy run_code can load by id.
+  let dataFile: { id: string; name: string } | null = null
+  if (chars > DATA_FILE_MIN_CHARS && ctx?.userId && !_internal.raw) {
+    try {
+      const safe = `${c.label}-${toolName}`.replace(/[^A-Za-z0-9 _.-]+/g, '-').slice(0, 60)
+      const meta = await saveGeneratedFile({ conversationId: ctx.conversationId || null, userId: ctx.userId, name: `${safe}-${Date.now()}.json`, mime: 'application/json', bytes: Buffer.from(typeof norm.value === 'string' ? norm.value : JSON.stringify(norm.value, null, 0)) })
+      dataFile = { id: meta.id, name: meta.name }
+      extra.data_file_id = meta.id
+      extra.data_file_name = meta.name
+      extra.data_file_note = `To calculate from these values with run_code, pass input_file_ids: ["${meta.id}"] and load ${meta.name} — never copy values from this result into code by hand.`
+    } catch { /* inline result still stands */ }
+  }
+  await auditMcp(ctx, 'MCP_CALL', resource, 'success', { ...base, chars, ms: Date.now() - started, retried: attempt > 0, ...(dataFile ? { data_file: true } : {}) })
   return wrapUntrusted(c.label, norm.value, extra)
 }
 

@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.141] - 2026-12-19
+### Fixed — calculations over MCP data
+- MCP results over 3k chars come back whole **and** as a data file (`data_file_id`) that run_code loads via
+  `input_file_ids`. In testing the model retyped 1,172 gauge readings into code by hand to compute Cpk —
+  correct this time, but one slip would silently change the answer.
+- The MCP section of the prompt now shows each tool's exact argument names (required marked) and says the
+  tools are reached through query_mcp — the model was guessing names ("search", "processing_interval_ms")
+  and calling server tools directly.
+- Sandbox: BLAS/OpenMP pinned to one thread; numpy runs were dying with "pthread_create failed" under the
+  per-user process limit.
+
 ## [1.6.140] - 2026-12-19
 ### Added — trend and reliability questions in one deterministic call
 - `compute_oee` takes `group_by` ("day" | "week" | "shift", plant-local shifts and UTC offset): it reads the

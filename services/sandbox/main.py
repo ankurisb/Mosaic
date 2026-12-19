@@ -113,6 +113,13 @@ def execute(req: ExecRequest):
             "MPLCONFIGDIR": "/opt/mplconfig",
             "PYTHONDONTWRITEBYTECODE": "1",
             "LANG": "C.UTF-8",
+            # numpy/scipy start one BLAS thread per core by default; under RLIMIT_NPROC (shared by
+            # concurrent runs of the same uid) that fails with "pthread_create failed" and the run
+            # dies before user code starts. One thread is plenty for analysis-sized data.
+            "OPENBLAS_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1",
         }
         cmd = [sys.executable, "-I", code_name] if lang == "python" else ["node", code_name]
 

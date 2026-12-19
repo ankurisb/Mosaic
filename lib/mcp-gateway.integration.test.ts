@@ -230,6 +230,21 @@ describe('MCP gateway — client hardening', () => {
     srv.handlers.read_history = (a) => text({ tag: a.tag, points: [] })
   })
 
+  it('a mid-size result comes back whole AND as a data file, so run_code never needs values retyped', async () => {
+    const points = Array.from({ length: 300 }, (_, i) => ({ t: 1_700_000_000 + i * 1800, v: 12 + (i % 19) / 1000, q: 'Good' }))
+    srv.handlers.read_history = () => text({ tag: 'VMC-89.Bore', points })
+    addConn('B2', srv.url)
+    const before = files.length
+    const r = await gw.callMcpTool('B2', 'read_history', { tag: 'VMC-89.Bore' }, ctx) as Record<string, unknown>
+    expect(r.result_too_large).toBeUndefined()
+    expect((r.result as { points: unknown[] }).points).toHaveLength(300)
+    expect(files.length).toBe(before + 1)
+    expect(r.data_file_id).toBe(`F${files.length}`)
+    expect(String(r.data_file_note)).toMatch(/input_file_ids.*never copy values/)
+    expect(JSON.parse(files.at(-1)!.bytes.toString()).points).toHaveLength(300)
+    srv.handlers.read_history = (a) => text({ tag: a.tag, points: [] })
+  })
+
   it('times out slow calls with a clear message, per connection', async () => {
     srv.handlers.read_history = async () => { await sleep(6_500); return text('late') }
     addConn('T1', srv.url, { call_timeout_ms: 5000 })

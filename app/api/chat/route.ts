@@ -316,14 +316,14 @@ export async function POST(req: Request) {
   // call query_mcp with the right connection_id + tool_name. Tool discovery is
   // best-effort (a down server just shows no tools rather than breaking chat).
   const mcpList = (mcpConns as Record<string,unknown>[]).length
-    ? '\n\n## MCP servers (query_mcp tool — use connection_id + tool_name)\n' +
+    ? '\n\n## MCP servers (query_mcp tool — use connection_id + tool_name)\nThe tool names below are NOT tools you can call directly: always call query_mcp({ connection_id, tool_name, arguments }). Use exactly the argument names shown (* = required).\n' +
       (await Promise.all((mcpConns as Record<string,unknown>[]).map(async (m: Record<string,unknown>) => {
-        let listed: { tools: Array<{ name: string; description: string; needs_approval: boolean }>; note?: string } = { tools: [] }
+        let listed: { tools: Array<{ name: string; description: string; needs_approval: boolean; args?: string }>; note?: string } = { tools: [] }
         let unreachable = false
         try { const { listToolsForPrompt } = await import('@/lib/mcp-gateway'); listed = await listToolsForPrompt(String(m.id)) } catch { unreachable = true }
         const descNote = m.description ? ` — ${String(m.description).slice(0, 160)}` : ''
         const toolLines = listed.tools.length
-          ? listed.tools.map(t => `    • ${t.name}${t.description ? `: ${t.description}` : ''}${t.needs_approval ? ' (changes data — needs a person\'s approval; will not run from chat)' : ''}`).join('\n') + (listed.note ? `\n    (${listed.note})` : '')
+          ? listed.tools.map(t => `    • ${t.name}${t.description ? `: ${t.description}` : ''}${t.args ? ` [args: ${t.args}]` : ''}${t.needs_approval ? ' (changes data — needs a person\'s approval; will not run from chat)' : ''}`).join('\n') + (listed.note ? `\n    (${listed.note})` : '')
           : unreachable ? '    (server unreachable right now)' : `    (${listed.note || 'no approved tools'})`
         return `- connection_id:"${m.id}" | "${m.label}"${descNote}\n${toolLines}`
       }))).join('\n')

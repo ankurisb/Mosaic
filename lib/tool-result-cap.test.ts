@@ -10,3 +10,12 @@ describe('capToolResult', () => {
     expect(capToolResult('z'.repeat(13_000), 'web_search')).toMatch(/TRUNCATED/)
   })
 })
+
+describe('argSummary (MCP tool args shown in the prompt)', () => {
+  it('lists exact names, required marks and small enums', async () => {
+    const { argSummary } = await import('./mcp-gateway')
+    expect(argSummary({ type: 'object', required: ['node_id'], properties: { node_id: { type: 'string' }, processing_interval: { type: 'number' }, aggregate_function: { type: 'string', enum: ['Average', 'Maximum'] } } }))
+      .toBe('node_id*, processing_interval:number, aggregate_function (Average|Maximum)')
+    expect(argSummary(undefined)).toBeUndefined()
+  })
+})
