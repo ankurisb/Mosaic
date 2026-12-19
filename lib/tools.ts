@@ -1893,6 +1893,35 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000)
 
+// -- MSSQL and MongoDB: one long-lived pool/client per connection ----------------
+// mssql.connect() returns the driver's single GLOBAL pool; closing it after each query
+// tore it down under any query running in parallel (sub-agents, parallel tool calls),
+// which showed up as connect timeouts that "worked on retry". Mongo opened a fresh
+// client per query. Both are now cached per connection (keyed with the settings, so an
+// edited connection gets a new pool) and evicted when idle.
+type PoolEntry<T> = { client: T; lastUsed: number; close: () => Promise<unknown> }
+const mssqlPools = new Map<string, Promise<PoolEntry<import('mssql').ConnectionPool>>>()
+const mongoClients = new Map<string, Promise<PoolEntry<import('mongodb').MongoClient>>>()
+const poolKey = (id: string, conn: Record<string, unknown>) =>
+  `${id}|${conn.host ?? ''}|${conn.port ?? ''}|${conn.database_name ?? ''}|${conn.username ?? ''}|${String(conn.password_enc ?? '').slice(-16)}|${String(conn.connection_string ?? '').slice(-16)}`
+async function cachedPool<T>(map: Map<string, Promise<PoolEntry<T>>>, key: string, make: () => Promise<PoolEntry<T>>): Promise<T> {
+  let p = map.get(key)
+  if (!p) { p = make(); map.set(key, p); p.catch(() => map.delete(key)) }
+  const e = await p
+  e.lastUsed = Date.now()
+  return e.client
+}
+async function dropPool<T>(map: Map<string, Promise<PoolEntry<T>>>, key: string) {
+  const p = map.get(key); map.delete(key)
+  try { await (await p)?.close() } catch { /* already gone */ }
+}
+setInterval(() => {
+  const now = Date.now()
+  for (const m of [mssqlPools, mongoClients] as Array<Map<string, Promise<PoolEntry<unknown>>>>) {
+    for (const [k, p] of m.entries()) p.then(e => { if (now - e.lastUsed > 10 * 60 * 1000) { m.delete(k); e.close().catch(() => {}) } }).catch(() => m.delete(k))
+  }
+}, 10 * 60 * 1000).unref?.()
+
 // -- Fix #3: MySQL connection pool ----------------------------
 const mysqlPools = new Map<string, MysqlPool>()
 
@@ -2166,14 +2195,19 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
     const config = buildMssqlConfig(conn)
     // Fix #1: wrap in TOP N for MSSQL (no LIMIT support)
     const mssqlQuery = trimmed.replace(/^(SELECT)/i, `SELECT TOP ${fetchN}`)
-    const pool = decryptConnStr(conn)
-      ? await mssql.connect(decryptConnStr(conn)!)
-      : await mssql.connect(config as any)
+    const key = poolKey(connectionId, conn)
+    const pool = await cachedPool(mssqlPools, key, async () => {
+      const p = decryptConnStr(conn) ? new mssql.ConnectionPool(decryptConnStr(conn)!) : new mssql.ConnectionPool(config as any)
+      await p.connect()
+      return { client: p, lastUsed: Date.now(), close: () => p.close() }
+    })
     try {
       const result = await pool.request().query(mssqlQuery)
       return capResult(result.recordset as Record<string, unknown>[], Object.keys((result.recordset[0] as object) || {}))
-    } finally {
-      await pool.close()
+    } catch (e) {
+      // A broken pool (server restarted, network blip) is dropped so the next call reconnects.
+      if (!pool.connected) await dropPool(mssqlPools, key)
+      throw e
     }
   }
 
@@ -2256,9 +2290,13 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
     }
     if (!query.collection) throw new Error('MongoDB query must include "collection" field.')
 
-    const client = new MongoClient(connStr, { serverSelectionTimeoutMS: (conn.connect_timeout_ms as number) || 5000 })
+    const key = poolKey(connectionId, conn)
+    const client = await cachedPool(mongoClients, key, async () => {
+      const c = new MongoClient(connStr, { serverSelectionTimeoutMS: (conn.connect_timeout_ms as number) || 5000 })
+      await c.connect()
+      return { client: c, lastUsed: Date.now(), close: () => c.close() }
+    })
     try {
-      await client.connect()
       const db2 = client.db(conn.database_name as string)
       const col = db2.collection(query.collection as string)
       const cursor = col.find((query.filter as object) || {})
@@ -2271,8 +2309,10 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
       const results = sanitiseRows(rawResults.slice(0, limit) as Record<string,unknown>[], fetchN)
       const fields = results.length > 0 ? Object.keys(results[0]) : []
       return { rows: results, rowCount: results.length, fields, ...(more ? { truncated: true } : {}) }
-    } finally {
-      await client.close()
+    } catch (e) {
+      // Topology/network errors: drop the cached client so the next call reconnects cleanly.
+      if (/topology|server selection|network|closed/i.test(e instanceof Error ? e.message : String(e))) await dropPool(mongoClients, key)
+      throw e
     }
   }
 
@@ -4246,9 +4286,12 @@ export async function introspectSchema(connectionId: string): Promise<CachedSche
         connectionTimeout: (conn.connect_timeout_ms as number) || 5000,
         requestTimeout: (conn.query_timeout_ms as number) || 30000,
       }
+      // Own pool, not the driver's global one (see mssqlPools): closing the global pool here
+      // would tear down any other query running at the same moment.
       const pool = decryptConnStr(conn)
-        ? await mssql.connect(decryptConnStr(conn)!)
-        : await mssql.connect(config as Parameters<typeof mssql.connect>[0])
+        ? new mssql.ConnectionPool(decryptConnStr(conn)!)
+        : new mssql.ConnectionPool(config as ConstructorParameters<typeof mssql.ConnectionPool>[0])
+      await pool.connect()
       try {
         const tRes = await pool.request().query(
           `SELECT TOP ${MAX_TABLES + 1} TABLE_SCHEMA, TABLE_NAME

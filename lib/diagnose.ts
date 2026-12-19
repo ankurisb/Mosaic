@@ -41,16 +41,20 @@ function parseTail(text: string, marker: string): Record<string, unknown> | null
 
 async function planDiagnose(anthropic: Anthropic, model: string, target: string, symptom: string, window: string, catalog: string): Promise<Hypothesis[]> {
   const resp = await anthropic.messages.create({
-    model, max_tokens: 1400,
+    model, max_tokens: 4000,
     system: `You are the lead diagnostic engineer. A piece of equipment has a fault. Break the diagnosis into ${MIN_H}-${MAX_H} INDEPENDENT, TESTABLE hypotheses about the root cause. Cover the relevant failure modes — telemetry/electrical anomaly, alarms/events sequence, maintenance & history, neighbouring assets / common-cause, control setpoints, sensor / data quality — choosing the ones that fit this asset and the data that actually exists. For each: a short title, the hypothesis, and how_to_test (which data to check). Reply with ONLY JSON: [{"title":"...","hypothesis":"...","how_to_test":"..."}]. No prose.`,
     messages: [{ role: 'user', content: `Target: ${target}\nSymptom: ${symptom}\nTime window: ${window || 'recent'}\n\nAvailable data sources:\n${catalog || '(none described)'}` }],
   })
   const txt = extractText(resp)
   let arr: Array<{ title?: string; hypothesis?: string; how_to_test?: string }> = []
   try { arr = JSON.parse(txt.slice(txt.indexOf('['), txt.lastIndexOf(']') + 1)) } catch { arr = [] }
+  if (!arr.length) {
+    // Salvage complete hypothesis objects from a plan cut off at the token limit.
+    for (const m of txt.matchAll(/\{[^{}]*"title"\s*:[^{}]*\}/g)) { try { arr.push(JSON.parse(m[0])) } catch { /* incomplete */ } }
+  }
   const hs = arr.filter(h => h && (h.title || h.hypothesis)).slice(0, MAX_H).map((h, i) => ({
     id: `h${i + 1}`, title: String(h.title || `Hypothesis ${i + 1}`).slice(0, 120),
-    hypothesis: String(h.hypothesis || h.title || '').slice(0, 400), how_to_test: String(h.how_to_test || '').slice(0, 400),
+    hypothesis: String(h.hypothesis || h.title || '').slice(0, 2000), how_to_test: String(h.how_to_test || '').slice(0, 2000),
   }))
   if (hs.length >= 1) return hs
   return [{ id: 'h1', title: 'General fault investigation', hypothesis: `Investigate why ${target} showed: ${symptom}`, how_to_test: 'Check telemetry, alarms and history around the event.' }]

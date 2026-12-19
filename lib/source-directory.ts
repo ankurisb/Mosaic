@@ -29,9 +29,13 @@ export async function sourceDirectory(allowedSources?: string[]): Promise<string
     const { getOrFetchSchema, formatSchemaForPrompt } = await import('./tools')
     const lines = await Promise.all(dbIn.slice(0, 40).map(async c => {
       const head = `- id:"${c.id}" | "${c.label}" | ${c.dialect}${c.description ? ` — ${String(c.description).slice(0, 140)}` : ''}`
-      if (!pinned(c)) return head
-      // Schema only for sources the run is scoped to (keeps the prompt small in big deployments).
-      try { const block = formatSchemaForPrompt(await getOrFetchSchema(String(c.id)), { maxChars: 5000 }); return block ? `${head}\n${block}` : head } catch { return head }
+      let schema: Awaited<ReturnType<typeof getOrFetchSchema>> = null
+      try { schema = await getOrFetchSchema(String(c.id)) } catch { /* not cached yet */ }
+      // Scoped sources: full schema. Others: the exact (schema-qualified) table names, so a query
+      // never fails on "relation … does not exist" for want of the schema prefix.
+      if (pinned(c)) { const block = formatSchemaForPrompt(schema, { maxChars: 5000 }); return block ? `${head}\n${block}` : head }
+      const names = (schema?.tables || []).map(t => (t.schema && t.schema !== 'public' ? `${t.schema}.${t.name}` : t.name))
+      return names.length ? `${head}\n  tables: ${names.slice(0, 40).join(', ')}${names.length > 40 ? ` (+${names.length - 40} more)` : ''}` : head
     }))
     parts.push(`Databases (query_database — aggregate in SQL; results are capped at 200 rows, to_file:true pulls up to 100k rows into a data file):\n${lines.join('\n')}${dbIn.length > 40 ? `\n(+${dbIn.length - 40} more — check_data_sources lists all)` : ''}`)
   }

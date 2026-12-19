@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.145] - 2026-12-19
+### Fixed — found by live Deep Research on the demo databases
+- **Research plans were silently cut.** Planner budgets (1,200–1,400 tokens) cut detailed plans mid-JSON. The
+  parse then failed and the run collapsed to one catch-all sub-agent. Budgets are now 4,000, complete sub-tasks
+  are salvaged from a cut plan, and briefs/fallbacks keep the user's words whole. A 400-character cut had
+  dropped the last deliverable of a 424-character question. Applies to Deep Research, Diagnose and agents.
+- **MSSQL used the driver's global pool and closed it after every query**, so parallel queries (sub-agents,
+  parallel tool calls) tore it down under each other: connect timeouts that "worked on retry". MSSQL and MongoDB
+  now keep one pool/client per connection (reconnect on failure, evicted when idle). Schema introspection no
+  longer touches the global pool.
+- Source directory lists schema-qualified table names for every database (e.g. `plant.downtime_events`), so
+  sub-agents don't fail on "relation does not exist".
+
 ## [1.6.144] - 2026-12-19
 ### Fixed — no source can silently hand the model part of the data
 - **One completeness contract for every data tool, in every loop** (lib/completeness.ts, applied in runTool):

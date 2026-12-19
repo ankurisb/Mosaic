@@ -168,6 +168,18 @@ export function parseFleetPlan(txt: string, today: string): FleetPlan {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !('subtasks' in (obj as object))) {
     try { const a = t.indexOf('['), b = t.lastIndexOf(']'); if (a >= 0 && b > a) obj = { subtasks: JSON.parse(t.slice(a, b + 1)) } } catch { /* keep */ }
   }
+  // Salvage a plan cut off mid-JSON (token limit): keep every COMPLETE {"title","brief"} object
+  // rather than silently falling back to one catch-all sub-agent.
+  if (!obj || typeof obj !== 'object' || !Array.isArray((obj as { subtasks?: unknown }).subtasks)) {
+    const items: Array<{ title: string; brief: string }> = []
+    for (const m of t.matchAll(/\{\s*"title"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"brief"\s*:\s*"((?:[^"\\]|\\.)*)"\s*\}/g)) {
+      try { items.push({ title: JSON.parse(`"${m[1]}"`), brief: JSON.parse(`"${m[2]}"`) }) } catch { /* skip */ }
+    }
+    const wm = /"window"\s*:\s*(\{[^{}]*\})/.exec(t)
+    let win: unknown = null
+    try { win = wm ? JSON.parse(wm[1]) : null } catch { win = null }
+    if (items.length) obj = { window: win, subtasks: items }
+  }
   const o = (obj || {}) as { window?: { from?: string; to?: string; why?: string } | null; subtasks?: Array<{ title?: string; brief?: string }> }
   if (Array.isArray(o.subtasks)) out.subtasks = o.subtasks.filter(s => s && s.title).map(s => ({ title: String(s.title), brief: String(s.brief || s.title) }))
   const w = o.window
@@ -179,6 +191,10 @@ export function parseFleetPlan(txt: string, today: string): FleetPlan {
   }
   return out
 }
+
+/** Briefs and fallbacks keep the user's words whole (a 400-char cut once removed the last deliverable). */
+export const BRIEF_MAX = 2000
+export const PLANNER_MAX_TOKENS = 4000
 
 /** Line every sub-agent gets so all findings cover the same period. */
 export function windowDirective(w: AnalysisWindow | null): string {

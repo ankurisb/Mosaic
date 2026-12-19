@@ -56,3 +56,17 @@ describe('lead-directed window', () => {
     expect(windowPlannerRules('2026-12-15')).toMatch(/Today is 2026-12-15/)
   })
 })
+
+describe('plans cut off at the token limit', () => {
+  it('keeps every complete sub-task instead of collapsing to one', async () => {
+    const { parseFleetPlan } = await import('./fleet')
+    const cut = '{"window":{"from":"2026-11-19","to":"2026-12-18","why":"last 30 days"},"subtasks":[{"title":"Plant Ops downtime","brief":"Sum downtime_min by reason"},{"title":"CMMS history","brief":"Work orders on the top machines"},{"title":"Event logs","brief":"Alarms around st'
+    const p = parseFleetPlan(cut, '2026-12-19')
+    expect(p.subtasks.map(s => s.title)).toEqual(['Plant Ops downtime', 'CMMS history'])
+    expect(p.window?.from).toBe('2026-11-19')
+  })
+  it('briefs are not cut at 400 characters', async () => {
+    const { BRIEF_MAX } = await import('./fleet')
+    expect(BRIEF_MAX).toBeGreaterThanOrEqual(2000)
+  })
+})

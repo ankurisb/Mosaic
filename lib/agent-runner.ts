@@ -25,7 +25,7 @@ import { getAiClient, getDefaultModelId, getModelPricing } from './models'
 import { TOOLS, runTool, runToolForModel } from './tools'
 import { toAnthropicTool, runCustomTool, type CustomToolDef } from './custom-tools'
 import { log } from './logger'
-import { DATA_DISCOVERY_GUIDE, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, parseFleetPlan, todayIso, windowDirective, windowPlannerRules, type AnalysisWindow } from './fleet'
+import { BRIEF_MAX, PLANNER_MAX_TOKENS, DATA_DISCOVERY_GUIDE, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, parseFleetPlan, todayIso, windowDirective, windowPlannerRules, type AnalysisWindow } from './fleet'
 
 // Side-effecting tools. Excluded entirely when read_only; gated behind approval
 // (when approve_writes) otherwise. Keep in sync with lib/tools.ts.
@@ -399,15 +399,15 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
       `Break this into 2-${cap} INDEPENDENT, non-overlapping sub-tasks that can be worked in parallel against the live data layer. ` +
       `Each needs a short title and a one-sentence brief telling the sub-agent exactly what to find or check. ` +
       `Prefer fewer, well-scoped sub-tasks; make briefs concrete (name the plant/machine/system from the catalog context).${PLANNER_RULES}${windowPlannerRules(today)}${catalogCtx}`
-    const resp = await client.messages.create({ model, max_tokens: 1200, system: planSys, messages: [{ role: 'user', content: `Decompose the goal into parallel sub-tasks.` }] })
+    const resp = await client.messages.create({ model, max_tokens: PLANNER_MAX_TOKENS, system: planSys, messages: [{ role: 'user', content: `Decompose the goal into parallel sub-tasks.` }] })
     account(resp)
     const plan = parseFleetPlan(textOf(resp), today)
     window = plan.window
-    tasks = plan.subtasks.slice(0, cap).map((t, i) => ({ id: `s${i + 1}`, title: t.title.slice(0, 120), brief: t.brief.slice(0, 400) }))
+    tasks = plan.subtasks.slice(0, cap).map((t, i) => ({ id: `s${i + 1}`, title: t.title.slice(0, 120), brief: t.brief.slice(0, BRIEF_MAX) }))
   } catch (e) {
     steps.push({ type: 'error', result: 'plan failed: ' + (e instanceof Error ? e.message : String(e)), at: iso() })
   }
-  if (tasks.length === 0) tasks = [{ id: 's1', title: 'Carry out the goal', brief: agent.goal.slice(0, 400) }]
+  if (tasks.length === 0) tasks = [{ id: 's1', title: 'Carry out the goal', brief: agent.goal.slice(0, BRIEF_MAX * 2) }]
   steps.push({ type: 'plan', result: JSON.stringify(tasks.map(t => ({ title: t.title, brief: t.brief }))), at: iso() })
   emit({ type: 'plan', window, subtasks: tasks.map(t => ({ id: t.id, title: t.title, brief: t.brief })) })
   for (const t of tasks) emit({ type: 'subagent_status', id: t.id, status: 'queued', title: t.title })
