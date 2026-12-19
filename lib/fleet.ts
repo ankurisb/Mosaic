@@ -21,6 +21,8 @@ export const FLEET_READ_TOOLS = new Set([
   // data
   'query_database', 'query_prism', 'call_api', 'read_file_server', 'query_airbyte', 'query_mcp',
   'combine_sources', 'run_statistical_analysis',
+  // deterministic OEE / downtime / MTBF / energy from MCP machine tags (read-only)
+  'compute_oee',
   // public sources
   'web_search', 'fetch_url',
 ])
@@ -94,6 +96,14 @@ export function perSubagentCap(fleetToolCalls: number, subagents: number, ceilin
 }
 
 export async function fleetContext(question: string, allowedSources?: string[], prefetch?: FleetPrefetch): Promise<string> {
+  // MCP servers are not in the entity catalog; list them (tools, exact args, OEE machines) for every
+  // research/diagnose/agent loop, whether or not the catalog has anything.
+  let mcp = ''
+  try { const { loadMcpConns, mcpPromptSection } = await import('./mcp-prompt'); mcp = await mcpPromptSection(await loadMcpConns(allowedSources)) } catch { /* best effort */ }
+  return (await catalogContext(question, allowedSources, prefetch)) + mcp
+}
+
+async function catalogContext(question: string, allowedSources?: string[], prefetch?: FleetPrefetch): Promise<string> {
   try {
     const { nodes, labels } = await loadResolvableNodes(allowedSources)
     if (!nodes.length) return ''

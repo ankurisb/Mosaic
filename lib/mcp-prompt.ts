@@ -1,0 +1,37 @@
+// lib/mcp-prompt.ts — the one description of MCP servers that every reasoning loop sees: chat, Deep
+// Research (planner + sub-agents), Deep Diagnose and agents. Before this existed only chat listed
+// MCP tools; research sub-agents got query_mcp with no connection ids, guessed tool names and
+// returned "no data" on questions chat could answer.
+import { getDb } from './db'
+
+export interface McpConnRow { id: string; label: string; description?: string | null }
+
+/** MCP connections enabled and inside the caller's scope (allowedSources = connection ids). */
+export async function loadMcpConns(allowedSources?: string[]): Promise<McpConnRow[]> {
+  try {
+    const rows = await getDb()`SELECT id, label, description FROM mcp_connections WHERE enabled = true ORDER BY created_at ASC` as unknown as McpConnRow[]
+    return allowedSources ? rows.filter(r => allowedSources.includes(String(r.id))) : rows
+  } catch { return [] }
+}
+
+/** Prompt section: each server, its approved tools with exact argument names, and the machines
+ *  compute_oee can calculate for. Best-effort: an unreachable server shows as such. */
+export async function mcpPromptSection(conns: McpConnRow[]): Promise<string> {
+  if (!conns.length) return ''
+  const { listToolsForPrompt } = await import('./mcp-gateway')
+  const { getAssetMaps } = await import('./mcp-oee')
+  const blocks = await Promise.all(conns.map(async m => {
+    let listed: Awaited<ReturnType<typeof listToolsForPrompt>> = { tools: [] }
+    let unreachable = false
+    try { listed = await listToolsForPrompt(String(m.id)) } catch { unreachable = true }
+    let assets: string[] = []
+    try { assets = (await getAssetMaps(String(m.id))).map(a => a.name) } catch { /* none */ }
+    const descNote = m.description ? ` — ${String(m.description).slice(0, 160)}` : ''
+    const toolLines = listed.tools.length
+      ? listed.tools.map(t => `    • ${t.name}${t.description ? `: ${t.description}` : ''}${t.args ? ` [args: ${t.args}]` : ''}${t.needs_approval ? ' (changes data — needs a person\'s approval; will not run from chat)' : ''}`).join('\n') + (listed.note ? `\n    (${listed.note})` : '')
+      : unreachable ? '    (server unreachable right now)' : `    (${listed.note || 'no approved tools'})`
+    const assetLine = assets.length ? `\n    compute_oee machines on this connection: ${assets.slice(0, 40).join(', ')} — use compute_oee (with group_by for trends/shifts) for OEE, downtime, MTBF/MTTR and energy per part; use query_mcp for other tags.` : ''
+    return `- connection_id:"${m.id}" | "${m.label}"${descNote}\n${toolLines}${assetLine}`
+  }))
+  return '\n\n## MCP servers (query_mcp tool — use connection_id + tool_name)\nThe tool names below are NOT tools you can call directly: always call query_mcp({ connection_id, tool_name, arguments }). Use exactly the argument names shown (* = required).\n' + blocks.join('\n')
+}

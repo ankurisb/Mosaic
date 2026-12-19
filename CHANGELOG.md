@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.142] - 2026-12-19
+### Fixed — Deep Research and Deep Diagnose could not see MCP data
+- Research sub-agents had query_mcp but no list of MCP servers, tools or arguments, and no compute_oee.
+  On a monthly plant review the only sub-agent guessed tool names, was routed by the catalog to an
+  unrelated API, and reported "no data" — the chat model then had to redo the work itself.
+- One shared MCP prompt section (lib/mcp-prompt.ts) — servers, approved tools with exact argument
+  names, and the machines compute_oee knows — now goes to chat, the research planner and sub-agents,
+  agents and Deep Diagnose hypothesis agents. compute_oee is in the research/agent read-only toolset.
+### Ops
+- The box deploy script now also pulls and restarts the code sandbox (it had been on a 14 Oct image).
+
 ## [1.6.141] - 2026-12-19
 ### Fixed — calculations over MCP data
 - MCP results over 3k chars come back whole **and** as a data file (`data_file_id`) that run_code loads via

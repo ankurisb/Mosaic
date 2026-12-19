@@ -120,6 +120,15 @@ export async function runDiagnose(params: { target: string; symptom: string; win
   const exec = deps?.exec ?? runTool
   const target = params.target || 'the asset', symptom = params.symptom || 'a fault', window = params.window || ''
 
+  // MCP servers (machine tags, historians) are not in ctx.catalog: add their tools, exact args and
+  // compute_oee machines so hypothesis agents can actually test against plant data.
+  if (!deps?.client) {
+    try {
+      const { loadMcpConns, mcpPromptSection } = await import('./mcp-prompt')
+      const mcp = await mcpPromptSection(await loadMcpConns(ctx.allowedSources))
+      if (mcp) ctx = { ...ctx, catalog: (ctx.catalog || '') + mcp }
+    } catch { /* best effort */ }
+  }
   emit({ type: 'research_started', mode: 'diagnose', question: `Diagnose ${target}: ${symptom}` })
   const t0 = Date.now()
   const hs = await planDiagnose(anthropic, ctx.model, target, symptom, window, ctx.catalog || '')
