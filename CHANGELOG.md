@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.139] - 2026-12-19
+### Fixed — large and partial MCP results
+- **Partial results flagged at the top.** When an MCP server says its answer is only part of the range
+  (opcua-mcp-server `completeness`, InfluxDB `metadata.truncated`, `has_more`/`next_cursor`), the result now carries
+  `incomplete_result` with an "INCOMPLETE — do not compute totals from this" warning and the arguments to continue.
+- **OEE follows continuations.** `compute_oee` pages through capped history (e.g. 5,000 values per call) and SQL
+  historians with row caps; a month of 1-minute data (9 pages per tag) matches the ground truth exactly.
+- Zone-less timestamps from historians are treated as UTC; `rows`/`records` result shapes recognised.
+- Skipped Bad/Uncertain samples are listed in the OEE data-quality notes.
+### Added
+- `compute_oee` for SQL historians (InfluxDB 3, TimescaleDB …) via an approved read-only query tool and an
+  admin-defined, validated SELECT template.
+### Changed — MCP tool classification (from real InfluxDB / OPC UA tool lists)
+- Data writes in an IT context (database, table, protocol, file) are "changes data", not "controls the process".
+- Query tools described as read-only are reads; reads that can return credentials/tokens are not pre-approved.
+### Tests
+- Testbed: 30-day, 3-machine scenario (month-sim.mjs) with planted drift, shift effect, planned stops, counter reset
+  and tag outage, served through the npm opcua-mcp-server (5,000-value cap, aggregates); InfluxDB 3 official MCP server.
+
 ## [1.6.138] - unreleased (review build)
 ### Added — MCP gateway: guardrails for industrial MCP servers
 - Every MCP call and tool listing goes through `lib/mcp-gateway.ts`.

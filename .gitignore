@@ -74,3 +74,4 @@ tb-mcp.env
 tools/mcp-testbed/node_modules/
 tools/mcp-testbed/truth.json
 tools/mcp-testbed/shift.lp
+tools/mcp-testbed/month-truth.json

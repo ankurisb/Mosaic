@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "description": "OPC UA plant simulator + minimal OPC UA→MCP bridge for testing Mosaic's MCP gateway. Not part of the app build.",
-  "dependencies": { "node-opcua": "2.196.0" }
+  "dependencies": { "node-opcua": "2.196.0", "node-opcua-aggregates": "2.196.0", "opcua-mcp-server": "0.6.0" }
 }

@@ -34,7 +34,9 @@ export function validateAssetMap(m: unknown): { ok: true; map: AssetMap } | { ok
     const ident = /^[A-Za-z0-9_.\-]+$/
     for (const v of [h.database, ...Object.values(h.tables || {})]) if (v && !ident.test(v)) return { ok: false, error: `Asset "${a.name}": "${v}" is not a valid database/table name.` }
   }
-  for (const v of Object.values(a.tags)) if (v && /['"\\;]/.test(String(v))) return { ok: false, error: `Asset "${a.name}": tag "${v}" contains characters that are not allowed (quotes, semicolons, backslashes).` }
+  // Tag ids go into SQL only for SQL historians; there, quotes/semicolons/backslashes are refused.
+  // OPC UA node ids legitimately contain ';' (ns=2;s=…), so the check applies only to SQL maps.
+  if (a.history?.kind === 'sql') for (const v of Object.values(a.tags)) if (v && /['"\\;]/.test(String(v))) return { ok: false, error: `Asset "${a.name}": tag "${v}" contains characters not allowed in a SQL historian query (quotes, semicolons, backslashes).` }
   return { ok: true, map: { ...a, ideal_cycle_s: Number(a.ideal_cycle_s) } }
 }
 
@@ -78,7 +80,7 @@ export async function planHistory(connectionId: string): Promise<HistoryPlan | {
 
 async function readHistory(connectionId: string, plan: HistoryPlan, nodes: string[], fromMs: number, toMs: number, ctx?: McpCallCtx): Promise<Record<string, Sample[]> | { error: string }> {
   const base: Record<string, unknown> = { [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString() }
-  if (plan.maxKey) base[plan.maxKey] = plan.maxValue
+  if (plan.maxKey) base[plan.maxKey] = plan.maxValue === 100_000 ? 0 : plan.maxValue   // 0 = 'as many as allowed' on servers that cap
   const out: Record<string, Sample[]> = {}
   const call = async (args: Record<string, unknown>) => {
     const r = await callMcpTool(connectionId, plan.tool, args, ctx, { raw: true }) as Record<string, unknown>
@@ -86,11 +88,34 @@ async function readHistory(connectionId: string, plan: HistoryPlan, nodes: strin
     return r.result
   }
   try {
+    // History tools cap how much one call returns (opcua-mcp-server: 5,000 values) and say so in a
+    // `completeness` object with a `continuation` to merge into the next call. Follow it until the
+    // range is complete — computing on the first page would silently understate the period.
+    const readAll = async (args: Record<string, unknown>, nodeId?: string): Promise<Sample[]> => {
+      const acc: Sample[] = []
+      let a = { ...args }
+      for (let page = 0; page < 500; page++) {
+        const raw = await call(a)
+        const got = extractSeries(raw, nodeId)
+        const last = acc.length ? acc[acc.length - 1].t : -Infinity
+        for (const x of got) if (x.t > last || (x.t === last && !acc.some(y => y.t === x.t && y.v === x.v))) acc.push(x)
+        const { partialInfo } = await import('./mcp-gateway')
+        const p = partialInfo(raw)
+        if (!p) return acc
+        if (!p.continuation || typeof p.continuation !== 'object') throw new Error(`the history tool returned a partial result (${p.reason || 'capped'}) with no way to continue; use a shorter window`)
+        const next = { ...a, ...(p.continuation as Record<string, unknown>) }
+        if (JSON.stringify(next) === JSON.stringify(a)) throw new Error('the history tool kept returning the same page')
+        a = next
+      }
+      throw new Error('history too long to page through (over 500 pages); use a shorter window')
+    }
     if (plan.nodesKey) {
       const raw = await call({ ...base, [plan.nodesKey]: nodes })
-      for (const n of nodes) out[n] = extractSeries(raw, n)
+      const { partialInfo } = await import('./mcp-gateway')
+      if (partialInfo(raw)) { for (const n of nodes) out[n] = await readAll({ ...base, [plan.nodesKey]: [n] }, n) }
+      else for (const n of nodes) out[n] = extractSeries(raw, n)
     } else {
-      for (const n of nodes) out[n] = extractSeries(await call({ ...base, [plan.nodeKey!]: n }), n)
+      for (const n of nodes) out[n] = await readAll({ ...base, [plan.nodeKey!]: n }, n)
     }
   } catch (e) { return { error: (e as Error).message } }
   return out

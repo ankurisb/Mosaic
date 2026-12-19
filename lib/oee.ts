@@ -165,6 +165,7 @@ export function computeOee(m: AssetMap, series: { count: Sample[]; scrap?: Sampl
   if (series.good) { const gd = counterDelta(series.good, from, to); if (gd) good = gd.delta }
   if (scrap == null && !series.good) notes.push('No scrap or good-part counter mapped: quality assumed 100%.')
   if (resets.count) notes.push(`Part counter reset ${resets.count} time(s) in the window; resets were added back.`)
+  for (const [k, n] of Object.entries(excluded)) if (n > 0) notes.push(`${n} ${k} sample(s) had Bad/Uncertain quality (e.g. a comms outage) and were skipped; for counters, output across the gap comes from the counter difference.`)
 
   const windowMin = (to - from) / 60000
   const planned = windowMin - minutes.planned_stop - minutes.unknown

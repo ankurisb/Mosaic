@@ -319,6 +319,22 @@ export function normalizeResult(result: Record<string, unknown>): { isError: boo
   return { isError, value: null, nonText }
 }
 
+/** Recognise a result the server itself says is partial (capped, truncated, more remaining), in the
+ *  shapes real MCP servers use: { completeness: { complete:false, continuation } } (opcua-mcp-server),
+ *  { metadata: { truncated:true, cap } } (InfluxDB 3), { truncated:true } / { has_more:true } /
+ *  { next_cursor } / { nextPageToken } (generic APIs). */
+export function partialInfo(v: unknown): null | { returned?: number; limit?: number; reason?: string; continuation?: unknown } {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, any>
+  const c = o.completeness
+  if (c && typeof c === 'object' && c.complete === false) return { returned: c.returned, limit: c.limit ?? undefined, reason: Array.isArray(c.reasons) ? c.reasons.join(', ') : undefined, continuation: c.continuation ?? undefined }
+  const m = o.metadata
+  if (m && typeof m === 'object' && (m.truncated === true || m.completeness === 'capped')) return { returned: m.row_count, limit: m.cap, reason: m.cap_source || 'capped' }
+  if (o.truncated === true || o.has_more === true || o.hasMore === true) return { returned: Array.isArray(o.rows) ? o.rows.length : Array.isArray(o.result) ? o.result.length : undefined, reason: 'truncated', continuation: o.next_cursor ?? o.nextCursor ?? o.next_page_token ?? o.nextPageToken }
+  if (o.next_cursor || o.nextPageToken || o.next_page_token) return { reason: 'more pages', continuation: o.next_cursor ?? o.nextPageToken ?? o.next_page_token }
+  return null
+}
+
 /** Shape a too-large value into a small preview the model can reason about safely. Arrays are
  *  cut to their first rows at EVERY depth (a list of 4 tags × 480 points must not stay 480 deep),
  *  long strings are clipped, and the result is guaranteed to stay under ~8k characters. */
@@ -461,6 +477,14 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     return { error: `The MCP tool reported an error: ${sanitizeToolText(msg, 600)}`, tool_error: true, via: 'mcp', connection: c.label }
   }
   const extra: Record<string, unknown> = {}
+  const partial = partialInfo(norm.value)
+  if (partial) {
+    // Say it loudly and at the top: a partial result must never be analysed as if it covered the range.
+    extra.incomplete_result = {
+      ...partial,
+      warning: `INCOMPLETE: the server returned only part of what was asked for${partial.returned != null ? ` (${partial.returned}${partial.limit ? ` of a ${partial.limit}-record limit` : ''})` : ''}. Do not compute totals, averages or trends from this alone. ${partial.continuation ? `Call the same tool again with these arguments merged in to get the rest: ${JSON.stringify(partial.continuation).slice(0, 300)}; or ` : ''}ask the server to summarise (e.g. an aggregate/average per interval) or narrow the time range.`,
+    }
+  }
   if (norm.nonText.length) extra.omitted_content = `${norm.nonText.length} non-text block(s) (${[...new Set(norm.nonText)].join(', ')}) not shown`
 
   if (chars > MAX_INLINE_CHARS && !_internal.raw) {
