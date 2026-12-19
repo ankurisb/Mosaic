@@ -116,7 +116,7 @@ const SOURCE_CATEGORIES: { key: DataSource['type']; label: string }[] = [
   { key: 'mcp', label: 'MCP servers' },
 ]
 
-interface ToolCall { name: string; input: unknown; result?: unknown }
+interface ToolCall { id?: string; name: string; input: unknown; result?: unknown }
 interface MsgAttachment { name: string; type: string; preview?: string }
 interface Message { role: 'user' | 'assistant'; content: string; tools?: ToolCall[]; rca?: RcaBlock; actions?: RcaAction[]; suggestedViews?: import('@/lib/rca').SuggestedView[]; narration?: string; startedAt?: number; dashboardProposal?: DashboardProposal; dashboardSaved?: { id: string; title: string }; attachments?: MsgAttachment[]; failed?: string; clarify?: { question: string; options: string[]; allow_best_guess: boolean } }
 
@@ -1811,11 +1811,15 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             }
             else if (e.type === 'text') updateLast(cid, m => ({ ...m, content: m.content + e.text }))
             else if (e.type === 'intermediate_text') updateLast(cid, m => ({ ...m, narration: (m.narration || '') + e.text }))
-            else if (e.type === 'tool_start') updateLast(cid, m => ({ ...m, tools: [...(m.tools || []), { name: e.name, input: e.input }] }))
+            else if (e.type === 'tool_start') updateLast(cid, m => ({ ...m, tools: [...(m.tools || []), { ...(e.id ? { id: String(e.id) } : {}), name: e.name, input: e.input }] }))
             else if (e.type === 'tool_result') {
               updateLast(cid, m => {
                 const tools = [...(m.tools || [])]
-                for (let i = tools.length - 1; i >= 0; i--) { if (tools[i].name === e.name && tools[i].result === undefined) { tools[i] = { ...tools[i], result: e.result }; break } }
+                // Parallel calls of the same tool finish in any order: pair by tool_use id when the
+                // server sends one; fall back to the latest unfinished call with that name.
+                const byId = e.id ? tools.findIndex(t => (t as ToolCall).id === e.id) : -1
+                if (byId >= 0) tools[byId] = { ...tools[byId], result: e.result }
+                else for (let i = tools.length - 1; i >= 0; i--) { if (tools[i].name === e.name && tools[i].result === undefined) { tools[i] = { ...tools[i], result: e.result }; break } }
                 return { ...m, tools }
               })
               // Auto-open a produced map in the right panel.

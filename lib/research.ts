@@ -4,6 +4,7 @@
 // (a "sub-agent") in parallel; a final pass synthesises a cited briefing. Progress
 // is streamed to the client via the `emit` callback so the Research Workspace
 // panel can show agents spinning out live.
+import { capToolResult } from './tool-result-cap'
 import Anthropic from '@anthropic-ai/sdk'
 import { getKey } from '@/lib/keys'
 import { getAiClient } from '@/lib/models'
@@ -155,8 +156,7 @@ Keep each bullet to one short line — a figure, a name, a specific fact — not
         catch (e) { result = { error: e instanceof Error ? e.message : 'tool failed' } }
       }
       harvestSources(result, sources)
-      let s = JSON.stringify(result)
-      if (s.length > 24000) s = s.slice(0, 24000) + ' …[truncated]'
+      const s = capToolResult(typeof result === 'string' ? result : JSON.stringify(result), tu.name)
       results.push({ type: 'tool_result', tool_use_id: tu.id, content: s })
     }
     history.push({ role: 'user', content: results })

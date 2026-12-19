@@ -103,22 +103,25 @@ function InlineBar({ pct, color }: { pct: number; color: string }) {
 // -- R1: PARETO ------------------------------------------------------------
 function ParetoR({ data, insight }: { data: Extract<RendererPayload,{type:'pareto'}>['data']; insight?: string }) {
   const { rows, total } = data
+  // The value field is called "defects" for history, but a Pareto is often downtime minutes or events.
+  const unit = (data.unit || 'defects').trim()
+  const fmt = (n: number) => Math.round(n).toLocaleString()
   const max = rows[0]?.defects || 1
   const vital = rows.filter((r: any) => r.vital).length
   let running = 0
   const cums = rows.map(r => { running += r.defects; return (running / total * 100).toFixed(0) })
   return (
     <Wrap>
-      <RTitle num="" label="Pareto analysis" sub={`${total} defects . ${vital} vital categories`} />
+      <RTitle num="" label="Pareto analysis" sub={`${fmt(total)} ${unit} . ${vital} vital categories`} />
       <KpiGrid items={[
-        { label: 'Total defects', value: String(total) },
+        { label: `Total ${unit}`, value: fmt(total) },
         { label: 'Vital few', value: `${vital} categories` },
         { label: 'Top cause', value: `${Math.round((rows[0]?.defects||0)/total*100)}%` },
-        { label: '80% threshold', value: `${Math.round(total*0.8)} defects` },
+        { label: '80% threshold', value: `${fmt(total*0.8)} ${unit}` },
       ]} />
       <Card>
         <div style={{ padding: '14px 14px 10px' }}>
-          <div style={{ fontSize: 10, fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 12 }}>Pareto -- defect count by 6M category</div>
+          <div style={{ fontSize: 10, fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 12 }}>{data.title || (unit === 'defects' ? 'Pareto -- defect count by 6M category' : `Pareto -- ${unit} by category`)}</div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 110 }}>
             {rows.map((r, i) => {
               const h = Math.max(3, Math.round((r.defects / max) * 90))

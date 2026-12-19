@@ -23,7 +23,7 @@ export interface OeeLoss          { name: string; pct: number; kind: 'availabili
 // -- Renderer payload union ------------------------------------------------
 
 export type RendererPayload =
-  | { type: 'pareto';     data: { rows: ParetoRow[]; total: number } }
+  | { type: 'pareto';     data: { rows: ParetoRow[]; total: number; unit?: string; title?: string } }
   | { type: 'breakdown';  data: { rows: BreakdownRow[] } }
   | { type: 'subcause';   data: { bone: string; rows: SubcauseRow[]; total: number } }
   | { type: 'fishbone';   data: { problem: string; bones: Bone[] } }
@@ -250,7 +250,7 @@ When the user asks about root causes, defects, failures, downtime, quality issue
 
 ### Renderer types and exact data shapes
 
-pareto       { rows: [{cat, defects, vital:bool}], total }
+pareto       { rows: [{cat, defects, vital:bool}], total, unit?:"defects"|"min"|"events"|…, title? }  // "defects" holds the value; set unit when it is not a defect count (e.g. downtime minutes → unit:"min", title:"Downtime minutes by reason")
 breakdown    { rows: [{cat, defects, share, cumulative, cls:"vital"|"useful"}] }
 subcause     { bone:"Measurement", total:248, rows:[{cause, sub, defects, share_bone, share_all, cum, cls:"root"|"vital"|"useful"}] }
 fishbone     { problem:"...", bones:[{name:"Machine", causes:["c1","c2","c3"]}, ...] }  // always 6 bones (5M1E)

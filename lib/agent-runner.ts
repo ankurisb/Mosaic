@@ -18,6 +18,7 @@
 // Persistence to agent_runs is best-effort and wrapped in try/catch, so the pure
 // loop is unit-testable with an injected client + exec and no database.
 
+import { capToolResult } from './tool-result-cap'
 import type Anthropic from '@anthropic-ai/sdk'
 import { getDb, nowExpr } from './db'
 import { getAiClient, getDefaultModelId, getModelPricing } from './models'
@@ -279,7 +280,7 @@ export async function runAgent(agent: AgentDef, opts: RunOpts = {}, deps: RunDep
         const rStr = typeof out === 'string' ? out : JSON.stringify(out)
         steps.push({ type: 'result', tool: tu.name, result: rStr.slice(0, 4000), at: iso() })
         emit({ type: 'result', tool: tu.name })
-        toolResults.push({ type: 'tool_result', tool_use_id: tu.id, content: rStr.slice(0, 12000) })
+        toolResults.push({ type: 'tool_result', tool_use_id: tu.id, content: capToolResult(rStr, tu.name) })
       }
 
       if (paused) { stopReason = 'awaiting_approval'; status = 'paused_for_approval'; break }
@@ -443,7 +444,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
           catch (e) { out = { error: e instanceof Error ? e.message : String(e) } }
           const rStr = typeof out === 'string' ? out : JSON.stringify(out)
           sub.push({ type: 'result', tool: tu.name, result: rStr.slice(0, 4000), at: iso(), sub: task.id })
-          toolResults.push({ type: 'tool_result', tool_use_id: tu.id, content: rStr.slice(0, 12000) })
+          toolResults.push({ type: 'tool_result', tool_use_id: tu.id, content: capToolResult(rStr, tu.name) })
         }
         if (stop || toolResults.length === 0) break
         messages.push({ role: 'user', content: toolResults })

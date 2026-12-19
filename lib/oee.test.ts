@@ -22,7 +22,7 @@ describe('OEE engine', () => {
     expect(r.performance).toBeCloseTo(140 * 30 / 60 / 80, 4)
     expect(r.quality).toBeCloseTo(136 / 140, 4)
     expect(r.oee).toBeCloseTo((80 / 110) * (70 / 80) * (136 / 140), 3)
-    expect(r.downtime_by_reason).toEqual([{ reason: 'Tool', minutes: 20, share_pct: 66.7 }, { reason: 'Material', minutes: 10, share_pct: 33.3 }])
+    expect(r.downtime_by_reason).toEqual([{ reason: 'Tool', minutes: 20, share_pct: 66.7, events: 1 }, { reason: 'Material', minutes: 10, share_pct: 33.3, events: 1 }])
   })
   it('handles counter resets and ignores bad-quality samples', () => {
     const s: Sample[] = [{ t: at(0), v: 900 }, { t: at(10), v: 990 }, { t: at(11), v: 5 }, { t: at(12), v: 99999, q: 'BadSensorFailure' }, { t: at(20), v: 50 }]
@@ -54,5 +54,34 @@ describe('extractSeries — common MCP history shapes', () => {
     expect(extractSeries({ nothing: true })).toEqual([])
     // InfluxDB 3 MCP: { rows: [{ time: "2026-12-18T06:00:00", value }] } — zone-less times are UTC
     expect(extractSeries({ ok: true, rows: [{ time: '2026-12-18T06:00:00', value: 0 }, { time: '2026-12-18T06:01:00.5', value: 9 }] })).toEqual([{ t: T0, v: 0, q: undefined }, { t: T0 + M + 500, v: 9, q: undefined }])
+  })
+})
+
+describe('long stretches without a state change', () => {
+  const map = { name: 'M', tags: { count: 'c', state: 's' }, states: { running: ['RUN'], down: ['DOWN'], idle: [], planned_stop: [] }, ideal_cycle_s: 60 }
+  const T = Date.parse('2026-01-01T00:00:00Z'), H = 3_600_000
+  const counts = (rate: number) => Array.from({ length: 13 }, (_, i) => ({ t: T + i * H, v: i * rate, q: 'Good' }))
+  const states = [{ t: T, v: 'RUN', q: 'Good' }, { t: T + 10 * 60000, v: 'DOWN', q: 'Good' }, { t: T + 20 * 60000, v: 'RUN', q: 'Good' }, { t: T + 30 * 60000, v: 'DOWN', q: 'Good' }, { t: T + 40 * 60000, v: 'RUN', q: 'Good' }]
+  it('an 11-hour clean run with the counter moving is not flagged', () => {
+    const r = computeOee(map as never, { state: states, count: counts(55) } as never, T, T + 12 * H)
+    expect(r.data_quality.gaps).toEqual([])
+  })
+  it('running with a flat counter is flagged as a possibly stale state tag', () => {
+    const r = computeOee(map as never, { state: states, count: counts(0) } as never, T, T + 12 * H)
+    expect(r.data_quality.gaps.join(' ')).toMatch(/running .* only 0 parts .* stale/)
+  })
+})
+
+describe('buckets for grouped OEE', () => {
+  const D = (s: string) => Date.parse(s)
+  it('shifts cross midnight and are clipped to the window', async () => {
+    const { buckets } = await import('./oee')
+    const b = buckets(D('2026-01-01T00:00:00Z'), D('2026-01-02T00:00:00Z'), 'shift', { shifts: [{ name: 'A', start: '06:00', end: '14:00' }, { name: 'B', start: '14:00', end: '22:00' }, { name: 'C', start: '22:00', end: '06:00' }] })
+    expect(b.map(x => [x.key, (x.to - x.from) / 3_600_000, x.partial])).toEqual([['C 2025-12-31', 6, true], ['A 2026-01-01', 8, false], ['B 2026-01-01', 8, false], ['C 2026-01-01', 2, true]])
+  })
+  it('days follow plant local time (IST)', async () => {
+    const { buckets } = await import('./oee')
+    const b = buckets(D('2026-01-01T00:00:00+05:30'), D('2026-01-03T00:00:00+05:30'), 'day', { utcOffsetMin: 330 })
+    expect(b.map(x => [x.key, x.partial])).toEqual([['2026-01-01', false], ['2026-01-02', false]])
   })
 })

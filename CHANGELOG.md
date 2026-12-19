@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.140] - 2026-12-19
+### Added — trend and reliability questions in one deterministic call
+- `compute_oee` takes `group_by` ("day" | "week" | "shift", plant-local shifts and UTC offset): it reads the
+  history once and returns every group, per-shift totals and the overall total. "Daily OEE for the month"
+  and "which shift is worst" no longer need 30–90 calls or the model re-deriving OEE with run_code.
+- Downtime events per reason, MTBF/MTTR (with `failure_reasons` so changeovers aren't counted as
+  breakdowns) and kWh per good part from an energy-meter tag (`tags.energy`).
+### Fixed — truncation
+- One shared tool-result cap for chat, Deep Research sub-agents and agents (lib/tool-result-cap.ts).
+  Research sub-agents cut results at 24k with only "…[truncated]", and agents cut at 12k with no note at all;
+  every cut is now marked PARTIAL, with how to get the full set.
+- `query_mcp` and `compute_oee` had no budget, so they fell to the 12k default — MCP results between 12k
+  and the gateway's 40k spill limit were sliced. They are now 44k and 60k.
+- Parallel calls of the same tool showed each other's results in the tool panel; results are now paired by
+  tool-use id.
+- Data-quality check no longer warns "no state change for 9 h" on a clean run; it now flags a stale state
+  tag only when the part counter disagrees with the state.
+- Pareto cards can show their unit (downtime minutes, events) instead of always "defects".
+
 ## [1.6.139] - 2026-12-19
 ### Fixed — large and partial MCP results
 - **Partial results flagged at the top.** When an MCP server says its answer is only part of the range

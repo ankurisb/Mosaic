@@ -626,7 +626,9 @@ Limits: ~30s wall clock, 1 GB memory, no network. For large datasets, aggregate 
   {
     name: 'compute_oee',
     description: `Compute OEE (availability × performance × quality), run/down/idle minutes and the downtime Pareto for ONE machine over a time window, from raw machine tags on an MCP connection (OPC UA, Ignition, Litmus, historians). The arithmetic is done in code from the full tag history — use this instead of reading history and calculating yourself whenever the user asks for OEE, availability, downtime by reason or parts produced from MCP tag data.
-The connection must have an asset map for the machine (saved by an administrator: part counter tag, state tag, reason tag, which state values mean running/down/idle, ideal cycle time). If none is saved you may pass "mapping" inline after confirming the tags with the user (browse the server first) — the result will say the mapping was not saved. Present the figures with the window, the data-quality notes and the provenance; never adjust the numbers.`,
+The connection must have an asset map for the machine (saved by an administrator: part counter tag, state tag, reason tag, which state values mean running/down/idle, ideal cycle time). If none is saved you may pass "mapping" inline after confirming the tags with the user (browse the server first) — the result will say the mapping was not saved. Present the figures with the window, the data-quality notes and the provenance; never adjust the numbers.
+TRENDS AND COMPARISONS: for "daily/weekly OEE over the month", "OEE by shift", "which shift/day is worst", MTBF/MTTR or energy per part over a period, make ONE call with group_by ("day" | "week" | "shift"; shifts in plant local time plus utc_offset_min) — the tool reads the history once and returns every group, the shift totals and the overall total. Do not loop over days or shifts and do not recompute OEE from raw history with run_code.
+The result also carries downtime events per reason, MTBF/MTTR (pass failure_reasons — e.g. ["Hydraulic fault"] — to count only breakdowns; otherwise every stop counts and MTBF is understated, say so) and kWh per good part when an energy meter tag is mapped.`,
     input_schema: {
       type: 'object',
       properties: {
@@ -634,7 +636,11 @@ The connection must have an asset map for the machine (saved by an administrator
         asset: { type: 'string', description: 'Machine name as in the saved asset map, e.g. "PRESS-77"' },
         from: { type: 'string', description: 'Window start, ISO-8601 with timezone' },
         to: { type: 'string', description: 'Window end, ISO-8601 with timezone' },
-        mapping: { type: 'object', description: 'Optional inline asset map: { name, tags: { count, scrap?, good?, state, reason? }, states: { running: [...], down: [...], idle?: [...], planned_stop?: [...] }, ideal_cycle_s }' },
+        mapping: { type: 'object', description: 'Optional inline asset map: { name, tags: { count, scrap?, good?, state, reason?, energy? }, states: { running: [...], down: [...], idle?: [...], planned_stop?: [...] }, ideal_cycle_s, failure_reasons? }' },
+        group_by: { type: 'string', enum: ['day', 'week', 'shift'], description: 'Split the window into calendar days, ISO weeks or shifts (plant local time) and compute every group in one call.' },
+        shifts: { type: 'array', description: 'For group_by "shift": [{ name: "A", start: "06:00", end: "14:00" }, …] in plant local time; a shift may cross midnight (22:00-06:00).', items: { type: 'object', properties: { name: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' } }, required: ['name', 'start', 'end'] } },
+        utc_offset_min: { type: 'number', description: 'Plant local time offset east of UTC in minutes (IST = 330). Default 0 (UTC).' },
+        failure_reasons: { type: 'array', items: { type: 'string' }, description: 'Downtime reasons that are breakdowns, for MTBF/MTTR. Omit to count every stop.' },
       },
       required: ['connection_id', 'from', 'to'],
     },
@@ -1175,7 +1181,8 @@ export async function runTool(
     case 'run_code': return runCode(input, guardrailCtx)
     case 'compute_oee': {
       const { computeOeeFromMcp } = await import('./mcp-oee')
-      return computeOeeFromMcp({ connection_id: String(input.connection_id || ''), asset: input.asset ? String(input.asset) : undefined, from: String(input.from || ''), to: String(input.to || ''), mapping: input.mapping },
+      return computeOeeFromMcp({ connection_id: String(input.connection_id || ''), asset: input.asset ? String(input.asset) : undefined, from: String(input.from || ''), to: String(input.to || ''), mapping: input.mapping,
+        group_by: input.group_by ? String(input.group_by) : undefined, shifts: input.shifts, utc_offset_min: input.utc_offset_min, failure_reasons: input.failure_reasons },
         guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
     }
     case 'draft_quality_report': {

@@ -7,7 +7,7 @@
 
 import { getDb } from './db'
 import { callMcpTool, refreshTools, type McpCallCtx } from './mcp-gateway'
-import { computeOee, extractSeries, type AssetMap, type OeeResult, type Sample } from './oee'
+import { computeOee, computeOeeGrouped, extractSeries, type AssetMap, type GroupBy, type OeeResult, type Sample } from './oee'
 
 const LOOKBACK_MS = 12 * 3_600_000      // read back far enough to know the state/counter in force at the window start
 
@@ -37,6 +37,7 @@ export function validateAssetMap(m: unknown): { ok: true; map: AssetMap } | { ok
   // Tag ids go into SQL only for SQL historians; there, quotes/semicolons/backslashes are refused.
   // OPC UA node ids legitimately contain ';' (ns=2;s=…), so the check applies only to SQL maps.
   if (a.history?.kind === 'sql') for (const v of Object.values(a.tags)) if (v && /['"\\;]/.test(String(v))) return { ok: false, error: `Asset "${a.name}": tag "${v}" contains characters not allowed in a SQL historian query (quotes, semicolons, backslashes).` }
+  if (a.failure_reasons != null && (!Array.isArray(a.failure_reasons) || a.failure_reasons.some(x => typeof x !== 'string'))) return { ok: false, error: `Asset "${a.name}": failure_reasons must be a list of downtime reason names.` }
   return { ok: true, map: { ...a, ideal_cycle_s: Number(a.ideal_cycle_s) } }
 }
 
@@ -170,9 +171,9 @@ async function readHistorySql(connectionId: string, m: AssetMap, fromMs: number,
   return out
 }
 
-export interface OeeToolResult { result?: OeeResult; provenance?: Record<string, unknown>; error?: string; available_assets?: string[] }
+export interface OeeToolResult { result?: OeeResult; grouped?: ReturnType<typeof computeOeeGrouped>; provenance?: Record<string, unknown>; error?: string; available_assets?: string[] }
 
-export async function computeOeeFromMcp(input: { connection_id: string; asset?: string; from: string; to: string; mapping?: unknown }, ctx?: McpCallCtx): Promise<OeeToolResult> {
+export async function computeOeeFromMcp(input: { connection_id: string; asset?: string; from: string; to: string; mapping?: unknown; group_by?: string; shifts?: unknown; utc_offset_min?: unknown; failure_reasons?: unknown }, ctx?: McpCallCtx): Promise<OeeToolResult> {
   const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
   if (toMs - fromMs > 31 * 86_400_000) return { error: 'The window is longer than 31 days; split it into shorter periods.' }
@@ -199,9 +200,19 @@ export async function computeOeeFromMcp(input: { connection_id: string; asset?: 
   if ('error' in series) return { error: `Reading tag history failed: ${series.error}` }
   const by = Object.fromEntries(tagList.map(([k, v]) => [k, series[v] || []])) as Record<string, Sample[]>
   if (!by.count.length || !by.state.length) return { error: `No history returned for ${!by.count.length ? `the part counter (${map.tags.count})` : `the state tag (${map.tags.state})`}. Check the tag IDs and that the server keeps history for them.` }
-  const result = computeOee(map, { count: by.count, scrap: by.scrap, good: by.good, state: by.state, reason: by.reason }, input.from, input.to)
+  const sers = { count: by.count, scrap: by.scrap, good: by.good, state: by.state, reason: by.reason, energy: by.energy }
+  const failureReasons = Array.isArray(input.failure_reasons) ? input.failure_reasons.map(String) : undefined
+  let result: OeeToolResult['result'], grouped: OeeToolResult['grouped']
+  if (input.group_by) {
+    if (!['day', 'week', 'shift'].includes(input.group_by)) return { error: 'group_by must be "day", "week" or "shift".' }
+    const off = input.utc_offset_min == null ? 0 : Number(input.utc_offset_min)
+    if (!Number.isFinite(off) || Math.abs(off) > 14 * 60) return { error: 'utc_offset_min must be minutes east of UTC, e.g. 330 for IST.' }
+    const shifts = Array.isArray(input.shifts) ? (input.shifts as Array<Record<string, unknown>>).map(x => ({ name: String(x.name || ''), start: String(x.start || ''), end: String(x.end || '') })) : undefined
+    try { grouped = computeOeeGrouped(map, sers, input.from, input.to, { group_by: input.group_by as GroupBy, shifts, utc_offset_min: off, failure_reasons: failureReasons }) }
+    catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
+  } else result = computeOee(map, sers, input.from, input.to, { failureReasons })
   return {
-    result,
+    ...(result ? { result } : { grouped }),
     provenance: { connection_id: input.connection_id, history_tool: plan && !('error' in plan) ? plan.tool : `${map.history?.tool || 'SQL query tool'} (SQL: ${map.history?.query})`, tags: map.tags, state_mapping: map.states, ideal_cycle_s: map.ideal_cycle_s, read_window: { from: new Date(fromMs - LOOKBACK_MS).toISOString(), to: new Date(toMs).toISOString() }, mapping_source: input.mapping ? 'inline (not saved)' : 'saved asset map', computed_by: 'Mosaic OEE engine (code), not the language model' },
   }
 }
