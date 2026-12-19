@@ -2,7 +2,7 @@ import { validateDevApiKey, logDevApiUsage } from '@/lib/dev-api-auth'
 import { getKey } from '@/lib/keys'
 import { getDb } from '@/lib/db'
 import { getAiClient, isAiConfigured, getFastModelId } from '@/lib/models'
-import { TOOLS, runTool } from '@/lib/tools'
+import { TOOLS, runToolForModel as runTool } from '@/lib/tools'
 import { log, newRequestId } from '@/lib/logger'
 export const runtime = 'nodejs'
 

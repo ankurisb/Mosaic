@@ -96,11 +96,13 @@ export function perSubagentCap(fleetToolCalls: number, subagents: number, ceilin
 }
 
 export async function fleetContext(question: string, allowedSources?: string[], prefetch?: FleetPrefetch): Promise<string> {
-  // MCP servers are not in the entity catalog; list them (tools, exact args, OEE machines) for every
-  // research/diagnose/agent loop, whether or not the catalog has anything.
-  let mcp = ''
-  try { const { loadMcpConns, mcpPromptSection } = await import('./mcp-prompt'); mcp = await mcpPromptSection(await loadMcpConns(allowedSources)) } catch { /* best effort */ }
-  return (await catalogContext(question, allowedSources, prefetch)) + mcp
+  // Sources not harvested into the entity catalog (and MCP servers, which never are) were
+  // invisible to research/diagnose/agent loops; list them all, whether or not the catalog has anything.
+  // Every configured source (databases, APIs, PRISM, files, MCP), scoped to allowedSources — the
+  // same directory chat has — plus the completeness rule. See lib/source-directory.ts.
+  let dir = ''
+  try { const { sourceDirectory } = await import('./source-directory'); dir = await sourceDirectory(allowedSources) } catch { /* best effort */ }
+  return (await catalogContext(question, allowedSources, prefetch)) + dir
 }
 
 async function catalogContext(question: string, allowedSources?: string[], prefetch?: FleetPrefetch): Promise<string> {

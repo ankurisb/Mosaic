@@ -1,4 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk'
+import { annotateCompleteness, withIncomplete } from './completeness'
+import { spillLargeResult, loadDataFileRows } from './data-spill'
 import { log } from './logger'
 import { getDb } from './db'
 import { assertNoDangerousSql } from './sql-guard'
@@ -199,6 +201,7 @@ export const TOOLS: Anthropic.Tool[] = [
       properties: {
         connection_id: { type: 'string', description: 'The database connection ID from settings' },
         sql: { type: 'string', description: 'For SQL: a SELECT/WITH/EXPLAIN query. For MongoDB: JSON like {"collection":"users","filter":{"active":true},"limit":20}' },
+        to_file: { type: 'boolean', description: 'Pull up to 100,000 rows and save them as a data file (you get a preview + data_file_id) for combine_sources / run_statistical_analysis / run_code. Use when the full detail is genuinely needed and can\'t be aggregated in SQL; otherwise GROUP BY in the query. Results are capped at 200 rows without it.' },
       },
       required: ['connection_id', 'sql']
     },
@@ -229,7 +232,7 @@ export const TOOLS: Anthropic.Tool[] = [
         file_hint:   { type: 'string', description: 'Natural language hint or exact filename, e.g. "latest OEE report for Line A" or "OEE_LineA_20260414.csv"' },
         file_type:   { type: 'string', description: 'Filter by extension: csv, xlsx, pdf, xml, json, jpeg, png. Leave blank to match any configured type.' },
         ts_strategy: { type: 'string', enum: ['auto', 'filename', 'modified', 'content'], description: 'Timestamp resolution strategy. auto tries all three in order.' },
-        max_rows:    { type: 'number', description: 'Row limit for CSV/Excel files (default: 500)' },
+        max_rows:    { type: 'number', description: 'Row limit for CSV/Excel/JSON (default: the whole file up to 100,000 rows; large files come back as a preview + a data file with every row).' },
         extract:     { type: 'string', description: 'For Excel: sheet name to read, e.g. "sheet=OEE". For JSON/XML: dot-path to array, e.g. "results.items"' },
       },
       required: ['server_id', 'file_hint']
@@ -300,7 +303,7 @@ IMPORTANT: After running statistical analysis, present results as narrative or t
         },
         data_file_id: {
           type: 'string',
-          description: 'Instead of data: the data_file_id / full_result_file_id of an earlier query_mcp result (machine tag history). Its samples are read in full — use this rather than copying values into data. Optional from/to (ISO) limit the samples to a time range.',
+          description: 'Instead of data: the data_file_id / full_result_file_id of an earlier data tool result (query_mcp tag history, query_database, call_api, query_prism, read_file_server). Read in full — use this rather than copying values into data. For a table, name the column in params.column (and params.time_column to use from/to).',
         },
         from: { type: 'string', description: 'With data_file_id: only samples at or after this time (ISO).' },
         to: { type: 'string', description: 'With data_file_id: only samples before this time (ISO).' },
@@ -318,7 +321,7 @@ Tables are the ROW ARRAYS from prior tool results. Column names in your SQL must
       properties: {
         tables: {
           type: 'object',
-          description: 'Map of table_name -> the rows array from a prior tool result. e.g. {"orders": [...from call_api...], "quality": [...from query_database...]}. Names must be valid SQL identifiers.',
+          description: 'Map of table_name -> the rows array from a prior tool result, OR {"data_file_id": "<id>"} to load a saved result in full (any result marked incomplete_result with a data_file_id, or an MCP full_result_file_id). Prefer data_file_id whenever one exists — never retype rows. e.g. {"orders": {"data_file_id": "..."}, "quality": [...small inline rows...]}. Names must be valid SQL identifiers.',
           additionalProperties: true,
         },
         sql: { type: 'string', description: 'A single SQL SELECT over the named tables, e.g. "SELECT o.order_id, o.cycle_time_s, q.defect_count FROM orders o JOIN quality q ON o.order_id = q.order_id"' },
@@ -373,8 +376,8 @@ For time ranges use Unix ms timestamps (startTs/endTs). If not given, default to
         keys: { type: 'array', items: { type: 'string' }, description: 'Telemetry keys to fetch, e.g. ["stack_soc", "stack_power"]. For telemetry_latest and telemetry_history.' },
         startTs: { type: 'number', description: 'Start timestamp in Unix ms. For telemetry_history.' },
         endTs: { type: 'number', description: 'End timestamp in Unix ms. For telemetry_history.' },
-        limit: { type: 'number', description: 'Max data points to return. Default 1000 for history, 1 for latest.' },
-        agg: { type: 'string', enum: ['NONE', 'AVG', 'MIN', 'MAX', 'SUM', 'COUNT'], description: 'Aggregation function for telemetry_history. Default NONE.' },
+        limit: { type: 'number', description: 'Points per request page (1,000–10,000). telemetry_history pages through the WHOLE startTs–endTs window (up to 100,000 points per key); large series come back as a preview + series_stats + a data file with every point.' },
+        agg: { type: 'string', enum: ['NONE', 'AVG', 'MIN', 'MAX', 'SUM', 'COUNT'], description: 'Aggregation for telemetry_history. Default NONE (raw points). For trends over days/weeks use AVG/SUM/MIN/MAX/COUNT with interval (3600000 hourly, 86400000 daily) — the server aggregates, so the full window fits.' },
         interval: { type: 'number', description: 'Aggregation interval in ms. Only used with agg != NONE.' },
         customer_id: { type: 'string', description: 'Filter devices/assets by customer ID.' },
         page_size: { type: 'number', description: 'Page size for list operations (devices, assets, customers). Default 100.' },
@@ -798,10 +801,36 @@ The tool returns computed facts and review notes. Present the facts, the ranked 
   },
 ]
 
-export async function runTool(
+type RunToolCtx = { userId: string; userEmail: string; userRole: string; conversationId?: string; allowedSources?: string[]; strictSources?: boolean }
+
+/**
+ * Every tool call from every loop (chat, Deep Research, Diagnose, agents, Copilot) comes through
+ * here. Data results get one completeness contract (lib/completeness.ts): a partial result —
+ * row cap, page 1 of N, first 1,000 points — carries a top-level incomplete_result warning, so no
+ * loop can mistake a slice for the whole set.
+ */
+export async function runTool(name: string, input: Record<string, unknown>, guardrailCtx?: RunToolCtx): Promise<unknown> {
+  const out = await runToolCore(name, input, guardrailCtx)
+  try { return annotateCompleteness(name, out) } catch { return out }
+}
+
+/**
+ * For model-facing loops only (chat, Deep Research, Diagnose, agents, /api/v1). Large data results
+ * are saved whole as a data file and the model sees a preview marked incomplete_result with the
+ * file id. Programmatic callers (dashboards, reports, onboarding) keep using runTool and get the
+ * real rows. Order matters: the core already applied data-access rules (blocked columns
+ * stripped), so the saved file never holds anything the user may not see.
+ */
+export async function runToolForModel(name: string, input: Record<string, unknown>, guardrailCtx?: RunToolCtx): Promise<unknown> {
+  let out = await runToolCore(name, input, guardrailCtx)
+  try { out = await spillLargeResult(name, out, guardrailCtx) } catch { /* keep inline result */ }
+  try { return annotateCompleteness(name, out) } catch { return out }
+}
+
+async function runToolCore(
   name: string,
   input: Record<string, unknown>,
-  guardrailCtx?: { userId: string; userEmail: string; userRole: string; conversationId?: string; allowedSources?: string[]; strictSources?: boolean }
+  guardrailCtx?: RunToolCtx
 ): Promise<unknown> {
   const role = guardrailCtx?.userRole || 'user'
   const auditCtx: GuardrailAuditCtx | undefined = guardrailCtx
@@ -815,7 +844,9 @@ export async function runTool(
   // (the flexible default). This turns the picker from a prompt-level preference
   // into an actual boundary, so a pinned scope cannot be silently escaped.
   if (guardrailCtx?.allowedSources && guardrailCtx.allowedSources.length > 0) {
-    const SOURCE_TOOLS = new Set(['query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection'])
+    // MCP connections share the source-id namespace (the picker lists them), so a pinned scope
+    // must bound query_mcp / compute_oee too.
+    const SOURCE_TOOLS = new Set(['query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection', 'query_mcp', 'compute_oee'])
     if (SOURCE_TOOLS.has(name)) {
       const targetId = String(
         input.connection_id || input.server_id || input.service_id || input.source_id || ''
@@ -986,7 +1017,8 @@ export async function runTool(
         if (accessCheck.modified && accessCheck.modifiedQuery) input = { ...input, sql: accessCheck.modifiedQuery }
       } catch { }
       // Execute (dashboards pass a higher max_rows than the chat default of 200)
-      const result = await queryDatabase(srcId, String(input.sql), { maxRows: input.max_rows as number | undefined })
+      // to_file: fetch up to 100k rows; runToolForModel saves them whole and shows the model a preview.
+      const result = await queryDatabase(srcId, String(input.sql), { maxRows: input.to_file ? 100_000 : input.max_rows as number | undefined })
       // Post-query: strip any blocked columns from returned results (defence-in-depth)
       try { return await stripBlockedColumnsFromResult(result, srcId, 'database', role) } catch { return result }
     }
@@ -1103,7 +1135,9 @@ export async function runTool(
         const accessCheck = await applyDataAccessRules(String(input.file_hint || ''), srcId, 'file_server', role, auditCtx)
         if (!accessCheck.allowed) return { error: accessCheck.reason, blocked: true }
       } catch { }
-      const result = await readFileServer(srcId, String(input.file_hint), { ts_strategy: input.ts_strategy, extract: input.extract, max_rows: input.max_rows, file_type: input.file_type } as Record<string, unknown>)
+      // Model calls read the whole file (≤100k rows); runToolForModel keeps it in a data file and
+      // shows a preview. Programmatic callers (dashboards) pass their own max_rows.
+      const result = await readFileServer(srcId, String(input.file_hint), { ts_strategy: input.ts_strategy, extract: input.extract, max_rows: input.max_rows ?? 100_000, file_type: input.file_type } as Record<string, unknown>)
       // Post-read: strip blocked columns from file results
       try { return await stripBlockedColumnsFromResult(result, srcId, 'file_server', role) } catch { return result }
     }
@@ -1155,14 +1189,34 @@ export async function runTool(
         if (!row) return { error: `Data file ${input.data_file_id} not found.` }
         const { extractSeries, parseTime } = await import('./oee')
         let raw: unknown
-        try { raw = JSON.parse((await readGeneratedFileBytes(row)).toString('utf8')) } catch { return { error: 'The data file is not JSON tag history.' } }
+        try { raw = JSON.parse((await readGeneratedFileBytes(row)).toString('utf8')) } catch { return { error: 'The data file is not JSON data.' } }
         const a = input.from ? parseTime(input.from) : -Infinity, b = input.to ? parseTime(input.to) : Infinity
-        const all = extractSeries(raw)
-        const good = all.filter(x => (!x.q || /^good/i.test(String(x.q))) && x.t >= a && x.t < b)
-        const nums = good.map(x => Number(x.v)).filter(Number.isFinite)
-        if (!nums.length) return { error: 'No numeric Good-quality samples in that file/time range.' }
-        data = nums
-        fromFile = { data_file: row.name, samples_in_file: all.length, used: nums.length, excluded_bad_or_out_of_range: all.length - nums.length, ...(input.from || input.to ? { from: input.from || null, to: input.to || null } : {}) }
+        const prm = (input.params || {}) as Record<string, unknown>
+        const column = prm.column ?? prm.value_column ?? prm.field
+        if (column) {
+          // Tabular file (a query / API / file result): the named column, optional time column for from/to.
+          const loaded = await loadDataFileRows(String(input.data_file_id), { userId: guardrailCtx.userId, userRole: guardrailCtx.userRole })
+          if ('error' in loaded) return { error: loaded.error }
+          const tcol = prm.time_column ? String(prm.time_column) : null
+          const inRange = (r: Record<string, unknown>) => !tcol || (() => { const t = parseTime(String(r[tcol] ?? '')); return Number.isFinite(t) && t >= a && t < b })()
+          const sel = loaded.rows.filter(inRange)
+          const nums = sel.map(r => Number(r[String(column)])).filter(Number.isFinite)
+          if (!nums.length) return { error: `No numeric values in column "${column}"${tcol ? ' in that time range' : ''}.` }
+          data = ['correlation', 'regression', 'hypothesis_test', 'pareto', 'oee_decomposition', 'mtbf', 'weibull'].includes(String(input.analysis_type)) ? sel : nums
+          fromFile = { data_file: loaded.name, rows_in_file: loaded.rows.length, used: Array.isArray(data) ? data.length : 0, column }
+        } else {
+          const all = extractSeries(raw)
+          const good = all.filter(x => (!x.q || /^good/i.test(String(x.q))) && x.t >= a && x.t < b)
+          const nums = good.map(x => Number(x.v)).filter(Number.isFinite)
+          if (!nums.length) {
+            // Not tag history: a table without a column named → say which columns exist.
+            const loaded = await loadDataFileRows(String(input.data_file_id), { userId: guardrailCtx.userId, userRole: guardrailCtx.userRole })
+            const cols = 'rows' in loaded && loaded.rows[0] ? Object.keys(loaded.rows[0]).slice(0, 30) : []
+            return { error: cols.length ? `This file is a table — name the column in params.column (and params.time_column for from/to). Columns: ${cols.join(', ')}` : 'No numeric Good-quality samples in that file/time range.' }
+          }
+          data = nums
+          fromFile = { data_file: row.name, samples_in_file: all.length, used: nums.length, excluded_bad_or_out_of_range: all.length - nums.length, ...(input.from || input.to ? { from: input.from || null, to: input.to || null } : {}) }
+        }
       }
       if (!Array.isArray(data)) return { error: 'Pass data, or data_file_id from a query_mcp result.' }
       const out = await runStatisticalAnalysis(input.analysis_type as string, data, input.params as Record<string,unknown> | undefined)
@@ -1170,7 +1224,21 @@ export async function runTool(
     }
     case 'combine_sources': {
       const { combineSources } = await import('./combine-sources')
-      return combineSources({ tables: input.tables as Record<string, unknown>, sql: String(input.sql || ''), max_rows: input.max_rows as number | undefined })
+      // A table may be { data_file_id } — the full saved result of an earlier data tool call —
+      // so a month of records is joined/aggregated whole instead of being retyped by the model.
+      const tables: Record<string, unknown> = { ...((input.tables as Record<string, unknown>) || {}) }
+      const files: Record<string, string> = {}
+      for (const [tn, tv] of Object.entries(tables)) {
+        const fid = tv && typeof tv === 'object' && !Array.isArray(tv) ? (tv as Record<string, unknown>).data_file_id : undefined
+        if (!fid) continue
+        if (!guardrailCtx?.userId) return { error: 'No user context to read data files.' }
+        const loaded = await loadDataFileRows(String(fid), { userId: guardrailCtx.userId, userRole: guardrailCtx.userRole })
+        if ('error' in loaded) return { error: `Table "${tn}": ${loaded.error}` }
+        tables[tn] = loaded.rows
+        files[tn] = `${loaded.name} (${loaded.rows.length} rows)`
+      }
+      const res = await combineSources({ tables, sql: String(input.sql || ''), max_rows: input.max_rows as number | undefined })
+      return Object.keys(files).length && res && typeof res === 'object' ? { ...(res as Record<string, unknown>), tables_from_files: files } : res
     }
     case 'render_chart': return renderChart(input)
     case 'render_map': return renderMap(input)
@@ -1980,7 +2048,21 @@ function sanitiseRows(rows: Record<string, unknown>[], maxRows: number = MAX_RES
   })
 }
 
+/**
+ * Every engine, one contract: at most maxRows rows, and truncated:true (→ incomplete_result) when
+ * the source had more. Engines that can't wrap the query in a LIMIT (Influx, ES|QL, raw GETs)
+ * used to return everything or a silent first page; the cap and flag are enforced here.
+ */
 export async function queryDatabase(connectionId: string, queryInput: string, opts: { maxRows?: number } = {}) {
+  const cap = Math.max(1, opts.maxRows ?? 200)
+  const r = await queryDatabaseEngine(connectionId, queryInput, opts) as { rows?: Record<string, unknown>[]; rowCount?: number; fields?: string[]; truncated?: boolean; total?: number }
+  if (r && Array.isArray(r.rows) && r.rows.length > cap) {
+    return { ...r, rows: r.rows.slice(0, cap), rowCount: cap, truncated: true }
+  }
+  return r
+}
+
+async function queryDatabaseEngine(connectionId: string, queryInput: string, opts: { maxRows?: number } = {}) {
   // Row ceiling for the wrap. Default 200 (chat); dashboards pass a higher value so
   // multi-point charts aren't silently clipped. We fetch cap+1 to DETECT truncation
   // (more rows existed at the source) and report it, instead of capping invisibly.
@@ -2183,11 +2265,12 @@ export async function queryDatabase(connectionId: string, queryInput: string, op
       if (query.sort) cursor.sort(query.sort as Record<string, 1 | -1>)
       if (query.projection) cursor.project(query.projection as object)
       const limit = Math.min((query.limit as number) || 20, cap)
-      cursor.limit(limit)
+      cursor.limit(limit + 1)   // one extra row tells us whether more exist
       const rawResults = await cursor.toArray()
-      const results = sanitiseRows(rawResults as Record<string,unknown>[], fetchN)
+      const more = rawResults.length > limit
+      const results = sanitiseRows(rawResults.slice(0, limit) as Record<string,unknown>[], fetchN)
       const fields = results.length > 0 ? Object.keys(results[0]) : []
-      return { rows: results, rowCount: results.length, fields }
+      return { rows: results, rowCount: results.length, fields, ...(more ? { truncated: true } : {}) }
     } finally {
       await client.close()
     }
@@ -2201,7 +2284,9 @@ export async function queryDatabase(connectionId: string, queryInput: string, op
     const url = new URL('/', base)
     url.searchParams.set('query', trimmed)
     url.searchParams.set('default_format', 'JSONEachRow')
-    url.searchParams.set('max_result_rows', '200')
+    // Stop at cap+1 rows (break, don't throw) so the wrapper can flag truncation.
+    url.searchParams.set('max_result_rows', String(fetchN))
+    url.searchParams.set('result_overflow_mode', 'break')
     if (conn.database_name) url.searchParams.set('database', conn.database_name as string)
 
     const headers: Record<string, string> = { 'Accept': 'application/json' }
@@ -2344,7 +2429,7 @@ export async function queryDatabase(connectionId: string, queryInput: string, op
     const res = await fetch(searchUrl, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ size: 100, ...queryBody }),
+      body: JSON.stringify({ size: Math.min(fetchN, 10_000), track_total_hits: true, ...queryBody }),
       signal: AbortSignal.timeout((conn.query_timeout_ms as number) || 30000),
     })
 
@@ -2371,7 +2456,9 @@ export async function queryDatabase(connectionId: string, queryInput: string, op
       ...(h._source as object),
     }))
     const fields = hits.length > 0 ? Object.keys(hits[0]) : []
-    return { rows: hits, rowCount: data.hits?.total?.value ?? hits.length, fields }
+    // rowCount is what was returned; total is what matched. More matched than returned → partial.
+    const totalHits = Number(data.hits?.total?.value ?? hits.length)
+    return { rows: hits, rowCount: hits.length, total: totalHits, fields, ...(totalHits > hits.length ? { truncated: true } : {}) }
   }
 
   // -- BigQuery -------------------------------------------------
@@ -2542,12 +2629,50 @@ async function callApi(connectionId: string, method: string, path: string, body?
     // When the response advertises more pages and the caller didn't pick a page,
     // follow them here (≤10 pages, ≤200 rows) and say how much was read.
     const pagedFrom = resolvedUrl ?? url
+    // Limits for what call_api gathers in one call. The model sees a preview; the rest is kept
+    // in a data file (runToolForModel), so these are about load on the API, not prompt size.
+    const MAX_PAGES = 50, MAX_GATHER = 10_000
     if (res.ok && method === 'GET' && !isSap && data && typeof data === 'object' && !/[?&]page=/.test(pagedFrom)) {
       const pages = totalPages(data)
+      if (pages <= 1 && recordArray(data).length) {
+        // Response-driven paging (same detector as dashboards): OData nextLink, next URL, cursor
+        // token, total+offset, has_more. Stops on a repeated page (API ignored the paging param).
+        const { detectNext } = await import('./api-paginate')
+        let fetched = 1, cur: unknown = data, curUrl = pagedFrom, stopped = 'complete'
+        let lastSig = JSON.stringify(recordArray(data)[0] ?? null)
+        try {
+          while (fetched < MAX_PAGES && recordArray(data).length < MAX_GATHER) {
+            const step = detectNext(cur, curUrl, { style: 'none' }, recordArray(data).length)
+            if (step.kind !== 'next') break   // 'stop' or no paging metadata: nothing more to read
+            const nextUrl = /^https?:\/\//.test(step.path) ? step.path : new URL(step.path, curUrl).toString()
+            if (new URL(nextUrl).origin !== new URL(pagedFrom).origin) { stopped = 'next page is on another host — not followed'; break }
+            const r = await doFetch(nextUrl)
+            if (!r.ok) { stopped = `page ${fetched + 1} returned ${r.status}`; break }
+            const t = await r.text()
+            if (looksLikeHtml(t)) { stopped = `page ${fetched + 1} was not data`; break }
+            const j = JSON.parse(t)
+            const recs = recordArray(j)
+            const sig = JSON.stringify(recs[0] ?? null)
+            if (!recs.length) break
+            if (sig === lastSig) { stopped = 'the API returned the same page again (it ignores the paging parameter)'; break }
+            lastSig = sig
+            mergeRecords(data, j); cur = j; curUrl = nextUrl; fetched++
+          }
+          if (fetched >= MAX_PAGES || recordArray(data).length >= MAX_GATHER) {
+            const more = detectNext(cur, curUrl, { style: 'none' }, recordArray(data).length)
+            if (more.kind === 'next') stopped = `stopped at the ${MAX_PAGES}-page / ${MAX_GATHER.toLocaleString()}-record limit`
+          }
+        } catch { stopped = 'paging failed part-way' }
+        if (fetched > 1 || stopped !== 'complete') {
+          const note = `Mosaic followed ${fetched} page(s) (${recordArray(data).length} records)` + (stopped === 'complete' ? ' — complete.' : ` — remaining pages not read: ${stopped}. Narrow the query (filters/date).`)
+          if (!Array.isArray(data)) (data as Record<string, unknown>)._pagination_note = note
+          else data = { data, _pagination_note: note }
+        }
+      }
       if (pages > 1) {
         let fetched = 1
         try {
-          for (let pg = 2; pg <= Math.min(pages, 10) && recordArray(data).length < 200; pg++) {
+          for (let pg = 2; pg <= Math.min(pages, MAX_PAGES) && recordArray(data).length < MAX_GATHER; pg++) {
             const r = await doFetch(withPage(pagedFrom, pg))
             if (!r.ok) break
             const t = await r.text()
@@ -2567,8 +2692,9 @@ async function callApi(connectionId: string, method: string, path: string, body?
       const p = resolvedUrl.replace(base, '')
       ;(data as Record<string, unknown>)._resolved_path = `Mosaic corrected the path to ${p.split('?')[0]} — use this form (relative to the service base) for further calls.`
     }
-    // Hard cap: never return more than 200 records to Claude's context
-    const MAX_RECORDS = 200
+    // Hard cap on what one call returns. Model-facing loops get a preview and the full set as a
+    // data file (lib/data-spill.ts); _capped marks a cut so it is reported as incomplete.
+    const MAX_RECORDS = 10_000
     if (Array.isArray(data) && data.length > MAX_RECORDS) {
       return { _capped: true, _total: data.length, _returned: MAX_RECORDS, data: data.slice(0, MAX_RECORDS) }
     }
@@ -2865,7 +2991,10 @@ async function readFileServer(
   const fs = rows[0] as Record<string, unknown>
   const transport   = fs.transport   as string
   const fileTypes   = ((fs.file_types as string) || 'csv,xlsx,xls,pdf,txt,md,xml,json,docx,pptx').split(',').map(s => s.trim())
-  const maxRows     = (opts.max_rows  as number)  || (fs.max_rows   as number) || 500
+  // An admin's per-server max_rows is a ceiling; the caller's max_rows applies beneath it.
+  const capReq = Number(opts.max_rows) || Infinity, capAdmin = Number(fs.max_rows) || Infinity
+  const maxRows     = Number.isFinite(Math.min(capReq, capAdmin)) ? Math.min(capReq, capAdmin) : 500
+  const adminBound = Number.isFinite(capAdmin) && capAdmin <= capReq
   const tsStrategy  = (opts.ts_strategy as string) || (fs.ts_strategy as string) || 'auto'
   const filterExt   = opts.file_type as string | undefined
 
@@ -2881,6 +3010,7 @@ async function readFileServer(
   // -- Step 3: Read and parse the file ---------------------------
   const content = await fetchFileContent(fs, transport, targetFile.path)
   const parsed   = await parseFileContent(content, targetFile.name, maxRows, opts.extract as string | undefined)
+  if (adminBound && (parsed as Record<string, unknown>).truncated) (parsed as Record<string, unknown>).row_limit = `cut at this file server's "Max rows per file" setting (${capAdmin}) — an admin can raise it in Settings → File servers`
 
   return {
     file:         targetFile.name,
@@ -3429,8 +3559,11 @@ async function parseFileContent(
   if (ext === 'csv') {
     const text  = buf.toString('utf8')
     const { parseCsv } = await import('./csv-parse')
-    const { headers, rows } = parseCsv(text, maxRows)
-    return { content_type: 'tabular', rows, row_count: rows.length, columns: headers }
+    // Parse everything, return up to maxRows: row_count is the file's TRUE row count and
+    // truncated says when rows were cut (it used to report the cut count as the total).
+    const { headers, rows: all } = parseCsv(text, Number.MAX_SAFE_INTEGER)
+    const rows = all.slice(0, maxRows)
+    return { content_type: 'tabular', rows, row_count: all.length, columns: headers, ...(all.length > rows.length ? { truncated: true } : {}) }
   }
 
   if (ext === 'json') {
@@ -3440,9 +3573,11 @@ async function parseFileContent(
       let current: unknown = data
       for (const p of parts) current = (current as Record<string, unknown>)[p]
       const arr = Array.isArray(current) ? current.slice(0, maxRows) : current
-      return { content_type: 'json', data: arr }
+      const n = Array.isArray(current) ? current.length : null
+      return { content_type: 'json', data: arr, ...(n != null ? { row_count: n } : {}), ...(n != null && n > maxRows ? { truncated: true } : {}) }
     }
-    return { content_type: 'json', data: Array.isArray(data) ? data.slice(0, maxRows) : data }
+    const n = Array.isArray(data) ? data.length : null
+    return { content_type: 'json', data: Array.isArray(data) ? data.slice(0, maxRows) : data, ...(n != null ? { row_count: n } : {}), ...(n != null && n > maxRows ? { truncated: true } : {}) }
   }
 
   if (ext === 'xml') {
@@ -4650,6 +4785,24 @@ export async function queryPrism(input: Record<string, unknown>): Promise<unknow
     return { error: `Prism fetch failed after 3 attempts (${lastErr}). The gateway may be dropping concurrent requests — try fewer at a time.` }
   }
 
+  // ThingsBoard lists are paged (PageData: data, totalElements, hasNext). Reading only page 0
+  // silently dropped everything past the first page_size items; follow hasNext up to 2,000 items.
+  async function tbAll(path: string): Promise<unknown> {
+    const sep = path.includes('?') ? '&' : '?'
+    const size = Math.min(Math.max(pageSize, 100), 1000)
+    const firstPage = await tbGet(`${path}${sep}pageSize=${size}&page=0`) as { data?: unknown[]; totalElements?: number; hasNext?: boolean; error?: string }
+    if (!firstPage || firstPage.error || !Array.isArray(firstPage.data)) return firstPage
+    const all = [...firstPage.data]
+    let p = 0, hasNext = !!firstPage.hasNext
+    while (hasNext && all.length < 2000) {
+      p++
+      const r = await tbGet(`${path}${sep}pageSize=${size}&page=${p}`) as { data?: unknown[]; hasNext?: boolean; error?: string }
+      if (!r || r.error || !Array.isArray(r.data) || !r.data.length) break
+      all.push(...r.data); hasNext = !!r.hasNext
+    }
+    return { ...firstPage, data: all }
+  }
+
   switch (op) {
 
     case 'telemetry_latest': {
@@ -4673,16 +4826,43 @@ export async function queryPrism(input: Record<string, unknown>): Promise<unknow
       if (!keys) return { error: 'keys required for telemetry_history' }
       const endTs = Number(input.endTs || Date.now())
       const startTs = Number(input.startTs || endTs - 86400000)
-      const limit = Number(input.limit || 1000)
+      // ThingsBoard returns at most `limit` points per key, oldest first. Asking once used to hand
+      // back the first 1,000 points of a month (≈16 h of 1-minute data) as if it were the month.
+      // Page each key forward from its last timestamp until the window is covered or MAX_POINTS;
+      // runToolForModel keeps the full series in a data file and shows the model a preview + stats.
+      const PAGE = Math.min(Math.max(Number(input.limit || 0), 1000), 10_000)
+      const MAX_POINTS = 100_000
       const agg = String(input.agg || 'NONE')
       const interval = input.interval ? `&interval=${input.interval}` : ''
-      const path = `/api/plugins/telemetry/${entityType}/${entityId}/values/timeseries`
+      const page = async (k: string, from: number) => {
+        const path = `/api/plugins/telemetry/${entityType}/${entityId}/values/timeseries`
+          + `?keys=${encodeURIComponent(k)}&startTs=${from}&endTs=${endTs}`
+          + `&limit=${PAGE}&agg=${agg}&orderBy=ASC&useStrictDataTypes=true${interval}`
+        return tbGet(path) as Promise<Record<string, { ts: number; value: unknown }[]> | { error: string }>
+      }
+      const first = await tbGet(`/api/plugins/telemetry/${entityType}/${entityId}/values/timeseries`
         + `?keys=${encodeURIComponent(keys)}&startTs=${startTs}&endTs=${endTs}`
-        + `&limit=${limit}&agg=${agg}&orderBy=ASC&useStrictDataTypes=true${interval}`
-      const data = await tbGet(path) as Record<string, { ts: number; value: unknown }[]>
-      if ('error' in (data as Record<string,unknown>)) return data
-      // Return condensed series: { key: [{ts, value},...] }
-      return { entity_id: entityId, entity_type: entityType, startTs, endTs, series: data }
+        + `&limit=${PAGE}&agg=${agg}&orderBy=ASC&useStrictDataTypes=true${interval}`) as Record<string, { ts: number; value: unknown }[]>
+      if ('error' in (first as Record<string,unknown>)) return first
+      const series: Record<string, { ts: number; value: unknown }[]> = {}
+      const cut: string[] = []
+      let pages = 1
+      for (const [k, pts0] of Object.entries(first)) {
+        const pts = [...(pts0 || [])]
+        let last = pts0 || []
+        while (last.length >= PAGE && pts.length < MAX_POINTS) {
+          const nextFrom = Number(pts[pts.length - 1].ts) + 1
+          if (!(nextFrom < endTs)) break
+          const r = await page(k, nextFrom)
+          if ('error' in r) { cut.push(`${k} (paging failed: ${String(r.error).slice(0, 80)})`); break }
+          last = (r as Record<string, { ts: number; value: unknown }[]>)[k] || []
+          pts.push(...last); pages++
+        }
+        if (pts.length >= MAX_POINTS && last.length >= PAGE) cut.push(`${k} (stopped at ${MAX_POINTS.toLocaleString()} points)`)
+        series[k] = pts
+      }
+      const out = { entity_id: entityId, entity_type: entityType, startTs, endTs, agg, points: Object.fromEntries(Object.entries(series).map(([k, v]) => [k, v.length])), pages, series }
+      return cut.length ? withIncomplete(out, { returned: Object.values(series).reduce((n, v) => n + v.length, 0), reason: `series cut: ${cut.join('; ')}`, how_to_get_all: 'Use agg (AVG/SUM/MIN/MAX/COUNT) with an interval so the server aggregates, or a shorter startTs/endTs window.' }) : out
     }
 
     case 'keys': {
@@ -4709,8 +4889,7 @@ export async function queryPrism(input: Record<string, unknown>): Promise<unknow
 
     case 'devices': {
       const customerFilter = input.customer_id ? `/customer/${input.customer_id}` : ''
-      const path = `/api${customerFilter}/tenant/devices?pageSize=${pageSize}&page=0`
-      const data = await tbGet(path) as { data: unknown[]; totalElements: number }
+      const data = await tbAll(`/api${customerFilter}/tenant/devices`) as { data: unknown[]; totalElements: number }
       if ('error' in (data as Record<string,unknown>)) return data
       return {
         total: data.totalElements,
@@ -4726,8 +4905,7 @@ export async function queryPrism(input: Record<string, unknown>): Promise<unknow
 
     case 'assets': {
       const customerFilter = input.customer_id ? `/customer/${input.customer_id}` : ''
-      const path = `/api${customerFilter}/tenant/assets?pageSize=${pageSize}&page=0`
-      const data = await tbGet(path) as { data: unknown[]; totalElements: number }
+      const data = await tbAll(`/api${customerFilter}/tenant/assets`) as { data: unknown[]; totalElements: number }
       if ('error' in (data as Record<string,unknown>)) return data
       return {
         total: data.totalElements,
@@ -4741,7 +4919,7 @@ export async function queryPrism(input: Record<string, unknown>): Promise<unknow
     }
 
     case 'customers': {
-      const data = await tbGet(`/api/customers?pageSize=${pageSize}&page=0`) as { data: unknown[]; totalElements: number }
+      const data = await tbAll(`/api/customers`) as { data: unknown[]; totalElements: number }
       if ('error' in (data as Record<string,unknown>)) return data
       return {
         total: data.totalElements,
@@ -4757,9 +4935,9 @@ export async function queryPrism(input: Record<string, unknown>): Promise<unknow
     case 'alarms': {
       const entityPath = entityId ? `/${entityType}/${entityId}` : ''
       const path = entityId
-        ? `/api/alarm${entityPath}?pageSize=${pageSize}&page=0&searchStatus=ANY&fetchOriginator=true`
-        : `/api/alarms?pageSize=${pageSize}&page=0&searchStatus=ACTIVE&fetchOriginator=true`
-      const data = await tbGet(path) as { data: unknown[]; totalElements: number }
+        ? `/api/alarm${entityPath}?searchStatus=ANY&fetchOriginator=true`
+        : `/api/alarms?searchStatus=ACTIVE&fetchOriginator=true`
+      const data = await tbAll(path) as { data: unknown[]; totalElements: number }
       if ('error' in (data as Record<string,unknown>)) return data
       return {
         total: data.totalElements,
@@ -4777,7 +4955,7 @@ export async function queryPrism(input: Record<string, unknown>): Promise<unknow
     }
 
     case 'dashboards': {
-      const data = await tbGet(`/api/tenant/dashboards?pageSize=${pageSize}&page=0`) as { data: unknown[]; totalElements: number }
+      const data = await tbAll(`/api/tenant/dashboards`) as { data: unknown[]; totalElements: number }
       if ('error' in (data as Record<string,unknown>)) return data
       return {
         total: data.totalElements,

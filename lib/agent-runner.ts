@@ -22,7 +22,7 @@ import { capToolResult } from './tool-result-cap'
 import type Anthropic from '@anthropic-ai/sdk'
 import { getDb, nowExpr } from './db'
 import { getAiClient, getDefaultModelId, getModelPricing } from './models'
-import { TOOLS, runTool } from './tools'
+import { TOOLS, runTool, runToolForModel } from './tools'
 import { toAnthropicTool, runCustomTool, type CustomToolDef } from './custom-tools'
 import { log } from './logger'
 import { DATA_DISCOVERY_GUIDE, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, parseFleetPlan, todayIso, windowDirective, windowPlannerRules, type AnalysisWindow } from './fleet'
@@ -146,7 +146,7 @@ function isWriteTool(name: string, agent: AgentDef): boolean {
   return !!(c && !c.read_only)
 }
 
-function systemFor(agent: AgentDef): string {
+function systemFor(agent: AgentDef, sources = ''): string {
   const learnings = (agent.learnings || '').trim()
   const learningsBlock = learnings
     ? `\n\nLearnings from past runs (human-approved — use them to work faster and more accurately, but re-verify against current data):\n${learnings}\n`
@@ -155,7 +155,8 @@ function systemFor(agent: AgentDef): string {
     `Your task:\n${agent.goal}\n${learningsBlock}\n` +
     `Work in steps: use the available tools to gather what you need against the live data layer, reason over the results, then produce a concise final answer. ` +
     `Use ONLY the tools provided. ${DATA_DISCOVERY_GUIDE} Use diagnose_api_connection only when list_operations and call_api both fail and you need a root-cause probe. ` +
-    `Do not speculate beyond the evidence. When you have the answer, state it plainly and stop — do not keep calling tools once you can conclude.`
+    `Do not speculate beyond the evidence. When you have the answer, state it plainly and stop — do not keep calling tools once you can conclude.` +
+    sources
 }
 
 async function persistRun(runId: string | undefined, fields: Record<string, unknown>): Promise<string | undefined> {
@@ -192,7 +193,7 @@ export async function runAgent(agent: AgentDef, opts: RunOpts = {}, deps: RunDep
   const g = { ...DEFAULT_GUARDRAILS, ...(agent.guardrails || {}) }
   const persist = opts.persist !== false
   const client = deps.client ?? (await getAiClient())
-  const exec = deps.exec ?? runTool
+  const exec = deps.exec ?? runToolForModel
   const nowMs = deps.now ?? (() => Date.now())
   const model = await getDefaultModelId()
   let pricing: { input: number; output: number }
@@ -208,6 +209,10 @@ export async function runAgent(agent: AgentDef, opts: RunOpts = {}, deps: RunDep
     userRole: opts.userRole || 'admin',
     ...(scoped ? { allowedSources: agent.sources, strictSources: true } : {}),
   }
+  // The same source directory research/diagnose get (databases, APIs, PRISM, files, MCP + the
+  // completeness rule) — single agents used to see none of it. Skipped for injected test clients.
+  let agentSources = ''
+  if (!deps.client) { try { agentSources = await (await import('./source-directory')).sourceDirectory(scoped ? agent.sources : undefined) } catch { /* best effort */ } }
 
   // Orchestrated execution: delegate to the lead/fan-out/synthesis path, which shares all
   // the setup above (same guardrails ceiling, same guardCtx = run-as-creator + source scope).
@@ -243,7 +248,7 @@ export async function runAgent(agent: AgentDef, opts: RunOpts = {}, deps: RunDep
       if (cost() > g.max_cost_usd) { stopReason = 'cost_limit'; status = 'stopped'; break }
 
       stepN++
-      const resp = await client.messages.create({ model, max_tokens: 4096, system: systemFor(agent), tools, messages })
+      const resp = await client.messages.create({ model, max_tokens: 4096, system: systemFor(agent, agentSources), tools, messages })
       inTok += resp.usage?.input_tokens || 0
       outTok += resp.usage?.output_tokens || 0
       const blocks = resp.content || []

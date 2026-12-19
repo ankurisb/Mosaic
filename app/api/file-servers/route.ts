@@ -57,7 +57,7 @@ export async function POST(req: Request) {
         ${bucket || null}, ${endpoint_url || null}, ${access_key_id || null}, ${secretKeyEnc},
         ${body.tenant_id || null}, ${body.client_id || null},
         ${file_types || 'csv,xlsx,pdf'}, ${poll_interval_sec || 60},
-        ${max_files || 20}, ${max_rows || 500},
+        ${max_files || 20}, ${max_rows || 100000},
         ${filename_date_pattern || null}, ${ts_strategy || 'auto'}
       ) RETURNING id`
     return Response.json({ id: rows[0].id })
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
         file_types = ${file_types || 'csv,xlsx,pdf'},
         poll_interval_sec = ${poll_interval_sec || 60},
         max_files = ${max_files || 20},
-        max_rows = ${max_rows || 500},
+        max_rows = ${max_rows || 100000},
         filename_date_pattern = ${filename_date_pattern || null},
         ts_strategy = ${ts_strategy || 'auto'},
         tenant_id = ${body.tenant_id || null},

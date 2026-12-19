@@ -5,6 +5,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.144] - 2026-12-19
+### Fixed — no source can silently hand the model part of the data
+- **One completeness contract for every data tool, in every loop** (lib/completeness.ts, applied in runTool):
+  row caps, record caps, unread pages, list totals, cut sheets and cut stdout all become one
+  `incomplete_result` field, placed first, with how to get the rest.
+- **PRISM / ThingsBoard:** telemetry_history returned only the first 1,000 points per key (≈16 h of a month of
+  1-minute data) with no flag. It now pages the whole window (up to 100k points per key). Device, asset,
+  customer, alarm and dashboard lists followed only page 0 (100 items); they now follow every page (≤2,000).
+- **Files:** CSV reported the cut count as the file's row count; CSV and JSON now report the true size and flag
+  cuts. Model calls read whole files (≤100k rows). The file server's "Max rows per file" is still the ceiling and
+  the result says so; the default for new servers is 100,000 (existing servers keep their setting).
+- **Databases:** every engine is capped and flagged the same way. Elasticsearch returned 100 hits with no flag,
+  InfluxDB / ES|QL had no cap, MongoDB had no flag, and ClickHouse errored past 200 rows. New `to_file` pulls up to
+  100,000 rows into a data file.
+- **APIs (call_api):** pagination follows next links, cursors, offset/total and has_more (the dashboard paginator),
+  up to 50 pages / 10,000 records. It stops and flags an API that returns the same page again. Fetched records
+  are no longer thrown away past 200.
+### Added — the full data is kept and analysed whole
+- Model-facing loops (`runToolForModel`) save any large result whole as a data file and show a preview, plus
+  per-key stats for time series. Dashboards, reports and onboarding keep real rows (`runTool`).
+- `combine_sources` tables can be `{data_file_id}` (≤250k rows per table). `run_statistical_analysis` reads
+  tabular files by column. Data-access rules run before anything is saved.
+### Fixed — every loop sees every source
+- Deep Research, Deep Diagnose and agents (fleet **and** single mode) get the same source directory as chat:
+  databases (schema for scoped ones), API catalog, PRISM, file servers and MCP, plus the completeness rule.
+  Chat gets the rule too.
+- A pinned source scope now also bounds `query_mcp` / `compute_oee`.
+
 ## [1.6.143] - 2026-12-19
 ### Added
 - `run_statistical_analysis` takes `data_file_id` (+ optional from/to) and reads a saved MCP result in full

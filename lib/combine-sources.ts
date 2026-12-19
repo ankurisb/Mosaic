@@ -15,7 +15,8 @@
 import { DuckDBInstance } from '@duckdb/node-api'
 
 const MAX_TABLES = 6
-const MAX_ROWS_PER_TABLE = 50_000
+// Data files carry up to 100k rows (query_database to_file, whole files, a month of telemetry).
+const MAX_ROWS_PER_TABLE = 250_000
 const MAX_COLS = 200
 const VALID_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 

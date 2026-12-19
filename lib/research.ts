@@ -8,7 +8,7 @@ import { capToolResult } from './tool-result-cap'
 import Anthropic from '@anthropic-ai/sdk'
 import { getKey } from '@/lib/keys'
 import { getAiClient } from '@/lib/models'
-import { TOOLS, runTool } from '@/lib/tools'
+import { TOOLS, runToolForModel } from '@/lib/tools'
 import { audit, AUDIT } from '@/lib/audit'
 import { getModelPricing } from '@/lib/models'
 import { FLEET_READ_TOOLS, DATA_DISCOVERY_GUIDE, CHAT_FLEET_LIMITS, PLANNER_RULES, makeFleetBudget, fleetContext, perSubagentCap, parseFleetPlan, todayIso, windowDirective, windowPlannerRules, type FleetBudget, type AnalysisWindow } from '@/lib/fleet'
@@ -26,7 +26,7 @@ export const CONCURRENCY = 3
 
 // Dependency injection point for tests: swap the Anthropic client and the tool
 // executor with scripted fakes to exercise the orchestration deterministically.
-export interface ResearchDeps { client?: Anthropic; exec?: typeof runTool }
+export interface ResearchDeps { client?: Anthropic; exec?: typeof runToolForModel }
 
 interface SubTask { id: string; title: string; brief: string }
 interface Source { title: string; url: string }
@@ -115,7 +115,7 @@ async function planResearch(anthropic: Anthropic, model: string, question: strin
   return { tasks: [{ id: 's1', title: 'Research the question', brief: question.slice(0, 400) }], window: plan.window }
 }
 
-async function runSubAgent(anthropic: Anthropic, ctx: ResearchCtx, task: SubTask, emit: Emit, exec: typeof runTool, fleet?: FleetBudget, context = '', toolCap = SUBAGENT_TOOL_BUDGET): Promise<SubResult> {
+async function runSubAgent(anthropic: Anthropic, ctx: ResearchCtx, task: SubTask, emit: Emit, exec: typeof runToolForModel, fleet?: FleetBudget, context = '', toolCap = SUBAGENT_TOOL_BUDGET): Promise<SubResult> {
   const tools = TOOLS.filter(t => SUBAGENT_TOOL_NAMES.has(t.name))
   const guardrailCtx = { userId: ctx.userId, userEmail: ctx.userEmail, userRole: ctx.userRole, conversationId: ctx.conversationId, allowedSources: ctx.allowedSources }
   const sources: Source[] = []
@@ -181,7 +181,7 @@ async function synthesize(anthropic: Anthropic, model: string, question: string,
 
 export async function runResearch(question: string, ctx: ResearchCtx, emit: Emit, deps?: ResearchDeps): Promise<{ report: string; sources: Source[]; subagents: Array<{ title: string; summary: string; sources: number }>; workspace: Workspace }> {
   const anthropic = deps?.client ?? await getAiClient()
-  const exec = deps?.exec ?? runTool
+  const exec = deps?.exec ?? runToolForModel
 
   emit({ type: 'research_started', question })
   const t0 = Date.now()

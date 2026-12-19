@@ -10,7 +10,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { getKey } from '@/lib/keys'
 import { getAiClient } from '@/lib/models'
 import { localeSystemDirectives } from '@/lib/locale'
-import { TOOLS, runTool } from '@/lib/tools'
+import { TOOLS, runToolForModel } from '@/lib/tools'
 import { audit, AUDIT } from '@/lib/audit'
 import { DATA_DISCOVERY_GUIDE } from '@/lib/fleet'
 import { mapLimit, harvestSources, SUBAGENT_TOOL_NAMES, SUBAGENT_TOOL_BUDGET, CONCURRENCY, type Emit, type ResearchCtx, type ResearchDeps, type Workspace } from '@/lib/research'
@@ -56,7 +56,7 @@ async function planDiagnose(anthropic: Anthropic, model: string, target: string,
   return [{ id: 'h1', title: 'General fault investigation', hypothesis: `Investigate why ${target} showed: ${symptom}`, how_to_test: 'Check telemetry, alarms and history around the event.' }]
 }
 
-async function runHypoSubAgent(anthropic: Anthropic, ctx: DiagnoseCtx, h: Hypothesis, emit: Emit, exec: typeof runTool): Promise<HypoResult> {
+async function runHypoSubAgent(anthropic: Anthropic, ctx: DiagnoseCtx, h: Hypothesis, emit: Emit, exec: typeof runToolForModel): Promise<HypoResult> {
   const tools = TOOLS.filter(t => SUBAGENT_TOOL_NAMES.has(t.name))
   const guardrailCtx = { userId: ctx.userId, userEmail: ctx.userEmail, userRole: ctx.userRole, conversationId: ctx.conversationId, allowedSources: ctx.allowedSources, strictSources: true }
   const sources: Source[] = []
@@ -117,16 +117,16 @@ async function synthesizeDiagnosis(anthropic: Anthropic, model: string, target: 
 
 export async function runDiagnose(params: { target: string; symptom: string; window?: string }, ctx: DiagnoseCtx, emit: Emit, deps?: ResearchDeps): Promise<{ report: string; causes: Cause[]; checks: string[]; sources: Source[]; workspace: Workspace }> {
   const anthropic = deps?.client ?? await getAiClient()
-  const exec = deps?.exec ?? runTool
+  const exec = deps?.exec ?? runToolForModel
   const target = params.target || 'the asset', symptom = params.symptom || 'a fault', window = params.window || ''
 
-  // MCP servers (machine tags, historians) are not in ctx.catalog: add their tools, exact args and
-  // compute_oee machines so hypothesis agents can actually test against plant data.
+  // Every configured source (databases, APIs, PRISM, files, MCP with exact args and compute_oee
+  // machines) so hypothesis agents can test against plant data, not just catalog entities.
   if (!deps?.client) {
     try {
-      const { loadMcpConns, mcpPromptSection } = await import('./mcp-prompt')
-      const mcp = await mcpPromptSection(await loadMcpConns(ctx.allowedSources))
-      if (mcp) ctx = { ...ctx, catalog: (ctx.catalog || '') + mcp }
+      const { sourceDirectory } = await import('./source-directory')
+      const dir = await sourceDirectory(ctx.allowedSources)
+      if (dir) ctx = { ...ctx, catalog: (ctx.catalog || '') + dir }
     } catch { /* best effort */ }
   }
   emit({ type: 'research_started', mode: 'diagnose', question: `Diagnose ${target}: ${symptom}` })

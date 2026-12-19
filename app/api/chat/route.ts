@@ -3,7 +3,7 @@ import { capToolResult } from '@/lib/tool-result-cap'
 import Anthropic from '@anthropic-ai/sdk'
 import { log, newRequestId } from '@/lib/logger'
 import { audit, AUDIT } from '@/lib/audit'
-import { TOOLS, runTool, getOrFetchSchema, formatSchemaForPrompt, extractMarkdownTables } from '@/lib/tools'
+import { TOOLS, runTool, runToolForModel, getOrFetchSchema, formatSchemaForPrompt, extractMarkdownTables } from '@/lib/tools'
 import { uiActionTools, runUiAction, isUiAction, copilotPanelEnabled } from '@/lib/ui-actions'
 import { getSchemaHints } from '@/lib/semantic'
 import { enrichPlan } from '@/lib/dashboard-build'
@@ -584,7 +584,9 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
     + '- Clarify only when it saves real work: if WHAT (metric), WHERE (which machines/lines/tenant), WHEN (time window) or SHAPE (a number, a per-machine table, a trend, a report) is genuinely ambiguous AND guessing would likely waste many tool calls or answer the wrong question, call ask_user with ONE question and up to 4 short chips — the single most constraining unknown first. Phrase the question and chips in plant terms; NEVER offer data-source names, connection ids or endpoints as choices. A specific question must be answered directly, never with a counter-question. If the user picks "Use your best guess", proceed at once with sensible defaults and state them in one line. After each answer, ask again only if another slot is still genuinely ambiguous (one question per round); otherwise state the plan in one line and execute.\n'
     + '- Speak plant, not plumbing: no endpoint paths, HTTP status codes, connection ids, internal ids/UUIDs, login or user names, or tool names in replies unless the user asks for technical detail. When describing a record, never list its id/uuid/key fields or empty/blank fields — give the business facts (name, dates, counts, status).\n'
     + '- Dates: when a daily/period metric is asked without a date or window, use the most recent COMPLETE day or period (never today, which may be partial or all zeros) — or the last 30 days for averages — and state the window you used in one line.'
-  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + localeDir
+  // Same rule Deep Research / Diagnose / agents get (lib/source-directory.ts): partial results and data files.
+  const completenessBlock = hasSources || fileServers.length ? '\n\n## ' + (await import('@/lib/source-directory')).COMPLETENESS_RULE : ''
+  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + completenessBlock + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + localeDir
   // Resolve-before-route pre-pass: pin named entities in the user's message to the
   // source that actually holds them (per-message → sent as an UNCACHED system block).
   let catalogHint = ''
@@ -1260,7 +1262,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 return { type: 'tool_result' as const, tool_use_id: block.id, content: 'The question is shown to the user with answer chips. Stop here and wait for their reply.' }
               }
               const guardrailCtx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
-              const result = await runTool(block.name, block.input as Record<string, unknown>, guardrailCtx)
+              const result = await runToolForModel(block.name, block.input as Record<string, unknown>, guardrailCtx)
               // HITL: if tool requires confirmation, surface to client and halt
               if (result && typeof result === 'object' && (result as Record<string,unknown>).__hitl_required) {
                 const r = result as Record<string,unknown>

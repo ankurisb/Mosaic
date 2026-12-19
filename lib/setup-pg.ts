@@ -200,7 +200,7 @@ export async function setupDatabasePostgres(): Promise<void> {
     file_types            TEXT NOT NULL DEFAULT 'csv,xlsx,pdf',
     poll_interval_sec     INTEGER NOT NULL DEFAULT 60,
     max_files             INTEGER NOT NULL DEFAULT 20,
-    max_rows              INTEGER NOT NULL DEFAULT 500,
+    max_rows              INTEGER NOT NULL DEFAULT 100000,
     filename_date_pattern TEXT,
     ts_strategy           TEXT NOT NULL DEFAULT 'auto',
     created_at            TEXT DEFAULT (to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
