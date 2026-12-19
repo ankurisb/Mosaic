@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.147] - 2026-12-19
+### Fixed — silent truncation inside the InfluxDB parsers
+- InfluxQL: a `GROUP BY` returns one series per group, but only the first series was read, so "average temp per
+  machine" came back as one machine's numbers with no machine column. Every series (and every statement) is now
+  returned, with its tags as columns.
+- Flux (v2) annotated CSV: later tables' header lines were read as data, mislabelling every table after the first.
+
 ## [1.6.146] - 2026-12-19
 ### Fixed
 - Database object lists covered only SQL tables. MongoDB **collections** (with their keys) and InfluxDB

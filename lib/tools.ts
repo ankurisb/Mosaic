@@ -1893,6 +1893,32 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000)
 
+/**
+ * InfluxQL JSON → rows. A GROUP BY returns ONE SERIES PER GROUP (tags in series.tags), and a
+ * multi-statement query returns several results. Only the first series used to be read, so
+ * "GROUP BY machine" silently came back as one machine's numbers with no machine column.
+ */
+export function parseInfluxQlResult(json: unknown): { rows: Record<string, unknown>[]; rowCount: number; fields: string[] } {
+  const rows: Record<string, unknown>[] = []
+  const fieldSet = new Set<string>()
+  const results = ((json as { results?: Array<{ series?: Array<{ name?: string; tags?: Record<string, string>; columns?: string[]; values?: unknown[][] }>; error?: string }> })?.results) || []
+  const err = results.find(r => r?.error)?.error
+  if (err) throw new Error(`InfluxDB query error: ${String(err).slice(0, 200)}`)
+  const multiMeasure = new Set(results.flatMap(r => (r.series || []).map(x => x.name))).size > 1
+  for (const r of results) for (const sr of r.series || []) {
+    const cols = sr.columns || []
+    for (const v of sr.values || []) {
+      const row: Record<string, unknown> = {}
+      if (multiMeasure && sr.name) row.measurement = sr.name
+      for (const [k, tv] of Object.entries(sr.tags || {})) row[k] = tv
+      cols.forEach((c, i) => { row[c] = v[i] })
+      for (const k of Object.keys(row)) fieldSet.add(k)
+      rows.push(row)
+    }
+  }
+  return { rows, rowCount: rows.length, fields: [...fieldSet] }
+}
+
 // -- MSSQL and MongoDB: one long-lived pool/client per connection ----------------
 // mssql.connect() returns the driver's single GLOBAL pool; closing it after each query
 // tore it down under any query running in parallel (sub-agents, parallel tool calls),
@@ -2380,15 +2406,21 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
 
       // Parse annotated CSV -- skip # comment lines
       const csv = await res.text()
-      const lines = csv.split('\n').filter(l => l && !l.startsWith('#'))
-      if (lines.length < 2) return { rows: [], rowCount: 0, fields: [] }
-      const headers = lines[0].split(',').map(h => h.trim())
-      const rows = lines.slice(1).filter(Boolean).map(line => {
+      // Annotated CSV holds one table per group, each starting with its own header line (often
+      // after a blank line). Reading only the first header treated later headers as data and
+      // mislabelled every later table's columns.
+      const lines = csv.split(/\r?\n/).filter(l => !l.startsWith('#'))
+      const rows: Record<string, string>[] = []
+      let headers: string[] | null = null
+      for (const line of lines) {
+        if (!line.trim()) { headers = null; continue }
         const vals = line.split(',')
+        if (!headers || (vals.includes('_value') && vals.includes('result')) || (vals[1]?.trim() === 'result' && vals[2]?.trim() === 'table')) { headers = vals.map(h => h.trim()); continue }
         const row: Record<string, string> = {}
         headers.forEach((h, i) => { if (h && h !== 'result' && h !== 'table') row[h] = vals[i]?.trim() || '' })
-        return row
-      }).filter(r => Object.keys(r).length > 0)
+        if (Object.keys(row).length) rows.push(row)
+      }
+      if (!rows.length) return { rows: [], rowCount: 0, fields: [] }
       const fields = rows.length > 0 ? Object.keys(rows[0]) : []
       return { rows, rowCount: rows.length, fields }
     } else {
@@ -2409,13 +2441,7 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
       if (!res.ok) throw new Error(`InfluxDB error ${res.status}: ${(await res.text()).slice(0, 200)}`)
 
       const json = await res.json()
-      const series = json?.results?.[0]?.series?.[0]
-      if (!series) return { rows: [], rowCount: 0, fields: [] }
-      const fields = series.columns as string[]
-      const rows = (series.values as unknown[][]).map(v =>
-        Object.fromEntries(fields.map((f: string, i: number) => [f, v[i]]))
-      )
-      return { rows, rowCount: rows.length, fields }
+      return parseInfluxQlResult(json)
     }
   }
 

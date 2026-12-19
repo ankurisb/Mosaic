@@ -24,3 +24,14 @@ describe('annotateCompleteness — every source signal becomes one first-key war
     expect(annotateCompleteness('query_database', marked)).toBe(marked)
   })
 })
+
+describe('InfluxQL GROUP BY returns every group', () => {
+  it('one row per series, with the tag as a column', async () => {
+    const { parseInfluxQlResult } = await import('./tools')
+    const r = parseInfluxQlResult({ results: [{ series: [
+      { name: 'sensor', tags: { machine: 'CNC-01' }, columns: ['time', 'avg_temp'], values: [[0, 45]] },
+      { name: 'sensor', tags: { machine: 'MILL-01' }, columns: ['time', 'avg_temp'], values: [[0, 59]] },
+    ] }] })
+    expect(r.rows).toEqual([{ machine: 'CNC-01', time: 0, avg_temp: 45 }, { machine: 'MILL-01', time: 0, avg_temp: 59 }])
+  })
+})
