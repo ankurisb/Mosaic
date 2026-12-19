@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.143] - 2026-12-19
+### Added
+- `run_statistical_analysis` takes `data_file_id` (+ optional from/to) and reads a saved MCP result in full
+  (Good-quality samples only): capability, control charts, trends over machine-tag history with no values
+  passing through the model. Available to Deep Research / Diagnose sub-agents, which have no run_code. Weekly
+  Cpk of a month of gauge data matches the ground truth exactly.
+- MCP results that carry a data file now say both routes (run_statistical_analysis or run_code).
+
 ## [1.6.142] - 2026-12-19
 ### Fixed — Deep Research and Deep Diagnose could not see MCP data
 - Research sub-agents had query_mcp but no list of MCP servers, tools or arguments, and no compute_oee.

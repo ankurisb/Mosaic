@@ -298,8 +298,14 @@ IMPORTANT: After running statistical analysis, present results as narrative or t
           type: 'object',
           description: 'Analysis-specific parameters e.g. {lsl:9.95, usl:10.05} for process_capability; {threshold:7.5} for trend; {group_labels:[...]} for hypothesis_test',
         },
+        data_file_id: {
+          type: 'string',
+          description: 'Instead of data: the data_file_id / full_result_file_id of an earlier query_mcp result (machine tag history). Its samples are read in full — use this rather than copying values into data. Optional from/to (ISO) limit the samples to a time range.',
+        },
+        from: { type: 'string', description: 'With data_file_id: only samples at or after this time (ISO).' },
+        to: { type: 'string', description: 'With data_file_id: only samples before this time (ISO).' },
       },
-      required: ['analysis_type', 'data'],
+      required: ['analysis_type'],
     },
   },
   {
@@ -1139,7 +1145,29 @@ export async function runTool(
       return queryMcpConnection(srcId, String(input.tool_name), (input.arguments as Record<string, unknown>) || {},
         guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
     }
-    case 'run_statistical_analysis': return runStatisticalAnalysis(input.analysis_type as string, input.data as unknown[], input.params as Record<string,unknown> | undefined)
+    case 'run_statistical_analysis': {
+      let data = input.data as unknown[] | undefined
+      let fromFile: Record<string, unknown> | undefined
+      if (input.data_file_id) {
+        // Read a saved MCP result in full (Good-quality samples only) — the model never retypes values.
+        if (!guardrailCtx?.userId) return { error: 'No user context to read the data file.' }
+        const row = await getGeneratedFileForUser(String(input.data_file_id), guardrailCtx.userId, guardrailCtx.userRole || 'user')
+        if (!row) return { error: `Data file ${input.data_file_id} not found.` }
+        const { extractSeries, parseTime } = await import('./oee')
+        let raw: unknown
+        try { raw = JSON.parse((await readGeneratedFileBytes(row)).toString('utf8')) } catch { return { error: 'The data file is not JSON tag history.' } }
+        const a = input.from ? parseTime(input.from) : -Infinity, b = input.to ? parseTime(input.to) : Infinity
+        const all = extractSeries(raw)
+        const good = all.filter(x => (!x.q || /^good/i.test(String(x.q))) && x.t >= a && x.t < b)
+        const nums = good.map(x => Number(x.v)).filter(Number.isFinite)
+        if (!nums.length) return { error: 'No numeric Good-quality samples in that file/time range.' }
+        data = nums
+        fromFile = { data_file: row.name, samples_in_file: all.length, used: nums.length, excluded_bad_or_out_of_range: all.length - nums.length, ...(input.from || input.to ? { from: input.from || null, to: input.to || null } : {}) }
+      }
+      if (!Array.isArray(data)) return { error: 'Pass data, or data_file_id from a query_mcp result.' }
+      const out = await runStatisticalAnalysis(input.analysis_type as string, data, input.params as Record<string,unknown> | undefined)
+      return fromFile && out && typeof out === 'object' ? { ...(out as Record<string, unknown>), input: fromFile } : out
+    }
     case 'combine_sources': {
       const { combineSources } = await import('./combine-sources')
       return combineSources({ tables: input.tables as Record<string, unknown>, sql: String(input.sql || ''), max_rows: input.max_rows as number | undefined })

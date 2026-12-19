@@ -520,7 +520,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
       result_too_large: true, total_chars: chars, shape: pv.kind, total_items: pv.total_items,
       ...(file ? { full_result_file_id: file.id, full_result_file_name: file.name } : {}),
       instruction: file
-        ? `Only a preview is shown. The FULL result is saved as file ${file.id}. For any totals, averages, trends or counts, analyse the full file with run_code (input_file_ids: ["${file.id}"]). Do not compute figures from the preview.`
+        ? `Only a preview is shown. The FULL result is saved as file ${file.id}. For any totals, averages, trends, capability or counts, analyse the full file — run_statistical_analysis with data_file_id "${file.id}", or run_code with input_file_ids: ["${file.id}"]. Do not compute figures from the preview.`
         : 'Only a preview is shown and the full result could not be saved. Narrow the request (shorter time range, fewer tags) before computing any figures.',
     })
   }
@@ -535,7 +535,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
       dataFile = { id: meta.id, name: meta.name }
       extra.data_file_id = meta.id
       extra.data_file_name = meta.name
-      extra.data_file_note = `To calculate from these values with run_code, pass input_file_ids: ["${meta.id}"] and load ${meta.name} — never copy values from this result into code by hand.`
+      extra.data_file_note = `To calculate from these values, use run_statistical_analysis with data_file_id "${meta.id}" (capability, control chart, trend …) or run_code with input_file_ids: ["${meta.id}"] — never copy values from this result into code by hand.`
     } catch { /* inline result still stands */ }
   }
   await auditMcp(ctx, 'MCP_CALL', resource, 'success', { ...base, chars, ms: Date.now() - started, retried: attempt > 0, ...(dataFile ? { data_file: true } : {}) })

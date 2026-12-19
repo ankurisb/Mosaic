@@ -14,7 +14,12 @@ const dbPath = join(tmpdir(), `mcp-month-${randomBytes(6).toString('hex')}.db`)
 process.env.DATABASE_URL = `sqlite://${dbPath}`
 vi.mock('./guardrails', () => ({ getSetting: async (_k: string, fb = '') => fb, createPendingAction: async () => 'P1' }))
 vi.mock('./audit', () => ({ audit: async () => {} }))
-vi.mock('./generated-files', () => ({ saveGeneratedFile: async (p: { name: string; bytes: Buffer }) => ({ id: 'F1', name: p.name, mime: 'x', size: p.bytes.length }) }))
+const store = new Map<string, { name: string; bytes: Buffer }>()
+vi.mock('./generated-files', () => ({
+  saveGeneratedFile: async (p: { name: string; bytes: Buffer }) => { const id = `F${store.size + 1}`; store.set(id, p); return { id, name: p.name, mime: 'x', size: p.bytes.length } },
+  getGeneratedFileForUser: async (id: string) => store.has(id) ? { id, name: store.get(id)!.name } : null,
+  readGeneratedFileBytes: async (row: { id: string }) => store.get(row.id)!.bytes,
+}))
 const ctx = { userId: 'U1', userEmail: 'u@x', userRole: 'admin', conversationId: 'C1' }
 const mk = (n: string, ideal: number) => ({ name: n, tags: { count: `ns=1;s=${n}.PartCount`, scrap: `ns=1;s=${n}.ScrapCount`, state: `ns=1;s=${n}.State`, reason: `ns=1;s=${n}.DownReason`, energy: `ns=1;s=${n}.Energy_kWh` },
   states: { running: ['RUNNING'], down: ['DOWN'], idle: ['IDLE'], planned_stop: ['PLANNED_STOP'] }, ideal_cycle_s: ideal })
@@ -81,4 +86,19 @@ describe.skipIf(!CMD || !TRUTH)('Month of data through a capped OPC UA history s
       expect([r.failures, r.mtbf_min, r.mttr_min]).toEqual([truth[n].failures, truth[n].mtbf_min, truth[n].mttr_min])
     }
   }, 600_000)
+
+  it('weekly Cpk straight from the saved history file — no values pass through the model', async () => {
+    const truth = JSON.parse(readFileSync(TRUTH!, 'utf8')).machines['VMC-89'].cpk_weekly
+    const r = await gw.callMcpTool('MO', 'read_opcua_history', { node_id: 'ns=1;s=VMC-89.BoreDiameter', start_time: '2026-11-18T00:00:00Z', end_time: '2026-12-18T00:00:00Z', num_values: 5000 }, ctx) as Record<string, any>
+    const fid = r.full_result_file_id || r.data_file_id
+    expect(fid).toBeTruthy()
+    const { runTool } = await import('./tools')
+    for (const w of truth) {
+      const to = new Date(Date.parse(w.to) + 86_400_000).toISOString()
+      const s = await runTool('run_statistical_analysis', { analysis_type: 'process_capability', data_file_id: fid, from: `${w.from}T00:00:00Z`, to, params: { lsl: 12.0, usl: 12.018 } }, ctx as never) as Record<string, any>
+      console.log('CPK', w.from, JSON.stringify(s).slice(0, 300))
+      expect(s.input.used).toBe(w.n)
+      expect(Number(s.cpk ?? s.Cpk ?? s.result?.cpk)).toBeCloseTo(w.cpk, 2)
+    }
+  }, 300_000)
 })
