@@ -34,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class GatewayHook extends AbstractGatewayModuleHook {
     private static final Logger log = LoggerFactory.getLogger("MosaicConnector");
     private static final List<String> ENDPOINTS = List.of("tags", "read", "hist", "alarms");
-    private static final String ENTRY = "\ndef __mosaic_entry(req):\n\tr = doGet(req, None)\n\tif r is None: return None\n\treturn system.util.jsonEncode(r.get('json'))\n";
+    private static final String ENTRY = "\ndef __mosaic_entry(req):\n\ttry:\n\t\tr = doGet(req, None)\n\texcept:\n\t\timport sys\n\t\tex = sys.exc_info()[1]\n\t\treq['servletResponse'].setStatus(500)\n\t\tr = {'json': {'error': '%s: %s' % (getattr(type(ex), '__name__', 'Error'), ex)}}\n\tif r is None: return None\n\treturn system.util.jsonEncode(r.get('json'))\n";
     private GatewayContext context;
     private final Map<String, String> sources = new ConcurrentHashMap<>();
     /** compiled endpoint per (script manager identity, endpoint) */
