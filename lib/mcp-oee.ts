@@ -56,12 +56,17 @@ export async function saveAssetMaps(connectionId: string, maps: unknown[], ctx: 
   return { ok: true }
 }
 
-interface HistoryPlan { tool: string; nodeKey?: string; nodesKey?: string; startKey: string; endKey: string; maxKey?: string; maxValue?: number; /** the list argument's declared maxItems: how many tags one call may carry (fleet batching) */ maxNodes?: number }
+export interface HistoryPlan { tool: string; nodeKey?: string; nodesKey?: string; startKey: string; endKey: string; maxKey?: string; maxValue?: number; /** the list argument's declared maxItems: how many tags one call may carry (fleet batching) */ maxNodes?: number }
 
 /** Find an approved history-reading tool and how to call it, from its input schema. */
 export async function planHistory(connectionId: string): Promise<HistoryPlan | { error: string }> {
   const inv = await refreshTools(connectionId)
+  // Raw history only: an aggregated tool (buckets) also takes tags + start/end, so rank those last —
+  // otherwise tool order alone could make OEE or the quality screen read averages instead of samples.
+  const aggregated = (t: { name: string; input_schema?: unknown }) => /agg|summar|bucket/i.test(t.name) ||
+    Object.keys(((t.input_schema as { properties?: Record<string, unknown> })?.properties) || {}).some(k => /^(interval|aggregation|agg|bucket)/i.test(k))
   const cands = inv.tools.filter(t => /hist|trend|timeseries|time_series|archive/i.test(t.name) && !/event|alarm/i.test(t.name))
+    .sort((a, b) => Number(aggregated(a)) - Number(aggregated(b)))
   for (const t of cands) {
     const snap = inv.snapshot[t.name]
     if (snap?.cls !== 'read' || inv.policy[t.name] !== 'allow') continue
@@ -82,7 +87,7 @@ export async function planHistory(connectionId: string): Promise<HistoryPlan | {
 }
 
 /** Batch callers (fleet OEE) pace themselves under the connection's rate cap instead of failing on it. */
-interface ReadOpts { rateWaitMs?: number; /** fleet mode passes the saved map it already resolved */ map?: AssetMap
+export interface ReadOpts { rateWaitMs?: number; /** fleet mode passes the saved map it already resolved */ map?: AssetMap
   /** fleet mode read this machine's tags in a batch with other machines: compute from these */ series?: Record<string, Sample[]>; plan?: HistoryPlan }
 
 /** Append the samples of a new page that are not already in acc (pages may overlap at the boundary). */
@@ -91,7 +96,7 @@ function appendNew(acc: Sample[], got: Sample[]) {
   for (const x of got) if (x.t > last || (x.t === last && !acc.some(y => y.t === x.t && y.v === x.v))) acc.push(x)
 }
 
-async function readHistory(connectionId: string, plan: HistoryPlan, nodes: string[], fromMs: number, toMs: number, ctx?: McpCallCtx, io: ReadOpts = {}): Promise<Record<string, Sample[]> | { error: string }> {
+export async function readHistory(connectionId: string, plan: HistoryPlan, nodes: string[], fromMs: number, toMs: number, ctx?: McpCallCtx, io: ReadOpts = {}): Promise<Record<string, Sample[]> | { error: string }> {
   const base: Record<string, unknown> = { [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString() }
   if (plan.maxKey) base[plan.maxKey] = plan.maxValue === 100_000 ? 0 : plan.maxValue   // 0 = 'as many as allowed' on servers that cap
   const out: Record<string, Sample[]> = {}

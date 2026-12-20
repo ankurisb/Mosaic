@@ -6,6 +6,7 @@ const DAY = 86_400_000, T0 = Date.parse('2026-12-06T00:00:00Z')
 const mk = (name: string) => ({ name, tags: { count: `[default]Fleet/P/L1/${name}/PartCount`, state: `[default]Fleet/P/L1/${name}/State` }, states: { running: [1], down: [3] }, ideal_cycle_s: 60 })
 let maps: unknown[] = []
 const browsed: Array<{ path?: string; limit?: number }> = []
+let rawCalls = 0
 let calls = 0, maxPerCall = 0, clock = Date.parse('2026-12-20T00:00:00Z'), tick = 0, fleetDrift = 0
 const RISING = new Set(['M-007', 'M-023']), NODATA = new Set(['M-030'])
 
@@ -15,16 +16,33 @@ vi.mock('./mcp-gateway', () => ({
   refreshTools: async () => {
     const schema = { properties: { paths: { maxItems: 20 }, start: {}, end: {}, interval_minutes: {}, aggregation: { enum: ['Average', 'SimpleAverage', 'Maximum'] }, max_buckets: {} } }
     const browse = { properties: { path: {}, limit: { maximum: 20000 } } }
-    return { tools: [{ name: 'query_tag_history_aggregated', input_schema: schema }, { name: 'list_tags', input_schema: browse }],
-      snapshot: { query_tag_history_aggregated: { cls: 'read', input_schema: schema }, list_tags: { cls: 'read', input_schema: browse } },
-      policy: { query_tag_history_aggregated: 'allow', list_tags: 'allow' } }
+    const raw = { properties: { paths: { maxItems: 20 }, start: {}, end: {}, max_points: { maximum: 100000 } } }
+    return { tools: [{ name: 'query_tag_history_aggregated', input_schema: schema }, { name: 'list_tags', input_schema: browse }, { name: 'query_tag_history', input_schema: raw }],
+      snapshot: { query_tag_history_aggregated: { cls: 'read', input_schema: schema }, list_tags: { cls: 'read', input_schema: browse }, query_tag_history: { cls: 'read', input_schema: raw } },
+      policy: { query_tag_history_aggregated: 'allow', list_tags: 'allow', query_tag_history: 'allow' } }
   },
   connectionLimits: async () => ({ max_calls_per_min: 60, max_concurrency: 2, call_timeout_ms: 60000 }),
+  partialInfo: (v: { completeness?: { complete: boolean; continuation?: unknown } }) => v?.completeness && v.completeness.complete === false ? { continuation: v.completeness.continuation } : null,
   callMcpTool: async (_id: string, tool: string, a: { paths: string[]; start: string; end: string; interval_minutes: number; aggregation: string; path?: string; limit?: number }) => {
     if (tool === 'list_tags') {
       browsed.push(a)
       const tags = (maps as Array<{ tags: { state: string } }>).flatMap(m => ['Vibration', 'SpindleTemp', 'State'].map(t => ({ path: m.tags.state.replace(/State$/, t) })))
       return { result: { tags: tags.filter(t => t.path.startsWith(String(a.path))), complete: true } }
+    }
+    if (tool === 'query_tag_history') {
+      // raw samples with quality: M-007 drops 02:00–02:30 and comes back; M-023 drops at 05:00 and stays Bad
+      rawCalls++
+      const s = Date.parse(a.start), e = Date.parse(a.end)
+      return { result: { history: a.paths.map(p => {
+        const name = p.split('/')[3]
+        const pts: Array<{ t: number; v: number; q: string }> = []
+        for (let t = s; t < e; t += 600_000) {
+          const h = (t - T0) / 3_600_000
+          const bad = (name === 'M-007' && h >= 2 && h < 2.5) || (name === 'M-023' && h >= 5)
+          pts.push({ t, v: 1, q: bad ? 'Bad_NotConnected' : 'Good' })
+        }
+        return { tag: p, values: NODATA.has(name) ? [] : pts }
+      }), completeness: { complete: true } } }
     }
     calls++; clock += tick; maxPerCall = Math.max(maxPerCall, a.paths.length)
     expect(a.aggregation).toBe('SimpleAverage')                     // never Ignition's time-weighted Average
@@ -114,5 +132,16 @@ describe('screen_fleet_tags', () => {
     expect(sc.tagGlobRe('[default]Fleet/**/Vibration').test('[default]Fleet/PUN/Line01/M1/Vibration')).toBe(true)
     expect(sc.tagGlobRe('[default]Fleet/*/Vibration').test('[default]Fleet/PUN/Line01/M1/Vibration')).toBe(false)
     expect(sc.tagGlobRe('[default]Fleet/*/*/*/Vibration').test('[default]Fleet/PUN/Line01/M1/Vibration')).toBe(true)
+  })
+
+  it('quality mode: comm losses from Bad-quality periods in raw history, incl. still-bad machines', async () => {
+    const r = (await sc.screenFleetTags({ connection_id: 'C', tag: 'State', measure: 'quality', from: new Date(T0).toISOString(), to: new Date(T0 + 6 * 3_600_000).toISOString() })).screen as Record<string, any>
+    expect(r.complete).toBe(true)
+    expect(r.machines_with_bad_quality).toBe(2)
+    expect(r.still_bad_now).toEqual([{ asset: 'M-023', since: new Date(T0 + 5 * 3_600_000).toISOString() }])
+    const m7 = r.rows.find((x: { asset: string }) => x.asset === 'M-007')
+    expect(m7.bad_periods).toEqual([{ from: new Date(T0 + 2 * 3_600_000).toISOString(), to: new Date(T0 + 2.5 * 3_600_000).toISOString(), minutes: 30, quality: 'Bad_NotConnected' }])
+    expect(r.no_data_in_window.machines).toEqual(['M-030'])
+    expect(rawCalls).toBe(3)                                           // 60 machines, 20 tags per raw call
   })
 })

@@ -10,7 +10,7 @@
 // Which tag: a sibling of the machine's mapped state tag (same folder), e.g. "Vibration" for
 // "[default]Fleet/Pune/Line01/CNC-001/State" → "[default]Fleet/Pune/Line01/CNC-001/Vibration".
 
-import { getAssetMaps, matchAssets, rollupKey } from './mcp-oee'
+import { getAssetMaps, matchAssets, rollupKey, planHistory, readHistory } from './mcp-oee'
 import { callMcpTool, refreshTools, type McpCallCtx } from './mcp-gateway'
 import { extractSeries, type AssetMap } from './oee'
 
@@ -124,14 +124,14 @@ async function machinesFromPattern(connectionId: string, pattern: string, ctx?: 
   return { maps, complete: body.complete !== false }
 }
 
-export async function screenFleetTags(input: { connection_id: string; tag: string; tag_pattern?: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+export async function screenFleetTags(input: { connection_id: string; tag: string; tag_pattern?: string; measure?: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
   const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
   if (toMs - fromMs > 92 * 86_400_000) return { error: 'The window is longer than 92 days; use a shorter one.' }
   const tag = String(input.tag || '').trim() || (input.tag_pattern ? String(input.tag_pattern).split(/[/.]/).pop() || '' : '')
   if (!tag) return { error: 'tag is required: the tag name next to each machine\'s state tag, e.g. "Vibration" (or pass tag_pattern).' }
   const intervalMs = input.interval === 'hour' ? 3_600_000 : 86_400_000
-  if ((toMs - fromMs) / intervalMs < 3) return { error: 'The window holds fewer than 3 buckets; use a longer window or interval "hour".' }
+  if (input.measure !== 'quality' && (toMs - fromMs) / intervalMs < 3) return { error: 'The window holds fewer than 3 buckets; use a longer window or interval "hour".' }
   const pattern = input.tag_pattern ? String(input.tag_pattern).trim() : ''
   let all: AssetMap[] = pattern ? [] : await getAssetMaps(input.connection_id)
   let browseIncomplete = false
@@ -145,7 +145,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
   }
   const picked = matchAssets(all, input.assets?.length ? input.assets : ['*'])
   if (!picked.length) return { error: `No machine matches ${JSON.stringify(input.assets)}.`, examples: all.slice(0, 10).map(m => m.name) }
-  const plan = await planAggregated(input.connection_id, input.aggregation)
+  const plan = input.measure === 'quality' ? { tool: '', nodesKey: '', startKey: '', endKey: '', intervalKey: '', intervalUnitMs: 1, aggKey: '', aggValue: '' } as AggPlan : await planAggregated(input.connection_id, input.aggregation)
   if ('error' in plan) return { error: plan.error }
   const { connectionLimits } = await import('./mcp-gateway')
   const lim = await connectionLimits(input.connection_id)
@@ -155,6 +155,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
 
   const items = picked.map(m => ({ m, path: pattern ? String(m.tags.state) : siblingTag(m, tag) })).filter((x): x is { m: AssetMap; path: string } => !!x.path)
   const unmapped = picked.length - items.length
+  if (input.measure === 'quality') return screenQuality(input, items, unmapped, fromMs, toMs, lim, budgetMs, rateWaitMs, ctx)
   const keyOf = (p: string) => [input.connection_id, p, fromMs, toMs, intervalMs, plan.aggValue].join('|')
   const now0 = Date.now()
   for (const [k, v] of cache) if (now0 - v.at > TTL) cache.delete(k)
@@ -232,6 +233,68 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       ...(errors.length ? { errors } : {}),
       ...(data_file_id ? { data_file_id, data_file_note: `Every screened machine is in file ${data_file_id}; use run_code with input_file_ids: ["${data_file_id}"] for charts or other cuts.` } : {}),
       computed_by: 'Mosaic (code): historian bucket averages → least-squares trend per machine; not the language model',
+    },
+  }
+}
+
+// ── Quality mode: communication / signal-quality screen across the fleet ───────────────────────────
+// "Which machines lost communication, for how long, and are they back?" Historians record a Bad-quality
+// sample when a device drops and a Good one when it returns (Ignition: measured to the poll), so the
+// Bad periods in each machine's raw history are the comm losses. Gaps are NOT used: on-change tags are
+// legitimately silent for long stretches.
+const isGoodQ = (q?: string) => q == null || q === '' || /^good/i.test(q) || q === '192'
+type QRow = { asset: string; tag: string; group?: string; bad_periods: Array<{ from: string; to: string | null; minutes: number; quality: string }>; bad_minutes: number; currently_bad: boolean; last_sample_at: string | null; samples: number }
+
+async function screenQuality(input: { connection_id: string; rollup_by?: string; top?: number }, items: Array<{ m: AssetMap; path: string }>, unmapped: number, fromMs: number, toMs: number,
+  lim: { max_calls_per_min: number; max_concurrency: number }, budgetMs: number, rateWaitMs: number, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+  const plan = await planHistory(input.connection_id)
+  if ('error' in plan) return { error: plan.error }
+  const LOOK = 3_600_000   // one hour before the window: the state the window starts in
+  const per = plan.nodesKey ? Math.max(1, Math.min(plan.maxNodes || 1, 100)) : 1
+  const batches: Array<Array<{ m: AssetMap; path: string }>> = []
+  for (let i = 0; i < items.length; i += per) batches.push(items.slice(i, i + per))
+  const rows: QRow[] = []; const noData: string[] = []; const errors: string[] = []
+  const started = Date.now(); let next = 0
+  const iso = (t: number) => new Date(t).toISOString()
+  const worker = async () => {
+    for (;;) {
+      if (Date.now() - started > budgetMs) return
+      const b = batches[next++]; if (!b) return
+      const got = await readHistory(input.connection_id, plan, b.map(x => x.path), fromMs - LOOK, toMs, ctx, { rateWaitMs })
+      if (typeof (got as { error?: unknown }).error === 'string') { if (errors.length < 5) errors.push(String((got as { error: string }).error)); continue }
+      const series = got as Record<string, Array<{ t: number; v: unknown; q?: string }>>
+      for (const { m, path } of b) {
+        const xs = (series[path] || []).slice().sort((a, c) => a.t - c.t)
+        if (!xs.length) { noData.push(m.name); continue }
+        const periods: QRow['bad_periods'] = []
+        let open: { t: number; q: string } | null = null
+        for (const x of xs) {
+          const good = isGoodQ(x.q)
+          if (!good && !open) open = { t: x.t, q: String(x.q) }
+          else if (good && open) { if (x.t > fromMs) periods.push({ from: iso(Math.max(open.t, fromMs)), to: iso(x.t), minutes: Math.round((x.t - Math.max(open.t, fromMs)) / 6000) / 10, quality: open.q }); open = null }
+        }
+        if (open) periods.push({ from: iso(Math.max(open.t, fromMs)), to: null, minutes: Math.round((toMs - Math.max(open.t, fromMs)) / 6000) / 10, quality: open.q })
+        rows.push({ asset: m.name, tag: path, ...(input.rollup_by ? { group: rollupKey(m, String(input.rollup_by)) } : {}), bad_periods: periods,
+          bad_minutes: Math.round(periods.reduce((a, p) => a + p.minutes, 0) * 10) / 10, currently_bad: !!open, last_sample_at: iso(xs[xs.length - 1].t), samples: xs.length })
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(lim.max_concurrency, batches.length || 1) }, worker))
+  const remaining = items.length - rows.length - noData.length
+  const lost = rows.filter(r => r.bad_periods.length).sort((a, c) => Number(c.currently_bad) - Number(a.currently_bad) || c.bad_minutes - a.bad_minutes)
+  const top = Math.max(1, Math.min(200, Number(input.top) || 50))
+  return {
+    screen: {
+      measure: 'quality', connection_id: input.connection_id, window: { from: iso(fromMs), to: iso(toMs) }, history_tool: plan.tool,
+      machines_matched: items.length + unmapped, screened: rows.length, no_data: noData.length, remaining, complete: remaining === 0, elapsed_s: Math.round((Date.now() - started) / 100) / 10,
+      ...(remaining ? { continuation: `NOT COMPLETE: ${remaining} of ${items.length} machines not screened yet (time budget under this connection's limits). Call screen_fleet_tags again with the same arguments. Do not conclude for the whole fleet until complete is true.` } : {}),
+      rule: 'A loss of communication or signal = a period of non-Good quality in the recorded history (the historian stores a Bad sample when the device drops and a Good one when it returns). Times are UTC; convert to the gateway\'s time zone for plant time.',
+      machines_with_bad_quality: lost.length,
+      still_bad_now: lost.filter(r => r.currently_bad).map(r => ({ asset: r.asset, since: r.bad_periods[r.bad_periods.length - 1].from })),
+      rows: lost.slice(0, top),
+      ...(noData.length ? { no_data_in_window: { count: noData.length, machines: noData.slice(0, 50) } } : {}),
+      ...(errors.length ? { errors } : {}),
+      computed_by: 'Mosaic (code) from each machine\'s raw history quality flags; not the language model',
     },
   }
 }
