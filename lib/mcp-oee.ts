@@ -225,7 +225,14 @@ export async function computeOeeFromMcp(input: { connection_id: string; asset?: 
   const by = Object.fromEntries(tagList.map(([k, v]) => [k, series[v] || []])) as Record<string, Sample[]>
   if (!by.count.length || !by.state.length) return { error: `No history returned for ${!by.count.length ? `the part counter (${map.tags.count})` : `the state tag (${map.tags.state})`}. Check the tag IDs and that the server keeps history for them.` }
   const sers = { count: by.count, scrap: by.scrap, good: by.good, state: by.state, reason: by.reason, energy: by.energy }
-  const lastAt = (xs?: Sample[]) => xs && xs.length ? new Date(xs[xs.length - 1].t).toISOString() : null
+  // Last VALID sample: historians write value-less or bad-quality points when a tag is created, a
+  // gateway restarts or a device drops (Ignition stores a null with Good quality on tag creation).
+  // Those must not count as the machine still reporting.
+  const lastAt = (xs?: Sample[]) => {
+    if (!xs) return null
+    for (let i = xs.length - 1; i >= 0; i--) { const x = xs[i]; if (x.v != null && x.v !== '' && (!x.q || /^good/i.test(x.q))) return new Date(x.t).toISOString() }
+    return null
+  }
   const failureReasons = Array.isArray(input.failure_reasons) ? input.failure_reasons.map(String) : undefined
   let result: OeeToolResult['result'], grouped: OeeToolResult['grouped']
   if (input.group_by) {

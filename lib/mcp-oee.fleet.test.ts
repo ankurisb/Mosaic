@@ -15,11 +15,13 @@ function series(tag: string): Array<{ t: number; v: unknown }> {
   const name = tag.split('/')[3], kind = tag.split('/').pop()!
   const start = T0 - 12 * 3_600_000, end = STOP[name] ?? T0 + DAY
   const downFrom = T0 + 8 * 3_600_000, downTo = downFrom + DOWN[name] * MIN
-  if (kind === 'State') return [{ t: start, v: 1 }, { t: downFrom, v: 3 }, { t: downTo, v: 1 }].filter(x => x.t < end)
-  if (kind === 'DowntimeReason') return [{ t: start, v: '' }, { t: downFrom, v: name.startsWith('CHE') ? 'Material shortage' : 'Changeover' }].filter(x => x.t < end)
-  const out: Array<{ t: number; v: number }> = []; let c = 0
+  // Ignition writes a value-less Good-quality point when a tag is (re)created: it is not the machine reporting
+  const ghost = STOP[name] ? [{ t: T0 + DAY - 30 * MIN, v: null }] : []
+  if (kind === 'State') return [...[{ t: start, v: 1 }, { t: downFrom, v: 3 }, { t: downTo, v: 1 }].filter(x => x.t < end), ...ghost]
+  if (kind === 'DowntimeReason') return [...[{ t: start, v: '' }, { t: downFrom, v: name.startsWith('CHE') ? 'Material shortage' : 'Changeover' }].filter(x => x.t < end), ...ghost]
+  const out: Array<{ t: number; v: number | null }> = []; let c = 0
   for (let t = start; t < end; t += MIN) { if (!(t >= downFrom && t < downTo)) c++; out.push({ t, v: c }) }
-  return out
+  return [...out, ...ghost]
 }
 
 let calls = 0, clock = Date.parse('2026-12-19T00:00:00Z'), tickPerCall = 0

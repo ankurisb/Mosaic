@@ -1311,7 +1311,17 @@ async function runToolCore(
       try { await audit(null, { id: guardrailCtx.userId, email: guardrailCtx.userEmail, role: guardrailCtx.userRole }, AUDIT.TOOL_CALL, 'memory:forget', 'success', { removed: n }) } catch {}
       return { ok: true, removed: n, note: n ? `Forgot ${n} item(s).` : 'Nothing matched.' }
     }
-    default: throw new Error(`Unknown tool: ${name}`)
+    default: {
+      // Models sometimes call an MCP server's own tool name (read_tag_values, list_tags) directly.
+      // Say how to call it instead of a bare "Unknown tool", naming the connections that offer it.
+      try {
+        const rows = await getDb()`SELECT id, label, tools_snapshot FROM mcp_connections WHERE enabled=1` as Array<{ id: string; label: string; tools_snapshot?: string | null }>
+        const scope = guardrailCtx?.allowedSources?.length ? new Set(guardrailCtx.allowedSources) : null
+        const offering = rows.filter(r => (!scope || scope.has(String(r.id))) && (() => { try { const snap = JSON.parse(String(r.tools_snapshot || '{}')); return !!snap && typeof snap === 'object' && Object.prototype.hasOwnProperty.call(snap, name) } catch { return false } })())
+        if (offering.length) return { error: `"${name}" is a tool of an MCP server, not a Mosaic tool. Call query_mcp({ connection_id, tool_name: "${name}", arguments }) instead — offered by: ${offering.map(o => `"${o.label}" (connection_id "${o.id}")`).join(', ')}.` }
+      } catch { /* fall through */ }
+      throw new Error(`Unknown tool: ${name}`)
+    }
   }
 }
 
