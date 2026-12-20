@@ -289,15 +289,22 @@ export function rollupKey(m: AssetMap, by: string): string {
 
 type FleetRow = { asset: string; group?: string; oee: number | null; availability: number | null; performance: number | null; quality: number | null
   run_min: number; down_min: number; idle_min: number; planned_min: number; parts: number; good: number; ideal_cycle_s: number
-  top_downtime_reason: string | null; last_sample_at: string | null; data_notes: string[] }
+  top_downtime_reason: string | null; downtime_by_reason: Array<{ reason: string; minutes: number; events: number }>; last_sample_at: string | null; data_notes: string[] }
 
 function totalsOf(rows: FleetRow[]) {
   const sum = (f: (r: FleetRow) => number) => rows.reduce((a, r) => a + f(r), 0)
   const run = sum(r => r.run_min), planned = sum(r => r.planned_min), parts = sum(r => r.parts), good = sum(r => r.good)
   const A = planned > 0 ? run / planned : null, P = run > 0 ? sum(r => r.parts * r.ideal_cycle_s) / 60 / run : null, Q = parts > 0 ? good / parts : null
   const r4 = (x: number | null) => x == null ? null : Math.round(x * 10000) / 10000, r1 = (x: number) => +x.toFixed(1)
+  // Downtime minutes per reason summed over the machines (not just each machine's top reason), so
+  // "why is this plant lower?" can be answered with minutes and shares, not a count of top reasons.
+  const reasons = new Map<string, { minutes: number; events: number; machines: number }>()
+  for (const r of rows) for (const d of r.downtime_by_reason) { const x = reasons.get(d.reason) || { minutes: 0, events: 0, machines: 0 }; x.minutes += d.minutes; x.events += d.events; x.machines++; reasons.set(d.reason, x) }
+  const downAll = [...reasons.values()].reduce((a, x) => a + x.minutes, 0)
+  const downtime_by_reason = [...reasons.entries()].sort((a, b) => b[1].minutes - a[1].minutes).slice(0, 8)
+    .map(([reason, x]) => ({ reason, minutes: r1(x.minutes), events: x.events, share_pct: downAll > 0 ? r1(100 * x.minutes / downAll) : 0, min_per_machine: rows.length ? r1(x.minutes / rows.length) : 0 }))
   return { machines: rows.length, oee: A != null && P != null && Q != null ? r4(A * P * Q) : null, availability: r4(A), performance: r4(P), quality: r4(Q),
-    run_min: r1(run), down_min: r1(sum(r => r.down_min)), idle_min: r1(sum(r => r.idle_min)), parts, good }
+    run_min: r1(run), down_min: r1(sum(r => r.down_min)), idle_min: r1(sum(r => r.idle_min)), parts, good, downtime_by_reason }
 }
 
 export async function computeOeeFleet(input: { connection_id: string; assets: string[]; from: string; to: string; sort_by?: string; order?: string; top?: number; rollup_by?: string; failure_reasons?: unknown; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
@@ -350,7 +357,7 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
     const last = (r.provenance as { last_sample_at?: { count?: string | null; state?: string | null } } | undefined)?.last_sample_at
     rows.push({ asset: m.name, group: rollupBy ? rollupKey(m, rollupBy) : undefined, oee: x.oee, availability: x.availability, performance: x.performance, quality: x.quality,
       run_min: x.minutes.running, down_min: x.minutes.down, idle_min: x.minutes.idle, planned_min: x.planned_production_min, parts: x.parts, good: x.good, ideal_cycle_s: x.ideal_cycle_s,
-      top_downtime_reason: x.downtime_by_reason[0]?.reason || null, last_sample_at: last?.count || last?.state || null,
+      top_downtime_reason: x.downtime_by_reason[0]?.reason || null, downtime_by_reason: x.downtime_by_reason.map(d => ({ reason: d.reason, minutes: d.minutes, events: d.events })), last_sample_at: last?.count || last?.state || null,
       data_notes: [...x.data_quality.gaps, ...x.data_quality.notes].slice(0, 3) })
   }
   const remaining = picked.length - rows.length - failed.length
@@ -385,7 +392,7 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
       limits: lim,
       totals: { ...totalsOf(live), not_reporting: rows.length - live.length },
       ...(rollups ? { rollups } : {}),
-      ranking: { machines_ranked: ranked.length, sort_by: sortBy, order: asc ? 'asc (worst first)' : 'desc (best first)', rows: ranked.slice(0, top).map(r => ({ ...r, oee_pct: pct(r.oee), availability_pct: pct(r.availability), performance_pct: pct(r.performance), quality_pct: pct(r.quality) })) },
+      ranking: { machines_ranked: ranked.length, sort_by: sortBy, order: asc ? 'asc (worst first)' : 'desc (best first)', rows: ranked.slice(0, top).map(r => ({ ...r, downtime_by_reason: r.downtime_by_reason.slice(0, 3), oee_pct: pct(r.oee), availability_pct: pct(r.availability), performance_pct: pct(r.performance), quality_pct: pct(r.quality) })) },
       ...(stale.length ? { data_stopped: { count: stale.length, note: 'These machines have no samples in the last 2+ hours of the window: they are offline or not reporting. They are NOT in the ranking (their figures after the last sample are not measured). Report them separately.', machines: stale.slice(0, 50) } } : {}),
       ...(failed.length ? { failures: failed.slice(0, 20) } : {}),
       ...(data_file_id ? { data_file_id, data_file_note: `Every computed machine (${rows.length} rows) is in file ${data_file_id}. Use run_code with input_file_ids: ["${data_file_id}"] for charts or other cuts; never retype values.` } : {}),

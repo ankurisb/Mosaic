@@ -68,6 +68,9 @@ describe('compute_oee fleet mode', () => {
     expect(che.machines).toBe(1)
     expect(che.not_reporting).toBe(1)
     expect(r.data_file_id).toBe('FILE1')
+    // reason minutes are summed across machines, so a plant's loss can be quantified
+    expect(che.downtime_by_reason[0]).toMatchObject({ reason: 'Material shortage', minutes: 300, min_per_machine: 300 })
+    expect(pun.downtime_by_reason[0]).toMatchObject({ reason: 'Changeover', minutes: 180, share_pct: 100 })
   })
 
   it('pages each machine\'s tags together (about two calls a machine, not one per tag per page)', async () => {
