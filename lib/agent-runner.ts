@@ -469,7 +469,7 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
         budget.stepN++
         const last = messages[messages.length - 1]
         if (last && last.role === 'assistant') messages.pop()
-        const fin = await client.messages.create({ model, max_tokens: 1500, system: subSys(task), messages: [...messages, { role: 'user', content: 'Summarise your findings now from the tool results above: the key facts and numbers. No more tools.' }] })
+        const fin = await client.messages.create({ model, max_tokens: 1500, system: subSys(task), tools: subTools, tool_choice: { type: 'none' as const }, messages: [...messages, { role: 'user', content: 'Summarise your findings now from the tool results above: the key facts and numbers. No more tools.' }] })
         account(fin)
         const t2 = textOf(fin)
         if (t2) { summary = t2; sub.push({ type: 'reason', result: t2, at: iso(), sub: task.id }) }

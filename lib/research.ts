@@ -171,7 +171,9 @@ Keep each bullet to one short line — a figure, a name, a specific fact — not
   }
   // Budget exhausted without a clean finish — ask for a summary with no tools.
   try {
-    const fin = await anthropic.messages.create({ model: ctx.model, max_tokens: 1500, system, messages: [...history, { role: 'user', content: `Summarise your findings now. No more tools. Give one or two factual sentences, then the ${FINDING_MARKER} JSON object (headline + bullets) as instructed.` }] })
+    // `tools` must be sent whenever the history holds tool_use/tool_result blocks (the API rejects the
+    // request otherwise — this fallback was silently failing as "(summary unavailable)"); tool_choice none.
+    const fin = await anthropic.messages.create({ model: ctx.model, max_tokens: 1500, system, tools, tool_choice: { type: 'none' as const }, messages: [...history, { role: 'user', content: `Summarise your findings now. No more tools. Give one or two factual sentences, then the ${FINDING_MARKER} JSON object (headline + bullets) as instructed.` }] })
     return { ...task, ...parseFinding(extractText(fin)), sources, toolCalls }
   } catch { return { ...task, summary: '(summary unavailable)', sources, toolCalls, error: 'synth' } }
 }

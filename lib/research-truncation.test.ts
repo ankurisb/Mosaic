@@ -11,6 +11,13 @@ type Msg = { content: Array<Record<string, unknown>>; stop_reason: string; usage
 const text = (t: string, stop = 'end_turn'): Msg => ({ content: [{ type: 'text', text: t }], stop_reason: stop, usage: { input_tokens: 10, output_tokens: 10 } })
 const tool = (id: string, name: string, input: Record<string, unknown>, stop = 'tool_use'): Msg => ({ content: [{ type: 'tool_use', id, name, input }], stop_reason: stop, usage: { input_tokens: 10, output_tokens: 10 } })
 
+// The real API rejects a request whose messages hold tool_use/tool_result blocks but that sends no `tools`.
+function requireToolsWithToolBlocks(p: Record<string, unknown>) {
+  const msgs = (p.messages as Array<{ content: unknown }>) || []
+  const hasToolBlocks = msgs.some(m => Array.isArray(m.content) && (m.content as Array<{ type?: string }>).some(b => b.type === 'tool_use' || b.type === 'tool_result'))
+  if (hasToolBlocks && !p.tools) throw new Error('400: requests containing tool_use/tool_result blocks must define tools')
+}
+
 describe('research sub-agent cut off by max_tokens', () => {
   it('summarises the evidence it gathered instead of recording "(no findings)"', async () => {
     const seen: Array<Record<string, unknown>> = []
@@ -21,6 +28,7 @@ describe('research sub-agent cut off by max_tokens', () => {
     const client = {
       messages: {
         create: vi.fn(async (p: Record<string, unknown>) => {
+          requireToolsWithToolBlocks(p)
           seen.push(p)
           const sys = String(p.system || '')
           const msgs = p.messages as Array<{ role: string; content: unknown }>
@@ -51,6 +59,7 @@ describe('research sub-agent cut off by max_tokens', () => {
     const client = {
       messages: {
         create: vi.fn(async (p: Record<string, unknown>) => {
+          requireToolsWithToolBlocks(p)
           const sys = String(p.system || '')
           const msgs = p.messages as Array<{ role: string; content: unknown }>
           if (sys.startsWith('You are the lead of a research team')) return text('{"subtasks":[{"title":"A","brief":"a"},{"title":"B","brief":"b"}]}')

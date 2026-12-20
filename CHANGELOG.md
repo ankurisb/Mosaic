@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.151] - 2026-12-20
+### Fixed
+- The "summarise what you found" fallback of research, Diagnose and Agents sub-agents sent the conversation (which
+  holds tool calls) without the tool definitions, which the API rejects — so the fallback ended as "(summary
+  unavailable)". It now sends the tools with tool choice "none". Seen live right after 1.6.150 routed cut-off
+  replies to this step; test fakes now enforce the API rule.
+
 ## [1.6.150] - 2026-12-20
 ### Fixed — research sub-agents no longer lose their findings when a reply is cut off
 - A Deep Research sub-agent whose reply hit its output limit (typically mid-way through a long `run_code` call over a

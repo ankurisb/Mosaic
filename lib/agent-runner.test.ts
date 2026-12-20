@@ -170,6 +170,7 @@ describe('agent runner — orchestrated execution', () => {
       messages: {
         create: async (req: Record<string, unknown>) => {
           const sys = String(req.system || ''); const msgs = (req.messages as Array<{ role: string; content: unknown }>) || []
+          if (msgs.some(m => Array.isArray(m.content) && (m.content as Array<{ type?: string }>).some(b => b.type === 'tool_use' || b.type === 'tool_result')) && !req.tools) throw new Error('400: tools required')
           if (sys.includes('Break this into')) return { content: [{ type: 'text', text: JSON.stringify([{ title: 'Drift', brief: 'b' }, { title: 'Event', brief: 'b' }]) }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }
           if (sys.includes('writing the final result')) return { content: [{ type: 'text', text: 'SYNTHESIS' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }
           const last = JSON.stringify(msgs[msgs.length - 1]?.content)

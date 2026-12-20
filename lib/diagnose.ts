@@ -95,7 +95,7 @@ async function runHypoSubAgent(anthropic: Anthropic, ctx: DiagnoseCtx, h: Hypoth
     history.push({ role: 'user', content: results })
   }
   try {
-    const fin = await anthropic.messages.create({ model: ctx.model, max_tokens: 1500, system, messages: [...history, { role: 'user', content: 'Give your verdict now (with the ===VERDICT=== JSON). No more tools.' }] })
+    const fin = await anthropic.messages.create({ model: ctx.model, max_tokens: 1500, system, tools, tool_choice: { type: 'none' as const }, messages: [...history, { role: 'user', content: 'Give your verdict now (with the ===VERDICT=== JSON). No more tools.' }] })
     return finalize(h, extractText(fin), sources, toolCalls)
   } catch { return { ...h, verdict: 'inconclusive', confidence: 0.2, evidence: [], summary: '(verdict unavailable)', sources, toolCalls, error: 'synth' } }
 
