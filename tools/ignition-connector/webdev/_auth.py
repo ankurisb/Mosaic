@@ -3,9 +3,14 @@ def _authed(request):
 	import hashlib
 	from java.nio.file import Files, Paths
 	from java.lang import String
-	try:
-		want = String(Files.readAllBytes(Paths.get('/usr/local/bin/ignition/data/mosaic/token.sha256')), 'UTF-8').strip()
-	except:
+	want = None
+	for d in _data_dirs():
+		try:
+			want = String(Files.readAllBytes(Paths.get(d, 'mosaic', 'token.sha256')), 'UTF-8').strip()
+			break
+		except:
+			pass
+	if not want:
 		return False
 	hdrs = request.get('headers') or {}
 	tok = None
@@ -47,3 +52,21 @@ def _jv(v):
 	if hasattr(v, 'getTime'): return system.date.toMillis(v)
 	try: return float(v)
 	except: return str(v)
+
+def _data_dirs():
+	# The gateway's data directory differs by install (Docker /usr/local/bin/ignition/data, Windows
+	# C:\\Program Files\\Inductive Automation\\Ignition\\data, Linux installer /usr/local/bin/ignition/data or
+	# /var/lib/ignition/data): ask the gateway first, then fall back to the usual places.
+	out = []
+	try:
+		from com.inductiveautomation.ignition.gateway import IgnitionGateway
+		out.append(str(IgnitionGateway.get().getSystemManager().getDataDir().getAbsolutePath()))
+	except:
+		pass
+	try:
+		from java.lang import System as JS
+		h = JS.getProperty('ignition.home') or JS.getProperty('user.dir')
+		if h: out.append(str(h) + '/data')
+	except:
+		pass
+	return out + ['/usr/local/bin/ignition/data', '/var/lib/ignition/data', 'C:/Program Files/Inductive Automation/Ignition/data']

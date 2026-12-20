@@ -1,7 +1,8 @@
 def doGet(request, session):
 	# GET ?path=[default]Plant  -> every atomic tag under path (recursive), with history flag, units and current value.
 	if not _authed(request): return _deny(request)
-	root = _p(request, 'path', '[default]')
+	# No path: every tag provider except System. Edge gateways name theirs [edge], others may have several.
+	root = _p(request, 'path', '') or ''
 	limit = min(int(_p(request, 'limit', '5000')), 20000)
 	out = []
 	def walk(p, depth):
@@ -14,7 +15,16 @@ def doGet(request, session):
 				out.append({'path': fp, 'dataType': str(r.get('dataType'))})
 			elif r['hasChildren'] and not fp.endswith('_types_'):
 				walk(fp, depth + 1)
-	walk(root, 0)
+	providers = []
+	if root:
+		walk(root, 0)
+	else:
+		for r in system.tag.browse('').getResults():
+			pv = str(r['fullPath'])
+			name = pv.strip('[]')
+			if name.lower() == 'system': continue
+			providers.append(pv if pv.startswith('[') else '[' + pv + ']')
+		for pv in providers: walk(pv, 0)
 	paths = [o['path'] for o in out]
 	if paths:
 		props = system.tag.readBlocking([p + '.historyEnabled' for p in paths] + [p + '.engUnit' for p in paths])
@@ -26,4 +36,4 @@ def doGet(request, session):
 			if u: o['engUnit'] = str(u)
 			v = vals[i]
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
-	return {'json': {'root': root, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+	return {'json': {'root': root or '(all providers)', 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
