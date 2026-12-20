@@ -11,7 +11,7 @@ auth = open(os.path.join(here, '_auth.py')).read()
 proj = os.path.join(out, 'projects', name)
 os.makedirs(proj, exist_ok=True)
 json.dump({"title": "Mosaic", "description": "Read-only data endpoints for Mosaic", "parent": "", "enabled": True, "inheritable": False}, open(os.path.join(proj, 'project.json'), 'w'), indent=2)
-for ep in ('tags', 'read', 'hist'):
+for ep in ('tags', 'read', 'hist', 'alarms'):
     src = open(os.path.join(here, ep + '.py')).read()
     # WebDev wraps a file that does not START with 'def doGet(' inside a doGet of its own (it then returns None).
     assert src.startswith('def doGet(request, session):'), ep + '.py must start with def doGet(request, session):'

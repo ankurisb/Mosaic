@@ -1,0 +1,60 @@
+def doGet(request, session):
+	# GET ?mode=status|journal&source=*Plant/CHE*&priority=High&state=ActiveUnacked&start=ms&end=ms&journal=Name&limit=N
+	# status : the gateway's live alarm table (active, and recently cleared/acknowledged still held in memory)
+	# journal: alarm history from an alarm journal (events with their times), newest first, cut at limit with a
+	#          continuation (end time for the next page)
+	if not _authed(request): return _deny(request)
+	mode = _p(request, 'mode', 'status')
+	src = _p(request, 'source')
+	pri = _p(request, 'priority')
+	st = _p(request, 'state')
+	limit = max(1, min(int(_p(request, 'limit', '1000')), 10000))
+	sources = [src] if src else None
+	pris = [p for p in pri.split(',')] if pri else None
+	states = [s for s in st.split(',')] if st else None
+	def row(e):
+		d = {'id': str(e.getId()), 'source': str(e.getSource()), 'displayPath': str(e.getDisplayPath() or ''), 'name': str(e.getName()),
+			'priority': str(e.getPriority()), 'state': str(e.getState())}
+		for k, g in (('activeTime', 'getActiveData'), ('clearedTime', 'getClearedData'), ('ackTime', 'getAckData')):
+			try:
+				x = getattr(e, g)()
+				if x is not None: d[k] = long(x.getTimestamp())
+			except:
+				pass
+		try:
+			v = e.get(_EVT_VALUE) if _EVT_VALUE is not None else None
+			if v is not None: d['eventValue'] = _jv(v)
+		except:
+			pass
+		return d
+	if mode == 'status':
+		res = system.alarm.queryStatus(source=sources, priority=pris, state=states, includeShelved=True)
+		out = [row(e) for e in res][:limit]
+		return {'json': {'mode': 'status', 'count': len(out), 'complete': len(res) <= limit, 'alarms': out}}
+	if mode == 'journal':
+		start = long(_p(request, 'start')); end = long(_p(request, 'end'))
+		journal = _p(request, 'journal')
+		kw = {'startDate': system.date.fromMillis(start), 'endDate': system.date.fromMillis(end), 'source': sources, 'priority': pris, 'state': states, 'includeData': True}
+		if journal: kw['journalName'] = journal
+		try:
+			res = system.alarm.queryJournal(**kw)
+		except Exception as ex:
+			request['servletResponse'].setStatus(400)
+			return {'json': {'error': 'alarm journal query failed: %s' % ex, 'hint': 'Pass journal=<name> if the gateway has several journals, or check that a journal is configured.'}}
+		rows = [row(e) for e in res]
+		rows.sort(key=lambda r: r.get('activeTime') or r.get('clearedTime') or 0, reverse=True)
+		complete = len(rows) <= limit
+		out = rows[:limit]
+		page = {'mode': 'journal', 'count': len(out), 'complete': complete, 'alarms': out}
+		if not complete:
+			last = min(r.get('activeTime') or end for r in out)
+			page['continuation'] = {'end': last}
+		return {'json': page}
+	request['servletResponse'].setStatus(400)
+	return {'json': {'error': 'mode must be status or journal'}}
+
+try:
+	from com.inductiveautomation.ignition.common.alarming.config import CommonAlarmProperties as _CAP
+	_EVT_VALUE = _CAP.EventValue
+except:
+	_EVT_VALUE = None

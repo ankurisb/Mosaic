@@ -4,6 +4,7 @@
 // tools; there is no write path at all — the WebDev project has no endpoint that writes a tag.
 //
 //   list_tags                       browse tags under a folder (path, type, unit, history flag, live value)
+//   query_alarms / query_alarm_journal  current alarms / alarm history
 //   read_tag_values                 current value / quality / timestamp
 //   query_tag_history               raw history, cut at max_points with an exact continuation
 //   query_tag_history_aggregated    server-side buckets (SimpleAverage, Min, Max, LastValue, …)
@@ -89,6 +90,17 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {
       paths: { type: 'array', maxItems: 5, items: { type: 'string' } }, start: { type: 'string' }, end: { type: 'string' },
       max_gap_s: { type: 'number', minimum: 1, description: 'Report gaps longer than this many seconds.' } }, required: ['paths', 'start', 'end'] } },
+  { name: 'query_alarms', description: 'Current alarms on the gateway (its live alarm table: active ones, and recently cleared or acknowledged ones still held): source tag, alarm name, priority, state, active/cleared/ack times and the value that triggered it. Filter by source (wildcards, e.g. "*Plant/CHE/*"), priority (Diagnostic, Low, Medium, High, Critical) and state (ActiveUnacked, ActiveAcked, ClearUnacked, ClearAcked).',
+    inputSchema: { type: 'object', properties: {
+      source: { type: 'string', description: 'Source path filter with * wildcards, e.g. "*Plant/CHE/*" or "*SpindleTemp*".' },
+      priority: { type: 'string', description: 'Comma-separated priorities.' }, state: { type: 'string', description: 'Comma-separated states.' },
+      limit: { type: 'integer', minimum: 1, maximum: 10000 } } } },
+  { name: 'query_alarm_journal', description: 'Alarm HISTORY from the gateway\'s alarm journal for a time range: every alarm event with source, name, priority, state and active/cleared/ack times, newest first. Use for "which alarms were most frequent / longest / unacknowledged over a period". Pages with a continuation when more than limit events.',
+    inputSchema: { type: 'object', properties: {
+      start: { type: 'string', description: 'ISO 8601 or epoch ms' }, end: { type: 'string', description: 'ISO 8601 or epoch ms' },
+      source: { type: 'string' }, priority: { type: 'string' }, state: { type: 'string' },
+      journal: { type: 'string', description: 'Journal name when the gateway has several.' },
+      limit: { type: 'integer', minimum: 1, maximum: 10000 } }, required: ['start', 'end'] } },
 ]
 
 async function callTool(name, a = {}) {
@@ -105,6 +117,8 @@ async function callTool(name, a = {}) {
       const iv = Math.max(1, Math.round(Number(a.interval_minutes ?? 60) * 60))
       return ign('hist', { paths: pathsOf(a), start: ms(a.start), end: ms(a.end), mode: 'agg', interval_s: iv, agg, max_points: Math.min(100000, Number(a.max_buckets ?? 10000)) })
     }
+    case 'query_alarms': return ign('alarms', { mode: 'status', source: a.source, priority: a.priority, state: a.state, limit: a.limit })
+    case 'query_alarm_journal': return ign('alarms', { mode: 'journal', start: ms(a.start), end: ms(a.end), source: a.source, priority: a.priority, state: a.state, journal: a.journal, limit: a.limit })
     case 'check_tag_data_quality': {
       const p = pathsOf(a); if (p.length > 5) throw new Error('at most 5 tags per quality check')
       return ign('hist', { paths: p, start: ms(a.start), end: ms(a.end), mode: 'scan', max_gap_s: a.max_gap_s })
