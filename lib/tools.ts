@@ -676,7 +676,7 @@ Use this instead of looping query_mcp over machines 20 tags at a time — that r
         assets: { type: 'array', items: { type: 'string' }, description: 'Machines: ["*"] (default) for all mapped machines, names, or patterns like "CHE-*" or "*/Chennai/*".' },
         from: { type: 'string', description: 'Window start, ISO-8601' },
         to: { type: 'string', description: 'Window end, ISO-8601' },
-        interval: { type: 'string', enum: ['day', 'hour'], description: 'Bucket size (default day). Use hour for windows of a few days.' },
+        interval: { type: 'string', description: 'Bucket size: "day" (default), "hour", or minutes like "15m" / "5m" / "minute". Use hour for a few days, 5m–15m for the last hour or two.' },
         sort_by: { type: 'string', enum: ['z', 'slope', 'rise_pct', 'last', 'mean'], description: 'Ranking (default z: slope against the fleet). Use last or mean for "which run hottest".' },
         top: { type: 'number', description: 'Rows in the ranking (default 15, max 100). All rows go to the data file.' },
         rollup_by: { type: 'string', description: 'Label each machine with a group: "path:N" (Nth tag-path segment, e.g. the plant) or "name_prefix".' },

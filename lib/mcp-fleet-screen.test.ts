@@ -144,4 +144,12 @@ describe('screen_fleet_tags', () => {
     expect(r.no_data_in_window.machines).toEqual(['M-030'])
     expect(rawCalls).toBe(3)                                           // 60 machines, 20 tags per raw call
   })
+
+  it('minute buckets: a one-hour window screens with interval "5m"', async () => {
+    const one = { connection_id: 'C', tag: 'Vibration', from: new Date(T0).toISOString(), to: new Date(T0 + 3_600_000).toISOString() }
+    expect(String((await sc.screenFleetTags({ ...one, interval: 'hour' })).error)).toMatch(/fewer than 3 buckets/)
+    const r = (await sc.screenFleetTags({ ...one, interval: '5m' })).screen as Record<string, any>
+    expect(r.interval).toBe('5m')
+    expect(r.screened).toBeGreaterThan(0)
+  })
 })
