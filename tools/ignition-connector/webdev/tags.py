@@ -36,7 +36,10 @@ def doGet(request, session):
 			if u: o['engUnit'] = str(u)
 			v = vals[i]
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
-	return {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+	if len(out) >= limit:
+		res['json']['warning'] = 'INCOMPLETE: stopped at limit=%d tags; more tags exist under %s. Do not draw conclusions about the whole gateway from this list - raise limit (max 20000) or browse folder by folder.' % (limit, root or 'the providers')
+	return res
 
 def _gwinfo():
 	# The gateway's own clock settings: plant-local days and shifts must be computed in THIS time zone.

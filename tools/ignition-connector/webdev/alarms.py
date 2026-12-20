@@ -38,9 +38,16 @@ def doGet(request, session):
 		if journal: kw['journalName'] = journal
 		try:
 			res = system.alarm.queryJournal(**kw)
-		except Exception as ex:
+		except:
+			# Jython: Java exceptions (IllegalArgumentException: "No alarm journal profile specified") are not
+			# caught by 'except Exception' — catch everything and say what it means.
+			import sys
+			ex = sys.exc_info()[1]
+			msg = str(ex)
 			request['servletResponse'].setStatus(400)
-			return {'json': {'error': 'alarm journal query failed: %s' % ex, 'hint': 'Pass journal=<name> if the gateway has several journals, or check that a journal is configured.'}}
+			if 'No alarm journal profile' in msg:
+				return {'json': {'error': 'No alarm journal is configured on this gateway, so there is no alarm history. Use query_alarms for the current alarm table (recent events only).', 'no_journal': True}}
+			return {'json': {'error': 'alarm journal query failed: %s' % msg, 'hint': 'Pass journal=<name> if the gateway has several journals.'}}
 		rows = [row(e) for e in res]
 		rows.sort(key=lambda r: r.get('activeTime') or r.get('clearedTime') or 0, reverse=True)
 		complete = len(rows) <= limit
