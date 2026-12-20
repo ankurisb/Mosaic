@@ -90,7 +90,7 @@ def doPost(request, session):
 		by = {}
 		for m in b['machines']:
 			by.setdefault((m['plant'], m['line']), []).append({'name': m['name'], 'tagType': 'UdtInstance', 'typeId': 'Machine',
-				'parameters': {'Device': b.get('device', 'plantsim'), 'Unit': int(m['unit'])}})
+				'parameters': {'Device': m.get('device') or b.get('device', 'plantsim'), 'Unit': int(m['unit'])}})
 		res = []
 		for (plant, line), inst in sorted(by.items()):
 			res += [str(x) for x in system.tag.configure(prov + root + '/' + plant + '/' + line, inst, 'o')]
