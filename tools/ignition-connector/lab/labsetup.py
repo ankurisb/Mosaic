@@ -14,6 +14,36 @@ def doPost(request, session):
 		return {'json': {'dataDirs': _data_dirs()[:2], 'version': system.util.getVersion().toString(), 'edition': str(system.util.getProperty('ignition.edition') or ''),
 			'tz': S.getProperty('user.timezone'), 'devices': [str(r) for r in system.device.listDevices().getColumnAsList(0)] if hasattr(system, 'device') else None,
 			'providers': [str(p) for p in system.tag.browse('').getResults()] if False else None}}
+	if op == 'probe':
+		# Operator-impact probe: what an HMI sees. Reads every live tag under root N times and reports read
+		# latency and value staleness (now - value timestamp) as percentiles.
+		import time
+		root = b.get('root', '[default]Plant')
+		paths = b.get('paths')
+		if not paths:
+			paths = []
+			def walk(p, d):
+				if d > 8: return
+				for r in system.tag.browse(p).getResults():
+					fp = str(r['fullPath'])
+					if str(r.get('tagType')) == 'AtomicTag': paths.append(fp)
+					elif r['hasChildren']: walk(fp, d + 1)
+			walk(root, 0)
+		lat = []; stale = []; bad = 0
+		for i in range(int(b.get('n', 5))):
+			t0 = time.time()
+			res = system.tag.readBlocking(paths)
+			lat.append((time.time() - t0) * 1000.0)
+			now = system.date.toMillis(system.date.now())
+			for r in res:
+				if not r.quality.isGood(): bad += 1; continue
+				if r.timestamp: stale.append(now - system.date.toMillis(r.timestamp))
+			time.sleep(float(b.get('gap_s', 0.2)))
+		def pct(a, q):
+			a = sorted(a)
+			return round(a[min(len(a) - 1, int(q * len(a)))], 1) if a else None
+		return {'json': {'tags': len(paths), 'reads': len(lat), 'read_ms_p50': pct(lat, 0.5), 'read_ms_p95': pct(lat, 0.95), 'read_ms_max': pct(lat, 1.0),
+			'stale_ms_p50': pct(stale, 0.5), 'stale_ms_p95': pct(stale, 0.95), 'stale_ms_max': pct(stale, 1.0), 'bad_reads': bad}}
 	if op == 'device':
 		props = {'HostName': b.get('host'), 'Port': int(b.get('port', 502))}
 		try:
