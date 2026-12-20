@@ -77,7 +77,7 @@ public class GatewayHook extends AbstractGatewayModuleHook {
     /** Gateway-scope script manager. system.* in gateway scope does not depend on the project; prefer a project named "mosaic". */
     private ScriptManager scriptManager() {
         var pm = context.getProjectManager();
-        java.util.Collection<String> names = pm.getProjectNames();
+        java.util.List<String> names = pm.getNames();
         String pick = names.contains("mosaic") ? "mosaic" : names.stream().sorted().findFirst().orElse(null);
         if (pick == null) throw new IllegalStateException("no project on this gateway to run the connector's scripts in; create any project");
         return pm.getProjectScriptManager(pick);
