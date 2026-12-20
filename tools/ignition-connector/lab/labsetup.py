@@ -11,7 +11,7 @@ def doPost(request, session):
 	op = b.get('op')
 	if op == 'info':
 		import java.lang.System as S
-		return {'json': {'version': system.util.getVersion().toString(), 'edition': str(system.util.getProperty('ignition.edition') or ''),
+		return {'json': {'dataDirs': _data_dirs()[:2], 'version': system.util.getVersion().toString(), 'edition': str(system.util.getProperty('ignition.edition') or ''),
 			'tz': S.getProperty('user.timezone'), 'devices': [str(r) for r in system.device.listDevices().getColumnAsList(0)] if hasattr(system, 'device') else None,
 			'providers': [str(p) for p in system.tag.browse('').getResults()] if False else None}}
 	if op == 'device':
