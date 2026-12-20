@@ -31,10 +31,14 @@ const KEY_NAME = process.env.IGNITION_KEY_NAME || 'Mosaic'
 const read = f => fs.readFileSync(f, 'utf8').trim()
 const MCP_TOKEN = read(process.env.MCP_TOKEN_FILE || '/run/secrets/mcp_token')
 const IGN_KEY = read(process.env.IGNITION_KEY_FILE || '/run/secrets/ignition_key')
-const CA = fs.readFileSync(process.env.IGNITION_CA_FILE || '/run/secrets/ignition_ca.pem')
+// Plain HTTP only when explicitly allowed (many plant gateways run HTTP-only on a private network);
+// the API token then crosses that network in clear, so the default stays HTTPS with a pinned CA.
+const PLAIN = IGN.protocol === 'http:'
+if (PLAIN && process.env.IGNITION_ALLOW_HTTP !== '1') { console.error('ignition-mcp: IGNITION_URL is http:// — set IGNITION_ALLOW_HTTP=1 to accept an unencrypted gateway connection on a private network'); process.exit(1) }
+const CA = PLAIN ? null : fs.readFileSync(process.env.IGNITION_CA_FILE || '/run/secrets/ignition_ca.pem')
 const TIMEOUT_MS = parseInt(process.env.IGNITION_TIMEOUT_MS || '120000', 10)
 if (MCP_TOKEN.length < 16) { console.error('ignition-mcp: MCP token missing or too short'); process.exit(1) }
-const agent = new https.Agent({ ca: CA, keepAlive: true, maxSockets: 4 })
+const agent = PLAIN ? new http.Agent({ keepAlive: true, maxSockets: 4 }) : new https.Agent({ ca: CA, keepAlive: true, maxSockets: 4 })
 
 function eq(a, b) { const x = Buffer.from(a || ''), y = Buffer.from(b || ''); return x.length === y.length && crypto.timingSafeEqual(x, y) }
 
@@ -42,7 +46,7 @@ function ign(endpoint, params) {
   const u = new URL(`/system/webdev/${PROJECT}/${endpoint}`, IGN)
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '') u.searchParams.set(k, Array.isArray(v) ? v.join(',') : String(v))
   return new Promise((resolve, reject) => {
-    const req = https.request(u, { method: 'GET', agent, timeout: TIMEOUT_MS, headers: { 'X-Ignition-API-Token': `${KEY_NAME}:${IGN_KEY}`, Accept: 'application/json' } }, res => {
+    const req = (PLAIN ? http : https).request(u, { method: 'GET', agent, timeout: TIMEOUT_MS, headers: { 'X-Ignition-API-Token': `${KEY_NAME}:${IGN_KEY}`, Accept: 'application/json' } }, res => {
       const chunks = []
       res.on('data', c => chunks.push(c))
       res.on('end', () => {
