@@ -279,10 +279,18 @@ export async function POST(req: Request) {
     if (token) {
       await sql`UPDATE mcp_connections SET token_enc=${encrypt(token)} WHERE id=${id}`
     }
+    // Fields not sent keep their current value: a partial update (e.g. a new label only) must neither
+    // fail on NOT NULL columns nor silently disable the connection.
+    const curRows = await sql`SELECT label, endpoint_url, transport, description, enabled FROM mcp_connections WHERE id=${id}`
+    const cur = curRows[0] as { label: string; endpoint_url: string; transport: string; description: string | null; enabled: number } | undefined
+    if (!cur) return Response.json({ error: 'Not found' }, { status: 404 })
+    const has = (k: string) => Object.prototype.hasOwnProperty.call(body, k)
     await sql`
       UPDATE mcp_connections SET
-        label=${label}, endpoint_url=${endpoint_url}, transport=${transport || 'http'},
-        description=${description || null}, enabled=${enabled ? 1 : 0},
+        label=${has('label') ? label : cur.label}, endpoint_url=${has('endpoint_url') && endpoint_url ? endpoint_url : cur.endpoint_url},
+        transport=${has('transport') ? (transport || 'http') : cur.transport},
+        description=${has('description') ? (description || null) : cur.description},
+        enabled=${has('enabled') ? (enabled ? 1 : 0) : cur.enabled},
         updated_at=${new Date().toISOString()}
       WHERE id=${id}`
     // Endpoint/token changes must not reuse an old session; a new endpoint is a new server, so its
