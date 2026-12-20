@@ -671,6 +671,7 @@ Use this instead of looping query_mcp over machines 20 tags at a time — that r
       properties: {
         connection_id: { type: 'string', description: 'MCP connection id' },
         tag: { type: 'string', description: 'Tag name next to each machine\'s state tag, e.g. "Vibration", "SpindleTemp". Templates: "{folder}/Vibration", "{folder}.Vibration".' },
+        tag_pattern: { type: 'string', description: 'Use when the connection has no asset maps (a plain SCADA/historian server): the tag paths to screen, e.g. "[default]Plant/**/Vibration" (** = any folders, * = one folder). Mosaic browses the server for matching tags; each tag\'s parent folder is the machine.' },
         assets: { type: 'array', items: { type: 'string' }, description: 'Machines: ["*"] (default) for all mapped machines, names, or patterns like "CHE-*" or "*/Chennai/*".' },
         from: { type: 'string', description: 'Window start, ISO-8601' },
         to: { type: 'string', description: 'Window end, ISO-8601' },
@@ -681,7 +682,7 @@ Use this instead of looping query_mcp over machines 20 tags at a time — that r
         aggregation: { type: 'string', description: 'Override the bucket aggregation (default: the server\'s simple average).' },
         budget_s: { type: 'number', description: 'Time budget before returning a partial result to continue (default 240, max 900).' },
       },
-      required: ['connection_id', 'tag', 'from', 'to'],
+      required: ['connection_id', 'from', 'to'],
     },
   },
   {
@@ -1320,7 +1321,7 @@ async function runToolCore(
     }
     case 'screen_fleet_tags': {
       const { screenFleetTags } = await import('./mcp-fleet-screen')
-      return screenFleetTags({ connection_id: String(input.connection_id || ''), tag: String(input.tag || ''), assets: Array.isArray(input.assets) ? (input.assets as unknown[]).map(String) : undefined,
+      return screenFleetTags({ connection_id: String(input.connection_id || ''), tag: String(input.tag || ''), tag_pattern: input.tag_pattern ? String(input.tag_pattern) : undefined, assets: Array.isArray(input.assets) ? (input.assets as unknown[]).map(String) : undefined,
         from: String(input.from || ''), to: String(input.to || ''), interval: input.interval ? String(input.interval) : undefined, aggregation: input.aggregation ? String(input.aggregation) : undefined,
         sort_by: input.sort_by ? String(input.sort_by) : undefined, top: input.top == null ? undefined : Number(input.top), rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, budget_s: input.budget_s == null ? undefined : Number(input.budget_s) },
         guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)

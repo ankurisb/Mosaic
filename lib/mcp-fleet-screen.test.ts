@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const DAY = 86_400_000, T0 = Date.parse('2026-12-06T00:00:00Z')
 const mk = (name: string) => ({ name, tags: { count: `[default]Fleet/P/L1/${name}/PartCount`, state: `[default]Fleet/P/L1/${name}/State` }, states: { running: [1], down: [3] }, ideal_cycle_s: 60 })
 let maps: unknown[] = []
+const browsed: Array<{ path?: string; limit?: number }> = []
 let calls = 0, maxPerCall = 0, clock = Date.parse('2026-12-20T00:00:00Z'), tick = 0, fleetDrift = 0
 const RISING = new Set(['M-007', 'M-023']), NODATA = new Set(['M-030'])
 
@@ -13,10 +14,18 @@ vi.mock('./generated-files', () => ({ saveGeneratedFile: async () => ({ id: 'F2'
 vi.mock('./mcp-gateway', () => ({
   refreshTools: async () => {
     const schema = { properties: { paths: { maxItems: 20 }, start: {}, end: {}, interval_minutes: {}, aggregation: { enum: ['Average', 'SimpleAverage', 'Maximum'] }, max_buckets: {} } }
-    return { tools: [{ name: 'query_tag_history_aggregated', input_schema: schema }], snapshot: { query_tag_history_aggregated: { cls: 'read', input_schema: schema } }, policy: { query_tag_history_aggregated: 'allow' } }
+    const browse = { properties: { path: {}, limit: { maximum: 20000 } } }
+    return { tools: [{ name: 'query_tag_history_aggregated', input_schema: schema }, { name: 'list_tags', input_schema: browse }],
+      snapshot: { query_tag_history_aggregated: { cls: 'read', input_schema: schema }, list_tags: { cls: 'read', input_schema: browse } },
+      policy: { query_tag_history_aggregated: 'allow', list_tags: 'allow' } }
   },
   connectionLimits: async () => ({ max_calls_per_min: 60, max_concurrency: 2, call_timeout_ms: 60000 }),
-  callMcpTool: async (_id: string, _tool: string, a: { paths: string[]; start: string; end: string; interval_minutes: number; aggregation: string }) => {
+  callMcpTool: async (_id: string, tool: string, a: { paths: string[]; start: string; end: string; interval_minutes: number; aggregation: string; path?: string; limit?: number }) => {
+    if (tool === 'list_tags') {
+      browsed.push(a)
+      const tags = (maps as Array<{ tags: { state: string } }>).flatMap(m => ['Vibration', 'SpindleTemp', 'State'].map(t => ({ path: m.tags.state.replace(/State$/, t) })))
+      return { result: { tags: tags.filter(t => t.path.startsWith(String(a.path))), complete: true } }
+    }
     calls++; clock += tick; maxPerCall = Math.max(maxPerCall, a.paths.length)
     expect(a.aggregation).toBe('SimpleAverage')                     // never Ignition's time-weighted Average
     const s = Date.parse(a.start), e = Date.parse(a.end), iv = a.interval_minutes * 60_000
@@ -84,5 +93,26 @@ describe('screen_fleet_tags', () => {
     const t = sc.trendOf(Array.from({ length: 10 }, (_, i) => ({ t: T0 + i * DAY, v: 2 + 0.5 * i })))!
     expect(t.slope_per_day).toBeCloseTo(0.5, 6); expect(t.r2).toBeCloseTo(1, 6); expect(t.first).toBeCloseTo(2.5, 6); expect(t.last).toBeCloseTo(6, 6)
     expect(sc.trendOf([{ t: 0, v: 1 }, { t: 1, v: 2 }])).toBeNull()
+  })
+
+  it('without asset maps: finds the machines by browsing for a tag-path pattern', async () => {
+    const saved = maps; maps = []
+    try {
+      const noMaps = await sc.screenFleetTags(base)
+      expect(String(noMaps.error)).toMatch(/tag_pattern/)
+      maps = saved
+      // the browse below reads the fixture from `maps`, but asset maps must be empty for the pattern path:
+      const r = (await sc.screenFleetTags({ ...base, tag: '', tag_pattern: '[default]Fleet/**/Vibration' })).screen as Record<string, any>
+      expect(browsed.at(-1)).toEqual({ path: '[default]Fleet', limit: 20000 })
+      expect(r.machines_from).toMatch(/browsing/)
+      expect(r.screened + r.no_data).toBe(60)
+      expect(r.rising.machines.map((x: { asset: string }) => x.asset).sort()).toEqual(['M-007', 'M-023'])
+    } finally { maps = saved }
+  })
+
+  it('tag globs: ** spans folders, * stays in one segment', () => {
+    expect(sc.tagGlobRe('[default]Fleet/**/Vibration').test('[default]Fleet/PUN/Line01/M1/Vibration')).toBe(true)
+    expect(sc.tagGlobRe('[default]Fleet/*/Vibration').test('[default]Fleet/PUN/Line01/M1/Vibration')).toBe(false)
+    expect(sc.tagGlobRe('[default]Fleet/*/*/*/Vibration').test('[default]Fleet/PUN/Line01/M1/Vibration')).toBe(true)
   })
 })

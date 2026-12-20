@@ -81,18 +81,70 @@ export function _resetScreenCache() { cache.clear() }
 
 type Row = { asset: string; tag: string; group?: string } & NonNullable<ReturnType<typeof trendOf>> & { rise_pct: number | null; z: number }
 
-export async function screenFleetTags(input: { connection_id: string; tag: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+/** Glob over tag paths: ** spans folders, * stays within one path segment. */
+export function tagGlobRe(glob: string): RegExp {
+  let re = ''
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]
+    if (c === '*' && glob[i + 1] === '*') { re += '.*'; i++ }
+    else if (c === '*') re += '[^/]*'
+    else re += c.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+  }
+  return new RegExp('^' + re + '$', 'i')
+}
+
+/**
+ * No asset maps (a plain SCADA connection): find the machines by browsing the server for the tag paths
+ * that match a pattern such as "[default]Fleet/**\/Vibration". The machine is the tag's parent folder.
+ */
+async function machinesFromPattern(connectionId: string, pattern: string, ctx?: McpCallCtx): Promise<{ maps: AssetMap[]; complete: boolean } | { error: string }> {
+  const inv = await refreshTools(connectionId)
+  const browse = inv.tools.find(t => inv.snapshot[t.name]?.cls === 'read' && inv.policy[t.name] === 'allow' && /^(list|browse)/i.test(t.name) && /tag|node|item|browse/i.test(t.name))
+  if (!browse) return { error: 'This MCP server has no approved browse tool (e.g. list_tags) to find the machines by pattern.' }
+  const props = ((browse.input_schema as { properties?: Record<string, unknown> })?.properties) || {}
+  const pathKey = ['path', 'folder', 'root', 'node', 'nodeId'].find(k => k in props) || 'path'
+  const firstWild = pattern.search(/[*]/)
+  const fixed = firstWild < 0 ? pattern : pattern.slice(0, firstWild)
+  const prefix = fixed.includes('/') ? fixed.slice(0, fixed.lastIndexOf('/')) : fixed
+  const args: Record<string, unknown> = { [pathKey]: prefix }
+  if ('limit' in props) args.limit = 20000
+  const r = await callMcpTool(connectionId, browse.name, args, ctx, { raw: true }) as Record<string, unknown>
+  if (r.error) return { error: `Browsing ${prefix} failed: ${String(r.error)}` }
+  const body = (r.result ?? r) as Record<string, unknown>
+  const list = (Array.isArray(body) ? body : (Array.isArray(body.tags) ? body.tags : Array.isArray(body.items) ? body.items : Array.isArray(body.nodes) ? body.nodes : [])) as unknown[]
+  const re = tagGlobRe(pattern)
+  const maps: AssetMap[] = []
+  for (const x of list) {
+    const path = typeof x === 'string' ? x : String((x as Record<string, unknown>)?.path ?? (x as Record<string, unknown>)?.fullPath ?? (x as Record<string, unknown>)?.nodeId ?? '')
+    if (!path || !re.test(path)) continue
+    const segs = path.replace(/^\[[^\]]*\]/, '').split(/[/.]/)
+    const name = segs.length >= 2 ? segs[segs.length - 2] : path
+    maps.push({ name, tags: { count: path, state: path } } as unknown as AssetMap)
+  }
+  return { maps, complete: body.complete !== false }
+}
+
+export async function screenFleetTags(input: { connection_id: string; tag: string; tag_pattern?: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
   const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
   if (toMs - fromMs > 92 * 86_400_000) return { error: 'The window is longer than 92 days; use a shorter one.' }
-  const tag = String(input.tag || '').trim()
-  if (!tag) return { error: 'tag is required: the tag name next to each machine\'s state tag, e.g. "Vibration".' }
+  const tag = String(input.tag || '').trim() || (input.tag_pattern ? String(input.tag_pattern).split(/[/.]/).pop() || '' : '')
+  if (!tag) return { error: 'tag is required: the tag name next to each machine\'s state tag, e.g. "Vibration" (or pass tag_pattern).' }
   const intervalMs = input.interval === 'hour' ? 3_600_000 : 86_400_000
   if ((toMs - fromMs) / intervalMs < 3) return { error: 'The window holds fewer than 3 buckets; use a longer window or interval "hour".' }
-  const all = await getAssetMaps(input.connection_id)
-  if (!all.length) return { error: 'No asset maps are saved for this connection, so Mosaic does not know which machines (and folders) to screen.' }
+  const pattern = input.tag_pattern ? String(input.tag_pattern).trim() : ''
+  let all: AssetMap[] = pattern ? [] : await getAssetMaps(input.connection_id)
+  let browseIncomplete = false
+  if (pattern) {
+    const found = await machinesFromPattern(input.connection_id, pattern, ctx)
+    if ('error' in found) return { error: found.error }
+    if (!found.maps.length) return { error: `No tag on this server matches ${pattern}. Browse the server (list_tags) to see the folder layout, then retry with a pattern like "[default]Plant/**/Vibration".` }
+    all = found.maps; browseIncomplete = !found.complete
+  } else if (!all.length) {
+    return { error: 'No asset maps are saved for this connection. Pass tag_pattern instead — the tag paths to screen, e.g. "[default]Plant/**/Vibration" (** = any folders, * = one folder) — and Mosaic finds the machines by browsing the server.' }
+  }
   const picked = matchAssets(all, input.assets?.length ? input.assets : ['*'])
-  if (!picked.length) return { error: `No saved machine matches ${JSON.stringify(input.assets)}.`, examples: all.slice(0, 10).map(m => m.name) }
+  if (!picked.length) return { error: `No machine matches ${JSON.stringify(input.assets)}.`, examples: all.slice(0, 10).map(m => m.name) }
   const plan = await planAggregated(input.connection_id, input.aggregation)
   if ('error' in plan) return { error: plan.error }
   const { connectionLimits } = await import('./mcp-gateway')
@@ -101,7 +153,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
   const budgetMs = Math.max(30, Math.min(900, Number(input.budget_s) || 240)) * 1000
   const buckets = Math.ceil((toMs - fromMs) / intervalMs)
 
-  const items = picked.map(m => ({ m, path: siblingTag(m, tag) })).filter((x): x is { m: AssetMap; path: string } => !!x.path)
+  const items = picked.map(m => ({ m, path: pattern ? String(m.tags.state) : siblingTag(m, tag) })).filter((x): x is { m: AssetMap; path: string } => !!x.path)
   const unmapped = picked.length - items.length
   const keyOf = (p: string) => [input.connection_id, p, fromMs, toMs, intervalMs, plan.aggValue].join('|')
   const now0 = Date.now()
@@ -168,6 +220,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
   return {
     screen: {
       connection_id: input.connection_id, tag, window: { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() }, interval: intervalMs === 3_600_000 ? 'hour' : 'day', aggregation: plan.aggValue, history_tool: plan.tool,
+      ...(pattern ? { machines_from: `browsing the server for ${pattern}`, ...(browseIncomplete ? { browse_incomplete: 'The server returned only part of the tag list; screen a narrower pattern (one plant or line at a time) to be sure every machine is covered.' } : {}) } : {}),
       machines_matched: picked.length, screened: rows.length, no_data: noData.length, remaining, from_cache: fromCache, elapsed_s: Math.round((Date.now() - started) / 100) / 10, complete: remaining === 0,
       ...(remaining ? { continuation: `NOT COMPLETE: ${remaining} of ${items.length} machines not screened yet (time budget under this connection's limits: ${lim.max_calls_per_min} calls/min, ${lim.max_concurrency} at a time). Call screen_fleet_tags again with exactly the same arguments; screened machines are cached for 30 minutes. Do not present the result as covering the fleet until complete is true.` } : {}),
       fleet_baseline: { median_slope_per_day: Math.round(mSlope * 10000) / 10000, median_mean: Math.round(med(rows.map(r => r.mean)) * 10000) / 10000 },

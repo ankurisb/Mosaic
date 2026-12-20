@@ -73,7 +73,8 @@ const pathsOf = a => { const p = a.paths ?? a.tag_paths ?? a.path; const arr = A
 const AGGS = ['Average', 'SimpleAverage', 'Minimum', 'Maximum', 'MinMax', 'LastValue', 'Sum', 'Count', 'Range', 'Variance', 'StdDev', 'DurationOn', 'DurationOff', 'CountOn', 'CountOff']
 const TOOLS = [
   { name: 'list_tags', description: 'List the tags under a folder of the Ignition tag provider (recursive): full path, data type, engineering unit, whether history is recorded, and the live value.',
-    inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Folder to browse, e.g. "[default]Plant/Line1". Default: every tag provider except System (Edge gateways call theirs [edge]); the result lists the providers found.' } } } },
+    inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Folder to browse, e.g. "[default]Plant/Line1". Default: every tag provider except System (Edge gateways call theirs [edge]); the result lists the providers found.' },
+      limit: { type: 'integer', minimum: 1, maximum: 20000, description: 'Most tags to return (default 5000, max 20000); the result says complete:false when cut.' } } } },
   { name: 'read_tag_values', description: 'Read the current value, quality and timestamp of one or more tags.',
     inputSchema: { type: 'object', properties: { paths: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Full tag paths, e.g. "[default]Plant/Line1/VMC-89/SpindleTemp".' } }, required: ['paths'] } },
   { name: 'query_tag_history', description: 'Raw recorded history of up to 20 tags between start and end (ISO time or epoch ms). Returns at most max_points values per call; when the range holds more, completeness.complete is false and completeness.continuation gives the start of the next page — call again with it to get the rest. For long ranges of fast tags prefer query_tag_history_aggregated.',
@@ -105,7 +106,7 @@ const TOOLS = [
 
 async function callTool(name, a = {}) {
   switch (name) {
-    case 'list_tags': return ign('tags', { path: a.path || '' })
+    case 'list_tags': return ign('tags', { path: a.path || '', limit: a.limit })
     case 'read_tag_values': return ign('read', { paths: pathsOf(a) })
     case 'query_tag_history': {
       const mp = a.max_points == null ? 10000 : Number(a.max_points) === 0 ? 100000 : Math.min(100000, Math.max(1, Number(a.max_points)))
