@@ -22,6 +22,8 @@ export interface ResearchCtx { userId: string; userEmail: string; userRole: stri
 export const SUBAGENT_TOOL_NAMES = FLEET_READ_TOOLS
 const MIN_SUBAGENTS = 2, MAX_SUBAGENTS = 6
 export const SUBAGENT_TOOL_BUDGET = 6
+/** Room for a run_code call over a long series plus the findings trailer (2000 truncated them). */
+export const SUBAGENT_MAX_TOKENS = 4000
 export const CONCURRENCY = 3
 
 // Dependency injection point for tests: swap the Anthropic client and the tool
@@ -136,12 +138,18 @@ Keep each bullet to one short line — a figure, a name, a specific fact — not
     let resp: Anthropic.Message
     try {
       fleet?.step()
-      resp = await anthropic.messages.create({ model: ctx.model, max_tokens: 2000, system, tools, messages: history, ...(forceFinish ? { tool_choice: { type: 'none' as const } } : {}) })
+      resp = await anthropic.messages.create({ model: ctx.model, max_tokens: SUBAGENT_MAX_TOKENS, system, tools, messages: history, ...(forceFinish ? { tool_choice: { type: 'none' as const } } : {}) })
       fleet?.account(resp.usage)
     } catch (e) { return { ...task, summary: `Sub-agent error: ${e instanceof Error ? e.message : 'failed'}`, sources, toolCalls, error: 'model' } }
     const toolUses = resp.content.filter(b => b.type === 'tool_use') as Anthropic.ToolUseBlock[]
     if (resp.stop_reason !== 'tool_use' || !toolUses.length) {
-      return { ...task, ...parseFinding(extractText(resp)), sources, toolCalls }
+      // A reply cut off by max_tokens (typically mid-way through a long run_code call) or with no
+      // text is NOT a finding: fall through to the "summarise now" step, which still has every tool
+      // result in the history. Returning it as-is recorded "(no findings)" and threw the evidence
+      // away (live: the temperature/vibration-drift sub-task of an Ignition breakdown RCA, twice).
+      const f = parseFinding(extractText(resp))
+      if (resp.stop_reason !== 'max_tokens' && f.summary !== '(no findings)') return { ...task, ...f, sources, toolCalls }
+      break
     }
     history.push({ role: 'assistant', content: resp.content })
     const results: Anthropic.ToolResultBlockParam[] = []

@@ -13,7 +13,7 @@ import { localeSystemDirectives } from '@/lib/locale'
 import { TOOLS, runToolForModel } from '@/lib/tools'
 import { audit, AUDIT } from '@/lib/audit'
 import { DATA_DISCOVERY_GUIDE } from '@/lib/fleet'
-import { mapLimit, harvestSources, SUBAGENT_TOOL_NAMES, SUBAGENT_TOOL_BUDGET, CONCURRENCY, type Emit, type ResearchCtx, type ResearchDeps, type Workspace } from '@/lib/research'
+import { mapLimit, harvestSources, SUBAGENT_TOOL_NAMES, SUBAGENT_TOOL_BUDGET, SUBAGENT_MAX_TOKENS, CONCURRENCY, type Emit, type ResearchCtx, type ResearchDeps, type Workspace } from '@/lib/research'
 
 export interface DiagnoseCtx extends ResearchCtx { catalog?: string }
 interface Hypothesis { id: string; title: string; hypothesis: string; how_to_test: string }
@@ -71,10 +71,16 @@ async function runHypoSubAgent(anthropic: Anthropic, ctx: DiagnoseCtx, h: Hypoth
   for (let round = 0; round < SUBAGENT_TOOL_BUDGET; round++) {
     const forceFinish = round === SUBAGENT_TOOL_BUDGET - 1
     let resp: Anthropic.Message
-    try { resp = await anthropic.messages.create({ model: ctx.model, max_tokens: 2000, system, tools, messages: history, ...(forceFinish ? { tool_choice: { type: 'none' as const } } : {}) }) }
+    try { resp = await anthropic.messages.create({ model: ctx.model, max_tokens: SUBAGENT_MAX_TOKENS, system, tools, messages: history, ...(forceFinish ? { tool_choice: { type: 'none' as const } } : {}) }) }
     catch (e) { return { ...h, verdict: 'inconclusive', confidence: 0, evidence: [], summary: `error: ${e instanceof Error ? e.message : 'failed'}`, sources, toolCalls, error: 'model' } }
     const toolUses = resp.content.filter(b => b.type === 'tool_use') as Anthropic.ToolUseBlock[]
-    if (resp.stop_reason !== 'tool_use' || !toolUses.length) return finalize(h, extractText(resp), sources, toolCalls)
+    if (resp.stop_reason !== 'tool_use' || !toolUses.length) {
+      // Cut off by max_tokens, or no text: ask for the verdict from the evidence gathered so far
+      // instead of returning an empty "inconclusive" (same failure as research sub-agents).
+      const t = extractText(resp)
+      if (resp.stop_reason !== 'max_tokens' && t) return finalize(h, t, sources, toolCalls)
+      break
+    }
     history.push({ role: 'assistant', content: resp.content })
     const results: Anthropic.ToolResultBlockParam[] = []
     for (const tu of toolUses) {

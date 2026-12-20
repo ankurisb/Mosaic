@@ -163,6 +163,27 @@ describe('agent runner — orchestrated execution', () => {
     expect(exec).toHaveBeenCalledTimes(3)
   })
 
+  it('a sub-agent cut off by max_tokens still reports what it found (no silent "(no findings)")', async () => {
+    // Live Ignition RCA: the drift sub-agent's reply was truncated mid run_code; its evidence was dropped.
+    const exec = vi.fn().mockResolvedValue({ rows: [{ vibration: 5.5 }] })
+    const client = {
+      messages: {
+        create: async (req: Record<string, unknown>) => {
+          const sys = String(req.system || ''); const msgs = (req.messages as Array<{ role: string; content: unknown }>) || []
+          if (sys.includes('Break this into')) return { content: [{ type: 'text', text: JSON.stringify([{ title: 'Drift', brief: 'b' }, { title: 'Event', brief: 'b' }]) }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }
+          if (sys.includes('writing the final result')) return { content: [{ type: 'text', text: 'SYNTHESIS' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }
+          const last = JSON.stringify(msgs[msgs.length - 1]?.content)
+          if (last.includes('Summarise your findings now')) return { content: [{ type: 'text', text: 'Vibration reached 5.5 mm/s.' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }
+          if (msgs.length === 1) return { content: [{ type: 'tool_use', id: 'a' + Math.random(), name: 'query_database', input: { sql: 'SELECT 1' } }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } }
+          return { content: [{ type: 'tool_use', id: 'b' + Math.random(), name: 'query_database', input: { sql: 'SELECT' } }], stop_reason: 'max_tokens', usage: { input_tokens: 1, output_tokens: 1 } }
+        },
+      },
+    } as unknown as Anthropic
+    const r = await runAgent(orch({ max_subagents: 2 }), noPersist, { client, exec })
+    expect(r.subagents!.map(s => s.summary)).toEqual(['Vibration reached 5.5 mm/s.', 'Vibration reached 5.5 mm/s.'])
+    expect(exec).toHaveBeenCalledTimes(2)       // the truncated call was never executed
+  })
+
   it('max_subagents caps the fan-out', async () => {
     const exec = vi.fn().mockResolvedValue({ ok: true })
     const { client } = orchClient({ plan: 6 })   // lead proposes 6

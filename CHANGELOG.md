@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.150] - 2026-12-20
+### Fixed — research sub-agents no longer lose their findings when a reply is cut off
+- A Deep Research sub-agent whose reply hit its output limit (typically mid-way through a long `run_code` call over a
+  big series) was treated as finished with no text, so its whole investigation was recorded as "(no findings)". Live,
+  on an Ignition breakdown RCA, the temperature/vibration-drift sub-task lost the key warning sign this way twice.
+  A cut-off or empty reply now goes to the "summarise what you found" step, which still has every tool result.
+- Same fix for Diagnose hypothesis sub-agents (was an empty "inconclusive") and for Agents fleet sub-agents, which
+  also gain a summarise step when their tool budget runs out (their "finding" was the last line of narration).
+- Sub-agent reply limit raised from 2,000 to 4,000 tokens.
+
 ## [1.6.149] - 2026-12-20
 ### Fixed — tested against a real Ignition 8.3.11 gateway (30 days, 8.9M points, 1-second tags)
 - **Machines behind MCP servers now take part in catalog routing.** The asset maps saved on an MCP connection

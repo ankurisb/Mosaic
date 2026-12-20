@@ -49,6 +49,8 @@ export const DEFAULT_GUARDRAILS: Guardrails = {
 // cap can't drive a runaway run. Generous — admins have latitude — but bounded. The AI-assisted
 // paths (suggest/evolve) clamp tighter still.
 export const HARD_GUARDRAIL_CEILING = { max_steps: 200, max_tool_calls: 300, max_minutes: 30, max_cost_usd: 10 }
+/** Sub-agent reply budget: room for a run_code call over a long series plus the summary. */
+const SUB_MAX_TOKENS = 4000
 const HARD_GUARDRAIL_FLOOR = { max_steps: 1, max_tool_calls: 1, max_minutes: 1, max_cost_usd: 0.01 }
 /** Merge over defaults and clamp the numeric caps into [floor, ceiling]; NaN/negative → default. */
 export function clampGuardrails(input: unknown): Guardrails {
@@ -421,19 +423,19 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
   const results = await mapLimit(tasks, oc.concurrency, async (task): Promise<SubResult> => {
     const sub: AgentStep[] = []
     const messages: Anthropic.MessageParam[] = [{ role: 'user', content: `Investigate and report. Be efficient — at most ${oc.subagent_tool_budget} tool calls.` }]
-    let summary = '', err: string | undefined, localCalls = 0
+    let summary = '', err: string | undefined, localCalls = 0, clean = false
     try {
       for (let round = 0; round < oc.subagent_tool_budget; round++) {
         const t = fleetTrip(); if (t) { trip = trip || t; err = err || t; break }
         budget.stepN++
         const forceFinish = round === oc.subagent_tool_budget - 1
-        const resp = await client.messages.create({ model, max_tokens: 2000, system: subSys(task), tools: subTools, messages, ...(forceFinish ? { tool_choice: { type: 'none' as const } } : {}) })
+        const resp = await client.messages.create({ model, max_tokens: SUB_MAX_TOKENS, system: subSys(task), tools: subTools, messages, ...(forceFinish ? { tool_choice: { type: 'none' as const } } : {}) })
         account(resp)
         const blocks = resp.content || []
         const txt = textOf(resp)
         if (txt) { summary = txt; sub.push({ type: 'reason', result: txt, at: iso(), sub: task.id }) }
         const toolUses = blocks.filter(b => b.type === 'tool_use') as Anthropic.ToolUseBlock[]
-        if (resp.stop_reason !== 'tool_use' || toolUses.length === 0) break
+        if (resp.stop_reason !== 'tool_use' || toolUses.length === 0) { clean = resp.stop_reason !== 'max_tokens' && !!txt; break }
         messages.push({ role: 'assistant', content: blocks })
         const toolResults: Anthropic.ToolResultBlockParam[] = []
         let stop = false
@@ -451,8 +453,26 @@ async function runOrchestrated(agent: AgentDef, opts: RunOpts, ctx: OrchCtx): Pr
           sub.push({ type: 'result', tool: tu.name, result: rStr.slice(0, 4000), at: iso(), sub: task.id })
           toolResults.push({ type: 'tool_result', tool_use_id: tu.id, content: capToolResult(rStr, tu.name) })
         }
-        if (stop || toolResults.length === 0) break
+        if (stop || toolResults.length === 0) {
+          // Answer every tool_use (the API requires it) so the summary call below is valid.
+          const done = new Set(toolResults.map(r => r.tool_use_id))
+          for (const tu of toolUses) if (!done.has(tu.id)) toolResults.push({ type: 'tool_result', tool_use_id: tu.id, content: 'Not run: tool-call budget for this sub-task reached.' })
+          messages.push({ role: 'user', content: toolResults })
+          break
+        }
         messages.push({ role: 'user', content: toolResults })
+      }
+      // No clean final answer (budget cap, max_tokens cut-off, or only narration): one no-tools call to
+      // summarise the evidence gathered, unless the fleet ceiling has tripped. Without this the
+      // "finding" was the last bit of narration ("Let me check…") or "(no findings)".
+      if (!clean && !trip && !fleetTrip()) {
+        budget.stepN++
+        const last = messages[messages.length - 1]
+        if (last && last.role === 'assistant') messages.pop()
+        const fin = await client.messages.create({ model, max_tokens: 1500, system: subSys(task), messages: [...messages, { role: 'user', content: 'Summarise your findings now from the tool results above: the key facts and numbers. No more tools.' }] })
+        account(fin)
+        const t2 = textOf(fin)
+        if (t2) { summary = t2; sub.push({ type: 'reason', result: t2, at: iso(), sub: task.id }) }
       }
     } catch (e) { err = e instanceof Error ? e.message : String(e); sub.push({ type: 'error', result: err, at: iso(), sub: task.id }) }
     if (!summary) summary = err ? `(no findings — ${err})` : '(no findings)'
