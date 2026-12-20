@@ -1,0 +1,7 @@
+build/
+.gradle/
+*.modl
+*.jks
+*.p12
+*.p7b
+signing.properties
