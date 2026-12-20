@@ -26,7 +26,8 @@ function series(tag: string): Array<{ t: number; v: unknown }> {
 
 let calls = 0, clock = Date.parse('2026-12-19T00:00:00Z'), tickPerCall = 0
 const CAP = 1500
-vi.mock('./db', () => ({ getDb: () => async () => [{ asset_map: JSON.stringify(maps) }] }))
+let mapsNow: unknown[] = maps
+vi.mock('./db', () => ({ getDb: () => async () => [{ asset_map: JSON.stringify(mapsNow) }] }))
 vi.mock('./generated-files', () => ({ saveGeneratedFile: async () => ({ id: 'FILE1', name: 'f', mime: 'x', size: 0 }) }))
 vi.mock('./mcp-gateway', () => ({
   refreshTools: async () => ({
@@ -107,5 +108,29 @@ describe('compute_oee fleet mode', () => {
     expect(oee.matchAssets(all, ['CNC-001'])).toEqual([])
     const r = await oee.computeOeeFleet({ ...base, assets: ['NOPE-1'] }, ctx)
     expect(String(r.error)).toMatch(/No saved machine matches/)
+  })
+
+  it('list_only counts machines per group from the asset maps without reading any history', async () => {
+    const r = (await oee.computeOeeFleet({ connection_id: 'IGN', assets: ['*'], from: '', to: '', list_only: true, rollup_by: 'path:2' }, ctx)).fleet as Record<string, any>
+    expect(calls).toBe(0)
+    expect(r.machines_matched).toBe(4)
+    expect(r.by_group).toEqual([{ group: 'Chennai', machines: 2 }, { group: 'Pune', machines: 2 }])
+  })
+
+  it('stops early when the first machines all have no data (a window outside the recorded data)', async () => {
+    const r = await oee.computeOeeFleet({ connection_id: 'IGN', assets: ['*'], from: '2025-01-01T00:00:00Z', to: '2025-01-01T01:00:00Z' }, ctx)
+    // only 4 machines here, so no early stop: they are all reported as no data, none as failures
+    const f = r.fleet as Record<string, any>
+    expect(f.no_data).toBe(4); expect(f.failed).toBe(0); expect(f.computed).toBe(0); expect(f.complete).toBe(true)
+  })
+
+  it('stops early with one clear error when the first machines all have no data in the window', async () => {
+    mapsNow = Array.from({ length: 40 }, (_, k) => mk(`PUN-CNC-${String(k + 100)}`, 'Pune'))
+    try {
+      const r = await oee.computeOeeFleet({ connection_id: 'IGN', assets: ['*'], from: '2025-01-01T00:00:00Z', to: '2025-01-01T01:00:00Z' }, ctx)
+      expect(String(r.error)).toMatch(/No machine returned any history/)
+      expect(r.stopped_early).toBe(true)
+      expect(calls).toBeLessThan(20)                                   // not 40 machines' worth of reads
+    } finally { mapsNow = maps }
   })
 })

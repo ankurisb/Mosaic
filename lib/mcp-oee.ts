@@ -307,7 +307,17 @@ function totalsOf(rows: FleetRow[]) {
     run_min: r1(run), down_min: r1(sum(r => r.down_min)), idle_min: r1(sum(r => r.idle_min)), parts, good, downtime_by_reason }
 }
 
-export async function computeOeeFleet(input: { connection_id: string; assets: string[]; from: string; to: string; sort_by?: string; order?: string; top?: number; rollup_by?: string; failure_reasons?: unknown; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+export async function computeOeeFleet(input: { connection_id: string; assets: string[]; from: string; to: string; sort_by?: string; order?: string; top?: number; rollup_by?: string; failure_reasons?: unknown; budget_s?: number; list_only?: boolean }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+  if (input.list_only) {
+    // Counting / listing machines needs no history: answer from the saved asset maps.
+    const all = await getAssetMaps(input.connection_id)
+    const picked = matchAssets(all, input.assets?.length ? input.assets : ['*'])
+    const by = input.rollup_by ? String(input.rollup_by) : ''
+    const counts = by ? Object.entries(picked.reduce((a, m) => { const k = rollupKey(m, by); a[k] = (a[k] || 0) + 1; return a }, {} as Record<string, number>)).sort().map(([group, machines]) => ({ group, machines })) : undefined
+    return { fleet: { connection_id: input.connection_id, list_only: true, machines_on_connection: all.length, machines_matched: picked.length, ...(counts ? { by_group: counts } : {}),
+      machines: picked.slice(0, 500).map(m => ({ name: m.name, state_tag: m.tags.state })), ...(picked.length > 500 ? { note: `First 500 of ${picked.length} listed.` } : {}),
+      basis: 'Saved asset maps (machines Mosaic can compute OEE for). Tags without an asset map are not counted; browse the server for those.' } }
+  }
   const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
   if (toMs - fromMs > 31 * 86_400_000) return { error: 'The window is longer than 31 days; split it into shorter periods.' }
@@ -334,14 +344,20 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
   const todo: AssetMap[] = []
   for (const m of picked) { const c = fleetCache.get(keyOf(m)); if (c) { results.set(m.name, c.r); fromCache++ } else todo.push(m) }
   const started = Date.now()
-  let next = 0
+  let next = 0, ok = 0, bad = 0, aborted: string | null = null
+  const failKind = (e: unknown) => String(e || '').replace(/"[^"]*"|\([^)]*\)|\d+/g, '').slice(0, 80)
+  const firstKinds = new Set<string>()
   const worker = async () => {
     for (;;) {
-      if (Date.now() - started > budgetMs) return
+      if (aborted || Date.now() - started > budgetMs) return
       const m = todo[next++]; if (!m) return
       const r = await computeOeeFromMcp({ connection_id: input.connection_id, asset: m.name, from: input.from, to: input.to, failure_reasons: fr || m.failure_reasons }, ctx,
         { map: m, rateWaitMs: Math.max(90_000, Math.ceil(60_000 / lim.max_calls_per_min) * 4) })
       results.set(m.name, r)
+      // Stop early when the first machines all fail the same way (an empty window, a blocked tool, an
+      // unreachable server): grinding through hundreds of identical failures only burns the budget.
+      if (r.result) ok++
+      else { bad++; firstKinds.add(failKind(r.error)); if (!ok && bad >= 8 && firstKinds.size === 1) aborted = String(r.error) }
       if (r.result) { fleetCache.set(keyOf(m), { at: Date.now(), r }); if (fleetCache.size > FLEET_CACHE_MAX) fleetCache.delete(fleetCache.keys().next().value as string) }
     }
   }
@@ -349,10 +365,16 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
 
   const rows: FleetRow[] = []
   const failed: Array<{ asset: string; error: string }> = []
+  const noData: string[] = []
   for (const m of picked) {
     const r = results.get(m.name)
     if (!r) continue
-    if (!r.result) { failed.push({ asset: m.name, error: String(r.error || 'no result') }); continue }
+    if (!r.result) {
+      // No samples at all in the window is a reporting fact about the machine, not a tool failure.
+      if (/^No history returned/.test(String(r.error || ''))) noData.push(m.name)
+      else failed.push({ asset: m.name, error: String(r.error || 'no result') })
+      continue
+    }
     const x = r.result
     const last = (r.provenance as { last_sample_at?: { count?: string | null; state?: string | null } } | undefined)?.last_sample_at
     rows.push({ asset: m.name, group: rollupBy ? rollupKey(m, rollupBy) : undefined, oee: x.oee, availability: x.availability, performance: x.performance, quality: x.quality,
@@ -360,7 +382,13 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
       top_downtime_reason: x.downtime_by_reason[0]?.reason || null, downtime_by_reason: x.downtime_by_reason.map(d => ({ reason: d.reason, minutes: d.minutes, events: d.events })), last_sample_at: last?.count || last?.state || null,
       data_notes: [...x.data_quality.gaps, ...x.data_quality.notes].slice(0, 3) })
   }
-  const remaining = picked.length - rows.length - failed.length
+  const remaining = picked.length - rows.length - failed.length - noData.length
+  if (aborted && !rows.length) {
+    const empty = noData.length && !failed.length
+    return { error: empty
+      ? `No machine returned any history between ${new Date(fromMs).toISOString()} and ${new Date(toMs).toISOString()} (stopped after the first ${noData.length}). The window is probably outside the recorded data; check the latest data time and retry with a window that ends there.`
+      : `Stopped after the first ${failed.length} machines all failed the same way: ${aborted}`, machines_matched: picked.length, stopped_early: true }
+  }
   const complete = remaining === 0
   // Machines whose data stops well before the window end: their tail is not real running/down time.
   // They are left out of the ranking: their last state carries on unmeasured, so a silent machine
@@ -386,13 +414,14 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
   return {
     fleet: {
       connection_id: input.connection_id, window: { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() },
-      machines_matched: picked.length, computed: rows.length, failed: failed.length, remaining, from_cache: fromCache, elapsed_s: Math.round((Date.now() - started) / 100) / 10,
+      machines_matched: picked.length, computed: rows.length, no_data: noData.length, failed: failed.length, remaining, from_cache: fromCache, elapsed_s: Math.round((Date.now() - started) / 100) / 10,
       complete,
       ...(complete ? {} : { continuation: `NOT COMPLETE: ${remaining} of ${picked.length} machines are not computed yet (time budget reached under this connection's limits: ${lim.max_calls_per_min} calls/min, ${lim.max_concurrency} at a time). Call compute_oee again with exactly the same arguments: machines already computed are cached for 30 minutes, so the next call carries on with the rest. Do not present this ranking as final until complete is true.` }),
       limits: lim,
       totals: { ...totalsOf(live), not_reporting: rows.length - live.length },
       ...(rollups ? { rollups } : {}),
       ranking: { machines_ranked: ranked.length, sort_by: sortBy, order: asc ? 'asc (worst first)' : 'desc (best first)', rows: ranked.slice(0, top).map(r => ({ ...r, downtime_by_reason: r.downtime_by_reason.slice(0, 3), oee_pct: pct(r.oee), availability_pct: pct(r.availability), performance_pct: pct(r.performance), quality_pct: pct(r.quality) })) },
+      ...(noData.length ? { no_data_in_window: { count: noData.length, note: 'These machines have NO samples in the window at all: not reporting for the whole period (or not yet started). They are not in the ranking.', machines: noData.slice(0, 50) } } : {}),
       ...(stale.length ? { data_stopped: { count: stale.length, note: 'These machines have no samples in the last 2+ hours of the window: they are offline or not reporting. They are NOT in the ranking (their figures after the last sample are not measured). Report them separately.', machines: stale.slice(0, 50) } } : {}),
       ...(failed.length ? { failures: failed.slice(0, 20) } : {}),
       ...(data_file_id ? { data_file_id, data_file_note: `Every computed machine (${rows.length} rows) is in file ${data_file_id}. Use run_code with input_file_ids: ["${data_file_id}"] for charts or other cuts; never retype values.` } : {}),

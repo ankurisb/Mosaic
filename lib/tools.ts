@@ -650,6 +650,7 @@ The result also carries downtime events per reason, MTBF/MTTR (pass failure_reas
         top: { type: 'number', description: 'Fleet mode: rows in the ranking (default 10, max 100). All rows go to the data file.' },
         rollup_by: { type: 'string', description: 'Fleet mode: per-group totals — "path:N" (Nth segment of the tag path, e.g. "path:2" for Fleet/<plant>/…) or "name_prefix".' },
         budget_s: { type: 'number', description: 'Fleet mode: time budget in seconds before returning a partial result to continue (default 240, max 900).' },
+        list_only: { type: 'boolean', description: 'Fleet mode: only count/list the mapped machines (with rollup_by: per group) — no history is read, from/to not needed. Use this for "how many machines / which machines are there" questions.' },
         from: { type: 'string', description: 'Window start, ISO-8601 with timezone' },
         to: { type: 'string', description: 'Window end, ISO-8601 with timezone' },
         mapping: { type: 'object', description: 'Optional inline asset map: { name, tags: { count, scrap?, good?, state, reason?, energy? }, states: { running: [...], down: [...], idle?: [...], planned_stop?: [...] }, ideal_cycle_s, failure_reasons? }' },
@@ -1284,11 +1285,11 @@ async function runToolCore(
     case 'run_code': return runCode(input, guardrailCtx)
     case 'compute_oee': {
       const oeeCtx = guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined
-      if (Array.isArray(input.assets) && input.assets.length) {
+      if ((Array.isArray(input.assets) && input.assets.length) || input.list_only === true) {
         const { computeOeeFleet } = await import('./mcp-oee')
-        return computeOeeFleet({ connection_id: String(input.connection_id || ''), assets: (input.assets as unknown[]).map(String), from: String(input.from || ''), to: String(input.to || ''),
+        return computeOeeFleet({ connection_id: String(input.connection_id || ''), assets: Array.isArray(input.assets) ? (input.assets as unknown[]).map(String) : ['*'], from: String(input.from || ''), to: String(input.to || ''),
           sort_by: input.sort_by ? String(input.sort_by) : undefined, order: input.order ? String(input.order) : undefined, top: input.top == null ? undefined : Number(input.top),
-          rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, failure_reasons: input.failure_reasons, budget_s: input.budget_s == null ? undefined : Number(input.budget_s) }, oeeCtx)
+          rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, failure_reasons: input.failure_reasons, budget_s: input.budget_s == null ? undefined : Number(input.budget_s), list_only: input.list_only === true }, oeeCtx)
       }
       const { computeOeeFromMcp } = await import('./mcp-oee')
       return computeOeeFromMcp({ connection_id: String(input.connection_id || ''), asset: input.asset ? String(input.asset) : undefined, from: String(input.from || ''), to: String(input.to || ''), mapping: input.mapping,
