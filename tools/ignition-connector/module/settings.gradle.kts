@@ -1,5 +1,8 @@
 pluginManagement {
-    repositories { gradlePluginPortal() }
+    repositories {
+        gradlePluginPortal()
+        maven { url = uri("https://nexus.inductiveautomation.com/repository/public/") }   // module-signer
+    }
 }
 dependencyResolutionManagement {
     repositories {
