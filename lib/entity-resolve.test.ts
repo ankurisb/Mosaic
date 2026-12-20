@@ -74,3 +74,29 @@ describe('catalogNote', () => {
     expect(note).toContain('ask_user')
   })
 })
+
+describe('MCP asset maps join the catalog (live Ignition finding)', () => {
+  // A VMC-89 lived both as a line in an API tenant (FactoryOS) and as an Ignition machine behind an
+  // MCP server. The catalog only knew the API one, so "downtime Pareto for VMC-89" went to FactoryOS.
+  const ignition = { id: 'MCP1', label: 'Ignition (plant)', enabled: 1, asset_map: JSON.stringify([{ name: 'VMC-89' }, { name: 'PRESS-77' }]) }
+  const off = { id: 'MCP2', label: 'Old OPC UA', enabled: 0, asset_map: JSON.stringify([{ name: 'LATHE-12' }]) }
+  it('turns asset maps into asset nodes of the MCP connection, skipping disabled connections', async () => {
+    const { mcpAssetNodesFrom } = await import('./entity-resolve')
+    const labels = new Map<string, string>()
+    const nodes = mcpAssetNodesFrom([ignition, off, { id: 'MCP3', label: 'x', asset_map: 'not json' }], labels)
+    expect(nodes.map(n => [n.label, n.kind, n.source_type, n.source_id])).toEqual([['VMC-89', 'asset', 'mcp', 'MCP1'], ['PRESS-77', 'asset', 'mcp', 'MCP1']])
+    expect(labels.get('MCP1')).toBe('Ignition (plant)')
+  })
+  it('a name in an API tenant AND an MCP historian is ambiguous (ask), one only in MCP is pinned to it', async () => {
+    const { mcpAssetNodesFrom } = await import('./entity-resolve')
+    const labels = new Map<string, string>([['SVC', 'ASK Automative']])
+    const nodes = [node('api', 'SVC', 'line', 'VMC-89'), ...mcpAssetNodesFrom([ignition], labels)]
+    const r = resolveEntities('Downtime Pareto for VMC-89 and PRESS-77 last month', nodes, labels)
+    expect(r.ambiguous.map(a => a.label)).toEqual(['VMC-89'])
+    expect(r.matches.map(m => [m.label, m.source_type])).toEqual([['PRESS-77', 'mcp']])
+    const note = catalogNote(r)
+    expect(note).toContain('compute_oee')
+    expect(note).toContain('connection_id MCP1')
+    expect(note).toMatch(/VMC-89" exists in several places/)
+  })
+})

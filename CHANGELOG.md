@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.149] - 2026-12-20
+### Fixed — tested against a real Ignition 8.3.11 gateway (30 days, 8.9M points, 1-second tags)
+- **Machines behind MCP servers now take part in catalog routing.** The asset maps saved on an MCP connection
+  (Ignition, OPC UA, Litmus …) are added to the entity catalog. A machine name that also exists in an API tenant
+  ("VMC-89" in FactoryOS and in Ignition) is now treated as ambiguous and the user is asked which one is meant; a name
+  only in the historian is pinned to it (query_mcp / compute_oee). Before, the catalog knew only the API copy and
+  sent historian questions (downtime Pareto, peak vibration) to the wrong system.
+- **MCP calls wait for a free slot instead of failing.** Three parallel `compute_oee` runs on one historian, each paging
+  several 30-day tags, exceeded the connection's concurrency (2) and the third failed after 10 s. Calls now queue up
+  to 60 s for a concurrency slot; the per-minute rate cap still refuses quickly.
+
+### Added
+- `tools/ignition-connector/`: a read-only Ignition connector (WebDev project + MCP server, Node built-ins only),
+  HTTPS-only, token-checked, GET-only, with paged raw history (exact continuation) and server-side aggregates.
+  It guards against measured Ignition limits: one unbounded raw query of 3 × 30 days of 1 s data ran the gateway out
+  of heap (OutOfMemoryError, gateway restart); time-weighted `Average` returns 0.0 for every bucket on very large
+  windows (detected, falls back to SimpleAverage with a warning) and is wrong in a trailing partial bucket.
+
 ## [1.6.148] - 2026-12-19
 ### Security — MCP guardrails hardened against the real Litmus Edge MCP server (62 tools)
 - **Argument-level checks.** A read tool can carry an argument that changes the system (Litmus

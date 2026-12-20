@@ -276,6 +276,19 @@ describe('MCP gateway — client hardening', () => {
     srv.handlers.read_history = (a) => text({ tag: a.tag, points: [] })
   }, 30_000)
 
+  it('queues for a concurrency slot instead of failing (parallel compute_oee on one historian)', async () => {
+    // Live Ignition: 3 parallel OEE runs × several 0.5–3 s history pages, concurrency 2 → the third
+    // failed after a 10 s wait. Calls now wait for a slot (rate caps still refuse fast).
+    srv.handlers.read_history = async () => { await sleep(4_000); return text({ ok: 1 }) }
+    addConn('Q2', srv.url, { max_concurrency: 1, max_calls_per_min: 60 })
+    for (let i = 0; i < 100 && srv.stats.inflight > 0; i++) await sleep(100)
+    srv.stats.maxInflight = 0
+    const results = await Promise.all(Array.from({ length: 4 }, () => gw.callMcpTool('Q2', 'read_history', {}, ctx))) as Array<Record<string, unknown>>
+    expect(srv.stats.maxInflight).toBeLessThanOrEqual(1)
+    expect(results.filter(r => r.via === 'mcp')).toHaveLength(4)     // 4 × 4 s serialised = 16 s > the old 10 s wait
+    srv.handlers.read_history = (a) => text({ tag: a.tag, points: [] })
+  }, 40_000)
+
   it('works over legacy SSE (ThingsBoard-style): same guardrails, one session reused', async () => {
     const sse = await startFakeSseMcp(
       [{ name: 'getTenantDevices', description: 'List devices' }, { name: 'saveDevice', description: 'Create or update a device' }, { name: 'getLatestTelemetry', description: 'Latest values' }],

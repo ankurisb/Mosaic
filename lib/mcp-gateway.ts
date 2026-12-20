@@ -164,8 +164,13 @@ const toolsCache = new Map<string, { at: number; tools: McpToolDef[] }>()
 const listing = new Map<string, Promise<McpToolDef[]>>()
 const windows = new Map<string, number[]>()
 const active = new Map<string, number>()
+const QUEUE_WAIT_MS = 60_000   // waiting for a free concurrency slot
+const RATE_WAIT_MS = 10_000    // waiting for the per-minute window
 async function acquire(id: string, perMin: number, conc: number): Promise<{ ok: true; release: () => void } | { ok: false; reason: string }> {
-  const deadline = Date.now() + 10_000
+  // Queue for a concurrency slot, don't fail fast: three parallel compute_oee calls on one historian
+  // each page several tags; with concurrency 2 a 10 s wait failed the third (seen live on Ignition,
+  // 30-day windows). The per-minute RATE cap is an admin's protective limit and still refuses quickly.
+  const started = Date.now()
   for (;;) {
     const now = Date.now()
     const w = (windows.get(id) || []).filter(t => now - t < 60_000)
@@ -176,8 +181,9 @@ async function acquire(id: string, perMin: number, conc: number): Promise<{ ok: 
       let released = false
       return { ok: true, release: () => { if (!released) { released = true; active.set(id, Math.max(0, (active.get(id) || 1) - 1)) } } }
     }
-    if (Date.now() > deadline) {
-      return { ok: false, reason: w.length >= perMin
+    const rateBound = w.length >= perMin
+    if (now - started > (rateBound ? RATE_WAIT_MS : QUEUE_WAIT_MS)) {
+      return { ok: false, reason: rateBound
         ? `Rate limit reached for this MCP server (${perMin} calls/minute). Wait a minute or ask an administrator to raise it.`
         : `Too many calls in progress on this MCP server (limit ${conc}). Try again shortly.` }
     }

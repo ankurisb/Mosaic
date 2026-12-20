@@ -126,7 +126,7 @@ export function catalogNote(r: Resolution): string {
   if (!r.matches.length && !r.ambiguous.length) return ''
   const lines: string[] = ['\n\n## Catalog routing for this message (authoritative)']
   for (const m of r.matches) {
-    lines.push(`- "${m.label}" is ${art(m.kind)} ${m.kind} in the source "${m.source_label}" (${m.source_type}, id ${m.source_id}). Answer questions about it from THAT source only${m.source_type === 'api' ? ' (call_api on one of its connections)' : ''}; do NOT query other systems for it.`)
+    lines.push(`- "${m.label}" is ${art(m.kind)} ${m.kind} in the source "${m.source_label}" (${m.source_type}, id ${m.source_id}). Answer questions about it from THAT source only${m.source_type === 'api' ? ' (call_api on one of its connections)' : m.source_type === 'mcp' ? ' (query_mcp, or compute_oee for OEE/downtime/MTBF/MTTR/energy, with connection_id ' + m.source_id + ')' : ''}; do NOT query other systems for it.`)
   }
   for (const a of r.ambiguous) {
     lines.push(`- "${a.label}" exists in several places: ${a.candidates.map(c => `${art(c.kind)} ${c.kind} in "${c.source_label}"`).join('; ')}. If the message doesn't make clear which one is meant, ask the user with ask_user — phrase the options by what each one is (e.g. "the tenant" / "the machine on Line 1"), not by system names.`)
@@ -157,10 +157,40 @@ export async function loadResolvableNodes(allowed: string[] | undefined): Promis
     for (const r of [...svcs, ...dbs, ...prisms]) labels.set(String(r.id), String(r.label || r.id))
     for (const c of conns) svcOfConn.set(String(c.id), String(c.service_id))
   } catch { /* labels are cosmetic; scope falls back to raw ids */ }
-  if (!allowed || !allowed.length) return { nodes: g.nodes, labels }
+  const all = [...g.nodes, ...(await mcpAssetNodes(labels))]
+  if (!allowed || !allowed.length) return { nodes: all, labels }
   const ok = new Set(allowed.map(String))
   for (const a of allowed) { const s = svcOfConn.get(String(a)); if (s) ok.add(s) }
-  return { nodes: g.nodes.filter(n => ok.has(n.source_id)), labels }
+  return { nodes: all.filter(n => ok.has(n.source_id)), labels }
+}
+
+/** Machines behind MCP servers (OPC UA, Ignition, Litmus …) are not in the harvested graph; the
+ *  admin-saved asset maps name them. Without these, a machine that lives only in an MCP historian
+ *  — or under the same name in an API tenant too — was routed by vocabulary instead of the catalog. */
+export function mcpAssetNodesFrom(rows: Array<{ id: unknown; label: unknown; enabled?: unknown; asset_map?: unknown }>, labels?: Map<string, string>): GraphNode[] {
+  const out: GraphNode[] = []
+  for (const r of rows) {
+    if (r.enabled === 0 || r.enabled === false) continue
+    const id = String(r.id)
+    let maps: unknown = r.asset_map
+    if (typeof maps === 'string') { try { maps = JSON.parse(maps) } catch { maps = null } }
+    if (!Array.isArray(maps) || !maps.length) continue
+    labels?.set(id, String(r.label || id))
+    for (const m of maps as Array<{ name?: unknown }>) {
+      const name = String(m?.name || '').trim()
+      if (!name) continue
+      out.push({ id: `mcp:${id}:${name}`, source_type: 'mcp', source_id: id, kind: 'asset', natural_key: name, label: name, props: { source: String(r.label || id) }, status: 'active' } as GraphNode)
+    }
+  }
+  return out
+}
+
+async function mcpAssetNodes(labels: Map<string, string>): Promise<GraphNode[]> {
+  try {
+    const { getDb } = await import('./db')
+    const rows = await getDb()`SELECT id, label, enabled, asset_map FROM mcp_connections WHERE asset_map IS NOT NULL` as Array<Record<string, unknown>>
+    return mcpAssetNodesFrom(rows as Array<{ id: unknown; label: unknown; enabled?: unknown; asset_map?: unknown }>, labels)
+  } catch { return [] }
 }
 
 export async function resolveFromCatalog(text: string, allowed: string[] | undefined): Promise<Resolution> {
