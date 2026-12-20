@@ -1,0 +1,184 @@
+// lib/mcp-fleet-screen.ts — screen ONE tag across a whole fleet of machines on an MCP historian
+// ("which machines show rising vibration / spindle temperature / current?"), in code.
+//
+// Without this the model loops an aggregated-history tool 20 tags at a time and runs out of turn
+// budget around 200 machines (seen at 1,000 machines). Here the job reads bucketed averages through
+// the server's own aggregated-history tool, packed by the tool's declared maxItems, paced under the
+// connection's rate/concurrency caps (never bypassed), with a time budget, a 30-minute per-machine
+// cache and an explicit continuation, and fits a least-squares trend per machine.
+//
+// Which tag: a sibling of the machine's mapped state tag (same folder), e.g. "Vibration" for
+// "[default]Fleet/Pune/Line01/CNC-001/State" → "[default]Fleet/Pune/Line01/CNC-001/Vibration".
+
+import { getAssetMaps, matchAssets, rollupKey } from './mcp-oee'
+import { callMcpTool, refreshTools, type McpCallCtx } from './mcp-gateway'
+import { extractSeries, type AssetMap } from './oee'
+
+const NODES_KEYS = ['paths', 'tags', 'node_ids', 'nodeIds', 'nodes', 'tag_names', 'items']
+const START_KEYS = ['start', 'start_time', 'startTime', 'from', 'begin']
+const END_KEYS = ['end', 'end_time', 'endTime', 'to', 'until']
+/** interval argument → its unit in ms */
+const INTERVAL_KEYS: Array<[string, number]> = [['interval_minutes', 60_000], ['interval_min', 60_000], ['interval_s', 1000], ['interval_seconds', 1000], ['interval_ms', 1], ['bucket_minutes', 60_000]]
+const AGG_KEYS = ['aggregation', 'agg', 'aggregate', 'function']
+const MAXB_KEYS = ['max_buckets', 'max_points', 'limit']
+// Ignition's time-weighted Average is wrong on large windows (zero buckets): prefer SimpleAverage.
+const AVG_PREF = [/^simpleaverage$/i, /^average$/i, /^avg$/i, /^mean$/i]
+
+interface AggPlan { tool: string; nodesKey: string; startKey: string; endKey: string; intervalKey: string; intervalUnitMs: number; aggKey: string; aggValue: string; maxBucketsKey?: string; maxNodes?: number }
+
+export async function planAggregated(connectionId: string, aggregation?: string): Promise<AggPlan | { error: string }> {
+  const inv = await refreshTools(connectionId)
+  for (const t of inv.tools) {
+    const snap = inv.snapshot[t.name]
+    if (snap?.cls !== 'read' || inv.policy[t.name] !== 'allow') continue
+    const props = ((t.input_schema as { properties?: Record<string, { enum?: unknown[]; maxItems?: number }> })?.properties) || {}
+    const has = (ks: string[]) => ks.find(k => k in props)
+    const nodesKey = has(NODES_KEYS), startKey = has(START_KEYS), endKey = has(END_KEYS), aggKey = has(AGG_KEYS)
+    const iv = INTERVAL_KEYS.find(([k]) => k in props)
+    if (!nodesKey || !startKey || !endKey || !aggKey || !iv) continue
+    const en = Array.isArray(props[aggKey].enum) ? props[aggKey].enum!.map(String) : []
+    let aggValue = aggregation && (!en.length || en.includes(aggregation)) ? aggregation : ''
+    if (!aggValue) for (const re of AVG_PREF) { const hit = en.find(e => re.test(e)); if (hit) { aggValue = hit; break } }
+    if (!aggValue) continue
+    const mi = props[nodesKey].maxItems
+    return { tool: t.name, nodesKey, startKey, endKey, intervalKey: iv[0], intervalUnitMs: iv[1], aggKey, aggValue, maxBucketsKey: has(MAXB_KEYS), maxNodes: Number.isInteger(mi) && mi! > 0 ? mi : undefined }
+  }
+  return { error: 'This MCP server has no approved aggregated-history tool Mosaic can use (needs a tag list, start/end, an interval and an average aggregation).' }
+}
+
+/** The sibling tag of the machine's state tag: same folder, other name. "{folder}"/"{name}" templates also work. */
+export function siblingTag(m: AssetMap, tag: string): string | null {
+  const st = String(m.tags.state || '')
+  const cut = Math.max(st.lastIndexOf('/'), st.lastIndexOf('.'))
+  if (cut < 0) return null
+  const folder = st.slice(0, cut), sep = st[cut]
+  if (tag.includes('{')) return tag.replace(/\{folder\}/g, folder).replace(/\{name\}/g, m.name)
+  return `${folder}${sep}${tag}`
+}
+
+/** Least-squares slope (per day), r², first/last bucket and mean of a bucketed series. */
+export function trendOf(pts: Array<{ t: number; v: number }>): { n: number; slope_per_day: number; r2: number; first: number; last: number; mean: number } | null {
+  const xs = pts.filter(p => Number.isFinite(p.v))
+  if (xs.length < 3) return null
+  const n = xs.length, t0 = xs[0].t
+  const X = xs.map(p => (p.t - t0) / 86_400_000), Y = xs.map(p => p.v)
+  const mx = X.reduce((a, b) => a + b, 0) / n, my = Y.reduce((a, b) => a + b, 0) / n
+  let sxy = 0, sxx = 0, syy = 0
+  for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; syy += (Y[i] - my) ** 2 }
+  const slope = sxx > 0 ? sxy / sxx : 0
+  const r2 = sxx > 0 && syy > 0 ? (sxy * sxy) / (sxx * syy) : 0
+  // first/last as the mean of the first and last 3 buckets: robust to one noisy bucket
+  const k = Math.min(3, Math.floor(n / 2) || 1)
+  const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length
+  const r = (x: number) => Math.round(x * 10000) / 10000
+  return { n, slope_per_day: r(slope), r2: r(r2), first: r(avg(Y.slice(0, k))), last: r(avg(Y.slice(-k))), mean: r(my) }
+}
+
+const TTL = 30 * 60_000
+const cache = new Map<string, { at: number; v: ReturnType<typeof trendOf> | 'nodata' }>()
+/** Test hook. */
+export function _resetScreenCache() { cache.clear() }
+
+type Row = { asset: string; tag: string; group?: string } & NonNullable<ReturnType<typeof trendOf>> & { rise_pct: number | null; z: number }
+
+export async function screenFleetTags(input: { connection_id: string; tag: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+  const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
+  if (toMs - fromMs > 92 * 86_400_000) return { error: 'The window is longer than 92 days; use a shorter one.' }
+  const tag = String(input.tag || '').trim()
+  if (!tag) return { error: 'tag is required: the tag name next to each machine\'s state tag, e.g. "Vibration".' }
+  const intervalMs = input.interval === 'hour' ? 3_600_000 : 86_400_000
+  if ((toMs - fromMs) / intervalMs < 3) return { error: 'The window holds fewer than 3 buckets; use a longer window or interval "hour".' }
+  const all = await getAssetMaps(input.connection_id)
+  if (!all.length) return { error: 'No asset maps are saved for this connection, so Mosaic does not know which machines (and folders) to screen.' }
+  const picked = matchAssets(all, input.assets?.length ? input.assets : ['*'])
+  if (!picked.length) return { error: `No saved machine matches ${JSON.stringify(input.assets)}.`, examples: all.slice(0, 10).map(m => m.name) }
+  const plan = await planAggregated(input.connection_id, input.aggregation)
+  if ('error' in plan) return { error: plan.error }
+  const { connectionLimits } = await import('./mcp-gateway')
+  const lim = await connectionLimits(input.connection_id)
+  const rateWaitMs = Math.max(90_000, Math.ceil(60_000 / lim.max_calls_per_min) * 4)
+  const budgetMs = Math.max(30, Math.min(900, Number(input.budget_s) || 240)) * 1000
+  const buckets = Math.ceil((toMs - fromMs) / intervalMs)
+
+  const items = picked.map(m => ({ m, path: siblingTag(m, tag) })).filter((x): x is { m: AssetMap; path: string } => !!x.path)
+  const unmapped = picked.length - items.length
+  const keyOf = (p: string) => [input.connection_id, p, fromMs, toMs, intervalMs, plan.aggValue].join('|')
+  const now0 = Date.now()
+  for (const [k, v] of cache) if (now0 - v.at > TTL) cache.delete(k)
+  const got = new Map<string, ReturnType<typeof trendOf> | 'nodata'>()
+  let fromCache = 0
+  const todo = items.filter(x => { const c = cache.get(keyOf(x.path)); if (c) { got.set(x.path, c.v); fromCache++; return false } return true })
+  // One call carries maxItems tags (or one tag when the tool declares no limit), and at most as
+  // many buckets as the tool allows per call.
+  const per = Math.max(1, Math.min(plan.maxNodes || 1, 100))
+  const batches: string[][] = []
+  for (let i = 0; i < todo.length; i += per) batches.push(todo.slice(i, i + per).map(x => x.path))
+  const started = Date.now()
+  let next = 0, ok = 0, bad = 0
+  const errors: string[] = []
+  const worker = async () => {
+    for (;;) {
+      if (Date.now() - started > budgetMs) return
+      const b = batches[next++]; if (!b) return
+      const args: Record<string, unknown> = { [plan.nodesKey]: b, [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString(), [plan.intervalKey]: intervalMs / plan.intervalUnitMs, [plan.aggKey]: plan.aggValue }
+      if (plan.maxBucketsKey) args[plan.maxBucketsKey] = Math.min(100_000, buckets * 2)
+      const r = await callMcpTool(input.connection_id, plan.tool, args, ctx, { raw: true, rateWaitMs }) as Record<string, unknown>
+      if (r.error) { bad++; if (errors.length < 5) errors.push(String(r.error)); if (!ok && bad >= 4) return; continue }
+      ok++
+      for (const p of b) {
+        const s = extractSeries(r.result, p).map(x => ({ t: x.t, v: typeof x.v === 'number' ? x.v : Number(x.v) })).filter(x => x.v != null && Number.isFinite(x.v))
+        const tr = s.length ? trendOf(s) : null
+        const v = tr || 'nodata'
+        got.set(p, v); cache.set(keyOf(p), { at: Date.now(), v })
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(lim.max_concurrency, batches.length || 1) }, worker))
+  if (!ok && !fromCache && errors.length) return { error: `Reading aggregated history failed: ${errors[0]}`, tool: plan.tool }
+
+  const rows: Row[] = []
+  const noData: string[] = []
+  for (const { m, path } of items) {
+    const v = got.get(path)
+    if (v === undefined) continue
+    if (v === 'nodata' || !v) { noData.push(m.name); continue }
+    rows.push({ asset: m.name, tag: path, ...(input.rollup_by ? { group: rollupKey(m, String(input.rollup_by)) } : {}), ...v, rise_pct: v.first ? Math.round(1000 * (v.last - v.first) / Math.abs(v.first)) / 10 : null, z: 0 })
+  }
+  // Robust outlier score of each machine's slope against the fleet (median / MAD): a fleet that drifts
+  // together (ambient temperature) is not flagged, a machine that leaves the pack is.
+  const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0 }
+  const slopes = rows.map(r => r.slope_per_day), mSlope = med(slopes)
+  const mad = med(slopes.map(s => Math.abs(s - mSlope))) || 1e-9
+  for (const r of rows) r.z = Math.round(10 * (r.slope_per_day - mSlope) / (1.4826 * mad)) / 10
+  const sortBy = ['slope', 'rise_pct', 'last', 'mean', 'z'].includes(String(input.sort_by)) ? String(input.sort_by) : 'z'
+  const key = (r: Row) => sortBy === 'slope' ? r.slope_per_day : (r[sortBy as 'z'] ?? -Infinity) as number
+  const ranked = [...rows].sort((a, b) => key(b) - key(a))
+  const top = Math.max(1, Math.min(100, Number(input.top) || 15))
+  const rising = ranked.filter(r => r.z >= 5 && r.r2 >= 0.6 && r.slope_per_day > 0)
+  const falling = [...rows].filter(r => r.z <= -5 && r.r2 >= 0.6 && r.slope_per_day < 0).sort((a, b) => a.z - b.z)
+  const remaining = items.length - rows.length - noData.length
+  let data_file_id: string | undefined
+  if (ctx?.userId && rows.length) {
+    try {
+      const { saveGeneratedFile } = await import('./generated-files')
+      data_file_id = (await saveGeneratedFile({ conversationId: ctx.conversationId || null, userId: ctx.userId, name: `fleet-screen-${tag.replace(/[^\w-]/g, '_')}-${Date.now()}.json`, mime: 'application/json', bytes: Buffer.from(JSON.stringify(ranked)) })).id
+    } catch { /* the summary below still stands */ }
+  }
+  return {
+    screen: {
+      connection_id: input.connection_id, tag, window: { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() }, interval: intervalMs === 3_600_000 ? 'hour' : 'day', aggregation: plan.aggValue, history_tool: plan.tool,
+      machines_matched: picked.length, screened: rows.length, no_data: noData.length, remaining, from_cache: fromCache, elapsed_s: Math.round((Date.now() - started) / 100) / 10, complete: remaining === 0,
+      ...(remaining ? { continuation: `NOT COMPLETE: ${remaining} of ${items.length} machines not screened yet (time budget under this connection's limits: ${lim.max_calls_per_min} calls/min, ${lim.max_concurrency} at a time). Call screen_fleet_tags again with exactly the same arguments; screened machines are cached for 30 minutes. Do not present the result as covering the fleet until complete is true.` } : {}),
+      fleet_baseline: { median_slope_per_day: Math.round(mSlope * 10000) / 10000, median_mean: Math.round(med(rows.map(r => r.mean)) * 10000) / 10000 },
+      rising: { count: rising.length, rule: 'slope ≥ 5 robust SDs above the fleet median slope, r² ≥ 0.6', machines: rising.slice(0, 50) },
+      ...(falling.length ? { falling: { count: falling.length, machines: falling.slice(0, 20) } } : {}),
+      ranking: { sort_by: sortBy, rows: ranked.slice(0, top) },
+      ...(noData.length ? { no_data_in_window: { count: noData.length, machines: noData.slice(0, 50), note: 'No values for this tag in the window (tag missing, not historised, or the machine is not reporting).' } } : {}),
+      ...(unmapped ? { not_resolvable: unmapped } : {}),
+      ...(errors.length ? { errors } : {}),
+      ...(data_file_id ? { data_file_id, data_file_note: `Every screened machine is in file ${data_file_id}; use run_code with input_file_ids: ["${data_file_id}"] for charts or other cuts.` } : {}),
+      computed_by: 'Mosaic (code): historian bucket averages → least-squares trend per machine; not the language model',
+    },
+  }
+}

@@ -663,6 +663,28 @@ The result also carries downtime events per reason, MTBF/MTTR (pass failure_reas
     },
   },
   {
+    name: 'screen_fleet_tags',
+    description: `Screen ONE tag across every machine of a fleet on an MCP historian in one call — "which machines show rising vibration / spindle temperature / motor current over the last two weeks?", "which machines run hottest?". Mosaic reads the historian's bucketed averages for that tag on every mapped machine (the tag next to each machine's state tag, e.g. "Vibration"), fits a least-squares trend per machine and ranks them against the fleet (robust z-score of the slope), all in code.
+Use this instead of looping query_mcp over machines 20 tags at a time — that runs out of turn budget on large fleets and leaves machines unchecked. If screen.complete is false, call again with the SAME arguments (screened machines are cached) until it is true. Report the rising list with each machine's first→last level, slope per day and r²; say how many machines were screened and which had no data.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        connection_id: { type: 'string', description: 'MCP connection id' },
+        tag: { type: 'string', description: 'Tag name next to each machine\'s state tag, e.g. "Vibration", "SpindleTemp". Templates: "{folder}/Vibration", "{folder}.Vibration".' },
+        assets: { type: 'array', items: { type: 'string' }, description: 'Machines: ["*"] (default) for all mapped machines, names, or patterns like "CHE-*" or "*/Chennai/*".' },
+        from: { type: 'string', description: 'Window start, ISO-8601' },
+        to: { type: 'string', description: 'Window end, ISO-8601' },
+        interval: { type: 'string', enum: ['day', 'hour'], description: 'Bucket size (default day). Use hour for windows of a few days.' },
+        sort_by: { type: 'string', enum: ['z', 'slope', 'rise_pct', 'last', 'mean'], description: 'Ranking (default z: slope against the fleet). Use last or mean for "which run hottest".' },
+        top: { type: 'number', description: 'Rows in the ranking (default 15, max 100). All rows go to the data file.' },
+        rollup_by: { type: 'string', description: 'Label each machine with a group: "path:N" (Nth tag-path segment, e.g. the plant) or "name_prefix".' },
+        aggregation: { type: 'string', description: 'Override the bucket aggregation (default: the server\'s simple average).' },
+        budget_s: { type: 'number', description: 'Time budget before returning a partial result to continue (default 240, max 900).' },
+      },
+      required: ['connection_id', 'tag', 'from', 'to'],
+    },
+  },
+  {
     name: 'draft_quality_report',
     description: `Draft a Nonconformance Report (NCR) or an 8D report as a Word document for the quality engineer to review and approve in Mosaic. Use when the user reports bad parts / a failed inspection ("we found bad parts", "raise an NCR", "write the 8D", "customer complaint on part X").
 
@@ -854,7 +876,7 @@ async function runToolCore(
   if (guardrailCtx?.allowedSources && guardrailCtx.allowedSources.length > 0) {
     // MCP connections share the source-id namespace (the picker lists them), so a pinned scope
     // must bound query_mcp / compute_oee too.
-    const SOURCE_TOOLS = new Set(['query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection', 'query_mcp', 'compute_oee'])
+    const SOURCE_TOOLS = new Set(['query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection', 'query_mcp', 'compute_oee', 'screen_fleet_tags'])
     if (SOURCE_TOOLS.has(name)) {
       const targetId = String(
         input.connection_id || input.server_id || input.service_id || input.source_id || ''
@@ -1294,6 +1316,13 @@ async function runToolCore(
       const { computeOeeFromMcp } = await import('./mcp-oee')
       return computeOeeFromMcp({ connection_id: String(input.connection_id || ''), asset: input.asset ? String(input.asset) : undefined, from: String(input.from || ''), to: String(input.to || ''), mapping: input.mapping,
         group_by: input.group_by ? String(input.group_by) : undefined, shifts: input.shifts, utc_offset_min: input.utc_offset_min, failure_reasons: input.failure_reasons },
+        guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
+    }
+    case 'screen_fleet_tags': {
+      const { screenFleetTags } = await import('./mcp-fleet-screen')
+      return screenFleetTags({ connection_id: String(input.connection_id || ''), tag: String(input.tag || ''), assets: Array.isArray(input.assets) ? (input.assets as unknown[]).map(String) : undefined,
+        from: String(input.from || ''), to: String(input.to || ''), interval: input.interval ? String(input.interval) : undefined, aggregation: input.aggregation ? String(input.aggregation) : undefined,
+        sort_by: input.sort_by ? String(input.sort_by) : undefined, top: input.top == null ? undefined : Number(input.top), rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, budget_s: input.budget_s == null ? undefined : Number(input.budget_s) },
         guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
     }
     case 'draft_quality_report': {

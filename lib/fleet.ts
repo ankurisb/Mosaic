@@ -22,7 +22,7 @@ export const FLEET_READ_TOOLS = new Set([
   'query_database', 'query_prism', 'call_api', 'read_file_server', 'query_airbyte', 'query_mcp',
   'combine_sources', 'run_statistical_analysis',
   // deterministic OEE / downtime / MTBF / energy from MCP machine tags (read-only)
-  'compute_oee',
+  'compute_oee', 'screen_fleet_tags',
   // public sources
   'web_search', 'fetch_url',
 ])

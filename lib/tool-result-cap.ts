@@ -14,6 +14,7 @@ export const TOOL_RESULT_CAPS: Record<string, number> = {
   query_mcp: 44_000,
   // Deterministic computations: a month of shifts is ~40k. Cutting them would defeat their purpose.
   compute_oee: 60_000,
+  screen_fleet_tags: 60_000,
   run_code: 24_000,
   deep_research: 60_000,
   deep_diagnose: 60_000,

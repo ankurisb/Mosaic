@@ -68,6 +68,7 @@ const TOOL_SUBJECT: Record<string, string> = {
   run_code: 'the code sandbox',
   draft_quality_report: 'the quality report drafter',
   compute_oee: 'the OEE engine',
+  screen_fleet_tags: 'the fleet tag screen',
   run_statistical_analysis: 'the statistics engine',
 }
 
