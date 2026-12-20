@@ -6,7 +6,8 @@
 //   list_tags                       browse tags under a folder (path, type, unit, history flag, live value)
 //   read_tag_values                 current value / quality / timestamp
 //   query_tag_history               raw history, cut at max_points with an exact continuation
-//   query_tag_history_aggregated    server-side buckets (Average, Min, Max, LastValue, …)
+//   query_tag_history_aggregated    server-side buckets (SimpleAverage, Min, Max, LastValue, …)
+//   check_tag_data_quality          bad/uncertain periods and gaps, scanned inside the gateway
 //
 // Big ranges never come back silently short: every history answer carries
 //   completeness: { complete, returned, limit, reasons?, continuation?: { start } }
@@ -64,7 +65,7 @@ const ms = v => {
 }
 const pathsOf = a => { const p = a.paths ?? a.tag_paths ?? a.path; const arr = Array.isArray(p) ? p : p ? [p] : []; if (!arr.length) throw new Error('paths is required'); if (arr.length > 20) throw new Error('at most 20 tags per call'); return arr.map(String) }
 
-const AGGS = ['Average', 'SimpleAverage', 'Minimum', 'Maximum', 'MinMax', 'LastValue', 'Sum', 'Count', 'Range', 'Variance', 'StdDev', 'DurationOn', 'DurationOff', 'CountOn', 'CountOff', 'PctGood', 'PctBad']
+const AGGS = ['Average', 'SimpleAverage', 'Minimum', 'Maximum', 'MinMax', 'LastValue', 'Sum', 'Count', 'Range', 'Variance', 'StdDev', 'DurationOn', 'DurationOff', 'CountOn', 'CountOff']
 const TOOLS = [
   { name: 'list_tags', description: 'List the tags under a folder of the Ignition tag provider (recursive): full path, data type, engineering unit, whether history is recorded, and the live value.',
     inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Folder to browse, e.g. "[default]Plant/Line1". Default: the whole default provider.' } } } },
@@ -78,8 +79,12 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {
       paths: { type: 'array', items: { type: 'string' } }, start: { type: 'string' }, end: { type: 'string' },
       interval_minutes: { type: 'number', minimum: 0.0167, description: 'Bucket size in minutes (default 60).' },
-      aggregation: { type: 'string', enum: AGGS, description: 'Default SimpleAverage (mean of recorded values). "Average" is Ignition\'s time-weighted mean; in 8.3.11 it is wrong in the last bucket when data stops before the window end, and returns 0 on very large windows (the connector detects the zeros and falls back, with a warning).' },
+      aggregation: { type: 'string', enum: AGGS, description: 'PctBad/PctGood do not reflect stored sample quality on Ignition 8.3.11 — use check_tag_data_quality for quality. Default SimpleAverage (mean of recorded values). "Average" is Ignition\'s time-weighted mean; in 8.3.11 it is wrong in the last bucket when data stops before the window end, and returns 0 on very large windows (the connector detects the zeros and falls back, with a warning).' },
       max_buckets: { type: 'integer', minimum: 1, maximum: 100000, description: 'Default 10000.' } }, required: ['paths', 'start', 'end'] } },
+  { name: 'check_tag_data_quality', description: 'Data-quality report for up to 5 tags over a range, computed inside the gateway from the quality flag of every recorded sample: sample counts (good / bad / uncertain), each period of Bad or Uncertain data, and each gap with no data longer than max_gap_s (default: 5 × the tag\'s typical interval, at least 10 s). Use this — not PctBad/PctGood aggregates, which do not reflect stored quality on this historian, and not hourly counts, which cannot see Bad data.',
+    inputSchema: { type: 'object', properties: {
+      paths: { type: 'array', items: { type: 'string' } }, start: { type: 'string' }, end: { type: 'string' },
+      max_gap_s: { type: 'number', minimum: 1, description: 'Report gaps longer than this many seconds.' } }, required: ['paths', 'start', 'end'] } },
 ]
 
 async function callTool(name, a = {}) {
@@ -95,6 +100,10 @@ async function callTool(name, a = {}) {
       if (!AGGS.includes(agg)) throw new Error(`aggregation must be one of ${AGGS.join(', ')}`)
       const iv = Math.max(1, Math.round(Number(a.interval_minutes ?? 60) * 60))
       return ign('hist', { paths: pathsOf(a), start: ms(a.start), end: ms(a.end), mode: 'agg', interval_s: iv, agg, max_points: Math.min(100000, Number(a.max_buckets ?? 10000)) })
+    }
+    case 'check_tag_data_quality': {
+      const p = pathsOf(a); if (p.length > 5) throw new Error('at most 5 tags per quality check')
+      return ign('hist', { paths: p, start: ms(a.start), end: ms(a.end), mode: 'scan', max_gap_s: a.max_gap_s })
     }
     default: throw Object.assign(new Error(`unknown tool ${name}`), { code: -32602 })
   }

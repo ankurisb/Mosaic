@@ -10,6 +10,8 @@ def doGet(request, session):
 	if not paths or end <= start:
 		request['servletResponse'].setStatus(400)
 		return {'json': {'error': 'paths, start and end (ms, end > start) are required'}}
+	if mode == 'scan':
+		return {'json': _scan(request, paths[:5], start, end, t)}
 	if mode == 'agg':
 		iv = max(1, int(_p(request, 'interval_s', '3600'))) * 1000L
 		agg = _p(request, 'agg', 'SimpleAverage')
@@ -98,3 +100,69 @@ def _qname(q):
 	if n >= 192: return 'Good'
 	if n >= 64: return 'Uncertain'
 	return 'Bad'
+
+SCAN_WINDOW = 21600000      # 6 h of history per query keeps memory bounded on 1 s tags
+SCAN_BUDGET_MS = 100000     # stop and return a continuation rather than run past the web timeout
+
+def _scan(request, paths, start, end, t0):
+	# Data-quality scan done inside the gateway: bad/uncertain runs and gaps, from the RAW quality of
+	# every sample. Ignition's PctBad/PctGood aggregates do not reflect stored quality (8.3.11), and
+	# shipping millions of raw points out to find two hours of Bad data is the wrong trade.
+	gap_s = float(_p(request, 'max_gap_s', '0') or 0)
+	out = []; complete = True; resume = None
+	for p in paths:
+		r = {'tag': p, 'samples': 0, 'good': 0, 'bad': 0, 'uncertain': 0, 'bad_periods': [], 'gaps': []}
+		steps = []; thr = gap_s * 1000 if gap_s > 0 else None
+		prev = None; run = None; w = start
+		while w < end:
+			if system.date.toMillis(system.date.now()) - t0 > SCAN_BUDGET_MS:
+				complete = False; resume = w; break
+			b = min(end, w + SCAN_WINDOW)
+			ds = system.tag.queryTagHistory(paths=[p], startDate=system.date.fromMillis(w), endDate=system.date.fromMillis(b), returnSize=-1, returnFormat='Tall')
+			n = ds.getRowCount()
+			for i in xrange(n):
+				ts = system.date.toMillis(ds.getValueAt(i, 3))
+				if ts >= b and b < end: continue
+				if prev is not None and ts <= prev: continue
+				q = ds.getValueAt(i, 2)
+				try: qi = int(q)
+				except: qi = 192 if str(q).lower().startswith('good') else 0
+				cls = 'Good' if qi >= 192 else ('Uncertain' if qi >= 64 else 'Bad')
+				if prev is not None:
+					d = ts - prev
+					if thr is None:
+						if len(steps) < 2000: steps.append(d)
+						if len(steps) == 2000:
+							s2 = sorted(steps); thr = max(10000, 5 * s2[1000])
+					elif d > thr and len(r['gaps']) < 200:
+						r['gaps'].append({'from': prev, 'to': ts, 'seconds': d / 1000})
+				r['samples'] += 1
+				if cls == 'Good':
+					r['good'] += 1
+					if run:
+						if len(r['bad_periods']) < 200: r['bad_periods'].append(run)
+						run = None
+				else:
+					r['bad' if cls == 'Bad' else 'uncertain'] += 1
+					if run and run['quality'] == cls: run['to'] = ts; run['samples'] += 1
+					else:
+						if run and len(r['bad_periods']) < 200: r['bad_periods'].append(run)
+						run = {'from': ts, 'to': ts, 'samples': 1, 'quality': cls}
+				prev = ts
+			w = b
+		if run and len(r['bad_periods']) < 200: r['bad_periods'].append(run)
+		if thr is None and steps:
+			s2 = sorted(steps); thr = max(10000, 5 * s2[len(s2) // 2])
+		r['gap_threshold_s'] = (thr or 0) / 1000
+		if steps:
+			s2 = sorted(steps); r['typical_interval_s'] = s2[len(s2) // 2] / 1000.0
+		if prev is not None and complete and thr and end - prev > thr:
+			r['gaps'].append({'from': prev, 'to': end, 'seconds': (end - prev) / 1000, 'note': 'no data up to the end of the window'})
+		out.append(r)
+		if not complete: break
+	res = {'mode': 'scan', 'results': out, 'query_ms': system.date.toMillis(system.date.now()) - t0,
+		'completeness': {'complete': complete, 'returned': len(out)}}
+	if not complete:
+		res['completeness']['reasons'] = ['time_budget']
+		res['completeness']['continuation'] = {'start': resume}
+	return res
