@@ -1,6 +1,8 @@
 plugins { `java-library` }
 val sdkVersion: String by project
-java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
+java { toolchain { languageVersion.set(JavaLanguageVersion.of(if (sdkVersion.startsWith("8.1")) 11 else 17)) } }
+// 8.1 and 8.3 differ (javax vs jakarta servlets, route access control, script manager): one hook per line.
+sourceSets["main"].java.srcDir(if (sdkVersion.startsWith("8.1")) "src/v81/java" else "src/v83/java")
 dependencies {
     compileOnly("com.inductiveautomation.ignitionsdk:ignition-common:$sdkVersion")
     compileOnly("com.inductiveautomation.ignitionsdk:gateway-api:$sdkVersion")
