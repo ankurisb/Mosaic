@@ -11,7 +11,29 @@ def doGet(request, session):
 	limit = max(1, min(int(_p(request, 'limit', '1000')), 10000))
 	sources = [src] if src else None
 	pris = [p for p in pri.split(',')] if pri else None
-	states = [s for s in st.split(',')] if st else None
+	# Accept natural words as well as Ignition's names: "Active" -> both active states, etc.
+	SYN = {'active': ['ActiveUnacked', 'ActiveAcked'], 'cleared': ['ClearUnacked', 'ClearAcked'], 'clear': ['ClearUnacked', 'ClearAcked'],
+		'unacked': ['ActiveUnacked', 'ClearUnacked'], 'unacknowledged': ['ActiveUnacked', 'ClearUnacked'], 'acked': ['ActiveAcked', 'ClearAcked'], 'acknowledged': ['ActiveAcked', 'ClearAcked'],
+		'activeunacked': ['ActiveUnacked'], 'activeunacknowledged': ['ActiveUnacked'], 'activeacked': ['ActiveAcked'], 'activeacknowledged': ['ActiveAcked'],
+		'clearunacked': ['ClearUnacked'], 'clearedunacknowledged': ['ClearUnacked'], 'clearunacknowledged': ['ClearUnacked'], 'clearacked': ['ClearAcked'], 'clearedacknowledged': ['ClearAcked'], 'clearacknowledged': ['ClearAcked']}
+	states = None
+	if st:
+		states = []
+		for x in st.split(','):
+			k = x.strip().replace(' ', '').replace('_', '').lower()
+			if not k: continue
+			if k not in SYN:
+				request['servletResponse'].setStatus(400)
+				return {'json': {'error': 'unknown alarm state %r' % x, 'accepted': ['Active', 'Cleared', 'Unacknowledged', 'Acknowledged', 'ActiveUnacked', 'ActiveAcked', 'ClearUnacked', 'ClearAcked']}}
+			for v in SYN[k]:
+				if v not in states: states.append(v)
+	PRI = {'diagnostic': 'Diagnostic', 'low': 'Low', 'medium': 'Medium', 'high': 'High', 'critical': 'Critical'}
+	if pris:
+		bad = [p for p in pris if p.strip().lower() not in PRI]
+		if bad:
+			request['servletResponse'].setStatus(400)
+			return {'json': {'error': 'unknown priority %r' % bad[0], 'accepted': sorted(PRI.values())}}
+		pris = [PRI[p.strip().lower()] for p in pris]
 	def row(e):
 		d = {'id': str(e.getId()), 'source': str(e.getSource()), 'displayPath': str(e.getDisplayPath() or ''), 'name': str(e.getName()),
 			'priority': str(e.getPriority()), 'state': str(e.getState())}
@@ -29,8 +51,12 @@ def doGet(request, session):
 		return d
 	if mode == 'status':
 		res = system.alarm.queryStatus(source=sources, priority=pris, state=states, includeShelved=True)
-		out = [row(e) for e in res][:limit]
-		return {'json': {'mode': 'status', 'count': len(out), 'complete': len(res) <= limit, 'alarms': out}}
+		rows = [row(e) for e in res]
+		# Active first, then newest first: a limit must not fill up with old cleared events.
+		rows.sort(key=lambda r: (0 if str(r.get('state', '')).startswith('Active') else 1, -(r.get('activeTime') or 0)))
+		out = rows[:limit]
+		return {'json': {'mode': 'status', 'count': len(out), 'total': len(rows), 'active': sum(1 for r in rows if str(r.get('state', '')).startswith('Active')),
+			'complete': len(rows) <= limit, 'alarms': out}}
 	if mode == 'journal':
 		start = long(_p(request, 'start')); end = long(_p(request, 'end'))
 		journal = _p(request, 'journal')
