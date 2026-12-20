@@ -36,4 +36,14 @@ def doGet(request, session):
 			if u: o['engUnit'] = str(u)
 			v = vals[i]
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
-	return {'json': {'root': root or '(all providers)', 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+	return {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+
+def _gwinfo():
+	# The gateway's own clock settings: plant-local days and shifts must be computed in THIS time zone.
+	from java.util import TimeZone
+	tz = TimeZone.getDefault()
+	now = system.date.toMillis(system.date.now())
+	off = tz.getOffset(now) / 60000
+	return {'version': str(system.util.getVersion()), 'timezone': str(tz.getID()),
+		'utc_offset': '%s%02d:%02d' % ('+' if off >= 0 else '-', abs(off) // 60, abs(off) % 60),
+		'note': 'Timestamps from this connector are UTC epoch ms; the plant-local day, shifts and wall-clock times are in this time zone.'}
