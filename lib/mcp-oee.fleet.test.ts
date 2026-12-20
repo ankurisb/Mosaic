@@ -14,7 +14,7 @@ const STOP: Record<string, number> = { 'CHE-CNC-002': T0 + DAY - 6 * 3_600_000 }
 function series(tag: string): Array<{ t: number; v: unknown }> {
   const name = tag.split('/')[3], kind = tag.split('/').pop()!
   const start = T0 - 12 * 3_600_000, end = STOP[name] ?? T0 + DAY
-  const downFrom = T0 + 8 * 3_600_000, downTo = downFrom + DOWN[name] * MIN
+  const downFrom = T0 + 8 * 3_600_000, downTo = downFrom + (DOWN[name] ?? 30) * MIN
   // Ignition writes a value-less Good-quality point when a tag is (re)created: it is not the machine reporting
   const ghost = STOP[name] ? [{ t: T0 + DAY - 30 * MIN, v: null }] : []
   if (kind === 'State') return [...[{ t: start, v: 1 }, { t: downFrom, v: 3 }, { t: downTo, v: 1 }].filter(x => x.t < end), ...ghost]
@@ -25,20 +25,20 @@ function series(tag: string): Array<{ t: number; v: unknown }> {
 }
 
 let calls = 0, clock = Date.parse('2026-12-19T00:00:00Z'), tickPerCall = 0
-const CAP = 1500
+let CAP = 1500, MAX_ITEMS: number | undefined
 let mapsNow: unknown[] = maps
 vi.mock('./db', () => ({ getDb: () => async () => [{ asset_map: JSON.stringify(mapsNow) }] }))
 vi.mock('./generated-files', () => ({ saveGeneratedFile: async () => ({ id: 'FILE1', name: 'f', mime: 'x', size: 0 }) }))
 vi.mock('./mcp-gateway', () => ({
-  refreshTools: async () => ({
-    tools: [{ name: 'query_tag_history', input_schema: { properties: { paths: {}, start: {}, end: {}, max_points: { maximum: 100000 } } } }],
-    snapshot: { query_tag_history: { cls: 'read', input_schema: { properties: { paths: {}, start: {}, end: {}, max_points: { maximum: 100000 } } } } },
-    policy: { query_tag_history: 'allow' },
-  }),
+  refreshTools: async () => {
+    const schema = { properties: { paths: MAX_ITEMS ? { maxItems: MAX_ITEMS } : {}, start: {}, end: {}, max_points: { maximum: 100000 } } }
+    return { tools: [{ name: 'query_tag_history', input_schema: schema }], snapshot: { query_tag_history: { cls: 'read', input_schema: schema } }, policy: { query_tag_history: 'allow' } }
+  },
   connectionLimits: async () => ({ max_calls_per_min: 60, max_concurrency: 2, call_timeout_ms: 60000 }),
   partialInfo: (v: { completeness?: { complete: boolean; continuation?: unknown } }) => v?.completeness && v.completeness.complete === false ? { continuation: v.completeness.continuation } : null,
   callMcpTool: async (_id: string, _tool: string, args: { paths: string[]; start: string | number; end: string }) => {
     calls++; clock += tickPerCall
+    if (MAX_ITEMS && args.paths.length > MAX_ITEMS) throw new Error(`too many paths: ${args.paths.length}`)
     const a = typeof args.start === 'number' ? args.start : Date.parse(args.start), b = Date.parse(args.end)
     const rows = args.paths.flatMap(tag => series(tag).filter(x => x.t >= a && x.t < b).map(x => ({ tag, ...x }))).sort((x, y) => x.t - y.t)
     let cut = rows, complete = true, next: number | undefined
@@ -132,5 +132,16 @@ describe('compute_oee fleet mode', () => {
       expect(r.stopped_early).toBe(true)
       expect(calls).toBeLessThan(20)                                   // not 40 machines' worth of reads
     } finally { mapsNow = maps }
+  })
+
+  it('batches several machines into one history call when the tool declares maxItems (short windows)', async () => {
+    mapsNow = Array.from({ length: 40 }, (_, k) => mk(`PUN-CNC-${String(k + 100)}`, 'Pune'))
+    MAX_ITEMS = 20; CAP = 100_000
+    try {
+      const r = (await oee.computeOeeFleet({ connection_id: 'IGN', assets: ['*'], from: '2026-12-18T20:00:00Z', to: '2026-12-18T22:00:00Z' }, ctx)).fleet as Record<string, any>
+      expect(r.computed).toBe(40)
+      expect(calls).toBeLessThanOrEqual(7)                           // 6 machines × 3 tags per call (was 40 calls)
+      expect(r.ranking.rows[0].availability).toBe(1)
+    } finally { mapsNow = maps; MAX_ITEMS = undefined; CAP = 1500 }
   })
 })

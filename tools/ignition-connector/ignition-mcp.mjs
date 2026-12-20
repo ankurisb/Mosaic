@@ -70,20 +70,20 @@ const TOOLS = [
   { name: 'list_tags', description: 'List the tags under a folder of the Ignition tag provider (recursive): full path, data type, engineering unit, whether history is recorded, and the live value.',
     inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Folder to browse, e.g. "[default]Plant/Line1". Default: the whole default provider.' } } } },
   { name: 'read_tag_values', description: 'Read the current value, quality and timestamp of one or more tags.',
-    inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: 'Full tag paths, e.g. "[default]Plant/Line1/VMC-89/SpindleTemp".' } }, required: ['paths'] } },
+    inputSchema: { type: 'object', properties: { paths: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Full tag paths, e.g. "[default]Plant/Line1/VMC-89/SpindleTemp".' } }, required: ['paths'] } },
   { name: 'query_tag_history', description: 'Raw recorded history of up to 20 tags between start and end (ISO time or epoch ms). Returns at most max_points values per call; when the range holds more, completeness.complete is false and completeness.continuation gives the start of the next page — call again with it to get the rest. For long ranges of fast tags prefer query_tag_history_aggregated.',
     inputSchema: { type: 'object', properties: {
-      paths: { type: 'array', items: { type: 'string' } }, start: { type: 'string', description: 'ISO 8601 or epoch ms' }, end: { type: 'string', description: 'ISO 8601 or epoch ms' },
+      paths: { type: 'array', maxItems: 20, items: { type: 'string' } }, start: { type: 'string', description: 'ISO 8601 or epoch ms' }, end: { type: 'string', description: 'ISO 8601 or epoch ms' },
       max_points: { type: 'integer', minimum: 0, maximum: 100000, description: 'Values per call (default 10000, 0 = the maximum, 100000).' } }, required: ['paths', 'start', 'end'] } },
   { name: 'query_tag_history_aggregated', description: 'History aggregated by the Ignition historian into fixed time buckets (e.g. hourly Average, Maximum). Cheap for months of 1-second data.',
     inputSchema: { type: 'object', properties: {
-      paths: { type: 'array', items: { type: 'string' } }, start: { type: 'string' }, end: { type: 'string' },
+      paths: { type: 'array', maxItems: 20, items: { type: 'string' } }, start: { type: 'string' }, end: { type: 'string' },
       interval_minutes: { type: 'number', minimum: 0.0167, description: 'Bucket size in minutes (default 60).' },
       aggregation: { type: 'string', enum: AGGS, description: 'PctBad/PctGood do not reflect stored sample quality on Ignition 8.3.11 — use check_tag_data_quality for quality. Default SimpleAverage (mean of recorded values). "Average" is Ignition\'s time-weighted mean; in 8.3.11 it is wrong in the last bucket when data stops before the window end, and returns 0 on very large windows (the connector detects the zeros and falls back, with a warning).' },
       max_buckets: { type: 'integer', minimum: 1, maximum: 100000, description: 'Default 10000.' } }, required: ['paths', 'start', 'end'] } },
   { name: 'check_tag_data_quality', description: 'Data-quality report for up to 5 tags over a range, computed inside the gateway from the quality flag of every recorded sample: sample counts (good / bad / uncertain), each period of Bad or Uncertain data, and each gap with no data longer than max_gap_s (default: 5 × the tag\'s typical interval, at least 10 s). Use this — not PctBad/PctGood aggregates, which do not reflect stored quality on this historian, and not hourly counts, which cannot see Bad data.',
     inputSchema: { type: 'object', properties: {
-      paths: { type: 'array', items: { type: 'string' } }, start: { type: 'string' }, end: { type: 'string' },
+      paths: { type: 'array', maxItems: 5, items: { type: 'string' } }, start: { type: 'string' }, end: { type: 'string' },
       max_gap_s: { type: 'number', minimum: 1, description: 'Report gaps longer than this many seconds.' } }, required: ['paths', 'start', 'end'] } },
 ]
 

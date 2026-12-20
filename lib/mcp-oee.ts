@@ -56,7 +56,7 @@ export async function saveAssetMaps(connectionId: string, maps: unknown[], ctx: 
   return { ok: true }
 }
 
-interface HistoryPlan { tool: string; nodeKey?: string; nodesKey?: string; startKey: string; endKey: string; maxKey?: string; maxValue?: number }
+interface HistoryPlan { tool: string; nodeKey?: string; nodesKey?: string; startKey: string; endKey: string; maxKey?: string; maxValue?: number; /** the list argument's declared maxItems: how many tags one call may carry (fleet batching) */ maxNodes?: number }
 
 /** Find an approved history-reading tool and how to call it, from its input schema. */
 export async function planHistory(connectionId: string): Promise<HistoryPlan | { error: string }> {
@@ -65,13 +65,15 @@ export async function planHistory(connectionId: string): Promise<HistoryPlan | {
   for (const t of cands) {
     const snap = inv.snapshot[t.name]
     if (snap?.cls !== 'read' || inv.policy[t.name] !== 'allow') continue
-    const props = ((t.input_schema as { properties?: Record<string, { maximum?: number }> })?.properties) || {}
+    const props = ((t.input_schema as { properties?: Record<string, { maximum?: number; maxItems?: number }> })?.properties) || {}
     const has = (ks: string[]) => ks.find(k => k in props)
     const startKey = has(START_KEYS), endKey = has(END_KEYS)
     const nodeKey = has(NODE_KEYS), nodesKey = has(NODES_KEYS)
     if (!startKey || !endKey || !(nodeKey || nodesKey)) continue
     const maxKey = has(MAX_KEYS)
-    return { tool: t.name, nodeKey, nodesKey: nodeKey ? undefined : nodesKey, startKey, endKey, maxKey, maxValue: maxKey ? (props[maxKey].maximum ?? 100_000) : undefined }
+    const listKey = nodeKey ? undefined : nodesKey
+    const maxNodes = listKey && Number.isInteger(props[listKey].maxItems) && props[listKey].maxItems! > 0 ? props[listKey].maxItems : undefined
+    return { tool: t.name, nodeKey, nodesKey: listKey, startKey, endKey, maxKey, maxValue: maxKey ? (props[maxKey].maximum ?? 100_000) : undefined, maxNodes }
   }
   const blocked = cands.filter(t => inv.policy[t.name] !== 'allow').map(t => t.name)
   return { error: blocked.length
@@ -80,7 +82,8 @@ export async function planHistory(connectionId: string): Promise<HistoryPlan | {
 }
 
 /** Batch callers (fleet OEE) pace themselves under the connection's rate cap instead of failing on it. */
-interface ReadOpts { rateWaitMs?: number; /** fleet mode passes the saved map it already resolved */ map?: AssetMap }
+interface ReadOpts { rateWaitMs?: number; /** fleet mode passes the saved map it already resolved */ map?: AssetMap
+  /** fleet mode read this machine's tags in a batch with other machines: compute from these */ series?: Record<string, Sample[]>; plan?: HistoryPlan }
 
 /** Append the samples of a new page that are not already in acc (pages may overlap at the boundary). */
 function appendNew(acc: Sample[], got: Sample[]) {
@@ -214,7 +217,9 @@ export async function computeOeeFromMcp(input: { connection_id: string; asset?: 
   const tagList = Object.entries(map.tags).filter(([, v]) => !!v) as Array<[string, string]>
   let plan: HistoryPlan | { error: string } | null = null
   let series: Record<string, Sample[]> | { error: string; tool?: string }
-  if (map.history?.kind === 'sql') {
+  if (io.series) {
+    series = io.series; plan = io.plan || null
+  } else if (map.history?.kind === 'sql') {
     series = await readHistorySql(input.connection_id, map, fromMs - LOOKBACK_MS, toMs, ctx, io)
   } else {
     plan = await planHistory(input.connection_id)
@@ -347,12 +352,37 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
   let next = 0, ok = 0, bad = 0, aborted: string | null = null
   const failKind = (e: unknown) => String(e || '').replace(/"[^"]*"|\([^)]*\)|\d+/g, '').slice(0, 80)
   const firstKinds = new Set<string>()
+  const rateWaitMs = Math.max(90_000, Math.ceil(60_000 / lim.max_calls_per_min) * 4)
+  // Batch machines into one history call when the tool declares how many tags a call may carry
+  // (maxItems on its list argument). Short windows then cost a fraction of a call per machine; long
+  // windows still page on the shared continuation. Without a declared limit: one machine per call.
+  const plan0 = await planHistory(input.connection_id)
+  const tagsOf = (m: AssetMap) => [...new Set(Object.values(m.tags).filter(Boolean) as string[])]
+  const batches: AssetMap[][] = []
+  for (const m of todo) {
+    const cap = 'error' in plan0 || !plan0.maxNodes || m.history?.kind === 'sql' ? 0 : plan0.maxNodes
+    const last = batches[batches.length - 1]
+    if (cap && last && last[0].history?.kind !== 'sql' && tagsOf(m).length + last.reduce((a, x) => a + tagsOf(x).length, 0) <= cap) last.push(m)
+    else batches.push([m])
+  }
+  const one = (m: AssetMap, io: ReadOpts) => computeOeeFromMcp({ connection_id: input.connection_id, asset: m.name, from: input.from, to: input.to, failure_reasons: fr || m.failure_reasons }, ctx, { map: m, rateWaitMs, ...io })
+  const runBatch = async (b: AssetMap[]): Promise<Array<[AssetMap, OeeToolResult]>> => {
+    if (b.length === 1 || 'error' in plan0) return [[b[0], await one(b[0], {})]]
+    const nodes = [...new Set(b.flatMap(tagsOf))]
+    const series = await readHistory(input.connection_id, plan0, nodes, fromMs - LOOKBACK_MS, toMs, ctx, { rateWaitMs })
+    // A batch read that fails falls back to one machine per call, so one bad tag cannot sink the rest.
+    if ('error' in series) return Promise.all(b.map(async m => [m, await one(m, {})] as [AssetMap, OeeToolResult]))
+    return Promise.all(b.map(async m => [m, await one(m, { series, plan: plan0 })] as [AssetMap, OeeToolResult]))
+  }
   const worker = async () => {
     for (;;) {
       if (aborted || Date.now() - started > budgetMs) return
-      const m = todo[next++]; if (!m) return
-      const r = await computeOeeFromMcp({ connection_id: input.connection_id, asset: m.name, from: input.from, to: input.to, failure_reasons: fr || m.failure_reasons }, ctx,
-        { map: m, rateWaitMs: Math.max(90_000, Math.ceil(60_000 / lim.max_calls_per_min) * 4) })
+      const b = batches[next++]; if (!b) return
+      for (const [m, r] of await runBatch(b)) record(m, r)
+    }
+  }
+  const record = (m: AssetMap, r: OeeToolResult) => {
+    {
       results.set(m.name, r)
       // Stop early when the first machines all fail the same way (an empty window, a blocked tool, an
       // unreachable server): grinding through hundreds of identical failures only burns the budget.
@@ -361,7 +391,7 @@ export async function computeOeeFleet(input: { connection_id: string; assets: st
       if (r.result) { fleetCache.set(keyOf(m), { at: Date.now(), r }); if (fleetCache.size > FLEET_CACHE_MAX) fleetCache.delete(fleetCache.keys().next().value as string) }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(lim.max_concurrency, todo.length || 1) }, worker))
+  await Promise.all(Array.from({ length: Math.min(lim.max_concurrency, batches.length || 1) }, worker))
 
   const rows: FleetRow[] = []
   const failed: Array<{ asset: string; error: string }> = []
