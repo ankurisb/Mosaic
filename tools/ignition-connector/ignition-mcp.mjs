@@ -62,10 +62,15 @@ function ign(endpoint, params) {
   })
 }
 
+// Times: epoch ms, ISO 8601, or relative to now ("now", "now-1h", "-30m", "now-2d"; units s m h d w).
+const UNIT = { s: 1e3, m: 6e4, h: 3.6e6, d: 8.64e7, w: 6.048e8 }
 const ms = v => {
   if (typeof v === 'number') return v
-  const n = Number(v); if (Number.isFinite(n) && /^\d+$/.test(String(v))) return n
-  const t = Date.parse(String(v)); if (!Number.isFinite(t)) throw new Error(`not a time: ${v}`)
+  const sv = String(v).trim()
+  const n = Number(sv); if (Number.isFinite(n) && /^\d+$/.test(sv)) return n
+  const rel = /^(?:now)?\s*(?:([+-])\s*(\d+(?:\.\d+)?)\s*([smhdw]))?$/i.exec(sv)
+  if (rel && (sv.toLowerCase().startsWith('now') || rel[1])) return Date.now() + (rel[1] ? (rel[1] === '-' ? -1 : 1) * Number(rel[2]) * UNIT[rel[3].toLowerCase()] : 0)
+  const t = Date.parse(sv); if (!Number.isFinite(t)) throw new Error(`not a time: ${v} (use ISO 8601, epoch ms, or now / now-1h / -30m)`)
   return t
 }
 const pathsOf = a => { const p = a.paths ?? a.tag_paths ?? a.path; const arr = Array.isArray(p) ? p : p ? [p] : []; if (!arr.length) throw new Error('paths is required'); if (arr.length > 20) throw new Error('at most 20 tags per call'); return arr.map(String) }
