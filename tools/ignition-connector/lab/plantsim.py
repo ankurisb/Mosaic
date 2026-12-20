@@ -49,9 +49,10 @@ class M:
         s.temp = 55 + rng.random() * 5; s.vib = 1.6 + rng.random() * 0.4; s.kwh = 0.0
         s.online = True; s.frozen = False; s.hot = False
         s.scrap = 0.02 + rng.random() * 0.01
-        s.pdown = 0.0025 * (1.6 if s.name.startswith('CHE') else 1.0)
+        s.pdown = (1 / 5400) * (1.6 if s.name.startswith('CHE') else 1.0)   # per second of running
 
 machines = [M(i) for i in range(N)]
+log(t=int(time.time() * 1000), ev='start', note='simulator (re)started: all counters restart at 0 (like a PLC reset)')
 for m in machines: log(t=int(time.time() * 1000), ev='machine', name=m.name, plant=m.plant, type=m.type, line=m.line, cycle_s=m.cycle, port=BASE_PORT + m.i // PER_PORT, unit=m.i % PER_PORT + 1)
 
 def ist_minute(ts): return int(((ts + IST) % 86400) // 60)
@@ -59,13 +60,12 @@ def ist_minute(ts): return int(((ts + IST) % 86400) // 60)
 def step(m, ts, dt):
     f = plan.get(m.name, {})
     # scheduled faults
-    for o in f.get('outages', []):          # comm loss windows [start_ms, end_ms]
-        on = not (o[0] <= ts * 1000 < o[1])
-        if on != m.online: log(t=int(ts * 1000), ev='online' if on else 'offline', name=m.name); m.online = on
+    on = not any(a <= ts * 1000 < b for a, b in f.get('outages', []))   # comm loss windows [start_ms, end_ms]
+    if on != m.online: log(t=int(ts * 1000), ev='online' if on else 'offline', name=m.name); m.online = on
     fz = any(a <= ts * 1000 < b for a, b in f.get('freeze', []))
     if fz != m.frozen: log(t=int(ts * 1000), ev='freeze' if fz else 'unfreeze', name=m.name, parts=m.parts); m.frozen = fz
     hot = any(a <= ts * 1000 < b for a, b in f.get('overheat', []))
-    drift = f.get('vib_drift_from')
+    drift = f.get('vib_drift_from'); rate = f.get('vib_drift_per_hour', 0.25 / 24)
     # state machine
     mi = ist_minute(ts)
     planned = 13 * 60 <= mi < 13 * 60 + 30
@@ -95,7 +95,7 @@ def step(m, ts, dt):
     m.temp += (target - m.temp) * min(1, dt / 300) + rng.gauss(0, 0.05)
     if (m.temp > 80) != m.hot:
         m.hot = m.temp > 80; log(t=int(ts * 1000), ev='temp_high_start' if m.hot else 'temp_high_end', name=m.name, temp=round(m.temp, 2))
-    base = 1.8 + (0.25 * max(0, (ts * 1000 - drift) / 86_400_000) if drift and ts * 1000 > drift else 0)
+    base = 1.8 + (rate * max(0, (ts * 1000 - drift) / 3_600_000) if drift and ts * 1000 > drift else 0)
     m.vib = base + rng.gauss(0, 0.03) if m.state == 1 else 0.2 + rng.gauss(0, 0.01)
 
 def regs(m):
