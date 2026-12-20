@@ -30,7 +30,10 @@ export async function mcpPromptSection(conns: McpConnRow[]): Promise<string> {
     const toolLines = listed.tools.length
       ? listed.tools.map(t => `    • ${t.name}${t.description ? `: ${t.description}` : ''}${t.args ? ` [args: ${t.args}]` : ''}${t.needs_approval ? ' (changes data — needs a person\'s approval; will not run from chat)' : ''}`).join('\n') + (listed.note ? `\n    (${listed.note})` : '')
       : unreachable ? '    (server unreachable right now)' : `    (${listed.note || 'no approved tools'})`
-    const assetLine = assets.length ? `\n    compute_oee machines on this connection: ${assets.slice(0, 40).join(', ')} — use compute_oee (with group_by for trends/shifts) for OEE, downtime, MTBF/MTTR and energy per part; use query_mcp for other tags.` : ''
+    const assetLine = !assets.length ? ''
+      : assets.length <= 40
+        ? `\n    compute_oee machines on this connection (${assets.length}): ${assets.join(', ')} — use compute_oee (with group_by for trends/shifts) for OEE, downtime, MTBF/MTTR and energy per part; for several machines use ONE compute_oee call with assets; use query_mcp for other tags.`
+        : `\n    compute_oee fleet on this connection: ${assets.length} machines (e.g. ${assets.slice(0, 12).join(', ')} …; this list is NOT complete). For rankings, plant/line comparisons or "which machines" questions make ONE compute_oee call with assets ["*"] or a pattern (and rollup_by) — never one call per machine. For one machine, pass its exact name.`
     return `- connection_id:"${m.id}" | "${m.label}"${descNote}\n${toolLines}${assetLine}`
   }))
   return '\n\n## MCP servers (query_mcp tool — use connection_id + tool_name)\nThe tool names below are NOT tools you can call directly: always call query_mcp({ connection_id, tool_name, arguments }). Use exactly the argument names shown (* = required).\n' + blocks.join('\n')

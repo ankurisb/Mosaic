@@ -33,7 +33,9 @@ export interface McpCallCtx {
 }
 /** Internal only (never reachable from the model): set when an administrator approved a recorded
  *  pending call; lets exactly that call pass the "needs approval" step once. */
-interface InternalOpts { approvedPendingId?: string; /** return the full result (no preview/spill) — for in-process computations like OEE */ raw?: boolean }
+interface InternalOpts { approvedPendingId?: string; /** return the full result (no preview/spill) — for in-process computations like OEE */ raw?: boolean
+  /** In-process batch jobs (fleet OEE) wait this long for a per-minute rate slot instead of failing fast. The admin's cap still holds: they are paced, never let through faster. */
+  rateWaitMs?: number }
 
 const PENDING_TTL_MS = 30 * 60_000
 
@@ -166,7 +168,7 @@ const windows = new Map<string, number[]>()
 const active = new Map<string, number>()
 const QUEUE_WAIT_MS = 60_000   // waiting for a free concurrency slot
 const RATE_WAIT_MS = 10_000    // waiting for the per-minute window
-async function acquire(id: string, perMin: number, conc: number): Promise<{ ok: true; release: () => void } | { ok: false; reason: string }> {
+async function acquire(id: string, perMin: number, conc: number, rateWaitMs = RATE_WAIT_MS): Promise<{ ok: true; release: () => void } | { ok: false; reason: string }> {
   // Queue for a concurrency slot, don't fail fast: three parallel compute_oee calls on one historian
   // each page several tags; with concurrency 2 a 10 s wait failed the third (seen live on Ignition,
   // 30-day windows). The per-minute RATE cap is an admin's protective limit and still refuses quickly.
@@ -182,7 +184,7 @@ async function acquire(id: string, perMin: number, conc: number): Promise<{ ok: 
       return { ok: true, release: () => { if (!released) { released = true; active.set(id, Math.max(0, (active.get(id) || 1) - 1)) } } }
     }
     const rateBound = w.length >= perMin
-    if (now - started > (rateBound ? RATE_WAIT_MS : QUEUE_WAIT_MS)) {
+    if (now - started > (rateBound ? rateWaitMs : Math.max(QUEUE_WAIT_MS, rateWaitMs))) {
       return { ok: false, reason: rateBound
         ? `Rate limit reached for this MCP server (${perMin} calls/minute). Wait a minute or ask an administrator to raise it.`
         : `Too many calls in progress on this MCP server (limit ${conc}). Try again shortly.` }
@@ -456,7 +458,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   const perMin = Math.max(1, Number(c.max_calls_per_min) || DEFAULTS.callsPerMin)
   const conc = Math.max(1, Number(c.max_concurrency) || DEFAULTS.concurrency)
   const timeoutMs = Math.min(300_000, Math.max(5_000, Number(c.call_timeout_ms) || DEFAULTS.timeoutMs))
-  const slot = await acquire(id, perMin, conc)
+  const slot = await acquire(id, perMin, conc, _internal.rateWaitMs)
   if (slot.ok === false) {
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'rate_limit', ms: Date.now() - started })
     return { error: slot.reason, blocked: true, rule: 'rate_limit' }
@@ -570,6 +572,12 @@ export async function setToolPolicy(id: string, decisions: Record<string, ToolDe
     drift_detail=${opts.acceptDrift ? null : (inv.drift ? JSON.stringify(inv.drift) : null)}, updated_at=${new Date().toISOString()} WHERE id=${id}`
   await auditMcp(ctx, 'MCP_POLICY_UPDATE', `mcp:${id}`, 'success', { changed, accepted_drift: !!opts.acceptDrift })
   return { policy: next }
+}
+
+/** Effective per-connection limits (admin-set or defaults), for batch jobs that pace themselves. */
+export async function connectionLimits(id: string): Promise<{ max_calls_per_min: number; max_concurrency: number; call_timeout_ms: number }> {
+  const c = await loadConn(id)
+  return { max_calls_per_min: Math.max(1, Number(c.max_calls_per_min) || DEFAULTS.callsPerMin), max_concurrency: Math.max(1, Number(c.max_concurrency) || DEFAULTS.concurrency), call_timeout_ms: Math.min(300_000, Math.max(5_000, Number(c.call_timeout_ms) || DEFAULTS.timeoutMs)) }
 }
 
 export async function toolReview(id: string, ctx?: McpCallCtx) {

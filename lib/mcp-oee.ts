@@ -79,12 +79,21 @@ export async function planHistory(connectionId: string): Promise<HistoryPlan | {
     : 'This MCP server has no history tool Mosaic can use (needs a node/tag and a start and end time).' }
 }
 
-async function readHistory(connectionId: string, plan: HistoryPlan, nodes: string[], fromMs: number, toMs: number, ctx?: McpCallCtx): Promise<Record<string, Sample[]> | { error: string }> {
+/** Batch callers (fleet OEE) pace themselves under the connection's rate cap instead of failing on it. */
+interface ReadOpts { rateWaitMs?: number; /** fleet mode passes the saved map it already resolved */ map?: AssetMap }
+
+/** Append the samples of a new page that are not already in acc (pages may overlap at the boundary). */
+function appendNew(acc: Sample[], got: Sample[]) {
+  const last = acc.length ? acc[acc.length - 1].t : -Infinity
+  for (const x of got) if (x.t > last || (x.t === last && !acc.some(y => y.t === x.t && y.v === x.v))) acc.push(x)
+}
+
+async function readHistory(connectionId: string, plan: HistoryPlan, nodes: string[], fromMs: number, toMs: number, ctx?: McpCallCtx, io: ReadOpts = {}): Promise<Record<string, Sample[]> | { error: string }> {
   const base: Record<string, unknown> = { [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString() }
   if (plan.maxKey) base[plan.maxKey] = plan.maxValue === 100_000 ? 0 : plan.maxValue   // 0 = 'as many as allowed' on servers that cap
   const out: Record<string, Sample[]> = {}
   const call = async (args: Record<string, unknown>) => {
-    const r = await callMcpTool(connectionId, plan.tool, args, ctx, { raw: true }) as Record<string, unknown>
+    const r = await callMcpTool(connectionId, plan.tool, args, ctx, { raw: true, rateWaitMs: io.rateWaitMs }) as Record<string, unknown>
     if (r.error) throw new Error(String(r.error))
     return r.result
   }
@@ -97,9 +106,7 @@ async function readHistory(connectionId: string, plan: HistoryPlan, nodes: strin
       let a = { ...args }
       for (let page = 0; page < 500; page++) {
         const raw = await call(a)
-        const got = extractSeries(raw, nodeId)
-        const last = acc.length ? acc[acc.length - 1].t : -Infinity
-        for (const x of got) if (x.t > last || (x.t === last && !acc.some(y => y.t === x.t && y.v === x.v))) acc.push(x)
+        appendNew(acc, extractSeries(raw, nodeId))
         const { partialInfo } = await import('./mcp-gateway')
         const p = partialInfo(raw)
         if (!p) return acc
@@ -111,10 +118,26 @@ async function readHistory(connectionId: string, plan: HistoryPlan, nodes: strin
       throw new Error('history too long to page through (over 500 pages); use a shorter window')
     }
     if (plan.nodesKey) {
-      const raw = await call({ ...base, [plan.nodesKey]: nodes })
+      // Page the multi-tag call along its shared continuation: one machine's five tags take about two
+      // calls instead of one plus one per tag. That matters when a fleet is ranked under the
+      // connection's calls-per-minute cap. A server that caps without a continuation gets per-tag reads.
       const { partialInfo } = await import('./mcp-gateway')
-      if (partialInfo(raw)) { for (const n of nodes) out[n] = await readAll({ ...base, [plan.nodesKey]: [n] }, n) }
-      else for (const n of nodes) out[n] = extractSeries(raw, n)
+      for (const n of nodes) out[n] = []
+      let a: Record<string, unknown> = { ...base, [plan.nodesKey]: nodes }
+      for (let page = 0; ; page++) {
+        if (page >= 500) throw new Error('history too long to page through (over 500 pages); use a shorter window')
+        const raw = await call(a)
+        for (const n of nodes) appendNew(out[n], extractSeries(raw, n))
+        const p = partialInfo(raw)
+        if (!p) break
+        if (!p.continuation || typeof p.continuation !== 'object') {
+          for (const n of nodes) out[n] = await readAll({ ...base, [plan.nodesKey]: [n] }, n)
+          break
+        }
+        const next = { ...a, ...(p.continuation as Record<string, unknown>) }
+        if (JSON.stringify(next) === JSON.stringify(a)) throw new Error('the history tool kept returning the same page')
+        a = next
+      }
     } else {
       for (const n of nodes) out[n] = await readAll({ ...base, [plan.nodeKey!]: n }, n)
     }
@@ -126,7 +149,7 @@ const DB_KEYS = ['database', 'db', 'bucket', 'schema']
 const SQL_KEYS = ['query', 'q', 'sql', 'statement']
 
 /** SQL historians: run the admin-defined SELECT per tag through an approved read-only query tool. */
-async function readHistorySql(connectionId: string, m: AssetMap, fromMs: number, toMs: number, ctx?: McpCallCtx): Promise<Record<string, Sample[]> | { error: string; tool?: string }> {
+async function readHistorySql(connectionId: string, m: AssetMap, fromMs: number, toMs: number, ctx?: McpCallCtx, io: ReadOpts = {}): Promise<Record<string, Sample[]> | { error: string; tool?: string }> {
   const h = m.history!
   const inv = await refreshTools(connectionId)
   const pick = (name: string) => {
@@ -151,7 +174,7 @@ async function readHistorySql(connectionId: string, m: AssetMap, fromMs: number,
       const paged = pageSize ? `${q} LIMIT ${pageSize} OFFSET ${page * pageSize}` : q
       const args: Record<string, unknown> = { [tool.sqlKey]: paged }
       if (tool.dbKey && h.database) args[tool.dbKey] = h.database
-      const r = await callMcpTool(connectionId, tool.name, args, ctx, { raw: true }) as Record<string, unknown>
+      const r = await callMcpTool(connectionId, tool.name, args, ctx, { raw: true, rateWaitMs: io.rateWaitMs }) as Record<string, unknown>
       if (r.error) return { error: String(r.error), tool: tool.name }
       const rows = extractSeries(r.result, tag)
       const meta = ((r.result as { metadata?: Record<string, unknown> } | null)?.metadata) || {}
@@ -173,12 +196,13 @@ async function readHistorySql(connectionId: string, m: AssetMap, fromMs: number,
 
 export interface OeeToolResult { result?: OeeResult; grouped?: ReturnType<typeof computeOeeGrouped>; provenance?: Record<string, unknown>; error?: string; available_assets?: string[] }
 
-export async function computeOeeFromMcp(input: { connection_id: string; asset?: string; from: string; to: string; mapping?: unknown; group_by?: string; shifts?: unknown; utc_offset_min?: unknown; failure_reasons?: unknown }, ctx?: McpCallCtx): Promise<OeeToolResult> {
+export async function computeOeeFromMcp(input: { connection_id: string; asset?: string; from: string; to: string; mapping?: unknown; group_by?: string; shifts?: unknown; utc_offset_min?: unknown; failure_reasons?: unknown }, ctx?: McpCallCtx, io: ReadOpts = {}): Promise<OeeToolResult> {
   const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
   if (toMs - fromMs > 31 * 86_400_000) return { error: 'The window is longer than 31 days; split it into shorter periods.' }
-  let map: AssetMap | undefined
-  if (input.mapping) {
+  let map: AssetMap | undefined = io.map
+  if (map) { /* resolved by the caller (fleet mode) */ }
+  else if (input.mapping) {
     const v = validateAssetMap(input.mapping)
     if (v.ok === false) return { error: v.error }
     map = v.map
@@ -191,16 +215,17 @@ export async function computeOeeFromMcp(input: { connection_id: string; asset?: 
   let plan: HistoryPlan | { error: string } | null = null
   let series: Record<string, Sample[]> | { error: string; tool?: string }
   if (map.history?.kind === 'sql') {
-    series = await readHistorySql(input.connection_id, map, fromMs - LOOKBACK_MS, toMs, ctx)
+    series = await readHistorySql(input.connection_id, map, fromMs - LOOKBACK_MS, toMs, ctx, io)
   } else {
     plan = await planHistory(input.connection_id)
     if ('error' in plan) return { error: plan.error }
-    series = await readHistory(input.connection_id, plan, tagList.map(([, v]) => v), fromMs - LOOKBACK_MS, toMs, ctx)
+    series = await readHistory(input.connection_id, plan, tagList.map(([, v]) => v), fromMs - LOOKBACK_MS, toMs, ctx, io)
   }
   if ('error' in series) return { error: `Reading tag history failed: ${series.error}` }
   const by = Object.fromEntries(tagList.map(([k, v]) => [k, series[v] || []])) as Record<string, Sample[]>
   if (!by.count.length || !by.state.length) return { error: `No history returned for ${!by.count.length ? `the part counter (${map.tags.count})` : `the state tag (${map.tags.state})`}. Check the tag IDs and that the server keeps history for them.` }
   const sers = { count: by.count, scrap: by.scrap, good: by.good, state: by.state, reason: by.reason, energy: by.energy }
+  const lastAt = (xs?: Sample[]) => xs && xs.length ? new Date(xs[xs.length - 1].t).toISOString() : null
   const failureReasons = Array.isArray(input.failure_reasons) ? input.failure_reasons.map(String) : undefined
   let result: OeeToolResult['result'], grouped: OeeToolResult['grouped']
   if (input.group_by) {
@@ -213,6 +238,151 @@ export async function computeOeeFromMcp(input: { connection_id: string; asset?: 
   } else result = computeOee(map, sers, input.from, input.to, { failureReasons })
   return {
     ...(result ? { result } : { grouped }),
-    provenance: { connection_id: input.connection_id, history_tool: plan && !('error' in plan) ? plan.tool : `${map.history?.tool || 'SQL query tool'} (SQL: ${map.history?.query})`, tags: map.tags, state_mapping: map.states, ideal_cycle_s: map.ideal_cycle_s, read_window: { from: new Date(fromMs - LOOKBACK_MS).toISOString(), to: new Date(toMs).toISOString() }, mapping_source: input.mapping ? 'inline (not saved)' : 'saved asset map', computed_by: 'Mosaic OEE engine (code), not the language model' },
+    provenance: { connection_id: input.connection_id, history_tool: plan && !('error' in plan) ? plan.tool : `${map.history?.tool || 'SQL query tool'} (SQL: ${map.history?.query})`, tags: map.tags, state_mapping: map.states, ideal_cycle_s: map.ideal_cycle_s, read_window: { from: new Date(fromMs - LOOKBACK_MS).toISOString(), to: new Date(toMs).toISOString() }, mapping_source: input.mapping ? 'inline (not saved)' : 'saved asset map', last_sample_at: { count: lastAt(by.count), state: lastAt(by.state) }, computed_by: 'Mosaic OEE engine (code), not the language model' },
+  }
+}
+
+// ── Fleet mode ───────────────────────────────────────────────────────────────
+// "Worst 10 machines by OEE", "compare plants": one compute_oee call over many machines. Each machine
+// is still computed from its full raw history by the same engine. The job paces itself under the
+// connection's calls-per-minute and concurrency limits (an admin's protective caps are never
+// bypassed). It stops at a time budget and says how many machines remain. Results are cached
+// per machine and window for 30 minutes, so calling again with the same arguments carries on
+// where it stopped and ends with the full ranking.
+
+const FLEET_TTL_MS = 30 * 60_000
+const FLEET_CACHE_MAX = 5000
+const fleetCache = new Map<string, { at: number; r: OeeToolResult }>()
+/** Test hook. */
+export function _resetFleetCache() { fleetCache.clear() }
+
+function globRe(p: string): RegExp {
+  return new RegExp('^' + p.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i')
+}
+/** A pattern matches the machine name, or (with a * or /) the machine's state-tag path. */
+export function matchAssets(maps: AssetMap[], patterns: string[]): AssetMap[] {
+  const pats = patterns.map(p => String(p).trim()).filter(Boolean)
+  if (!pats.length) return []
+  return maps.filter(m => pats.some(p => {
+    if (p === '*') return true
+    if (!/[*/]/.test(p)) return m.name.toLowerCase() === p.toLowerCase()
+    const re = globRe(p)
+    const path = String(m.tags.state || '').replace(/^\[[^\]]*\]/, '')
+    return re.test(m.name) || re.test(path) || re.test(m.tags.state || '')
+  }))
+}
+
+/** Rollup key: "name_prefix" = text before the first - or _ of the name; "path:N" = Nth segment of the state tag path. */
+export function rollupKey(m: AssetMap, by: string): string {
+  if (by === 'name_prefix') return m.name.split(/[-_]/)[0] || m.name
+  const n = /^path:(\d+)$/.exec(by)
+  if (n) { const segs = String(m.tags.state || '').replace(/^\[[^\]]*\]/, '').split('/').filter(Boolean); return segs[Number(n[1]) - 1] || '(none)' }
+  return '(all)'
+}
+
+type FleetRow = { asset: string; group?: string; oee: number | null; availability: number | null; performance: number | null; quality: number | null
+  run_min: number; down_min: number; idle_min: number; planned_min: number; parts: number; good: number; ideal_cycle_s: number
+  top_downtime_reason: string | null; last_sample_at: string | null; data_notes: string[] }
+
+function totalsOf(rows: FleetRow[]) {
+  const sum = (f: (r: FleetRow) => number) => rows.reduce((a, r) => a + f(r), 0)
+  const run = sum(r => r.run_min), planned = sum(r => r.planned_min), parts = sum(r => r.parts), good = sum(r => r.good)
+  const A = planned > 0 ? run / planned : null, P = run > 0 ? sum(r => r.parts * r.ideal_cycle_s) / 60 / run : null, Q = parts > 0 ? good / parts : null
+  const r4 = (x: number | null) => x == null ? null : Math.round(x * 10000) / 10000, r1 = (x: number) => +x.toFixed(1)
+  return { machines: rows.length, oee: A != null && P != null && Q != null ? r4(A * P * Q) : null, availability: r4(A), performance: r4(P), quality: r4(Q),
+    run_min: r1(run), down_min: r1(sum(r => r.down_min)), idle_min: r1(sum(r => r.idle_min)), parts, good }
+}
+
+export async function computeOeeFleet(input: { connection_id: string; assets: string[]; from: string; to: string; sort_by?: string; order?: string; top?: number; rollup_by?: string; failure_reasons?: unknown; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+  const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
+  if (toMs - fromMs > 31 * 86_400_000) return { error: 'The window is longer than 31 days; split it into shorter periods.' }
+  const sortBy = ['oee', 'availability', 'performance', 'quality'].includes(String(input.sort_by)) ? String(input.sort_by) : 'oee'
+  const asc = String(input.order || 'asc') !== 'desc'
+  const top = Math.max(1, Math.min(100, Number(input.top) || 10))
+  const rollupBy = input.rollup_by ? String(input.rollup_by) : ''
+  if (rollupBy && rollupBy !== 'name_prefix' && !/^path:\d+$/.test(rollupBy)) return { error: 'rollup_by must be "name_prefix" or "path:N" (N = segment of the tag path, e.g. path:2 for Fleet/<plant>/…).' }
+  const all = await getAssetMaps(input.connection_id)
+  if (!all.length) return { error: 'No asset maps are saved for this connection, so there is no fleet to rank. An administrator can add them.' }
+  const picked = matchAssets(all, input.assets)
+  if (!picked.length) return { error: `No saved machine matches ${JSON.stringify(input.assets)}. Use "*" for every machine, a name, or a pattern such as "CHE-*" or "*/Chennai/*".`, machines_on_connection: all.length, examples: all.slice(0, 10).map(m => m.name) }
+
+  const { connectionLimits } = await import('./mcp-gateway')
+  const lim = await connectionLimits(input.connection_id)
+  const budgetMs = Math.max(30, Math.min(900, Number(input.budget_s) || 240)) * 1000
+  const fr = Array.isArray(input.failure_reasons) ? input.failure_reasons.map(String) : undefined
+  const keyOf = (m: AssetMap) => [input.connection_id, m.name, new Date(fromMs).toISOString(), new Date(toMs).toISOString(), JSON.stringify(fr || m.failure_reasons || null), JSON.stringify(m)].join('|')
+  const now0 = Date.now()
+  for (const [k, v] of fleetCache) if (now0 - v.at > FLEET_TTL_MS) fleetCache.delete(k)
+
+  const results = new Map<string, OeeToolResult>()
+  let fromCache = 0
+  const todo: AssetMap[] = []
+  for (const m of picked) { const c = fleetCache.get(keyOf(m)); if (c) { results.set(m.name, c.r); fromCache++ } else todo.push(m) }
+  const started = Date.now()
+  let next = 0
+  const worker = async () => {
+    for (;;) {
+      if (Date.now() - started > budgetMs) return
+      const m = todo[next++]; if (!m) return
+      const r = await computeOeeFromMcp({ connection_id: input.connection_id, asset: m.name, from: input.from, to: input.to, failure_reasons: fr || m.failure_reasons }, ctx,
+        { map: m, rateWaitMs: Math.max(90_000, Math.ceil(60_000 / lim.max_calls_per_min) * 4) })
+      results.set(m.name, r)
+      if (r.result) { fleetCache.set(keyOf(m), { at: Date.now(), r }); if (fleetCache.size > FLEET_CACHE_MAX) fleetCache.delete(fleetCache.keys().next().value as string) }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(lim.max_concurrency, todo.length || 1) }, worker))
+
+  const rows: FleetRow[] = []
+  const failed: Array<{ asset: string; error: string }> = []
+  for (const m of picked) {
+    const r = results.get(m.name)
+    if (!r) continue
+    if (!r.result) { failed.push({ asset: m.name, error: String(r.error || 'no result') }); continue }
+    const x = r.result
+    const last = (r.provenance as { last_sample_at?: { count?: string | null; state?: string | null } } | undefined)?.last_sample_at
+    rows.push({ asset: m.name, group: rollupBy ? rollupKey(m, rollupBy) : undefined, oee: x.oee, availability: x.availability, performance: x.performance, quality: x.quality,
+      run_min: x.minutes.running, down_min: x.minutes.down, idle_min: x.minutes.idle, planned_min: x.planned_production_min, parts: x.parts, good: x.good, ideal_cycle_s: x.ideal_cycle_s,
+      top_downtime_reason: x.downtime_by_reason[0]?.reason || null, last_sample_at: last?.count || last?.state || null,
+      data_notes: [...x.data_quality.gaps, ...x.data_quality.notes].slice(0, 3) })
+  }
+  const remaining = picked.length - rows.length - failed.length
+  const complete = remaining === 0
+  // Machines whose data stops well before the window end: their tail is not real running/down time.
+  // They are left out of the ranking: their last state carries on unmeasured, so a silent machine
+  // would rank as the worst performer (or look fine) for the wrong reason.
+  const isStale = (r: FleetRow) => !!r.last_sample_at && toMs - Date.parse(r.last_sample_at) > 2 * 3_600_000
+  const pct0 = (x: number | null) => x == null ? null : Math.round(x * 1000) / 10
+  const stale = rows.filter(isStale).sort((a, b) => String(a.last_sample_at).localeCompare(String(b.last_sample_at)))
+    .map(r => ({ asset: r.asset, ...(r.group ? { group: r.group } : {}), last_sample_at: r.last_sample_at, oee_pct_until_then_unreliable: pct0(r.oee) }))
+  const metric = (r: FleetRow) => r[sortBy as 'oee'] as number | null
+  const ranked = rows.filter(r => !isStale(r)).sort((a, b) => { const x = metric(a), y = metric(b); if (x == null) return 1; if (y == null) return -1; return asc ? x - y : y - x })
+  const live = rows.filter(r => !isStale(r))
+  const rollups = rollupBy ? [...new Set(rows.map(r => r.group!))].sort().map(g => ({ group: g, ...totalsOf(live.filter(r => r.group === g)), not_reporting: rows.filter(r => r.group === g && isStale(r)).length })) : undefined
+
+  let data_file_id: string | undefined
+  if (ctx?.userId && rows.length) {
+    try {
+      const { saveGeneratedFile } = await import('./generated-files')
+      const meta = await saveGeneratedFile({ conversationId: ctx.conversationId || null, userId: ctx.userId, name: `fleet-oee-${Date.now()}.json`, mime: 'application/json', bytes: Buffer.from(JSON.stringify(rows.map(r => ({ ...r, data_stopped: isStale(r) })))) })
+      data_file_id = meta.id
+    } catch { /* the ranking below still stands */ }
+  }
+  const pct = (x: number | null) => x == null ? null : Math.round(x * 1000) / 10
+  return {
+    fleet: {
+      connection_id: input.connection_id, window: { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() },
+      machines_matched: picked.length, computed: rows.length, failed: failed.length, remaining, from_cache: fromCache, elapsed_s: Math.round((Date.now() - started) / 100) / 10,
+      complete,
+      ...(complete ? {} : { continuation: `NOT COMPLETE: ${remaining} of ${picked.length} machines are not computed yet (time budget reached under this connection's limits: ${lim.max_calls_per_min} calls/min, ${lim.max_concurrency} at a time). Call compute_oee again with exactly the same arguments: machines already computed are cached for 30 minutes, so the next call carries on with the rest. Do not present this ranking as final until complete is true.` }),
+      limits: lim,
+      totals: { ...totalsOf(live), not_reporting: rows.length - live.length },
+      ...(rollups ? { rollups } : {}),
+      ranking: { machines_ranked: ranked.length, sort_by: sortBy, order: asc ? 'asc (worst first)' : 'desc (best first)', rows: ranked.slice(0, top).map(r => ({ ...r, oee_pct: pct(r.oee), availability_pct: pct(r.availability), performance_pct: pct(r.performance), quality_pct: pct(r.quality) })) },
+      ...(stale.length ? { data_stopped: { count: stale.length, note: 'These machines have no samples in the last 2+ hours of the window: they are offline or not reporting. They are NOT in the ranking (their figures after the last sample are not measured). Report them separately.', machines: stale.slice(0, 50) } } : {}),
+      ...(failed.length ? { failures: failed.slice(0, 20) } : {}),
+      ...(data_file_id ? { data_file_id, data_file_note: `Every computed machine (${rows.length} rows) is in file ${data_file_id}. Use run_code with input_file_ids: ["${data_file_id}"] for charts or other cuts; never retype values.` } : {}),
+      computed_by: 'Mosaic OEE engine (code) per machine from full raw history, not the language model',
+    },
   }
 }

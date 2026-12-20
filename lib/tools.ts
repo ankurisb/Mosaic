@@ -634,15 +634,22 @@ Limits: ~30s wall clock, 1 GB memory, no network. For large datasets, aggregate 
   },
   {
     name: 'compute_oee',
-    description: `Compute OEE (availability × performance × quality), run/down/idle minutes and the downtime Pareto for ONE machine over a time window, from raw machine tags on an MCP connection (OPC UA, Ignition, Litmus, historians). The arithmetic is done in code from the full tag history — use this instead of reading history and calculating yourself whenever the user asks for OEE, availability, downtime by reason or parts produced from MCP tag data.
+    description: `Compute OEE (availability × performance × quality), run/down/idle minutes and the downtime Pareto for one machine — or a whole fleet in ONE call — over a time window, from raw machine tags on an MCP connection (OPC UA, Ignition, Litmus, historians). The arithmetic is done in code from the full tag history — use this instead of reading history and calculating yourself whenever the user asks for OEE, availability, downtime by reason or parts produced from MCP tag data.
 The connection must have an asset map for the machine (saved by an administrator: part counter tag, state tag, reason tag, which state values mean running/down/idle, ideal cycle time). If none is saved you may pass "mapping" inline after confirming the tags with the user (browse the server first) — the result will say the mapping was not saved. Present the figures with the window, the data-quality notes and the provenance; never adjust the numbers.
 TRENDS AND COMPARISONS: for "daily/weekly OEE over the month", "OEE by shift", "which shift/day is worst", MTBF/MTTR or energy per part over a period, make ONE call with group_by ("day" | "week" | "shift"; shifts in plant local time plus utc_offset_min) — the tool reads the history once and returns every group, the shift totals and the overall total. Do not loop over days or shifts and do not recompute OEE from raw history with run_code.
+FLEETS (worst/best N machines, compare plants or lines, which machines are offline): make ONE call with "assets" — ["*"] for every mapped machine, or names / patterns like "CHE-*" or "*/Chennai/*" (patterns also match the tag path). Add rollup_by ("path:N" for the Nth folder of the tag path, e.g. the plant; or "name_prefix") for per-group totals. Never loop compute_oee over machines one by one. The result ranks the machines (sort_by, order, top), gives weighted totals per group, lists machines whose data stopped, and saves every row as a data file. If fleet.complete is false, call again with the SAME arguments (computed machines are cached) until it is true; only then present the ranking as final.
 The result also carries downtime events per reason, MTBF/MTTR (pass failure_reasons — e.g. ["Hydraulic fault"] — to count only breakdowns; otherwise every stop counts and MTBF is understated, say so) and kWh per good part when an energy meter tag is mapped.`,
     input_schema: {
       type: 'object',
       properties: {
         connection_id: { type: 'string', description: 'MCP connection id' },
         asset: { type: 'string', description: 'Machine name as in the saved asset map, e.g. "PRESS-77"' },
+        assets: { type: 'array', items: { type: 'string' }, description: 'Fleet mode: machine names or patterns ("*" = all mapped machines, "CHE-*", "*/Chennai/*"). One call ranks them all.' },
+        sort_by: { type: 'string', enum: ['oee', 'availability', 'performance', 'quality'], description: 'Fleet mode: ranking metric (default oee).' },
+        order: { type: 'string', enum: ['asc', 'desc'], description: 'Fleet mode: asc = worst first (default), desc = best first.' },
+        top: { type: 'number', description: 'Fleet mode: rows in the ranking (default 10, max 100). All rows go to the data file.' },
+        rollup_by: { type: 'string', description: 'Fleet mode: per-group totals — "path:N" (Nth segment of the tag path, e.g. "path:2" for Fleet/<plant>/…) or "name_prefix".' },
+        budget_s: { type: 'number', description: 'Fleet mode: time budget in seconds before returning a partial result to continue (default 240, max 900).' },
         from: { type: 'string', description: 'Window start, ISO-8601 with timezone' },
         to: { type: 'string', description: 'Window end, ISO-8601 with timezone' },
         mapping: { type: 'object', description: 'Optional inline asset map: { name, tags: { count, scrap?, good?, state, reason?, energy? }, states: { running: [...], down: [...], idle?: [...], planned_stop?: [...] }, ideal_cycle_s, failure_reasons? }' },
@@ -1276,6 +1283,13 @@ async function runToolCore(
       return { note: 'ask_user is only available in an interactive chat. Proceed with your best interpretation and state your assumptions.' }
     case 'run_code': return runCode(input, guardrailCtx)
     case 'compute_oee': {
+      const oeeCtx = guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined
+      if (Array.isArray(input.assets) && input.assets.length) {
+        const { computeOeeFleet } = await import('./mcp-oee')
+        return computeOeeFleet({ connection_id: String(input.connection_id || ''), assets: (input.assets as unknown[]).map(String), from: String(input.from || ''), to: String(input.to || ''),
+          sort_by: input.sort_by ? String(input.sort_by) : undefined, order: input.order ? String(input.order) : undefined, top: input.top == null ? undefined : Number(input.top),
+          rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, failure_reasons: input.failure_reasons, budget_s: input.budget_s == null ? undefined : Number(input.budget_s) }, oeeCtx)
+      }
       const { computeOeeFromMcp } = await import('./mcp-oee')
       return computeOeeFromMcp({ connection_id: String(input.connection_id || ''), asset: input.asset ? String(input.asset) : undefined, from: String(input.from || ''), to: String(input.to || ''), mapping: input.mapping,
         group_by: input.group_by ? String(input.group_by) : undefined, shifts: input.shifts, utc_offset_min: input.utc_offset_min, failure_reasons: input.failure_reasons },
