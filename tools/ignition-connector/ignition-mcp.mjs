@@ -28,6 +28,9 @@ import crypto from 'node:crypto'
 const PORT = parseInt(process.env.PORT || '8811', 10)
 const IGN = new URL(process.env.IGNITION_URL || 'https://ignition:8043')
 const PROJECT = process.env.IGNITION_PROJECT || 'mosaic'
+// Where the endpoints live: the WebDev project (default) or the signed module's mount
+// (IGNITION_BASE_PATH=/data/mosaic-connector on 8.3, as the module's install note says).
+const BASE = (process.env.IGNITION_BASE_PATH || `/system/webdev/${PROJECT}`).replace(/\/+$/, '')
 const KEY_NAME = process.env.IGNITION_KEY_NAME || 'Mosaic'
 const read = f => fs.readFileSync(f, 'utf8').trim()
 const MCP_TOKEN = read(process.env.MCP_TOKEN_FILE || '/run/secrets/mcp_token')
@@ -44,7 +47,7 @@ const agent = PLAIN ? new http.Agent({ keepAlive: true, maxSockets: 4 }) : new h
 function eq(a, b) { const x = Buffer.from(a || ''), y = Buffer.from(b || ''); return x.length === y.length && crypto.timingSafeEqual(x, y) }
 
 function ign(endpoint, params) {
-  const u = new URL(`/system/webdev/${PROJECT}/${endpoint}`, IGN)
+  const u = new URL(`${BASE}/${endpoint}`, IGN)
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '') u.searchParams.set(k, Array.isArray(v) ? v.join(',') : String(v))
   return new Promise((resolve, reject) => {
     const req = (PLAIN ? http : https).request(u, { method: 'GET', agent, timeout: TIMEOUT_MS, headers: { 'X-Ignition-API-Token': `${KEY_NAME}:${IGN_KEY}`, Accept: 'application/json' } }, res => {
@@ -170,4 +173,4 @@ http.createServer((req, res) => {
     if (!outs.length) { res.writeHead(202).end(); return }
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(batch ? outs : outs[0]))
   })
-}).listen(PORT, () => console.log(`mosaic-ignition MCP on :${PORT} → ${IGN.origin}/system/webdev/${PROJECT}`))
+}).listen(PORT, () => console.log(`mosaic-ignition MCP on :${PORT} → ${IGN.origin}${BASE}`))
