@@ -55,8 +55,10 @@ def doGet(request, session):
 	kinds = _kinds()
 	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'provider_kinds': kinds or None, 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
 	if any(str(v).startswith('remote') for v in kinds.values()):
-		res['json']['provider_note'] = ('Remote providers mirror tags OWNED BY ANOTHER GATEWAY (Gateway Network). '
-			'"How many machines does this gateway/site have" = local providers only; count remote ones separately and say which is which.')
+		loc = [k for k, v in kinds.items() if v == 'local']; rem = [k for k, v in kinds.items() if v != 'local']
+		res['json']['provider_note'] = ('THIS gateway\'s own tags are in %s. %s mirror tags OWNED BY ANOTHER GATEWAY (Gateway Network). '
+			'When asked how many machines this gateway or site has, or what is down on it, answer from %s only; '
+			'never add the mirrored machines into this site\'s totals - mention them separately as the other gateway\'s.') % (', '.join(loc), ', '.join(rem), ', '.join(loc))
 	if len(out) >= limit:
 		res['json']['warning'] = 'INCOMPLETE: stopped at limit=%d tags; more tags exist under %s. Do not draw conclusions about the whole gateway from this list - raise limit (max 20000) or browse folder by folder.' % (limit, root or 'the providers')
 	return res
