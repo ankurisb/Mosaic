@@ -9,7 +9,10 @@ import com.inductiveautomation.ignition.gateway.model.AbstractGatewayModuleHook;
 import com.inductiveautomation.ignition.gateway.model.GatewayContext;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import org.python.core.CompileMode;
+import org.python.core.CompilerFlags;
 import org.python.core.Py;
+import org.python.core.PyCode;
 import org.python.core.PyDictionary;
 import org.python.core.PyObject;
 import org.python.core.PyString;
@@ -26,7 +29,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * (Ignition 8.1 build) Mosaic read-only connector as a module: mounts GET /system/mosaic-connector/{tags,read,hist,alarms}.
+ * (Ignition 8.1 build) Mosaic read-only connector as a module: mounts GET /data/mosaic-connector/{tags,read,hist,alarms}.
  * Each route runs the SAME Python endpoint file the WebDev project uses (bundled as resources), in a
  * project's gateway-scope script manager, so WebDev and module cannot drift apart. The token check is
  * in that Python (SHA-256 of X-Ignition-API-Token against data/mosaic/token.sha256). GET only, no writes.
@@ -57,7 +60,7 @@ public class GatewayHook extends AbstractGatewayModuleHook {
         }
     }
 
-    @Override public void startup(LicenseState activationState) { log.info("Mosaic connector started: GET /system/mosaic-connector/{tags,read,hist,alarms}"); }
+    @Override public void startup(LicenseState activationState) { log.info("Mosaic connector started: GET /data/mosaic-connector/{tags,read,hist,alarms}"); }
     @Override public void shutdown() { compiled.clear(); }
     @Override public boolean isFreeModule() { return true; }
     @Override public Optional<String> getMountPathAlias() { return Optional.of("mosaic-connector"); }
@@ -80,10 +83,13 @@ public class GatewayHook extends AbstractGatewayModuleHook {
         ScriptManager sm = scriptManager();
         String key = System.identityHashCode(sm) + ":" + ep;
         PyObject fn = compiled.computeIfAbsent(key, k -> {
-            PyStringMap locals = sm.createLocalsMap();
-            try { sm.runCode(sources.get(ep), locals, "mosaic-connector/" + ep); }
-            catch (Exception e) { throw new RuntimeException(e); }
-            return locals.__finditem__("__mosaic_entry");
+            // One private namespace per endpoint used as BOTH globals and locals, so the endpoint's
+            // functions (doGet, _authed, ...) see each other. sm.runCode puts the definitions in locals
+            // while their globals stay the script manager's -> "global name 'doGet' is not defined".
+            PyStringMap ns = sm.createLocalsMap();   // carries system.* and the standard libraries
+            PyCode code = Py.compile_flags(sources.get(ep), "mosaic-connector/" + ep, CompileMode.exec, new CompilerFlags());
+            Py.runCode(code, ns, ns);
+            return ns.__finditem__("__mosaic_entry");
         });
         PyDictionary params = new PyDictionary();
         for (Map.Entry<String, String[]> p : req.getParameterMap().entrySet())
