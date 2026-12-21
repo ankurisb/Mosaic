@@ -76,15 +76,15 @@ const ms = v => {
   const t = Date.parse(sv); if (!Number.isFinite(t)) throw new Error(`not a time: ${v} (use ISO 8601, epoch ms, or now / now-1h / -30m)`)
   return t
 }
-const pathsOf = a => { const p = a.paths ?? a.tag_paths ?? a.path; const arr = Array.isArray(p) ? p : p ? [p] : []; if (!arr.length) throw new Error('paths is required'); if (arr.length > 20) throw new Error('at most 20 tags per call'); return arr.map(String) }
+const pathsOf = (a, max = 20) => { const p = a.paths ?? a.tag_paths ?? a.path; const arr = Array.isArray(p) ? p : p ? [p] : []; if (!arr.length) throw new Error('paths is required'); if (arr.length > max) throw new Error(`at most ${max} tags per call — split into several calls, or use screen_fleet_tags / list_tags (which returns live values) for many machines`); return arr.map(String) }
 
 const AGGS = ['Average', 'SimpleAverage', 'Minimum', 'Maximum', 'MinMax', 'LastValue', 'Sum', 'Count', 'Range', 'Variance', 'StdDev', 'DurationOn', 'DurationOff', 'CountOn', 'CountOff']
 const TOOLS = [
   { name: 'list_tags', description: 'List the tags under a folder of the Ignition tag provider (recursive): full path, data type, engineering unit, whether history is recorded, and the live value.',
     inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Folder to browse, e.g. "[default]Plant/Line1". Default: every tag provider except System (Edge gateways call theirs [edge]); the result lists the providers found.' },
       limit: { type: 'integer', minimum: 1, maximum: 20000, description: 'Most tags to return (default 5000, max 20000); the result says complete:false when cut.' } } } },
-  { name: 'read_tag_values', description: 'Read the current value, quality and timestamp of one or more tags.',
-    inputSchema: { type: 'object', properties: { paths: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Full tag paths, e.g. "[default]Plant/Line1/VMC-89/SpindleTemp".' } }, required: ['paths'] } },
+  { name: 'read_tag_values', description: 'Read the current value, quality and timestamp of up to 100 tags (list_tags on a folder also returns live values for every tag under it).',
+    inputSchema: { type: 'object', properties: { paths: { type: 'array', maxItems: 100, items: { type: 'string' }, description: 'Full tag paths, e.g. "[default]Plant/Line1/VMC-89/SpindleTemp".' } }, required: ['paths'] } },
   { name: 'query_tag_history', description: 'Raw recorded history of up to 20 tags between start and end (ISO time or epoch ms). Returns at most max_points values per call; when the range holds more, completeness.complete is false and completeness.continuation gives the start of the next page — call again with it to get the rest. For long ranges of fast tags prefer query_tag_history_aggregated.',
     inputSchema: { type: 'object', properties: {
       paths: { type: 'array', maxItems: 20, items: { type: 'string' } }, start: { type: 'string', description: 'ISO 8601 or epoch ms' }, end: { type: 'string', description: 'ISO 8601 or epoch ms' },
@@ -115,7 +115,7 @@ const TOOLS = [
 async function callTool(name, a = {}) {
   switch (name) {
     case 'list_tags': return ign('tags', { path: a.path || '', limit: a.limit })
-    case 'read_tag_values': return ign('read', { paths: pathsOf(a) })
+    case 'read_tag_values': return ign('read', { paths: pathsOf(a, 100) })
     case 'query_tag_history': {
       const mp = a.max_points == null ? 10000 : Number(a.max_points) === 0 ? 100000 : Math.min(100000, Math.max(1, Number(a.max_points)))
       return ign('hist', { paths: pathsOf(a), start: ms(a.start), end: ms(a.end), max_points: mp, mode: 'raw' })
