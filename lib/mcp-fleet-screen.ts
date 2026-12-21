@@ -207,8 +207,21 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
         b.forEach((p, i) => {
           const bk = (t: number) => Math.round((t - fromMs) / intervalMs)
           const lo = new Map(extractSeries(rl.result, cps[i]!).map(x => [bk(x.t), Number(x.v)]))
+          const hi = new Map(extractSeries(rh.result, cps[i]!).map(x => [bk(x.t), Number(x.v)]))
+          const inR = (v: number | undefined) => v != null && Number.isFinite(v) && v >= when.min && v <= when.max
+          // A bucket's Minimum/Maximum cover only samples INSIDE it; a change-only state tag that switched
+          // 3→1 mid-bucket shows min = max = 1. So the state at the bucket's start (carried from the
+          // previous bucket) must be in range too; after a mixed bucket the start state is unknown → drop.
           const ok2 = new Set<number>()
-          for (const x of extractSeries(rh.result, cps[i]!)) { const k = bk(x.t), l = lo.get(k), h = Number(x.v); if (l != null && Number.isFinite(l) && Number.isFinite(h) && l >= when.min && h <= when.max) ok2.add(k) }
+          let carried: number | undefined
+          const n = Math.ceil((toMs - fromMs) / intervalMs)
+          for (let k = 0; k < n; k++) {
+            const l = lo.get(k), h = hi.get(k), has = l != null && h != null && Number.isFinite(l) && Number.isFinite(h)
+            if (has) {
+              if (inR(l) && inR(h) && (carried === undefined || inR(carried))) ok2.add(k)
+              carried = l === h ? l : NaN
+            } else if (carried !== undefined && inR(carried)) ok2.add(k)
+          }
           keep!.set(p, ok2)
         })
       }

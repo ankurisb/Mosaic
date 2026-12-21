@@ -54,14 +54,14 @@ vi.mock('./mcp-gateway', () => ({
       expect(['Minimum', 'Maximum']).toContain(a.aggregation)
       return { result: { history: a.paths.map(p => {
         const name = p.split('/')[3], n = Math.ceil((e - s) / iv), values = []
-        for (let t = s, d = 0; t < e; t += iv, d++) values.push({ t, v: name === 'M-007' && d === 5 ? (a.aggregation === 'Minimum' ? 1 : 3) : runs(name, d, n) ? 1 : 3 })
+        for (let t = s, d = 0; t < e; t += iv, d++) values.push({ t, v: name === 'M-007' && d === 5 ? (a.aggregation === 'Minimum' ? 1 : 3) : runs(name, d, n) ? 1 : 3 })  // M-011's restart bucket shows only the new state (1)
         return { tag: p, values }
       }) } }
     }
     expect(a.aggregation).toBe('SimpleAverage')                     // never Ignition's time-weighted Average
     if (stopStart) return { result: { history: a.paths.map(p => {
       const name = p.split('/')[3], n = Math.ceil((e - s) / iv), values = []
-      for (let t = s, d = 0; t < e; t += iv, d++) values.push({ t, v: runs(name, d, n) ? 1.8 + ((d * 7 + name.charCodeAt(4)) % 5 - 2) * 0.01 + (name === 'M-007' ? 0.05 * d : 0) : 0.2 })
+      for (let t = s, d = 0; t < e; t += iv, d++) values.push({ t, v: name === 'M-011' && d === Math.ceil(n / 2) ? 1.0 /* restart bucket: half idle */ : runs(name, d, n) ? 1.8 + ((d * 7 + name.charCodeAt(4)) % 5 - 2) * 0.01 + (name === 'M-007' ? 0.05 * d : 0) : 0.2 })
       return { tag: p, values }
     }) } }
     return { result: { history: a.paths.map(p => {
@@ -182,6 +182,9 @@ describe('screen_fleet_tags', () => {
     expect(r.rising.machines[0].slope_per_day).toBeCloseTo(0.05, 2)
     expect(r.condition.tag).toBe('State')
     expect(r.condition.buckets_dropped).toBeGreaterThan(0)
+    // M-011: restart bucket (state min = max = 1 inside it, but it began stopped) is dropped → flat, not rising
+    const m11 = (r.ranking.rows as Array<{ asset: string; first: number }>).find(x => x.asset === 'M-011')
+    if (m11) expect(m11.first).toBeGreaterThan(1.7)
     expect((await sc.screenFleetTags({ ...base, when: { tag: 'State' } })).error).toMatch(/min and\/or max/)
   })
 })

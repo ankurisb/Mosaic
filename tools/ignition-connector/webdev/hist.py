@@ -36,9 +36,25 @@ def doGet(request, session):
 						agg = 'SimpleAverage'
 						warnings.append('Ignition returned 0 for every time-weighted Average bucket although the data is not zero (a historian bug on large windows); these are SimpleAverage values instead.')
 						break
-		hist = []
+		# Ignition (8.1 SQL historian; noInterpolation does not stop it) fills a bucket with NO stored samples
+		# with a value interpolated between the samples either side — 19 empty days read as a smooth decline.
+		# A Count query over the same buckets is exact (0 = empty), so those buckets are returned as null.
+		cnt = None
+		if agg not in ('Count', 'CountOn', 'CountOff', 'DurationOn', 'DurationOff'):
+			cnt = system.tag.queryTagHistory(paths=paths, startDate=system.date.fromMillis(start), endDate=system.date.fromMillis(stop),
+				returnSize=buckets, aggregationMode='Count', returnFormat='Wide')
+			if cnt.getRowCount() != ds.getRowCount(): cnt = None
+		hist = []; emptied = 0
 		for c, p in enumerate(paths):
-			hist.append({'tag': p, 'values': [{'t': system.date.toMillis(ds.getValueAt(r, 0)), 'v': _jv(ds.getValueAt(r, c + 1))} for r in xrange(ds.getRowCount())]})
+			vals = []
+			for r in xrange(ds.getRowCount()):
+				v = _jv(ds.getValueAt(r, c + 1))
+				if cnt is not None and not (cnt.getValueAt(r, c + 1) or 0):
+					if v is not None: emptied += 1
+					v = None
+				vals.append({'t': system.date.toMillis(ds.getValueAt(r, 0)), 'v': v})
+			hist.append({'tag': p, 'values': vals})
+		if emptied: warnings.append('%d bucket(s) hold no stored samples and are returned as null (the historian would otherwise interpolate across the gap).' % emptied)
 		res = {'mode': 'agg', 'aggregation': agg, 'interval_s': iv / 1000, 'history': hist, 'query_ms': system.date.toMillis(system.date.now()) - t}
 		if warnings: res['warnings'] = warnings
 		res['completeness'] = {'complete': complete, 'returned': ds.getRowCount(), 'limit': maxp}
