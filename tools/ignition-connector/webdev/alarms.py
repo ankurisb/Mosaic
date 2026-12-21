@@ -117,6 +117,8 @@ def _since(rows):
 			if v.quality.isGood():
 				r['sourceValue'] = _jv(v.value)
 				if v.timestamp: r['sourceValueSince'] = system.date.toMillis(v.timestamp)
+			else:
+				r['sourceQuality'] = str(v.quality.getName())
 			if d.quality.isGood() and d.value is not None:
 				try: r['onDelaySeconds'] = float(d.value)
 				except: pass
@@ -137,7 +139,9 @@ def _since(rows):
 			r['sinceReliable'] = False
 		elif m and not r.get('sourceValueSince'):
 			r['sinceReliable'] = False
-			r['dataGaps'] = {'unknown': 'the source tag has no good current value, so how long this has lasted is unknown'}
+			q = r.get('sourceQuality', '')
+			why = ' (quality %s%s)' % (q, ': that gateway\'s trial/licence has expired' if 'trialexpired' in q.lower() else '') if q else ''
+			r['dataGaps'] = {'unknown': 'the source tag has no good current value%s, so how long this has lasted is unknown' % why}
 
 try:
 	from com.inductiveautomation.ignition.common.alarming.config import CommonAlarmProperties as _CAP
