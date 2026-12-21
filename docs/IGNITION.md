@@ -84,9 +84,34 @@ The gateway stores only a SHA-256 hash of the token, never the token itself.
 - Plain HTTP is refused unless `IGNITION_ALLOW_HTTP=1` is set. Use that only on an isolated plant network: the API
   token crosses the network in clear.
 
-## 5. Run the connector service (next to Mosaic)
+## 5. Connect it in Mosaic (Mosaic runs the bridge)
 
-Secrets are files, never command-line arguments:
+1. Go to **Settings → Data sources → MCP servers → + Add managed server → Ignition (Inductive Automation)**.
+2. Fill in the form:
+   - **Name:** a clear label, e.g. "Pune plant (Ignition 8.1)".
+   - **Gateway URL:** e.g. `https://ignition.plant.local:8043`.
+   - **Gateway access token:** the token from step 2. It's stored encrypted and never shown again.
+   - **Connector path:** leave blank for the signed module. For the WebDev project (Edge) enter `/system/webdev/<project>`.
+   - **Gateway certificate (PEM):** for HTTPS with a private or self-signed certificate, paste the gateway's certificate or its CA. The connection is pinned to it.
+   - **Allow plain HTTP:** `1` only on an isolated plant network, because the token then crosses the network unencrypted.
+3. Click **Provision**. Mosaic then:
+   - starts the connector service as a container next to itself;
+   - generates the token Mosaic uses to talk to it (you never handle it);
+   - registers the connection.
+4. Click **Test**, then **Tool access**, and allow the read tools: `list_tags`, `read_tag_values`, `query_tag_history`,
+   `query_tag_history_aggregated`, `check_tag_data_quality`, `query_alarms` and `query_alarm_journal`.
+5. To change the URL, token or path later, click **Edit** on the connection. Mosaic restarts the service with the new
+   settings and keeps everything else.
+
+Optional: save asset maps (count, good count, state, reason and energy tags per machine) to enable `compute_oee`.
+Without maps, Mosaic finds machines from tag patterns.
+
+Use one managed connection per gateway.
+
+## 6. Without managed servers (manual)
+
+If this Mosaic install has no MCP manager ("Add managed server" is disabled), run the bridge yourself. Secrets are
+files, never command-line arguments:
 
 | File | Contents |
 |---|---|
@@ -96,26 +121,16 @@ Secrets are files, never command-line arguments:
 
 ```bash
 docker run -d --name ignition-mcp-PLANT --network mosaic_mosaic-net --restart unless-stopped \
-  --user 1000:1000 --read-only --memory 512m --cap-drop ALL --security-opt no-new-privileges \
-  -e IGNITION_URL=https://GATEWAY:8043 \
-  -e IGNITION_BASE_PATH=/data/mosaic-connector \
-  -v /opt/mosaic/ignition-mcp.mjs:/app/ignition-mcp.mjs:ro -v /opt/mosaic/secrets-PLANT:/run/secrets:ro \
-  node:22-alpine node /app/ignition-mcp.mjs
+  --read-only --memory 512m --cap-drop ALL --security-opt no-new-privileges \
+  -e IGNITION_URL=https://GATEWAY:8043 -e IGNITION_BASE_PATH=/data/mosaic-connector \
+  -v /opt/mosaic/secrets-PLANT:/run/secrets:ro ghcr.io/ankurisb/mosaic-ignition-mcp:latest
 ```
 
-- `IGNITION_BASE_PATH`: use `/data/mosaic-connector` for the module. Omit it for WebDev, or set
-  `IGNITION_PROJECT=<name>` on Edge.
-- Use one service per gateway.
+Then go to **Settings → Data sources → MCP servers → Add custom connection**:
+- URL: `http://ignition-mcp-PLANT:8811/mcp`
+- Token: the `mcp_token` value
 
-## 6. Register in Mosaic
-
-1. Go to Settings → Data sources → MCP servers → **Add custom connection**.
-2. Enter the URL `http://ignition-mcp-PLANT:8811/mcp` and the token `mcp_token`.
-3. Give the connection a clear label, such as "Pune plant (Ignition 8.1)".
-4. Click **Tool access** and allow the read tools: `list_tags`, `read_tag_values`, `query_tag_history`, `query_tag_history_aggregated`,
-   `check_tag_data_quality`, `query_alarms` and `query_alarm_journal`.
-5. Optional: save asset maps (count, good count, state, reason and energy tags per machine) to enable `compute_oee`.
-   Without maps, Mosaic finds machines from tag patterns.
+Allow the read tools as in step 5.4.
 
 ## 7. Several gateways (Gateway Network)
 

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { encrypt, decrypt } from '@/lib/encrypt'
@@ -18,6 +19,7 @@ function buildSidecarEnv(entry: ReturnType<typeof getCatalogEntry>, values: Reco
   for (const f of entry?.fields || []) {
     const v = values[f.key]
     if (v != null && String(v).trim() !== '') env[f.key] = String(v)
+    else if (f.default) env[f.key] = f.default
   }
   return env
 }
@@ -169,6 +171,10 @@ export async function POST(req: Request) {
 
     const sidecarName = `mcp-${entry.id}-${shortId()}`
     const env = buildSidecarEnv(entry, vals)
+    // Servers that require a bearer token get a fresh random one: passed to the sidecar, stored
+    // (encrypted) as the connection's token, never shown.
+    const genToken = entry.generatedToken ? crypto.randomBytes(32).toString('hex') : null
+    if (genToken && entry.generatedToken) env[entry.generatedToken.env] = genToken
     try {
       await provisionSidecar({ name: sidecarName, image: entry.image, env, port: entry.port })
     } catch (e) {
@@ -177,8 +183,8 @@ export async function POST(req: Request) {
     const endpoint = sidecarEndpoint(entry, sidecarName)
     const envEnc = encrypt(JSON.stringify(vals))
     const rows = await sql`
-      INSERT INTO mcp_connections (label, endpoint_url, transport, description, managed, catalog_id, sidecar_name, env_enc, policy_state)
-      VALUES (${label || entry.name}, ${endpoint}, ${entry.transport}, ${entry.blurb}, 1, ${entry.id}, ${sidecarName}, ${envEnc}, 'pending')
+      INSERT INTO mcp_connections (label, endpoint_url, transport, description, managed, catalog_id, sidecar_name, env_enc, policy_state, token_enc)
+      VALUES (${label || entry.name}, ${endpoint}, ${entry.transport}, ${entry.blurb}, 1, ${entry.id}, ${sidecarName}, ${envEnc}, 'pending', ${genToken ? encrypt(genToken) : null})
       RETURNING id`
     return Response.json({ ok: true, id: (rows[0] as { id: string })?.id, sidecar_name: sidecarName, endpoint_url: endpoint })
   }
@@ -202,9 +208,9 @@ export async function POST(req: Request) {
   if (action === 'managed-update') {
     const { id, label, values } = body as { id?: string; label?: string; values?: Record<string, string> }
     if (!id) return Response.json({ error: 'id required' }, { status: 400 })
-    const rows = await sql`SELECT catalog_id, sidecar_name, env_enc, managed FROM mcp_connections WHERE id=${id}`
+    const rows = await sql`SELECT catalog_id, sidecar_name, env_enc, managed, token_enc FROM mcp_connections WHERE id=${id}`
     if (!rows.length) return Response.json({ error: 'Not found' }, { status: 404 })
-    const row = rows[0] as { catalog_id: string | null; sidecar_name: string | null; env_enc: string | null; managed: number }
+    const row = rows[0] as { catalog_id: string | null; sidecar_name: string | null; env_enc: string | null; managed: number; token_enc: string | null }
     if (!row.managed || !row.sidecar_name || !row.catalog_id) return Response.json({ error: 'Not a managed connection' }, { status: 400 })
     const entry = getCatalogEntry(row.catalog_id)
     if (!entry) return Response.json({ error: 'Unknown catalog entry' }, { status: 400 })
@@ -218,6 +224,13 @@ export async function POST(req: Request) {
       if (v != null && String(v).trim() !== '') next[f.key] = String(v)
     }
     const env = buildSidecarEnv(entry, next)
+    // Keep the generated bearer token across restarts (the stored connection token must still match).
+    if (entry.generatedToken) {
+      let tok = ''
+      try { tok = row.token_enc ? decrypt(row.token_enc) : '' } catch { /* corrupt */ }
+      if (!tok) { tok = crypto.randomBytes(32).toString('hex'); await sql`UPDATE mcp_connections SET token_enc=${encrypt(tok)} WHERE id=${id}` }
+      env[entry.generatedToken.env] = tok
+    }
     try {
       await provisionSidecar({ name: row.sidecar_name, image: entry.image, env, port: entry.port })
     } catch (e) {

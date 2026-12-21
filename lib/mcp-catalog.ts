@@ -15,6 +15,7 @@ export interface McpCatalogField {
   placeholder?: string
   help?: string
   group?: string         // optional grouping hint (e.g. 'auth') for the form
+  default?: string       // value used when the field is left blank
 }
 
 export interface McpCatalogEntry {
@@ -30,6 +31,10 @@ export interface McpCatalogEntry {
   fixedEnv: Record<string, string>   // non-editable env the transport/mode needs
   fields: McpCatalogField[]          // user-entered env (some secret)
   authNote?: string      // one-line guidance shown above the auth fields
+  guide?: string         // in-app setup guide (e.g. '/docs/ignition') linked from the form
+  // Mosaic generates a random bearer token for the sidecar (passed as this env var) and stores it as the
+  // connection's token, so Mosaic and only Mosaic can call the server. Kept across re-provisioning.
+  generatedToken?: { env: string }
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -56,6 +61,27 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'THINGSBOARD_API_KEY', label: 'API key (ThingsBoard 4.3+)', secret: true, group: 'auth', help: 'Alternative to username/password. Leave the two fields above blank if you use this.' },
     ],
   },
+  {
+    id: 'ignition',
+    name: 'Ignition (Inductive Automation)',
+    blurb: 'Read-only tags, live values, history and alarms from an Ignition 8.1 / 8.3 / Edge gateway (needs the Mosaic connector module or WebDev project on the gateway).',
+    image: 'ghcr.io/ankurisb/mosaic-ignition-mcp:latest',
+    port: 8811,
+    transport: 'http',
+    path: '/mcp',
+    color: '#F18A00',
+    fixedEnv: {},
+    generatedToken: { env: 'MCP_TOKEN' },
+    guide: '/docs/ignition',
+    authNote: 'First install the Mosaic connector on the gateway and create its access token (see the Connect Ignition guide). Mosaic then runs the bridge for you.',
+    fields: [
+      { key: 'IGNITION_URL', label: 'Gateway URL', required: true, placeholder: 'https://ignition.plant.local:8043', help: 'The gateway\'s web address. HTTPS (port 8043) unless the plant network is isolated.' },
+      { key: 'IGNITION_KEY', label: 'Gateway access token', secret: true, required: true, group: 'auth', help: 'The token whose hash you put in data/mosaic/token.sha256 on the gateway.' },
+      { key: 'IGNITION_BASE_PATH', label: 'Connector path', default: '/data/mosaic-connector', placeholder: '/data/mosaic-connector', help: 'Leave blank for the signed module. For the WebDev project (Ignition Edge) enter /system/webdev/<project>, e.g. /system/webdev/Edge.' },
+      { key: 'IGNITION_CA_PEM', label: 'Gateway certificate (PEM)', secret: true, group: 'auth', placeholder: '-----BEGIN CERTIFICATE----- …', help: 'HTTPS only: the gateway\'s certificate or its CA, pasted as text. The connection is pinned to it.' },
+      { key: 'IGNITION_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated plant network: with http:// the token crosses the network unencrypted.' },
+    ],
+  },
 ]
 
 export function getCatalogEntry(id: string): McpCatalogEntry | undefined {
@@ -72,7 +98,7 @@ export function sidecarEndpoint(entry: McpCatalogEntry, sidecarName: string): st
 export function catalogForClient() {
   return MCP_CATALOG.map(e => ({
     id: e.id, name: e.name, blurb: e.blurb, transport: e.transport, color: e.color,
-    authNote: e.authNote,
-    fields: e.fields.map(f => ({ key: f.key, label: f.label, secret: !!f.secret, required: !!f.required, placeholder: f.placeholder, help: f.help, group: f.group })),
+    authNote: e.authNote, guide: e.guide,
+    fields: e.fields.map(f => ({ key: f.key, label: f.label, secret: !!f.secret, required: !!f.required, placeholder: f.placeholder, help: f.help, group: f.group, default: f.default })),
   }))
 }

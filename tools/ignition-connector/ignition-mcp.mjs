@@ -33,13 +33,24 @@ const PROJECT = process.env.IGNITION_PROJECT || 'mosaic'
 const BASE = (process.env.IGNITION_BASE_PATH || `/system/webdev/${PROJECT}`).replace(/\/+$/, '')
 const KEY_NAME = process.env.IGNITION_KEY_NAME || 'Mosaic'
 const read = f => fs.readFileSync(f, 'utf8').trim()
-const MCP_TOKEN = read(process.env.MCP_TOKEN_FILE || '/run/secrets/mcp_token')
-const IGN_KEY = read(process.env.IGNITION_KEY_FILE || '/run/secrets/ignition_key')
+// Secrets: from files (/run/secrets/*, manual install) or from env (Mosaic-managed container, where the
+// manager passes encrypted-at-rest values as env). Env values are read once and removed from process.env.
+const secret = (envName, fileEnv, file) => {
+  const v = process.env[envName]
+  if (v != null && v !== '') { delete process.env[envName]; return String(v).trim() }
+  return read(process.env[fileEnv] || file)
+}
+const MCP_TOKEN = secret('MCP_TOKEN', 'MCP_TOKEN_FILE', '/run/secrets/mcp_token')
+const IGN_KEY = secret('IGNITION_KEY', 'IGNITION_KEY_FILE', '/run/secrets/ignition_key')
+// A PEM pasted into a one-line form field loses its line breaks: rebuild each certificate block.
+const pem = t => String(t).replace(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/g, (_m, kind, body) =>
+  `-----BEGIN ${kind}-----\n${body.replace(/\s+/g, '').match(/.{1,64}/g).join('\n')}\n-----END ${kind}-----\n`)
 // Plain HTTP only when explicitly allowed (many plant gateways run HTTP-only on a private network);
 // the API token then crosses that network in clear, so the default stays HTTPS with a pinned CA.
 const PLAIN = IGN.protocol === 'http:'
 if (PLAIN && process.env.IGNITION_ALLOW_HTTP !== '1') { console.error('ignition-mcp: IGNITION_URL is http:// — set IGNITION_ALLOW_HTTP=1 to accept an unencrypted gateway connection on a private network'); process.exit(1) }
-const CA = PLAIN ? null : fs.readFileSync(process.env.IGNITION_CA_FILE || '/run/secrets/ignition_ca.pem')
+const CA = PLAIN ? null : (process.env.IGNITION_CA_PEM ? pem(process.env.IGNITION_CA_PEM) : fs.readFileSync(process.env.IGNITION_CA_FILE || '/run/secrets/ignition_ca.pem'))
+delete process.env.IGNITION_CA_PEM
 const TIMEOUT_MS = parseInt(process.env.IGNITION_TIMEOUT_MS || '120000', 10)
 if (MCP_TOKEN.length < 16) { console.error('ignition-mcp: MCP token missing or too short'); process.exit(1) }
 const agent = PLAIN ? new http.Agent({ keepAlive: true, maxSockets: 4 }) : new https.Agent({ ca: CA, keepAlive: true, maxSockets: 4 })

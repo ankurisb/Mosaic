@@ -61,6 +61,10 @@ jobs:
           - service: mosaic-backup
             context: ./services/backup
             dockerfile: Dockerfile
+          # Ignition connector (MCP server) — run by Mosaic's mcp-manager as a managed sidecar.
+          - service: mosaic-ignition-mcp
+            context: ./tools/ignition-connector
+            dockerfile: Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v4

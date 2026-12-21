@@ -37,7 +37,7 @@ const CLS_LABEL: Record<ReviewTool['cls'], { label: string; color: 'green' | 'am
 }
 
 interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string }
-interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; fields: CatalogField[] }
+interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; guide?: string; fields: CatalogField[] }
 
 const EMPTY = { id: '', label: '', endpoint_url: '', transport: 'http', token: '', description: '', enabled: true, auth_type: 'bearer' as 'none' | 'bearer' | 'oauth', oauth: { token_url: '', client_id: '', client_secret: '', scope: '', audience: '' } }
 
@@ -315,7 +315,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
               <input style={INP} value={catForm.label} onChange={e => setCatForm({ ...catForm, label: e.target.value })} placeholder={entry.name} />
             </Field>
             {entry.authNote && (
-              <div style={{ fontSize: 12, color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 10px', marginBottom: 14 }}>{entry.authNote}</div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 10px', marginBottom: 14 }}>{entry.authNote}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
             )}
             {entry.fields.map(f => (
               <Field key={f.key} label={f.label + (f.required ? ' *' : '')}>
