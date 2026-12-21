@@ -76,11 +76,15 @@ def _kinds():
 	out = {}
 	try:
 		from com.inductiveautomation.ignition.gateway import IgnitionGateway
-		for p in IgnitionGateway.get().getTagManager().getTagProviders():
-			n = str(p.getName())
+		tm = IgnitionGateway.get().getTagManager()
+		names = [str(r['fullPath']).strip('[]') for r in system.tag.browse('').getResults()]
+		for n in names:
 			if n.lower() == 'system': continue
-			c = p.getClass().getName().lower()
+			p = tm.getTagProvider(n)
+			c = (p.getClass().getName() if p is not None else '').lower()
 			out['[' + n + ']'] = 'remote (Gateway Network)' if ('gan' in c or 'remote' in c) else 'local'
+			out['_class_' + n] = c
 	except:
-		pass
+		import sys
+		out['_error'] = str(sys.exc_info()[1])[:200]
 	return out
