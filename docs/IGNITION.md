@@ -1,4 +1,4 @@
-# Connecting Mosaic to Ignition — install guide
+# Connect Ignition
 
 For the site's Ignition engineer and the Mosaic administrator. Allow about 30 minutes per gateway.
 
@@ -67,7 +67,7 @@ The gateway stores only a SHA-256 hash of the token, never the token itself.
 
 1. Build the project from the connector source:
    ```bash
-   python3 webdev/build.py out mosaic            # use the Edge project name on Edge, e.g. "Edge"
+   python3 tools/ignition-connector/webdev/build.py out mosaic   # use the Edge project name on Edge, e.g. "Edge"
    ```
 2. Copy `out/projects/<name>/com.inductiveautomation.webdev` into the gateway's `data/projects/<name>/`, owned by
    the Ignition account.
@@ -109,15 +109,39 @@ docker run -d --name ignition-mcp-PLANT --network mosaic_mosaic-net --restart un
 
 ## 6. Register in Mosaic
 
-1. Go to Settings → Data sources → MCP servers → Add.
+1. Go to Settings → Data sources → MCP servers → **Add custom connection**.
 2. Enter the URL `http://ignition-mcp-PLANT:8811/mcp` and the token `mcp_token`.
 3. Give the connection a clear label, such as "Pune plant (Ignition 8.1)".
-4. Approve the read tools: `list_tags`, `read_tag_values`, `query_tag_history`, `query_tag_history_aggregated`,
+4. Click **Tool access** and allow the read tools: `list_tags`, `read_tag_values`, `query_tag_history`, `query_tag_history_aggregated`,
    `check_tag_data_quality`, `query_alarms` and `query_alarm_journal`.
 5. Optional: save asset maps (count, good count, state, reason and energy tags per machine) to enable `compute_oee`.
    Without maps, Mosaic finds machines from tag patterns.
 
-## 7. Database and historian notes (seen in testing)
+## 7. Several gateways (Gateway Network)
+
+A central gateway can carry other gateways' tags through **remote tag providers**. One Mosaic connection to the central gateway then covers all of them, live values and history included. Alternatively, connect each gateway separately: Mosaic answers across connections.
+
+Setting up a remote tag provider on Ignition 8.1:
+1. **Central gateway:** Config → Networking → Gateway Network → Outgoing Connections → create a connection to the other gateway (host, port **8060**, SSL on).
+2. **Approve on both sides:**
+   - Under **Certificates**, approve the other gateway's certificate on both gateways.
+   - Under **Incoming Connections**, approve the connection on the remote gateway.
+   - The outgoing connection must show **Running**.
+3. **Central gateway:** Config → Tags → Realtime → Create → **Remote Tag Provider**.
+   - **Gateway:** the remote gateway's *system name*, as on its Overview page. It's a free-text field that only offers suggestions once the connection is running.
+   - **Provider:** the remote gateway's own provider, usually **`default`**. Do **not** pick a provider that is itself remote: that mirrors your own tags back to you.
+   - **History Access Mode:** GatewayNetwork.
+   - Give the provider a short name, e.g. `siteb`.
+
+The connector labels every provider as **local** (this gateway's own tags) or **remote (Gateway Network)**. Mosaic counts a site's machines from its local providers and reports mirrored ones separately.
+
+## 8. How Mosaic reports durations and outages
+
+- **Data gaps:** Ignition stamps a value with the time it *first read* it after a gateway restart, or after a device or licence outage. A "down since" right after a restart or outage is therefore only when data came back. The connector flags such durations, and Mosaic answers "at least N minutes" and names the gap. Periods of Bad data inside a duration are reported too.
+- **Licence or trial expired:** the module still answers, but every value carries quality `Bad_TrialExpired`. The connector adds a licence warning, so Mosaic reports a licence problem, not machines offline. The WebDev route returns HTTP 402 instead.
+- **Alarm durations:** a "machine down" alarm becomes active only after its on-delay, e.g. 10 minutes. Mosaic measures how long a machine has been down from the state change, not from the alarm.
+
+## 9. Database and historian notes (seen in testing)
 
 - **SQL Server datasources (8.1):** Ignition's SQL Server driver template adds the extra connection property
   `databaseName=test`, which **overrides the database in the connect URL**. The datasource faults, its history
@@ -130,14 +154,14 @@ docker run -d --name ignition-mcp-PLANT --network mosaic_mosaic-net --restart un
 - **Tested historians:** MySQL, Microsoft SQL Server 2022, PostgreSQL 16 (8.1 SQL Historian), 8.3 Core Historian
   and the Edge historian.
 
-## 8. Load on the gateway
+## 10. Load on the gateway
 
 - History reads are paged (no more than 250k rows per request), and aggregates are computed inside Ignition.
 - In testing, four concurrent heavy history readers left HMI tag-read latency at p50 1 ms and did not change value
   staleness.
 - For very large sites, consider a dedicated gateway or a replica historian connection for analytics.
 
-## 9. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | Cause |
 |---|---|
@@ -147,3 +171,7 @@ docker run -d --name ignition-mcp-PLANT --network mosaic_mosaic-net --restart un
 | `404` on `/data/mosaic-connector/...` | Module not installed or not started (8.3 needs a restart); or `IGNITION_BASE_PATH` set while using WebDev |
 | Module does not load on 8.1.x | Use the 8.1 module, built for Java 11 (8.1.20+). Below 8.1.20, use the WebDev project |
 | History empty for a folder | Check the path exists: paths without `[provider]` are resolved in every provider, and a missing path returns 404 listing the real top-level folders |
+| History empty while the database is down | Ignition returns empty history, not an error; the response lists the gateway's database connections and flags unhealthy ones |
+| Remote provider shows the central gateway's own tags | Its Provider points at a remote provider on the other gateway. Set it to that gateway's own provider (usually `default`) |
+| Gateway Network connection stays Faulted (`certificate_unknown`, then `403`) | Approve the certificate on both gateways, then approve the incoming connection |
+| A tool is suddenly blocked in Mosaic after a connector upgrade | Mosaic's drift check holds changed tools until an admin re-reviews them (Settings → Data sources → MCP servers → **Tool access** on the connection) |

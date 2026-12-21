@@ -12,6 +12,7 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'network':      { file: 'NETWORK.md',       title: 'Network Requirements' },
   'keycloak':     { file: 'KEYCLOAK.md',      title: 'SSO / Keycloak Setup' },
   'backup':       { file: 'BACKUP.md',        title: 'Backup & Restore' },
+  'ignition':     { file: 'IGNITION.md',      title: 'Connect Ignition' },
 }
 
 export async function generateStaticParams() {

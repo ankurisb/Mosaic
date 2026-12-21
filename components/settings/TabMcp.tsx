@@ -267,7 +267,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
   return (
     <div>
       <PageTitle>MCP servers</PageTitle>
-      <PageSub>Connect data sources exposed over the Model Context Protocol. Provision a server Mosaic manages for you, or point at an existing MCP endpoint.</PageSub>
+      <PageSub>Connect data sources exposed over the Model Context Protocol. Provision a server Mosaic manages for you, or point at an existing MCP endpoint. Connecting Inductive Automation Ignition? Follow the <a href="/docs/ignition" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Connect Ignition guide</a>.</PageSub>
 
       {msg && <Alert variant={msg.ok ? 'success' : 'error'}>{msg.text}</Alert>}
 

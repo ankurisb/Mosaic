@@ -21,6 +21,8 @@ const NAV_ITEMS = [
     icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="2" y="6" width="10" height="7" rx="1.5"/><path d="M4 6V4a3 3 0 016 0v2"/></svg> },
   { slug: 'backup',      label: 'Backup & restore',
     icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M7 1v8M4 6l3 3 3-3"/><path d="M2 10v2a1 1 0 001 1h8a1 1 0 001-1v-2"/></svg> },
+  { slug: 'ignition',    label: 'Connect Ignition',
+    icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="1.5" y="3" width="4" height="8" rx="1"/><rect x="8.5" y="3" width="4" height="8" rx="1"/><path d="M5.5 7h3"/></svg> },
 ]
 
 // Rewrite markdown file links to internal /docs/ routes
@@ -33,6 +35,8 @@ function rewriteDocLinks(content: string): string {
     'NETWORK.md':      '/docs/network',
     'KEYCLOAK.md':     '/docs/keycloak',
     'BACKUP.md':       '/docs/backup',
+    'IGNITION.md':     '/docs/ignition',
+    'docs/IGNITION.md': '/docs/ignition',
     'docs/INSTALL.md':      '/docs/install',
     'docs/FIRST_STEPS.md':  '/docs/first-steps',
     'docs/UPDATING.md':     '/docs/updating',

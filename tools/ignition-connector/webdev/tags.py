@@ -52,11 +52,20 @@ def doGet(request, session):
 			if u: o['engUnit'] = str(u)
 			v = vals[i]
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
-	if any('trialexpired' in str(o.get('quality', '')).lower() for o in out):
-		lic = 'This gateway\'s trial/licence has EXPIRED: values are frozen (quality Bad_TrialExpired). Report this as a licence problem, not as machines being offline.'
-	else:
-		lic = None
 	kinds = _kinds()
+	exp = {}
+	for o in out:
+		if 'trialexpired' in str(o.get('quality', '')).lower():
+			pv = str(o.get('path', '')).split(']')[0] + ']'
+			exp[pv] = exp.get(pv, 0) + 1
+	lic = None
+	if exp:
+		own = [p for p in exp if kinds.get(p, 'local') == 'local']
+		rem = [p for p in exp if kinds.get(p, 'local') != 'local']
+		parts = []
+		if own: parts.append('THIS gateway\'s trial/licence has EXPIRED (provider %s): its values are frozen' % ', '.join(own))
+		if rem: parts.append('the OTHER gateway behind remote provider %s has an expired trial/licence: those mirrored values are frozen; this gateway\'s own licence is not affected' % ', '.join(rem))
+		lic = '; '.join(parts) + '. Quality Bad_TrialExpired. Report it as a licence problem on that gateway, not as machines being offline.'
 	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'provider_kinds': kinds or None, 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
 	if lic: res['json']['licence_warning'] = lic
 	if any(str(v).startswith('remote') for v in kinds.values()):

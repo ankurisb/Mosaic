@@ -1,7 +1,10 @@
-# Ignition connector (read-only) — WebDev project + MCP server
+# Ignition connector (read-only) — signed module / WebDev project + MCP server
 
-Connects Mosaic to an **Ignition 8.3** gateway without giving Mosaic (or anyone holding its credentials) any way to
-write a tag or change the gateway.
+Connects Mosaic to Ignition **8.1, 8.3 and Edge** gateways without giving Mosaic (or anyone holding its credentials)
+any way to write a tag or change the gateway.
+
+**Installing it:** the setup guide lives inside Mosaic: **Docs → Connect Ignition** (`/docs/ignition`, source
+`docs/IGNITION.md`), linked from Settings → Data sources → MCP servers. This README covers the design.
 
 ```
 Mosaic ──MCP (HTTP, bearer)──▶ ignition-mcp.mjs ──HTTPS (pinned cert, API key)──▶ Ignition WebDev project "mosaic"
