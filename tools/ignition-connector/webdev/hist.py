@@ -20,7 +20,7 @@ def doGet(request, session):
 		if buckets > maxp:
 			buckets = maxp; stop = start + maxp * iv; complete = False
 		ds = system.tag.queryTagHistory(paths=paths, startDate=system.date.fromMillis(start), endDate=system.date.fromMillis(stop),
-			returnSize=buckets, aggregationMode=agg, returnFormat='Wide')
+			returnSize=buckets, aggregationMode=agg, returnFormat='Wide', noInterpolation=True)
 		warnings = []
 		if agg == 'Average' and ds.getRowCount() > 1:
 			# Ignition 8.3.11 Core Historian: the time-weighted Average comes back 0.0 for EVERY bucket once the
@@ -29,10 +29,10 @@ def doGet(request, session):
 				vals = [ds.getValueAt(r, c + 1) for r in xrange(ds.getRowCount())]
 				if vals and all(v == 0 for v in vals if v is not None):
 					mx = system.tag.queryTagHistory(paths=[paths[c]], startDate=system.date.fromMillis(start), endDate=system.date.fromMillis(stop),
-						returnSize=buckets, aggregationMode='Maximum', returnFormat='Wide')
+						returnSize=buckets, aggregationMode='Maximum', returnFormat='Wide', noInterpolation=True)
 					if any((mx.getValueAt(r, 1) or 0) != 0 for r in xrange(mx.getRowCount())):
 						ds = system.tag.queryTagHistory(paths=paths, startDate=system.date.fromMillis(start), endDate=system.date.fromMillis(stop),
-							returnSize=buckets, aggregationMode='SimpleAverage', returnFormat='Wide')
+							returnSize=buckets, aggregationMode='SimpleAverage', returnFormat='Wide', noInterpolation=True)
 						agg = 'SimpleAverage'
 						warnings.append('Ignition returned 0 for every time-weighted Average bucket although the data is not zero (a historian bug on large windows); these are SimpleAverage values instead.')
 						break
