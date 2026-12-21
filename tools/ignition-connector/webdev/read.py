@@ -14,4 +14,6 @@ def doGet(request, session):
 	if any(v.get('sinceBeforeGatewayStart') for v in vals):
 		out['note'] = ('Values marked sinceBeforeGatewayStart have not changed since before the gateway last started (gateway_started): '
 			'the time since t spans a restart, so it is not a known continuous duration - say so.')
+	if any('trialexpired' in str(v.get('q', '')).lower() for v in vals):
+		out['licence_warning'] = 'This gateway\'s trial/licence has EXPIRED: values are frozen (quality Bad_TrialExpired). Report this as a licence problem, not as machines being offline.'
 	return {'json': out}

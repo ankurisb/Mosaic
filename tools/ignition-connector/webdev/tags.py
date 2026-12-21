@@ -52,8 +52,13 @@ def doGet(request, session):
 			if u: o['engUnit'] = str(u)
 			v = vals[i]
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
+	if any('trialexpired' in str(o.get('quality', '')).lower() for o in out):
+		lic = 'This gateway\'s trial/licence has EXPIRED: values are frozen (quality Bad_TrialExpired). Report this as a licence problem, not as machines being offline.'
+	else:
+		lic = None
 	kinds = _kinds()
 	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'provider_kinds': kinds or None, 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+	if lic: res['json']['licence_warning'] = lic
 	if any(str(v).startswith('remote') for v in kinds.values()):
 		loc = [k for k, v in kinds.items() if v == 'local']; rem = [k for k, v in kinds.items() if v != 'local']
 		res['json']['provider_note'] = ('THIS gateway\'s own tags are in %s. %s mirror tags OWNED BY ANOTHER GATEWAY (Gateway Network). '
