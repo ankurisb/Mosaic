@@ -81,7 +81,7 @@ def _kinds():
 		for n in names:
 			if n.lower() == 'system': continue
 			p = tm.getTagProvider(n)
-			c = (p.getClass().getName() if p is not None else '').lower()
+			c = (str(type(p)) + ' ' + str(p) if p is not None else '').lower()
 			out['[' + n + ']'] = 'remote (Gateway Network)' if ('gan' in c or 'remote' in c) else 'local'
 			out['_class_' + n] = c
 	except:
