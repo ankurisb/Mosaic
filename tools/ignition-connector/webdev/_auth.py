@@ -70,3 +70,49 @@ def _data_dirs():
 	except:
 		pass
 	return out + ['/usr/local/bin/ignition/data', '/var/lib/ignition/data', 'C:/Program Files/Inductive Automation/Ignition/data']
+
+def _started():
+	# When this gateway (JVM) last started, epoch ms. A value or alarm "since" earlier than this spans a
+	# restart: what happened in between is unknown to the gateway.
+	try:
+		from java.lang.management import ManagementFactory
+		return long(ManagementFactory.getRuntimeMXBean().getStartTime())
+	except:
+		return None
+
+def _gaps(since_by_path, now):
+	# For each tag: periods after its "since" when the gateway held NO good data (stored Bad/Uncertain
+	# samples, e.g. device offline or licence/trial expired), plus a restart in between. A duration measured
+	# from "since" across such a gap is not known to be continuous. One history query for all tags.
+	out = {}
+	paths = [p for p, s in since_by_path.items() if s]
+	if not paths: return out
+	start = min(since_by_path[p] for p in paths)
+	st = _started()
+	try:
+		ds = system.tag.queryTagHistory(paths=paths, startDate=system.date.fromMillis(start), endDate=system.date.fromMillis(now),
+			returnFormat='Tall', returnSize=-1, noInterpolation=True)
+		rows = {}
+		for r in xrange(min(ds.getRowCount(), 50000)):
+			rows.setdefault(str(ds.getValueAt(r, 0)), []).append((system.date.toMillis(ds.getValueAt(r, 3)), ds.getValueAt(r, 2)))
+	except:
+		rows = {}
+	def good(q):
+		try: return int(q) >= 192
+		except: return str(q).lower().startswith('good')
+	for p in paths:
+		since = since_by_path[p]
+		key = [k for k in rows if k == p or k.endswith(p.split(']')[-1]) or p.endswith(k.split(']')[-1])]
+		ss = sorted(rows.get(key[0], []) if key else [])
+		gaps, run = [], None
+		for t, q in ss:
+			if t < since: continue
+			if not good(q):
+				if run is None: run = [t, None]
+			elif run is not None:
+				run[1] = t; gaps.append(run); run = None
+		if run is not None: gaps.append(run)
+		g = [{'from': a, 'to': b} for a, b in gaps[:20]]
+		if st and since < st: g.append({'from': None, 'to': st, 'reason': 'gateway restarted at this time; data before it is not continuous'})
+		if g: out[p] = g
+	return out

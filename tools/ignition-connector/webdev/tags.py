@@ -69,9 +69,11 @@ def _gwinfo():
 	tz = TimeZone.getDefault()
 	now = system.date.toMillis(system.date.now())
 	off = tz.getOffset(now) / 60000
-	return {'version': str(system.util.getVersion()), 'timezone': str(tz.getID()),
+	return {'version': str(system.util.getVersion()), 'timezone': str(tz.getID()), 'started': _started(),
 		'utc_offset': '%s%02d:%02d' % ('+' if off >= 0 else '-', abs(off) // 60, abs(off) % 60),
-		'note': 'Timestamps from this connector are UTC epoch ms; the plant-local day, shifts and wall-clock times are in this time zone.'}
+		'note': 'Timestamps from this connector are UTC epoch ms; the plant-local day, shifts and wall-clock times are in this time zone. '
+			'A value timestamp (t) older than "started" means the value has not changed since before the gateway last started: '
+			'its "since" spans a restart, so do not report it as a continuous duration without saying so (check_tag_data_quality shows Bad/no-data periods).'}
 
 def _kinds():
 	# Which tag providers are this gateway's own and which mirror another gateway (remote / Gateway Network).

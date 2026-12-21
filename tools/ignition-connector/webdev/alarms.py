@@ -59,7 +59,9 @@ def doGet(request, session):
 		return {'json': {'mode': 'status', 'count': len(out), 'total': len(rows), 'active': sum(1 for r in rows if str(r.get('state', '')).startswith('Active')),
 			'complete': len(rows) <= limit, 'alarms': out,
 			'note': 'activeTime is when the ALARM became active, which lags the real condition by the alarm\'s on-delay (onDelaySeconds). '
-				'For how long a condition (e.g. machine down) has lasted, use sourceValueSince: when the source tag took its current value.'}}
+				'For how long a condition (e.g. machine down) has lasted, use sourceValueSince: when the source tag took its current value. '
+				'If a row has dataGaps (sinceReliable false), the gateway had no good data for part of that time (device offline, licence/trial lapse, restart): '
+				'say the duration spans a data gap and give the gap; do not present it as a clean duration.', 'gateway_started': _started()}}
 	if mode == 'journal':
 		start = long(_p(request, 'start')); end = long(_p(request, 'end'))
 		journal = _p(request, 'journal')
@@ -119,6 +121,19 @@ def _since(rows):
 				except: pass
 		i += 1
 		del r['_tag']; del r['_dl']
+	# Was the condition really continuous since sourceValueSince? Flag data gaps (no good data / restart).
+	now = system.date.toMillis(system.date.now())
+	since = {}
+	for r in act:
+		m = re.match(r'prov:([^:]+):/tag:(.*):/alm:(.*)$', r.get('source', ''))
+		if m and r.get('sourceValueSince'): since['[%s]%s' % (m.group(1), m.group(2))] = r['sourceValueSince']
+	gaps = _gaps(since, now)
+	for r in act:
+		m = re.match(r'prov:([^:]+):/tag:(.*):/alm:(.*)$', r.get('source', ''))
+		g = gaps.get('[%s]%s' % (m.group(1), m.group(2))) if m else None
+		if g:
+			r['dataGaps'] = g
+			r['sinceReliable'] = False
 
 try:
 	from com.inductiveautomation.ignition.common.alarming.config import CommonAlarmProperties as _CAP
