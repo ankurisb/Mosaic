@@ -61,6 +61,7 @@ def doGet(request, session):
 		if not complete:
 			res['completeness']['reasons'] = ['max_points']
 			res['completeness']['continuation'] = {'start': stop}
+		_dbstate(res)
 		return {'json': res}
 	# raw: size the time window from the observed density so one page never loads the whole range
 	budget = maxp
@@ -95,6 +96,7 @@ def doGet(request, session):
 	if not complete:
 		res['completeness']['reasons'] = reasons
 		res['completeness']['continuation'] = {'start': nxt}
+	_dbstate(res)
 	return {'json': res}
 
 MAX_LOAD = 250000   # never pull more rows than this into gateway memory for one request
@@ -181,4 +183,23 @@ def _scan(request, paths, start, end, t0):
 	if not complete:
 		res['completeness']['reasons'] = ['time_budget']
 		res['completeness']['continuation'] = {'start': resume}
+	_dbstate(res)
 	return res
+
+def _dbstate(res):
+	# Ignition returns EMPTY history (no error) when the historian's database is down. When nothing came back,
+	# report the gateway's database connections so "no data" and "historian unreachable" are told apart.
+	try:
+		hs = res.get('history') or []
+		if any(h.get('values') and any(v.get('v') is not None for v in h['values']) for h in hs): return
+		if any((r.get('samples') or r.get('total') or 0) for r in (res.get('results') or [])): return
+		info = system.db.getConnectionInfo()
+		dbs = []
+		for r in range(info.getRowCount()):
+			dbs.append({'name': str(info.getValueAt(r, 'Name')), 'status': str(info.getValueAt(r, 'Status'))})
+		res['database_connections'] = dbs
+		bad = [d['name'] for d in dbs if d['status'].lower() not in ('valid', 'connected')]
+		if bad:
+			res['warning_db'] = 'No history returned, and these gateway database connections are NOT healthy: %s. SQL-historian data stored there is unreachable right now (Ignition returns empty results, not an error); it is not evidence that nothing happened.' % ', '.join(bad)
+	except:
+		pass
