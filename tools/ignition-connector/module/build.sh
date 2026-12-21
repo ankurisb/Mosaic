@@ -5,7 +5,8 @@
 set -e
 M=$(cd "$1" && pwd); S=$(cd "$2" && pwd); G=$(cd "$3" && pwd); O=$(mkdir -p "$4" && cd "$4" && pwd)
 for V in 8.3.11 8.1.57; do
-  docker run --rm -u "$(id -u):$(id -g)" -v "$M":/m -v "$S":/sign:ro -v "$G":/gh -e GRADLE_USER_HOME=/gh -w /m \
+  # mount the connector dir (module/ + webdev/): the module bundles ../webdev/*.py
+  docker run --rm -u "$(id -u):$(id -g)" -v "$(dirname "$M")":/c -v "$S":/sign:ro -v "$G":/gh -e GRADLE_USER_HOME=/gh -w /c/$(basename "$M") \
     gradle:8.10-jdk17 sh -c "gradle -q --no-daemon clean -PsdkVersion=$V && gradle -q --no-daemon signModule -PsdkVersion=$V"
   # 'clean signModule' in ONE run can delete the copied Python after copyPy ran -> a module with no endpoints.
   F="$M"/build/Mosaic-Connector-${V%.*}.modl
