@@ -55,7 +55,7 @@ function ign(endpoint, params) {
       res.on('data', c => chunks.push(c))
       res.on('end', () => {
         const body = Buffer.concat(chunks).toString('utf8')
-        if (res.statusCode !== 200) return reject(new Error(`Ignition ${endpoint}: HTTP ${res.statusCode} ${body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200)}`))
+        if (res.statusCode !== 200) return reject(new Error(`Ignition ${endpoint}: HTTP ${res.statusCode} ${body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 700)}`))
         try { resolve(JSON.parse(body)) } catch { reject(new Error(`Ignition ${endpoint}: response is not JSON`)) }
       })
     })
