@@ -193,7 +193,7 @@ def _dbstate(res):
 		hs = res.get('history') or []
 		if any(h.get('values') and any(v.get('v') is not None for v in h['values']) for h in hs): return
 		if any((r.get('samples') or r.get('total') or 0) for r in (res.get('results') or [])): return
-		info = system.db.getConnectionInfo()
+		info = system.db.getConnections()   # all datasources (getConnectionInfo() covers only the project default)
 		dbs = []
 		for r in range(info.getRowCount()):
 			dbs.append({'name': str(info.getValueAt(r, 'Name')), 'status': str(info.getValueAt(r, 'Status'))})
