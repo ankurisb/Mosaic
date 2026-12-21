@@ -55,8 +55,11 @@ def doGet(request, session):
 		# Active first, then newest first: a limit must not fill up with old cleared events.
 		rows.sort(key=lambda r: (0 if str(r.get('state', '')).startswith('Active') else 1, -(r.get('activeTime') or 0)))
 		out = rows[:limit]
+		_since(out)
 		return {'json': {'mode': 'status', 'count': len(out), 'total': len(rows), 'active': sum(1 for r in rows if str(r.get('state', '')).startswith('Active')),
-			'complete': len(rows) <= limit, 'alarms': out}}
+			'complete': len(rows) <= limit, 'alarms': out,
+			'note': 'activeTime is when the ALARM became active, which lags the real condition by the alarm\'s on-delay (onDelaySeconds). '
+				'For how long a condition (e.g. machine down) has lasted, use sourceValueSince: when the source tag took its current value.'}}
 	if mode == 'journal':
 		start = long(_p(request, 'start')); end = long(_p(request, 'end'))
 		journal = _p(request, 'journal')
@@ -85,6 +88,37 @@ def doGet(request, session):
 		return {'json': page}
 	request['servletResponse'].setStatus(400)
 	return {'json': {'error': 'mode must be status or journal'}}
+
+def _since(rows):
+	# For active alarms: the source tag's current value and since when it has held it, plus the alarm's
+	# on-delay when the gateway exposes it. Source format: prov:default:/tag:Plant/X/State:/alm:Machine down
+	import re
+	act = [r for r in rows if str(r.get('state', '')).startswith('Active')][:500]
+	tags, dl = [], []
+	for r in act:
+		m = re.match(r'prov:([^:]+):/tag:(.*):/alm:(.*)$', r.get('source', ''))
+		if not m: continue
+		r['_tag'] = '[%s]%s' % (m.group(1), m.group(2))
+		r['_dl'] = '%s/Alarms/%s.TimeOnDelaySeconds' % (r['_tag'], m.group(3))
+		tags.append(r['_tag']); dl.append(r['_dl'])
+	if not tags: return
+	try:
+		vals = system.tag.readBlocking(tags + dl)
+	except:
+		vals = None
+	n = len(tags); i = 0
+	for r in act:
+		if '_tag' not in r: continue
+		if vals is not None:
+			v = vals[i]; d = vals[n + i]
+			if v.quality.isGood():
+				r['sourceValue'] = _jv(v.value)
+				if v.timestamp: r['sourceValueSince'] = system.date.toMillis(v.timestamp)
+			if d.quality.isGood() and d.value is not None:
+				try: r['onDelaySeconds'] = float(d.value)
+				except: pass
+		i += 1
+		del r['_tag']; del r['_dl']
 
 try:
 	from com.inductiveautomation.ignition.common.alarming.config import CommonAlarmProperties as _CAP

@@ -3,6 +3,7 @@ import { capToolResult } from '@/lib/tool-result-cap'
 import Anthropic from '@anthropic-ai/sdk'
 import { log, newRequestId } from '@/lib/logger'
 import { audit, AUDIT } from '@/lib/audit'
+import { ToolBreaker } from '@/lib/tool-breaker'
 import { TOOLS, runTool, runToolForModel, getOrFetchSchema, formatSchemaForPrompt, extractMarkdownTables } from '@/lib/tools'
 import { uiActionTools, runUiAction, isUiAction, copilotPanelEnabled } from '@/lib/ui-actions'
 import { getSchemaHints } from '@/lib/semantic'
@@ -739,6 +740,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
         // (empty unless ANTHROPIC_CITATIONS is on and a document was attached).
         const allCitations: unknown[] = []
         const finalToolCalls: Array<{ name: string; input: unknown; result?: unknown }> = []
+        const breaker = new ToolBreaker()   // per turn: stop retrying a source that keeps failing
         // Bug 5: tool-call budget + forced synthesis to make RCA queries finish.
         // Without these, RCA workflows ran ~25 tool calls and then the stream cut
         // off mid-investigation with no synthesis text and no rca_output JSON.
@@ -1266,7 +1268,14 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                 return { type: 'tool_result' as const, tool_use_id: block.id, content: 'The question is shown to the user with answer chips. Stop here and wait for their reply.' }
               }
               const guardrailCtx = { userId: session.id, userEmail: session.email, userRole: session.role, conversationId: convId ?? undefined, allowedSources }
+              const refused = breaker.check(block.name, block.input as Record<string, unknown>)
+              if (refused) {
+                send({ type: 'tool_result', id: block.id, name: block.name, result: { error: refused, skipped: true } })
+                finalToolCalls.push({ name: block.name, input: block.input, result: { error: refused, skipped: true } })
+                return { type: 'tool_result' as const, tool_use_id: block.id, content: refused }
+              }
               const result = await runToolForModel(block.name, block.input as Record<string, unknown>, guardrailCtx)
+              breaker.record(block.name, block.input as Record<string, unknown>, result)
               // HITL: if tool requires confirmation, surface to client and halt
               if (result && typeof result === 'object' && (result as Record<string,unknown>).__hitl_required) {
                 const r = result as Record<string,unknown>
