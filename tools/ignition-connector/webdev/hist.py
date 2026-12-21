@@ -202,4 +202,5 @@ def _dbstate(res):
 		if bad:
 			res['warning_db'] = 'No history returned, and these gateway database connections are NOT healthy: %s. SQL-historian data stored there is unreachable right now (Ignition returns empty results, not an error); it is not evidence that nothing happened.' % ', '.join(bad)
 	except:
-		pass
+		import sys
+		res['database_connections_error'] = str(sys.exc_info()[1])[:300]
