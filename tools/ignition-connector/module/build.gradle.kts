@@ -11,7 +11,7 @@ ignitionModule {
     id.set("ai.ugx.mosaic.connector")
     moduleVersion.set("${project.version}")
     moduleDescription.set("Read-only tag, history and alarm endpoints for Mosaic (token-checked, GET only).")
-    requiredIgnitionVersion.set(if (sdkVersion.startsWith("8.1")) "8.1.0" else "8.3.0")
+    requiredIgnitionVersion.set(if (sdkVersion.startsWith("8.1")) sdkVersion else "8.3.0")   // the SDK it was built against = tested floor
     freeModule.set(true)
     projectScopes.putAll(mapOf(":gateway" to "G"))
     hooks.putAll(mapOf("ai.ugx.mosaic.connector.GatewayHook" to "G"))
