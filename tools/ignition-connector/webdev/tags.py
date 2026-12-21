@@ -15,16 +15,32 @@ def doGet(request, session):
 				out.append({'path': fp, 'dataType': str(r.get('dataType'))})
 			elif r['hasChildren'] and not fp.endswith('_types_'):
 				walk(fp, depth + 1)
+	allprov = []
+	for r in system.tag.browse('').getResults():
+		pv = str(r['fullPath'])
+		if pv.strip('[]').lower() == 'system': continue
+		allprov.append(pv if pv.startswith('[') else '[' + pv + ']')
 	providers = []
-	if root:
-		walk(root, 0)
+	roots = []
+	if root and root.startswith('['):
+		roots = [root]
+	elif root:
+		# "PlantMS" or "Plant/CHE" without a provider: look in every provider (a path without [provider]
+		# otherwise browses NOTHING and reads as an empty folder).
+		roots = [pv + root.lstrip('/') for pv in allprov if system.tag.exists(pv + root.lstrip('/'))]
 	else:
-		for r in system.tag.browse('').getResults():
-			pv = str(r['fullPath'])
-			name = pv.strip('[]')
-			if name.lower() == 'system': continue
-			providers.append(pv if pv.startswith('[') else '[' + pv + ']')
-		for pv in providers: walk(pv, 0)
+		providers = allprov; roots = allprov
+	for rt in roots: walk(rt, 0)
+	if root and not out:
+		# Say clearly that the path does not exist (vs an existing folder with no tags), and show what does.
+		tops = []
+		for pv in allprov:
+			for r in system.tag.browse(pv).getResults():
+				if str(r.get('tagType')) != 'AtomicTag' and not str(r['fullPath']).endswith('_types_'): tops.append(str(r['fullPath']))
+		exists = bool(roots) and all(system.tag.exists(rt) for rt in roots)
+		request['servletResponse'].setStatus(200 if exists else 404)
+		return {'json': {'gateway': _gwinfo(), 'root': root, 'count': 0, 'tags': [], 'complete': True,
+			'error' if not exists else 'note': ('Path %s does not exist on this gateway. Top-level folders: %s. Do NOT substitute another folder without saying so.' % (root, ', '.join(tops[:50]))) if not exists else 'The folder exists but holds no tags.'}}
 	paths = [o['path'] for o in out]
 	if paths:
 		props = system.tag.readBlocking([p + '.historyEnabled' for p in paths] + [p + '.engUnit' for p in paths])
@@ -36,7 +52,7 @@ def doGet(request, session):
 			if u: o['engUnit'] = str(u)
 			v = vals[i]
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
-	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
 	if len(out) >= limit:
 		res['json']['warning'] = 'INCOMPLETE: stopped at limit=%d tags; more tags exist under %s. Do not draw conclusions about the whole gateway from this list - raise limit (max 20000) or browse folder by folder.' % (limit, root or 'the providers')
 	return res
