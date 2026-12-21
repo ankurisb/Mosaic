@@ -95,6 +95,12 @@ def doPost(request, session):
 		for (plant, line), inst in sorted(by.items()):
 			res += [str(x) for x in system.tag.configure(prov + root + '/' + plant + '/' + line, inst, 'o')]
 		return {'json': {'ok': True, 'n': len(res), 'bad': [x for x in res if 'Good' not in x][:10]}}
+	if op == 'dbcheck':
+		try:
+			return {'json': {'ok': True, 'v': str(system.db.runScalarQuery(b.get('sql', 'SELECT 1'), b['name']))}}
+		except:
+			import sys
+			return {'json': {'error': str(sys.exc_info()[1])[:1500]}}
 	if op == 'store':
 		# Write historical samples through Ignition's own historian (same writer and partitions as live data).
 		# body: historian, provider, series: [{path, t: [ms...], v: [...]}]
