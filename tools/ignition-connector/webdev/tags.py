@@ -54,7 +54,7 @@ def doGet(request, session):
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
 	kinds = _kinds()
 	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'provider_kinds': kinds or None, 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
-	if any(k != 'local' for k in kinds.values()):
+	if any(str(v).startswith('remote') for v in kinds.values()):
 		res['json']['provider_note'] = ('Remote providers mirror tags OWNED BY ANOTHER GATEWAY (Gateway Network). '
 			'"How many machines does this gateway/site have" = local providers only; count remote ones separately and say which is which.')
 	if len(out) >= limit:
@@ -83,7 +83,6 @@ def _kinds():
 			p = tm.getTagProvider(n)
 			c = (str(type(p)) + ' ' + str(p) if p is not None else '').lower()
 			out['[' + n + ']'] = 'remote (Gateway Network)' if ('gan' in c or 'remote' in c) else 'local'
-			out['_class_' + n] = c
 	except:
 		import sys
 		out['_error'] = str(sys.exc_info()[1])[:200]
