@@ -6,7 +6,16 @@ set -e
 M=$(cd "$1" && pwd); S=$(cd "$2" && pwd); G=$(cd "$3" && pwd); O=$(mkdir -p "$4" && cd "$4" && pwd)
 for V in 8.3.11 8.1.57; do
   docker run --rm -u "$(id -u):$(id -g)" -v "$M":/m -v "$S":/sign:ro -v "$G":/gh -e GRADLE_USER_HOME=/gh -w /m \
-    gradle:8.10-jdk17 gradle -q --no-daemon clean signModule -PsdkVersion=$V
-  cp "$M"/build/Mosaic-Connector-${V%.*}.modl "$O"/
+    gradle:8.10-jdk17 sh -c "gradle -q --no-daemon clean -PsdkVersion=$V && gradle -q --no-daemon signModule -PsdkVersion=$V"
+  # 'clean signModule' in ONE run can delete the copied Python after copyPy ran -> a module with no endpoints.
+  F="$M"/build/Mosaic-Connector-${V%.*}.modl
+  python3 - "$F" <<'PY'
+import io, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); j = zipfile.ZipFile(io.BytesIO(z.read('gateway.jar')))
+names = set(j.namelist()); need = ['ai/ugx/mosaic/connector/py/%s.py' % n for n in ('tags', 'read', 'hist', 'alarms', '_auth')]
+miss = [n for n in need if n not in names]
+if miss or 'signatures.properties' not in z.namelist(): sys.exit('bad module %s: missing %s' % (sys.argv[1], miss or 'signature'))
+PY
+  cp "$F" "$O"/
 done
 ls -la "$O"
