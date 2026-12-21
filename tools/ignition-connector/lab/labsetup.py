@@ -79,7 +79,7 @@ def doPost(request, session):
 		if b.get('alarms'):
 			state['alarms'] = [{'name': 'Machine down', 'mode': 'Equality', 'setpointA': 3.0, 'priority': 'Low', 'activePipeline': '', 'timeOnDelaySeconds': 600}]
 		energy = mem('Energy_kWh', 'HRUI9', 'Float8', {'scaleMode': 'Linear', 'rawLow': 0.0, 'rawHigh': 10.0, 'scaledLow': 0.0, 'scaledHigh': 1.0, 'engUnit': 'kWh'})
-		udt = {'name': 'Machine', 'tagType': 'UdtType', 'parameters': {'Device': {'dataType': 'String', 'value': 'plantsim'}, 'Unit': {'dataType': 'Integer', 'value': 1}},
+		udt = {'name': b.get('type', 'Machine'), 'tagType': 'UdtType', 'parameters': {'Device': {'dataType': 'String', 'value': 'plantsim'}, 'Unit': {'dataType': 'Integer', 'value': 1}},
 			'tags': [state, mem('DowntimeReason', 'HRUS2', 'Int2'), mem('PartCount', 'HRUI3', 'Int8'), mem('GoodCount', 'HRUI5', 'Int8'),
 				temp, vib, energy, mem('AlarmBits', 'HRUS11', 'Int2')]}
 		r = system.tag.configure(prov + '_types_', [udt], 'o')
@@ -89,11 +89,20 @@ def doPost(request, session):
 		root = b.get('root', 'Plant')
 		by = {}
 		for m in b['machines']:
-			by.setdefault((m['plant'], m['line']), []).append({'name': m['name'], 'tagType': 'UdtInstance', 'typeId': 'Machine',
+			by.setdefault((m['plant'], m['line']), []).append({'name': m['name'], 'tagType': 'UdtInstance', 'typeId': b.get('type', 'Machine'),
 				'parameters': {'Device': m.get('device') or b.get('device', 'plantsim'), 'Unit': int(m['unit'])}})
 		res = []
 		for (plant, line), inst in sorted(by.items()):
 			res += [str(x) for x in system.tag.configure(prov + root + '/' + plant + '/' + line, inst, 'o')]
 		return {'json': {'ok': True, 'n': len(res), 'bad': [x for x in res if 'Good' not in x][:10]}}
+	if op == 'store':
+		# Write historical samples through Ignition's own historian (same writer and partitions as live data).
+		# body: historian, provider, series: [{path, t: [ms...], v: [...]}]
+		hp = b['historian']; tp = b.get('provider', 'default'); n = 0
+		for s in b['series']:
+			ts = [system.date.fromMillis(long(t)) for t in s['t']]
+			system.tag.storeTagHistory(hp, tp, [s['path']] * len(ts), s['v'], [192] * len(ts), ts)
+			n += len(ts)
+		return {'json': {'ok': True, 'stored': n}}
 	request['servletResponse'].setStatus(400)
 	return {'json': {'error': 'unknown op'}}
