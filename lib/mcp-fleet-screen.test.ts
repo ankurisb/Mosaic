@@ -7,6 +7,7 @@ const mk = (name: string) => ({ name, tags: { count: `[default]Fleet/P/L1/${name
 let maps: unknown[] = []
 const browsed: Array<{ path?: string; limit?: number }> = []
 let rawCalls = 0
+let stopStart = false
 let calls = 0, maxPerCall = 0, clock = Date.parse('2026-12-20T00:00:00Z'), tick = 0, fleetDrift = 0
 const RISING = new Set(['M-007', 'M-023']), NODATA = new Set(['M-030'])
 
@@ -14,7 +15,7 @@ vi.mock('./db', () => ({ getDb: () => async () => [{ asset_map: JSON.stringify(m
 vi.mock('./generated-files', () => ({ saveGeneratedFile: async () => ({ id: 'F2' }) }))
 vi.mock('./mcp-gateway', () => ({
   refreshTools: async () => {
-    const schema = { properties: { paths: { maxItems: 20 }, start: {}, end: {}, interval_minutes: {}, aggregation: { enum: ['Average', 'SimpleAverage', 'Maximum'] }, max_buckets: {} } }
+    const schema = { properties: { paths: { maxItems: 20 }, start: {}, end: {}, interval_minutes: {}, aggregation: { enum: ['Average', 'SimpleAverage', 'Minimum', 'Maximum'] }, max_buckets: {} } }
     const browse = { properties: { path: {}, limit: { maximum: 20000 } } }
     const raw = { properties: { paths: { maxItems: 20 }, start: {}, end: {}, max_points: { maximum: 100000 } } }
     return { tools: [{ name: 'query_tag_history_aggregated', input_schema: schema }, { name: 'list_tags', input_schema: browse }, { name: 'query_tag_history', input_schema: raw }],
@@ -45,8 +46,24 @@ vi.mock('./mcp-gateway', () => ({
       }), completeness: { complete: true } } }
     }
     calls++; clock += tick; maxPerCall = Math.max(maxPerCall, a.paths.length)
-    expect(a.aggregation).toBe('SimpleAverage')                     // never Ignition's time-weighted Average
     const s = Date.parse(a.start), e = Date.parse(a.end), iv = a.interval_minutes * 60_000
+    // stop/start fleet: M-007 wears only while running (runs 2 of 3 buckets, one bucket half-and-half);
+    // M-011 restarts mid-window (a step, not wear). State 1 = running, 3 = down.
+    const runs = (name: string, d: number, n: number) => name === 'M-007' ? d % 3 !== 0 : name === 'M-011' ? d >= n / 2 : true
+    if (a.paths[0].endsWith('/State')) {
+      expect(['Minimum', 'Maximum']).toContain(a.aggregation)
+      return { result: { history: a.paths.map(p => {
+        const name = p.split('/')[3], n = Math.ceil((e - s) / iv), values = []
+        for (let t = s, d = 0; t < e; t += iv, d++) values.push({ t, v: name === 'M-007' && d === 5 ? (a.aggregation === 'Minimum' ? 1 : 3) : runs(name, d, n) ? 1 : 3 })
+        return { tag: p, values }
+      }) } }
+    }
+    expect(a.aggregation).toBe('SimpleAverage')                     // never Ignition's time-weighted Average
+    if (stopStart) return { result: { history: a.paths.map(p => {
+      const name = p.split('/')[3], n = Math.ceil((e - s) / iv), values = []
+      for (let t = s, d = 0; t < e; t += iv, d++) values.push({ t, v: runs(name, d, n) ? 1.8 + ((d * 7 + name.charCodeAt(4)) % 5 - 2) * 0.01 + (name === 'M-007' ? 0.05 * d : 0) : 0.2 })
+      return { tag: p, values }
+    }) } }
     return { result: { history: a.paths.map(p => {
       const name = p.split('/')[3]
       if (NODATA.has(name)) return { tag: p, values: [] }
@@ -66,7 +83,7 @@ describe('screen_fleet_tags', () => {
   let sc: typeof import('./mcp-fleet-screen')
   beforeEach(async () => {
     maps = Array.from({ length: 60 }, (_, i) => mk(`M-${String(i).padStart(3, '0')}`))
-    calls = 0; maxPerCall = 0; tick = 0; fleetDrift = 0
+    calls = 0; maxPerCall = 0; tick = 0; fleetDrift = 0; stopStart = false
     vi.spyOn(Date, 'now').mockImplementation(() => clock)
     sc = await import('./mcp-fleet-screen'); sc._resetScreenCache()
   })
@@ -151,5 +168,20 @@ describe('screen_fleet_tags', () => {
     const r = (await sc.screenFleetTags({ ...one, interval: '5m' })).screen as Record<string, any>
     expect(r.interval).toBe('5m')
     expect(r.screened).toBeGreaterThan(0)
+  })
+
+  it('when (running only): finds wear hidden by stops, drops the restart step and mixed buckets', async () => {
+    stopStart = true
+    const plain = (await sc.screenFleetTags({ ...base, top: 5 })).screen as Record<string, any>
+    // without the condition the restart step ranks first and the wearing machine is not flagged
+    expect(plain.ranking.rows[0].asset).toBe('M-011')
+    expect(plain.rising.machines.map((x: { asset: string }) => x.asset)).not.toContain('M-007')
+    sc._resetScreenCache()
+    const r = (await sc.screenFleetTags({ ...base, when: { tag: 'State', min: 1, max: 1 } })).screen as Record<string, any>
+    expect(r.rising.machines.map((x: { asset: string }) => x.asset)).toEqual(['M-007'])
+    expect(r.rising.machines[0].slope_per_day).toBeCloseTo(0.05, 2)
+    expect(r.condition.tag).toBe('State')
+    expect(r.condition.buckets_dropped).toBeGreaterThan(0)
+    expect((await sc.screenFleetTags({ ...base, when: { tag: 'State' } })).error).toMatch(/min and\/or max/)
   })
 })

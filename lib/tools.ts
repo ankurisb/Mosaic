@@ -672,6 +672,7 @@ Use this instead of looping query_mcp over machines 20 tags at a time — that r
         connection_id: { type: 'string', description: 'MCP connection id' },
         tag: { type: 'string', description: 'Tag name next to each machine\'s state tag, e.g. "Vibration", "SpindleTemp". Templates: "{folder}/Vibration", "{folder}.Vibration".' },
         measure: { type: 'string', enum: ['trend', 'quality'], description: 'trend (default): bucketed averages + least-squares trend. quality: periods of Bad/Uncertain quality in each machine\'s raw history = lost communication / failed signal, with from-to, minutes and whether still bad now. Use quality for "which machines lost communication / stopped reporting / had bad sensors".' },
+        when: { type: 'object', description: 'Condition: use only buckets in which a sibling tag stayed within [min, max] for the whole bucket — e.g. {"tag":"State","min":1,"max":1} = running only. Use it for wear/drift trends on machines that start and stop (otherwise idle readings and restart steps hide or fake a trend). Find the running value from the state tag first.', properties: { tag: { type: 'string' }, min: { type: 'number' }, max: { type: 'number' } }, required: ['tag'] },
         tag_pattern: { type: 'string', description: 'Use when the connection has no asset maps (a plain SCADA/historian server): the tag paths to screen, e.g. "[default]Plant/**/Vibration" (** = any folders, * = one folder). Mosaic browses the server for matching tags; each tag\'s parent folder is the machine.' },
         assets: { type: 'array', items: { type: 'string' }, description: 'Machines: ["*"] (default) for all mapped machines, names, or patterns like "CHE-*" or "*/Chennai/*".' },
         from: { type: 'string', description: 'Window start, ISO-8601' },
@@ -1324,7 +1325,8 @@ async function runToolCore(
       const { screenFleetTags } = await import('./mcp-fleet-screen')
       return screenFleetTags({ connection_id: String(input.connection_id || ''), tag: String(input.tag || ''), tag_pattern: input.tag_pattern ? String(input.tag_pattern) : undefined, measure: input.measure ? String(input.measure) : undefined, assets: Array.isArray(input.assets) ? (input.assets as unknown[]).map(String) : undefined,
         from: String(input.from || ''), to: String(input.to || ''), interval: input.interval ? String(input.interval) : undefined, aggregation: input.aggregation ? String(input.aggregation) : undefined,
-        sort_by: input.sort_by ? String(input.sort_by) : undefined, top: input.top == null ? undefined : Number(input.top), rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, budget_s: input.budget_s == null ? undefined : Number(input.budget_s) },
+        sort_by: input.sort_by ? String(input.sort_by) : undefined, top: input.top == null ? undefined : Number(input.top), rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, budget_s: input.budget_s == null ? undefined : Number(input.budget_s),
+          when: input.when && typeof input.when === 'object' ? input.when as { tag: string; min?: number; max?: number } : undefined },
         guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
     }
     case 'draft_quality_report': {

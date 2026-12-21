@@ -124,7 +124,7 @@ async function machinesFromPattern(connectionId: string, pattern: string, ctx?: 
   return { maps, complete: body.complete !== false }
 }
 
-export async function screenFleetTags(input: { connection_id: string; tag: string; tag_pattern?: string; measure?: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
+export async function screenFleetTags(input: { connection_id: string; tag: string; tag_pattern?: string; measure?: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number; when?: { tag: string; min?: number; max?: number } }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
   const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
   if (toMs - fromMs > 92 * 86_400_000) return { error: 'The window is longer than 92 days; use a shorter one.' }
@@ -159,7 +159,21 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
   const items = picked.map(m => ({ m, path: pattern ? String(m.tags.state) : siblingTag(m, tag) })).filter((x): x is { m: AssetMap; path: string } => !!x.path)
   const unmapped = picked.length - items.length
   if (input.measure === 'quality') return screenQuality(input, items, unmapped, fromMs, toMs, lim, budgetMs, rateWaitMs, ctx)
-  const keyOf = (p: string) => [input.connection_id, p, fromMs, toMs, intervalMs, plan.aggValue].join('|')
+  // Condition ("running only"): keep a bucket only when a sibling tag (e.g. the machine's State) stayed
+  // within [min, max] for the WHOLE bucket — its Minimum and Maximum over the bucket are both in range.
+  // Without it, a machine that starts and stops mixes idle and running readings, and a restart's step
+  // hides (or fakes) a slow drift.
+  const when = input.when && String(input.when.tag || '').trim() ? { tag: String(input.when.tag).trim(), min: Number.isFinite(Number(input.when.min)) ? Number(input.when.min) : -Infinity, max: Number.isFinite(Number(input.when.max)) ? Number(input.when.max) : Infinity } : null
+  if (when && !Number.isFinite(when.min) && !Number.isFinite(when.max)) return { error: 'when needs min and/or max, e.g. {"tag":"State","min":1,"max":1} for buckets where State stayed 1.' }
+  const condOf = (p: string) => { const cut = Math.max(p.lastIndexOf('/'), p.lastIndexOf('.')); return cut < 0 ? null : `${p.slice(0, cut + 1)}${when!.tag}` }
+  let condPlans: { lo: AggPlan; hi: AggPlan } | null = null
+  if (when) {
+    const lo = await planAggregated(input.connection_id, 'Minimum'), hi = await planAggregated(input.connection_id, 'Maximum')
+    if ('error' in lo || 'error' in hi || lo.aggValue !== 'Minimum' || hi.aggValue !== 'Maximum') return { error: 'when (condition) needs an aggregated-history tool that offers Minimum and Maximum; this server does not.' }
+    condPlans = { lo, hi }
+  }
+  const keyOf = (p: string) => [input.connection_id, p, fromMs, toMs, intervalMs, plan.aggValue, when ? `${when.tag}:${when.min}:${when.max}` : ''].join('|')
+  let condDropped = 0
   const now0 = Date.now()
   for (const [k, v] of cache) if (now0 - v.at > TTL) cache.delete(k)
   const got = new Map<string, ReturnType<typeof trendOf> | 'nodata'>()
@@ -181,9 +195,27 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       if (plan.maxBucketsKey) args[plan.maxBucketsKey] = Math.min(100_000, buckets * 2)
       const r = await callMcpTool(input.connection_id, plan.tool, args, ctx, { raw: true, rateWaitMs }) as Record<string, unknown>
       if (r.error) { bad++; if (errors.length < 5) errors.push(String(r.error)); if (!ok && bad >= 4) return; continue }
+      // Buckets in which the condition held throughout, per value path.
+      let keep: Map<string, Set<number>> | null = null
+      if (when && condPlans) {
+        const cps = b.map(condOf)
+        if (cps.some(c => !c)) { bad++; if (errors.length < 5) errors.push('cannot derive the condition tag path'); continue }
+        const cargs = (pl: AggPlan) => { const a: Record<string, unknown> = { ...args, [pl.nodesKey]: cps, [pl.aggKey]: pl.aggValue }; return a }
+        const [rl, rh] = await Promise.all([condPlans.lo, condPlans.hi].map(pl => callMcpTool(input.connection_id, pl.tool, cargs(pl), ctx, { raw: true, rateWaitMs }) as Promise<Record<string, unknown>>))
+        if (rl.error || rh.error) { bad++; if (errors.length < 5) errors.push(`condition tag: ${String(rl.error || rh.error)}`); continue }
+        keep = new Map()
+        b.forEach((p, i) => {
+          const bk = (t: number) => Math.round((t - fromMs) / intervalMs)
+          const lo = new Map(extractSeries(rl.result, cps[i]!).map(x => [bk(x.t), Number(x.v)]))
+          const ok2 = new Set<number>()
+          for (const x of extractSeries(rh.result, cps[i]!)) { const k = bk(x.t), l = lo.get(k), h = Number(x.v); if (l != null && Number.isFinite(l) && Number.isFinite(h) && l >= when.min && h <= when.max) ok2.add(k) }
+          keep!.set(p, ok2)
+        })
+      }
       ok++
       for (const p of b) {
-        const s = extractSeries(r.result, p).map(x => ({ t: x.t, v: typeof x.v === 'number' ? x.v : Number(x.v) })).filter(x => x.v != null && Number.isFinite(x.v))
+        let s = extractSeries(r.result, p).map(x => ({ t: x.t, v: typeof x.v === 'number' ? x.v : Number(x.v) })).filter(x => x.v != null && Number.isFinite(x.v))
+        if (keep) { const k = keep.get(p)!, n0 = s.length; s = s.filter(x => k.has(Math.round((x.t - fromMs) / intervalMs))); condDropped += n0 - s.length }
         const tr = s.length ? trendOf(s) : null
         const v = tr || 'nodata'
         got.set(p, v); cache.set(keyOf(p), { at: Date.now(), v })
@@ -235,6 +267,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       ...(unmapped ? { not_resolvable: unmapped } : {}),
       ...(errors.length ? { errors } : {}),
       ...(data_file_id ? { data_file_id, data_file_note: `Every screened machine is in file ${data_file_id}; use run_code with input_file_ids: ["${data_file_id}"] for charts or other cuts.` } : {}),
+      ...(when ? { condition: { tag: when.tag, ...(Number.isFinite(when.min) ? { min: when.min } : {}), ...(Number.isFinite(when.max) ? { max: when.max } : {}), buckets_dropped: condDropped, note: `Only buckets in which ${when.tag} stayed within the range for the whole bucket were used. Machines with fewer than 3 such buckets are listed under no_data_in_window.` } } : {}),
       computed_by: 'Mosaic (code): historian bucket averages → least-squares trend per machine; not the language model',
     },
   }
