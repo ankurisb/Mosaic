@@ -16,6 +16,8 @@ z = zipfile.ZipFile(sys.argv[1]); j = zipfile.ZipFile(io.BytesIO(z.read('gateway
 names = set(j.namelist()); need = ['ai/ugx/mosaic/connector/py/%s.py' % n for n in ('tags', 'read', 'hist', 'alarms', '_auth')]
 miss = [n for n in need if n not in names]
 if miss or 'signatures.properties' not in z.namelist(): sys.exit('bad module %s: missing %s' % (sys.argv[1], miss or 'signature'))
+import ast, re
+for n in need: ast.parse(re.sub(r'(\d)L\b', r'\1', j.read(n).decode()), n)   # syntax check every endpoint
 PY
   cp "$F" "$O"/
 done

@@ -25,6 +25,9 @@ for ep in ('tags', 'read', 'hist', 'alarms'):
     src = open(os.path.join(here, ep + '.py')).read()
     # WebDev wraps a file that does not START with 'def doGet(' inside a doGet of its own (it then returns None).
     assert src.startswith('def doGet(request, session):'), ep + '.py must start with def doGet(request, session):'
+    # Syntax check before anything reaches a gateway (Jython 2.7: long literals like 1000L are valid there).
+    import ast, re
+    ast.parse(re.sub(r'(\d)L\b', r'\1', src), ep + '.py')
     d = os.path.join(proj, 'com.inductiveautomation.webdev', 'resources', ep); os.makedirs(d, exist_ok=True)
     # Every endpoint runs inside a catch-all: in Jython 'except Exception' does not catch Java exceptions,
     # which would otherwise surface as a bare HTTP 500 with no reason. (WebDev needs the file to START with doGet.)
