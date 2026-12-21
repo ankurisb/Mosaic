@@ -127,13 +127,16 @@ async function machinesFromPattern(connectionId: string, pattern: string, ctx?: 
 export async function screenFleetTags(input: { connection_id: string; tag: string; tag_pattern?: string; measure?: string; assets?: string[]; from: string; to: string; interval?: string; aggregation?: string; sort_by?: string; top?: number; rollup_by?: string; budget_s?: number; when?: { tag: string; min?: number; max?: number } }, ctx?: McpCallCtx): Promise<Record<string, unknown>> {
   const fromMs = Date.parse(input.from), toMs = Date.parse(input.to)
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return { error: 'from and to must be ISO date-times with from before to.' }
-  if (toMs - fromMs > 92 * 86_400_000) return { error: 'The window is longer than 92 days; use a shorter one.' }
+  // Window limit by bucket count, not calendar length: a year of daily (or weekly) buckets is one cheap call
+  // (real Ignition: a 6-month question needed two 92-day calls under the old fixed limit).
+  if (toMs - fromMs > 400 * 86_400_000) return { error: 'The window is longer than 400 days; split it (e.g. one call per year).' }
   const tag = String(input.tag || '').trim() || (input.tag_pattern ? String(input.tag_pattern).split(/[/.]/).pop() || '' : '')
   if (!tag) return { error: 'tag is required: the tag name next to each machine\'s state tag, e.g. "Vibration" (or pass tag_pattern).' }
   // Bucket size: day (default), hour, or minutes like "5m" / "15m" / "minute" for windows of an hour or two.
   const iv = String(input.interval || 'day').toLowerCase().trim()
   const mm = /^(\d+)\s*m(?:in(?:ute)?s?)?$/.exec(iv)
-  const intervalMs = iv === 'hour' || iv === '1h' ? 3_600_000 : iv === 'minute' ? 60_000 : mm ? Math.max(1, Number(mm[1])) * 60_000 : 86_400_000
+  const intervalMs = iv === 'hour' || iv === '1h' ? 3_600_000 : iv === 'minute' ? 60_000 : iv === 'week' ? 7 * 86_400_000 : mm ? Math.max(1, Number(mm[1])) * 60_000 : 86_400_000
+  if ((toMs - fromMs) / intervalMs > 3000) return { error: `The window holds more than 3000 buckets of ${iv}; use a larger interval ("hour", "day", "week") or a shorter window.` }
   if (input.measure !== 'quality' && (toMs - fromMs) / intervalMs < 3) return { error: `The window holds fewer than 3 buckets of ${iv}; use a smaller interval ("hour", "15m", "5m") or a longer window.` }
   const pattern = input.tag_pattern ? String(input.tag_pattern).trim() : ''
   let all: AssetMap[] = pattern ? [] : await getAssetMaps(input.connection_id)
@@ -268,7 +271,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
   }
   return {
     screen: {
-      connection_id: input.connection_id, tag, window: { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() }, interval: intervalMs === 86_400_000 ? 'day' : intervalMs === 3_600_000 ? 'hour' : `${intervalMs / 60_000}m`, aggregation: plan.aggValue, history_tool: plan.tool,
+      connection_id: input.connection_id, tag, window: { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() }, interval: intervalMs === 86_400_000 ? 'day' : intervalMs === 7 * 86_400_000 ? 'week' : intervalMs === 3_600_000 ? 'hour' : `${intervalMs / 60_000}m`, aggregation: plan.aggValue, history_tool: plan.tool,
       ...(pattern ? { machines_from: `browsing the server for ${pattern}`, ...(browseIncomplete ? { browse_incomplete: 'The server returned only part of the tag list; screen a narrower pattern (one plant or line at a time) to be sure every machine is covered.' } : {}) } : {}),
       machines_matched: picked.length, screened: rows.length, no_data: noData.length, remaining, from_cache: fromCache, elapsed_s: Math.round((Date.now() - started) / 100) / 10, complete: remaining === 0,
       ...(remaining ? { continuation: `NOT COMPLETE: ${remaining} of ${items.length} machines not screened yet (time budget under this connection's limits: ${lim.max_calls_per_min} calls/min, ${lim.max_concurrency} at a time). Call screen_fleet_tags again with exactly the same arguments; screened machines are cached for 30 minutes. Do not present the result as covering the fleet until complete is true.` } : {}),

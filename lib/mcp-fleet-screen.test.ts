@@ -187,4 +187,13 @@ describe('screen_fleet_tags', () => {
     if (m11) expect(m11.first).toBeGreaterThan(1.7)
     expect((await sc.screenFleetTags({ ...base, when: { tag: 'State' } })).error).toMatch(/min and\/or max/)
   })
+
+  it('long windows: a year of daily buckets in one call; limits by bucket count', async () => {
+    const yr = { connection_id: 'C', tag: 'Vibration', from: new Date(T0 - 300 * 86_400_000).toISOString(), to: new Date(T0).toISOString() }
+    const r = await sc.screenFleetTags({ ...yr, interval: 'day' })
+    expect(r.error).toBeUndefined()
+    expect((r.screen as Record<string, any>).interval).toBe('day')
+    expect(String((await sc.screenFleetTags({ ...yr, interval: 'hour' })).error)).toMatch(/more than 3000 buckets/)
+    expect(String((await sc.screenFleetTags({ ...yr, from: new Date(T0 - 401 * 86_400_000).toISOString() })).error)).toMatch(/longer than 400 days/)
+  })
 })
