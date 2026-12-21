@@ -53,8 +53,13 @@ def doPost(request, session):
 		return {'json': {'ok': True}}
 	if op == 'datasource':
 		try:
+			if b.get('replace'):
+				try: system.db.removeDatasource(b['name'])
+				except: pass
+			# props: the driver template's extra connection properties apply when omitted — Ignition's SQL Server
+			# template carries databaseName=test, which OVERRIDES the database in the URL.
 			system.db.addDatasource(jdbcDriver=b.get('driver', 'MariaDB'), name=b['name'], description='Mosaic lab', connectUrl=b['url'],
-				username=b['user'], password=b['password'], validationQuery='SELECT 1', maxConnections=8)
+				username=b['user'], password=b['password'], props=b.get('props', ''), validationQuery='SELECT 1', maxConnections=8)
 		except Exception as e:
 			return {'json': {'error': str(e)}}
 		return {'json': {'ok': True}}
