@@ -8,7 +8,10 @@ def doGet(request, session):
 	def walk(p, depth):
 		if depth > 12 or len(out) >= limit: return
 		for r in system.tag.browse(p).getResults():
-			if len(out) >= limit: return
+			if any(k != 'local' for k in kinds.values()):
+		res['json']['provider_note'] = ('Remote providers mirror tags OWNED BY ANOTHER GATEWAY (Gateway Network). '
+			'"How many machines does this gateway/site have" = local providers only; count remote ones separately and say which is which.')
+	if len(out) >= limit: return
 			tt = str(r.get('tagType'))
 			fp = str(r['fullPath'])
 			if tt == 'AtomicTag':
@@ -52,7 +55,8 @@ def doGet(request, session):
 			if u: o['engUnit'] = str(u)
 			v = vals[i]
 			o['value'] = _jv(v.value); o['quality'] = str(v.quality.getName()); o['t'] = system.date.toMillis(v.timestamp) if v.timestamp else None
-	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
+	kinds = _kinds()
+	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'provider_kinds': kinds or None, 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
 	if len(out) >= limit:
 		res['json']['warning'] = 'INCOMPLETE: stopped at limit=%d tags; more tags exist under %s. Do not draw conclusions about the whole gateway from this list - raise limit (max 20000) or browse folder by folder.' % (limit, root or 'the providers')
 	return res
@@ -66,3 +70,17 @@ def _gwinfo():
 	return {'version': str(system.util.getVersion()), 'timezone': str(tz.getID()),
 		'utc_offset': '%s%02d:%02d' % ('+' if off >= 0 else '-', abs(off) // 60, abs(off) % 60),
 		'note': 'Timestamps from this connector are UTC epoch ms; the plant-local day, shifts and wall-clock times are in this time zone.'}
+
+def _kinds():
+	# Which tag providers are this gateway's own and which mirror another gateway (remote / Gateway Network).
+	out = {}
+	try:
+		from com.inductiveautomation.ignition.gateway import IgnitionGateway
+		for p in IgnitionGateway.get().getTagManager().getTagProviders():
+			n = str(p.getName())
+			if n.lower() == 'system': continue
+			c = p.getClass().getName().lower()
+			out['[' + n + ']'] = 'remote (Gateway Network)' if ('gan' in c or 'remote' in c) else 'local'
+	except:
+		pass
+	return out
