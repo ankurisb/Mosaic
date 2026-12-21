@@ -77,8 +77,8 @@ def _gwinfo():
 	return {'version': str(system.util.getVersion()), 'timezone': str(tz.getID()), 'started': _started(),
 		'utc_offset': '%s%02d:%02d' % ('+' if off >= 0 else '-', abs(off) // 60, abs(off) % 60),
 		'note': 'Timestamps from this connector are UTC epoch ms; the plant-local day, shifts and wall-clock times are in this time zone. '
-			'A value timestamp (t) older than "started" means the value has not changed since before the gateway last started: '
-			'its "since" spans a restart, so do not report it as a continuous duration without saying so (check_tag_data_quality shows Bad/no-data periods).'}
+			'Ignition stamps values with the time it first read them after start-up: a value timestamp (t) within a few minutes after "started" '
+			'means the value has held since at least the restart - durations from it are lower bounds ("at least"); check_tag_data_quality shows Bad/no-data periods.'}
 
 def _kinds():
 	# Which tag providers are this gateway's own and which mirror another gateway (remote / Gateway Network).

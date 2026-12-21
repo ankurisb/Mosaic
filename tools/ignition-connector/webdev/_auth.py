@@ -81,13 +81,16 @@ def _started():
 		return None
 
 def _gaps(since_by_path, now):
-	# For each tag: periods after its "since" when the gateway held NO good data (stored Bad/Uncertain
-	# samples, e.g. device offline or licence/trial expired), plus a restart in between. A duration measured
-	# from "since" across such a gap is not known to be continuous. One history query for all tags.
+	# For each tag whose value has held since "since", check the data around that span:
+	#  - before: if the gateway started shortly before "since", or the sample just before it was Bad
+	#    (device offline, licence/trial lapse), "since" is only when data RESUMED: the true start is earlier
+	#    and unknown, so the duration is a lower bound (Ignition stamps values with the time it read them
+	#    after a restart or an outage, not when they really changed);
+	#  - after: stored Bad/Uncertain samples inside the span (the gateway lost the value for a while).
 	out = {}
 	paths = [p for p, s in since_by_path.items() if s]
 	if not paths: return out
-	start = min(since_by_path[p] for p in paths)
+	start = min(since_by_path[p] for p in paths) - 6 * 3600 * 1000
 	st = _started()
 	try:
 		ds = system.tag.queryTagHistory(paths=paths, startDate=system.date.fromMillis(start), endDate=system.date.fromMillis(now),
@@ -100,10 +103,17 @@ def _gaps(since_by_path, now):
 	def good(q):
 		try: return int(q) >= 192
 		except: return str(q).lower().startswith('good')
+	def tail(p): return p.split(']')[-1].lower()
 	for p in paths:
 		since = since_by_path[p]
-		key = [k for k in rows if k == p or k.endswith(p.split(']')[-1]) or p.endswith(k.split(']')[-1])]
+		key = [k for k in rows if tail(k) == tail(p)]
 		ss = sorted(rows.get(key[0], []) if key else [])
+		info = {}
+		before = [x for x in ss if x[0] < since - 1000]
+		if st and st <= since <= st + 180000:
+			info['since_is_lower_bound'] = 'the gateway (re)started at %d; values are stamped when first read after start-up, so the condition began at or before then' % st
+		elif before and not good(before[-1][1]):
+			info['since_is_lower_bound'] = 'data was Bad (no reliable value) until %d; the condition began at or before then' % since
 		gaps, run = [], None
 		for t, q in ss:
 			if t < since: continue
@@ -112,7 +122,6 @@ def _gaps(since_by_path, now):
 			elif run is not None:
 				run[1] = t; gaps.append(run); run = None
 		if run is not None: gaps.append(run)
-		g = [{'from': a, 'to': b} for a, b in gaps[:20]]
-		if st and since < st: g.append({'from': None, 'to': st, 'reason': 'gateway restarted at this time; data before it is not continuous'})
-		if g: out[p] = g
+		if gaps: info['gaps_inside'] = [{'from': a, 'to': b} for a, b in gaps[:20]]
+		if info: out[p] = info
 	return out

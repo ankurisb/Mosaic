@@ -60,8 +60,9 @@ def doGet(request, session):
 			'complete': len(rows) <= limit, 'alarms': out,
 			'note': 'activeTime is when the ALARM became active, which lags the real condition by the alarm\'s on-delay (onDelaySeconds). '
 				'For how long a condition (e.g. machine down) has lasted, use sourceValueSince: when the source tag took its current value. '
-				'If a row has dataGaps (sinceReliable false), the gateway had no good data for part of that time (device offline, licence/trial lapse, restart): '
-				'say the duration spans a data gap and give the gap; do not present it as a clean duration.', 'gateway_started': _started()}}
+				'If a row has dataGaps (sinceReliable false): since_is_lower_bound = the condition was already present when data resumed after a restart or outage, '
+				'so the true duration is LONGER than measured (say "at least"); gaps_inside = the gateway had no good data for part of the span. '
+				'Say so and give the gap; never present such a duration as clean.', 'gateway_started': _started()}}
 	if mode == 'journal':
 		start = long(_p(request, 'start')); end = long(_p(request, 'end'))
 		journal = _p(request, 'journal')
@@ -134,6 +135,9 @@ def _since(rows):
 		if g:
 			r['dataGaps'] = g
 			r['sinceReliable'] = False
+		elif m and not r.get('sourceValueSince'):
+			r['sinceReliable'] = False
+			r['dataGaps'] = {'unknown': 'the source tag has no good current value, so how long this has lasted is unknown'}
 
 try:
 	from com.inductiveautomation.ignition.common.alarming.config import CommonAlarmProperties as _CAP
