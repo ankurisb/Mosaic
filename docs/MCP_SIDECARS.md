@@ -109,9 +109,40 @@ browser ──POST /api/mcp-connections {action:'provision'}──▶ Mosaic (un
   `lib/encrypt.ts` as DB/API secrets), so *Edit → Update & restart* re-provisions without
   re-prompting. Deleting a managed connection stops and removes its sidecar.
 
-### Compose wiring (on the box)
+### How each managed server is locked down
 
-The manager runs from the Mosaic image but as a separate service, added to
+Every container the manager starts gets, regardless of what the request asks for:
+
+| Setting | Value |
+|---|---|
+| Linux capabilities | all dropped (`CapDrop: ALL`) |
+| Privilege escalation | blocked (`no-new-privileges`) |
+| Root filesystem | read-only, plus a 64 MB `/tmp` (noexec, nosuid) |
+| Memory | catalog `memoryMb` (clamped 128–2048 MB; default 512), no swap beyond it |
+| CPU | 1 core |
+| Processes | at most 256 |
+| Host ports | none |
+
+A catalog entry may set `writableRootfs: true` only if its server genuinely writes outside `/tmp`.
+Current limits: Ignition connector 256 MB, ThingsBoard 768 MB, both read-only.
+
+**Private images.** Set `MCP_REGISTRY_AUTH` (base64 of
+`{"username","password","serveraddress"}`, the Docker `X-Registry-Auth` format) and the manager
+sends it on pulls. The installer writes it from the same credential it uses for Mosaic's own
+image. If a pull is refused, pre-pull the image on the host (`docker pull <image>`).
+
+### Customer installs
+
+The Enterprise installer turns this on: it adds the `managed-mcp` compose profile, generates
+`MCP_MANAGER_TOKEN` into `.env` (and adds one on update for older installs), and writes
+`MCP_REGISTRY_AUTH`. The base `docker-compose.yml` defines `mcp-manager` and an image-holder
+service (`mosaic-ignition-mcp`, 0 replicas) so `docker compose pull` fetches the Ignition
+connector ahead of time, which matters for sites that later go offline. Other editions keep
+the custom-connection path only.
+
+### Compose wiring (manual / older boxes)
+
+The manager runs from the Mosaic image but as a separate service. Older boxes added it to
 `docker-compose.override.yml`:
 
 ```yaml
@@ -122,7 +153,7 @@ The manager runs from the Mosaic image but as a separate service, added to
     restart: unless-stopped
     environment:
       - MCP_MANAGER_TOKEN=${MCP_MANAGER_TOKEN}   # shared secret, ≥16 chars
-      - MCP_ALLOWED_IMAGES=thingsboard/mcp
+      - MCP_ALLOWED_IMAGES=thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp
       - MCP_NETWORK=mosaic_mosaic-net
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
