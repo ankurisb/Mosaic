@@ -63,6 +63,19 @@ def facts(qid, t, truth):
         f['machine_ok'] = f['first_machine'] == truth['machine']
     return f
 
+if sys.argv[1] == 'fill':
+    # re-run only the runs that failed before answering (or are missing), then rounds lo..hi
+    n = int(sys.argv[2]); hi = int(sys.argv[3]) if len(sys.argv) > 3 else n; uid = open(os.path.expanduser('~/ign/uid.txt')).read().strip()
+    import time
+    deadline = time.time() + float(os.environ.get('REPEAT_BUDGET_S', '3000'))
+    todo = [(qid, q, i) for i in range(1, n + 1) for qid, q, _ in Q if not answer(qid, i) or answer(qid, i).startswith('FAILED:')]
+    todo += [(qid, q, i) for i in range(n + 1, hi + 1) for qid, q, _ in Q]
+    for qid, q, i in todo:
+        if time.time() > deadline: print('budget reached', flush=True); break
+        subprocess.run(['docker', 'exec', '-w', '/app', 'mosaic', 'node', '/data/ign-tests/driver.mjs', 'chat', uid, 'trial-admin@ugx.ai',
+                        f'/data/ign-tests/lab_R{qid}_{i}.json', q], capture_output=True, text=True)
+        print(qid, i, 'done', 'FAILED' if answer(qid, i).startswith('FAILED:') else 'ok', flush=True)
+    sys.exit(0)
 if sys.argv[1] == 'run':
     n = int(sys.argv[2]); uid = open(os.path.expanduser('~/ign/uid.txt')).read().strip()
     for i in range(1, n + 1):
