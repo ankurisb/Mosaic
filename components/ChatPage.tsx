@@ -2091,8 +2091,10 @@ export default function ChatPage({ user }: { user: SessionUser }) {
           )}
         </div>
 
-        {/* User */}
-        <div style={{ borderTop: '1px solid var(--nav-border)', padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'flex-start', gap: 8 }}>
+        {/* User — on phones the drawer is one scroll (so chat rows tap cleanly); pin this row to its bottom
+            edge so settings never need a scroll to reach. */}
+        <div style={{ borderTop: '1px solid var(--nav-border)', padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'flex-start', gap: 8,
+          ...(isMobile ? { position: 'sticky', bottom: 0, marginTop: 'auto', background: 'var(--nav-bg)', zIndex: 2 } : {}) }}>
           <div style={{ position: 'relative', flex: sidebarCollapsed ? 'none' : 1 }}>
             <button onClick={() => setShowUserMenu(v => !v)} title={sidebarCollapsed ? user.name : undefined}
               style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', width: '100%' }}>
