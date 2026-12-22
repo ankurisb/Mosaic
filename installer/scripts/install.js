@@ -54,8 +54,17 @@ function randomHex(n) { return crypto.randomBytes(n).toString('hex') }
 // The single lever that distinguishes editions. Personal runs the untagged core;
 // Enterprise adds the bundled heavyweight services and the metering stack.
 function profileArgs(edition) {
-  if (edition === 'enterprise') return '--profile bundled --profile metering'
+  if (edition === 'enterprise') return '--profile bundled --profile metering --profile managed-mcp'
   return '' // personal: core only
+}
+
+// Add KEY=value to .env only if the key is absent (installs made before a setting existed).
+function appendEnvOnce(installDir, key, value) {
+  const f = path.join(installDir, '.env')
+  const txt = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''
+  if (new RegExp(`^${key}=`, 'm').test(txt)) return false
+  fs.writeFileSync(f, txt + (txt.endsWith('\n') || !txt ? '' : '\n') + `${key}=${value}\n`, { mode: 0o600 })
+  return true
 }
 
 // ── Write the .env Compose reads ──────────────────────────────────────────────
@@ -121,6 +130,8 @@ function writeEnv(installDir, config) {
     '# Auto-generated secrets — the only ones required before first boot.',
     `AUTH_SECRET=${randomHex(24)}`,
     `CRON_SECRET=${randomHex(16)}`,
+    '# Managed MCP servers (Enterprise): shared token between Mosaic and its mcp-manager.',
+    `MCP_MANAGER_TOKEN=${randomHex(24)}`,
     '',
     '# Anthropic key is intentionally blank — Mosaic runs without AI. Add it later',
     '# in Settings → API keys to enable chat / RCA.',
@@ -236,6 +247,8 @@ async function install(config, rawEmit) {
     }
     const REGISTRY = regAuth.host || 'ghcr.io'
     if (regAuth.token) {
+      // Same read-only pull credential for the mcp-manager, so it can start private catalog images.
+      try { appendEnvOnce(installDir, 'MCP_REGISTRY_AUTH', Buffer.from(JSON.stringify({ username: regAuth.user || 'mosaic', password: regAuth.token, serveraddress: REGISTRY })).toString('base64')) } catch { /* non-fatal */ }
       emit({ step: 5, total: TOTAL, pct: 52, label: 'Authenticating to the Mosaic registry…' })
       try {
         // Token via --password-stdin so it never appears in the process list / logs.
@@ -505,6 +518,8 @@ async function update(config, rawEmit) {
       if (m && m[1] === 'enterprise') edition = 'enterprise'
     } catch {}
     const profiles = profileArgs(edition)
+    // Installs from before managed MCP servers: give the mcp-manager its token (it refuses to start without).
+    if (edition === 'enterprise') { try { appendEnvOnce(installDir, 'MCP_MANAGER_TOKEN', randomHex(24)) } catch { /* non-fatal */ } }
 
     // Preflight — Docker must be running to pull/up.
     emit({ pct: 8, label: 'Checking Docker…' })

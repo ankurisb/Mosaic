@@ -35,6 +35,9 @@ export interface McpCatalogEntry {
   // Mosaic generates a random bearer token for the sidecar (passed as this env var) and stores it as the
   // connection's token, so Mosaic and only Mosaic can call the server. Kept across re-provisioning.
   generatedToken?: { env: string }
+  // Resource limits for the sidecar (the manager clamps memory to 128–2048 MB and hardens every sidecar).
+  memoryMb?: number
+  writableRootfs?: boolean   // true only if the server must write outside /tmp
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -47,6 +50,7 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     transport: 'sse',
     path: '/sse',
     color: '#305680',
+    memoryMb: 768,            // JVM (Spring) server
     // SSE server mode — fixed, not shown to the user.
     fixedEnv: {
       SPRING_AI_MCP_SERVER_STDIO: 'false',
@@ -65,11 +69,12 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     id: 'ignition',
     name: 'Ignition (Inductive Automation)',
     blurb: 'Read-only tags, live values, history and alarms from an Ignition 8.1 / 8.3 / Edge gateway (needs the Mosaic connector module or WebDev project on the gateway).',
-    image: 'ghcr.io/ankurisb/mosaic-ignition-mcp:latest',
+    image: `ghcr.io/ankurisb/mosaic-ignition-mcp:${process.env.MOSAIC_VERSION || 'latest'}`,   // same release as Mosaic
     port: 8811,
     transport: 'http',
     path: '/mcp',
     color: '#F18A00',
+    memoryMb: 256,            // small Node bridge; read-only filesystem
     fixedEnv: {},
     generatedToken: { env: 'MCP_TOKEN' },
     guide: '/docs/ignition',

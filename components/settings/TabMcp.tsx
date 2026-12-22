@@ -278,7 +278,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
           <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>Mosaic starts and runs the server for you — just enter your credentials.</div>
           {!managerReady && (
             <div style={{ marginBottom: 14 }}>
-              <Alert variant="info">Managed servers aren&apos;t enabled on this install. You can still add a custom MCP connection to an endpoint you run yourself.</Alert>
+              <Alert variant="info">Managed servers aren&apos;t enabled on this install. They are part of Mosaic Enterprise (the installer turns them on); an administrator can also enable the <code>managed-mcp</code> compose profile with an <code>MCP_MANAGER_TOKEN</code> in <code>.env</code>. You can still add a custom MCP connection to an endpoint you run yourself.</Alert>
             </div>
           )}
           {catalog.length === 0 ? (

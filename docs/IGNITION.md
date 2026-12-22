@@ -86,6 +86,8 @@ The gateway stores only a SHA-256 hash of the token, never the token itself.
 
 ## 5. Connect it in Mosaic (Mosaic runs the bridge)
 
+*Managed servers are part of Mosaic Enterprise: the installer enables them, using the `managed-mcp` compose profile and an `MCP_MANAGER_TOKEN` in `.env`. Each server Mosaic starts runs hardened, with no extra privileges, a read-only filesystem, and capped CPU and memory. Without managed servers, use section 6.*
+
 1. Go to **Settings → Data sources → MCP servers → + Add managed server → Ignition (Inductive Automation)**.
 2. Fill in the form:
    - **Name:** a clear label, e.g. "Pune plant (Ignition 8.1)".

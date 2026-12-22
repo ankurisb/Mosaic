@@ -140,6 +140,11 @@ services:
       - STATS_SIDECAR_URL=http://mosaic-stats:8001
       # Code-execution sandbox (internal no-egress network — see sandbox-net)
       - SANDBOX_URL=http://mosaic-sandbox:8002
+      # Managed MCP servers (Enterprise, profile managed-mcp): the app asks mcp-manager to start
+      # catalogued MCP servers (e.g. the Ignition connector). Unset token = feature off.
+      - MCP_MANAGER_URL=${MCP_MANAGER_URL:-http://mcp-manager:9100}
+      - MCP_MANAGER_TOKEN=${MCP_MANAGER_TOKEN:-}
+      - MOSAIC_VERSION=${MOSAIC_VERSION:-latest}
       # Tunnel manager (internal Docker network URL — remote support sessions)
       - TUNNEL_MANAGER_URL=http://mosaic-tunnel:3100
       # Browser-facing base URL of Mosaic. Used server-side for the SSO OAuth
@@ -685,6 +690,38 @@ services:
     networks:
       - mosaic-net
 
+  # ── Managed MCP servers (Enterprise: profile "managed-mcp") ─────────────────
+  # Small privileged helper that starts catalogued MCP servers (Settings → MCP servers →
+  # Add managed server) — e.g. the Ignition connector bridge. It is the ONLY component that
+  # may create containers: allowlisted images only, fixed network, no host ports, no mounts,
+  # and every server it starts is hardened (no capabilities, no-new-privileges, CPU/memory/pid
+  # limits, read-only filesystem). Holds the Docker socket, so it is opt-in via the profile.
+  mcp-manager:
+    image: ghcr.io/ankurisb/mosaic:${MOSAIC_VERSION:-latest}
+    container_name: mcp-manager
+    restart: unless-stopped
+    user: root
+    command: ["node", "/app/mcp-manager/server.mjs"]
+    environment:
+      - MCP_MANAGER_TOKEN=${MCP_MANAGER_TOKEN:-}
+      - MCP_ALLOWED_IMAGES=${MCP_ALLOWED_IMAGES:-thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp}
+      - MCP_NETWORK=mosaic_mosaic-net
+      # base64 of {"username","password","serveraddress"} so the manager can pull private images
+      - MCP_REGISTRY_AUTH=${MCP_REGISTRY_AUTH:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - mosaic-net
+    profiles: ["managed-mcp"]
+
+  # Image holder: never runs (0 replicas); listed so "docker compose pull" downloads the Ignition
+  # connector image with the installer's registry login, ready for the manager to start it.
+  mosaic-ignition-mcp:
+    image: ghcr.io/ankurisb/mosaic-ignition-mcp:${MOSAIC_VERSION:-latest}
+    deploy:
+      replicas: 0
+    profiles: ["managed-mcp"]
+
   # Code-execution sandbox: runs model-written Python/Node for the run_code tool.
   # On sandbox-net ONLY (internal: true => no internet egress, and it can't reach
   # the other internal services) — reachable by the mosaic app, nothing else.
@@ -928,6 +965,9 @@ volumes:
 networks:
   mosaic-net:
     driver: bridge
+    # Fixed name: mcp-manager starts managed MCP servers on this network by name, whatever the
+    # install folder (project) is called.
+    name: mosaic_mosaic-net
   # Internal network for the code sandbox: no gateway to the host/internet, so
   # model-written code has no egress. Only the mosaic app and the sandbox join it.
   sandbox-net:

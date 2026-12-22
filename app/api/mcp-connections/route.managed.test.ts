@@ -48,6 +48,8 @@ describe('managed Ignition connector', () => {
     const p = provisioned.at(-1)!
     expect(p.image).toMatch(/mosaic-ignition-mcp/)
     expect(p.port).toBe(8811)
+    expect((p as Record<string, unknown>).memory_mb).toBe(256)
+    expect((p as Record<string, unknown>).read_only).toBe(true)
     expect(p.env.IGNITION_BASE_PATH).toBe('/data/mosaic-connector')   // field default applied
     expect(p.env.MCP_TOKEN).toMatch(/^[0-9a-f]{64}$/)
     const row = dbRow(id)

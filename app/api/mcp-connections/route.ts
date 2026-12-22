@@ -176,7 +176,7 @@ export async function POST(req: Request) {
     const genToken = entry.generatedToken ? crypto.randomBytes(32).toString('hex') : null
     if (genToken && entry.generatedToken) env[entry.generatedToken.env] = genToken
     try {
-      await provisionSidecar({ name: sidecarName, image: entry.image, env, port: entry.port })
+      await provisionSidecar({ name: sidecarName, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs })
     } catch (e) {
       return Response.json({ error: `Could not start the server: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 })
     }
@@ -232,7 +232,7 @@ export async function POST(req: Request) {
       env[entry.generatedToken.env] = tok
     }
     try {
-      await provisionSidecar({ name: row.sidecar_name, image: entry.image, env, port: entry.port })
+      await provisionSidecar({ name: row.sidecar_name, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs })
     } catch (e) {
       return Response.json({ error: `Could not restart the server: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 })
     }

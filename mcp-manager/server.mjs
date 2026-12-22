@@ -10,6 +10,8 @@
 //     mosaic app, the database, or anything it did not itself create.
 //   * The HTTP API exposes fixed operations only (provision / remove / status) — there is no
 //     command, volume, bind-mount, privileged, or host-network field a caller can set.
+//   * Every sidecar runs hardened: no capabilities, no-new-privileges, pid/CPU/memory limits and a
+//     read-only root filesystem (+ small /tmp) unless its catalog entry needs a writable one.
 //
 // It talks to Docker through the raw Engine API over /var/run/docker.sock using only Node built-ins
 // (http, crypto) — no dependencies — so the exact Docker calls it makes are visible here.
@@ -42,11 +44,11 @@ function imageAllowed(image) {
 function validName(n) { return typeof n === 'string' && /^[a-z0-9][a-z0-9_-]{1,62}$/.test(n) }
 
 // --- raw Docker Engine API over the unix socket (unversioned paths use the daemon default) --------
-function docker(method, path, body, { stream = false } = {}) {
+function docker(method, path, body, { stream = false, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
     const payload = body != null ? Buffer.from(JSON.stringify(body)) : null
     const req = http.request({ socketPath: SOCKET, method, path, headers: {
-      'Content-Type': 'application/json', ...(payload ? { 'Content-Length': payload.length } : {}),
+      'Content-Type': 'application/json', ...(payload ? { 'Content-Length': payload.length } : {}), ...headers,
     } }, res => {
       const chunks = []
       res.on('data', c => { chunks.push(c); if (!stream && Buffer.concat(chunks).length > 8_000_000) { req.destroy(); reject(new Error('docker response too large')) } })
@@ -73,8 +75,8 @@ async function ensureImage(image) {
   if (insp.status === 200) return
   const tag = image.includes(':') && !image.endsWith('/') ? image.split(':').pop() : 'latest'
   const fromImage = image.replace(/:[^/]+$/, '')
-  const r = await docker('POST', `/images/create?fromImage=${encodeURIComponent(fromImage)}&tag=${encodeURIComponent(tag)}`, null, { stream: true })
-  if (r.status >= 400) throw new Error(`image pull failed (HTTP ${r.status})`)
+  const r = await docker('POST', `/images/create?fromImage=${encodeURIComponent(fromImage)}&tag=${encodeURIComponent(tag)}`, null, { stream: true, headers: REGISTRY_AUTH ? { 'X-Registry-Auth': REGISTRY_AUTH } : {} })
+  if (r.status >= 400) throw new Error(`image pull failed (HTTP ${r.status})${r.status === 401 || r.status === 403 || r.status === 404 ? ' - a private image needs MCP_REGISTRY_AUTH on the manager, or pre-pull it with "docker pull ' + image + '"' : ''}`)
 }
 
 async function inspect(name) {
@@ -93,7 +95,28 @@ async function removeIfManaged(name) {
 }
 
 // Create + start a sidecar. Idempotent: an existing managed container of the same name is recreated.
-async function provision({ name, image, env, port }) {
+// Hardening applied to EVERY sidecar. A caller may only choose the memory size (clamped) and whether the
+// root filesystem must stay writable; it can never add capabilities, privileges or mounts.
+const MEM_MIN = 128, MEM_MAX = 2048, MEM_DEFAULT = 512
+function hardening({ memory_mb, read_only } = {}) {
+  const mb = Math.min(MEM_MAX, Math.max(MEM_MIN, Number.isFinite(Number(memory_mb)) && Number(memory_mb) > 0 ? Number(memory_mb) : MEM_DEFAULT))
+  const ro = read_only !== false
+  return {
+    CapDrop: ['ALL'],                                  // no Linux capabilities at all
+    SecurityOpt: ['no-new-privileges:true'],           // setuid binaries cannot raise privileges
+    PidsLimit: 256,                                    // no fork bombs
+    Memory: mb * 1024 * 1024, MemorySwap: mb * 1024 * 1024,
+    NanoCpus: 1_000_000_000,                           // at most one CPU
+    ReadonlyRootfs: ro,
+    ...(ro ? { Tmpfs: { '/tmp': 'rw,noexec,nosuid,size=64m' } } : {}),
+  }
+}
+
+// Registry auth for private images (e.g. GHCR), as Docker's X-Registry-Auth header: base64 of
+// {"username","password","serveraddress"} in MCP_REGISTRY_AUTH. Without it only public or pre-pulled images work.
+const REGISTRY_AUTH = process.env.MCP_REGISTRY_AUTH || ''
+
+async function provision({ name, image, env, port, memory_mb, read_only }) {
   if (!validName(name)) throw new Error('invalid sidecar name')
   if (!imageAllowed(image)) throw new Error(`image "${image}" is not on the manager allowlist`)
   if (env && typeof env !== 'object') throw new Error('env must be an object')
@@ -107,6 +130,7 @@ async function provision({ name, image, env, port }) {
     HostConfig: {
       NetworkMode: NETWORK,                       // fixed network; no host networking
       RestartPolicy: { Name: 'unless-stopped' },  // survive reboots without the manager
+      ...hardening({ memory_mb, read_only }),
       // Deliberately NO Binds / Mounts / Privileged / CapAdd / PortBindings — a sidecar gets no host
       // filesystem, no extra capabilities, and no published host ports.
     },
