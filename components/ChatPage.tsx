@@ -1943,15 +1943,16 @@ export default function ChatPage({ user }: { user: SessionUser }) {
       {/* -- Sidebar -- */}
       <div style={isMobile
         ? { position: 'fixed', top: 0, left: 0, bottom: 0, width: 'min(84vw, 320px)', zIndex: 100, transform: mobileNav ? 'translateX(0)' : 'translateX(-100%)', transition: 'transform .25s ease', display: 'flex', flexDirection: 'column', background: 'var(--nav-bg)', borderRight: '1px solid var(--nav-border)', boxShadow: mobileNav ? 'var(--shadow-lg)' : 'none', paddingTop: 'var(--safe-top)', paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-            /* Phones: ONE scroll for the whole drawer. The chat list used to be its own scroll box squeezed under the
-               nav (≈1 row tall), so taps on rows were read as scroll gestures and needed several attempts. */
-            overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }
+            /* Phones: header + nav stay fixed at the top and the user row at the bottom; only the chat list
+               scrolls. The nav is capped (it scrolls itself when More is open) so the list always keeps most of
+               the height: a list squeezed to one row made taps read as scrolls. */
+            overflow: 'hidden' }
         : { width: sidebarCollapsed ? 56 : sidebarWidth, flexShrink: 0, position: 'relative', display: 'flex', flexDirection: 'column', background: 'var(--nav-bg)', borderRight: '1px solid var(--nav-border)', transition: sidebarCollapsed ? 'width .2s ease' : 'none', overflow: 'visible' }}>
         {!isMobile && !sidebarCollapsed && <ResizeHandle width={sidebarWidth} setWidth={setSidebarWidth} min={200} max={460} dir={1} side="right" />}
 
         {/* Logo — extra top padding so the wordmark clears the window's top edge /
             macOS traffic-light title bar in the Electron desktop app. */}
-        <div style={{ padding: '28px 16px 14px', borderBottom: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: 0 }}>
+        <div style={{ padding: '28px 16px 14px', borderBottom: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: 0, flexShrink: 0 }}>
           {!sidebarCollapsed && (
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, overflow: 'hidden' }}>
               <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, color: 'var(--nav-text-strong)', whiteSpace: 'nowrap' }}>Mosaic</span>
@@ -1973,7 +1974,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         </div>
 
         {/* Primary nav */}
-        <div style={{ padding: '6px 8px', borderBottom: '1px solid var(--nav-border)' }}>
+        <div style={{ padding: '6px 8px', borderBottom: '1px solid var(--nav-border)', flexShrink: 0, ...(isMobile ? { maxHeight: '38%', overflowY: 'auto', overscrollBehavior: 'contain' } : {}) }}>
           {([ 
             { label: 'Chats',         href: null,              active: true,  icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M12 1H2a1 1 0 00-1 1v7a1 1 0 001 1h1v3l3-3h6a1 1 0 001-1V2a1 1 0 00-1-1z"/></svg> },
             { label: 'Agents',        href: '/agents',         active: false, icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="4.5" y="8" width="15" height="11" rx="3.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3.3" r="1.1" fill="currentColor" stroke="none"/><path d="M2.5 12.5v3M21.5 12.5v3M9.2 12.8v1.8M14.8 12.8v1.8"/></svg> },
@@ -2001,7 +2002,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         </div>
 
         {/* Conversations */}
-        <div style={isMobile ? { flex: 'none', padding: '8px' } : { flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px' }}>
+        <div style={isMobile ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '0 8px 8px' } : { flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px' }}>
           {sidebarCollapsed ? (
             <button onClick={newConv} title="New conversation"
               style={{ width: '100%', padding: '8px 0', background: 'none', border: '1px solid transparent', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--text3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -2011,7 +2012,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             <>
               {/* One toolbar row (was three): search · sort · new folder. */}
               <style>{`@media (hover: hover) and (pointer: fine){.conv-row:hover .conv-row-btn{opacity:1 !important}} .conv-row{touch-action:manipulation;-webkit-tap-highlight-color:transparent} .nav-icon-btn:hover{background:var(--nav-hover)}`}</style>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 8, ...(isMobile ? { position: 'sticky', top: 0, zIndex: 2, background: 'var(--nav-bg)', paddingTop: 8 } : {}) }}>
                 <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--text4)', pointerEvents: 'none' }}><circle cx="5" cy="5" r="3.5"/><path d="M8 8l2 2"/></svg>
                   <input value={convSearch} onChange={e => setConvSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats"
@@ -2091,10 +2092,9 @@ export default function ChatPage({ user }: { user: SessionUser }) {
           )}
         </div>
 
-        {/* User — on phones the drawer is one scroll (so chat rows tap cleanly); pin this row to its bottom
-            edge so settings never need a scroll to reach. */}
+        {/* User — fixed at the bottom; only the chat list above scrolls. */}
         <div style={{ borderTop: '1px solid var(--nav-border)', padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'flex-start', gap: 8,
-          ...(isMobile ? { position: 'sticky', bottom: 0, marginTop: 'auto', background: 'var(--nav-bg)', zIndex: 2 } : {}) }}>
+          flexShrink: 0 }}>
           <div style={{ position: 'relative', flex: sidebarCollapsed ? 'none' : 1 }}>
             <button onClick={() => setShowUserMenu(v => !v)} title={sidebarCollapsed ? user.name : undefined}
               style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', width: '100%' }}>
