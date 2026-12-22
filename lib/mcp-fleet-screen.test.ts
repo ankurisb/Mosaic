@@ -118,6 +118,14 @@ describe('screen_fleet_tags', () => {
     expect(b.rising.count).toBe(2)
   })
 
+  it('gives raw first/last buckets and change, so counters are not under-counted by the smoothed levels', () => {
+    const pts = Array.from({ length: 15 }, (_, d) => ({ t: T0 + d * DAY, v: 1000 + 400 * d }))   // a kWh meter
+    const tr = sc.trendOf(pts)!
+    expect(tr.change).toBe(5600)                       // 14 days × 400
+    expect(tr.last - tr.first).toBe(4800)              // smoothed levels span 12 days: the old under-count
+    expect([tr.first_bucket, tr.last_bucket]).toEqual([1000, 6600])
+  })
+
   it('carries the engineering unit from the history answer, and finds it in nested shapes', async () => {
     const r = (await sc.screenFleetTags(base)).screen as Record<string, any>
     expect(r.unit).toBe('mm/s'); expect(r.unit_note).toMatch(/mm\/s/)

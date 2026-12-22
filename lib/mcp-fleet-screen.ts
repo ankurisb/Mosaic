@@ -77,7 +77,7 @@ export function siblingTag(m: AssetMap, tag: string): string | null {
 }
 
 /** Least-squares slope (per day), r², first/last bucket and mean of a bucketed series. */
-export function trendOf(pts: Array<{ t: number; v: number }>): { n: number; slope_per_day: number; r2: number; first: number; last: number; mean: number } | null {
+export function trendOf(pts: Array<{ t: number; v: number }>): { n: number; slope_per_day: number; r2: number; first: number; last: number; mean: number; first_bucket: number; last_bucket: number; change: number } | null {
   const xs = pts.filter(p => Number.isFinite(p.v))
   if (xs.length < 3) return null
   const n = xs.length, t0 = xs[0].t
@@ -91,7 +91,10 @@ export function trendOf(pts: Array<{ t: number; v: number }>): { n: number; slop
   const k = Math.min(3, Math.floor(n / 2) || 1)
   const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length
   const r = (x: number) => Math.round(x * 10000) / 10000
-  return { n, slope_per_day: r(slope), r2: r(r2), first: r(avg(Y.slice(0, k))), last: r(avg(Y.slice(-k))), mean: r(my) }
+  // first/last above are smoothed LEVELS (good for trends). For a cumulative counter (energy meter, part
+  // count) the amount used in the window is the raw last bucket minus the raw first: `change`.
+  return { n, slope_per_day: r(slope), r2: r(r2), first: r(avg(Y.slice(0, k))), last: r(avg(Y.slice(-k))), mean: r(my),
+    first_bucket: r(Y[0]), last_bucket: r(Y[n - 1]), change: r(Y[n - 1] - Y[0]) }
 }
 
 const TTL = 30 * 60_000
@@ -307,6 +310,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       ...(errors.length ? { errors } : {}),
       ...(data_file_id ? { data_file_id, data_file_note: `Every screened machine is in file ${data_file_id}; use run_code with input_file_ids: ["${data_file_id}"] for charts or other cuts.` } : {}),
       ...(when ? { condition: { tag: when.tag, ...(Number.isFinite(when.min) ? { min: when.min } : {}), ...(Number.isFinite(when.max) ? { max: when.max } : {}), buckets_dropped: condDropped, note: `Only buckets in which ${when.tag} stayed within the range for the whole bucket were used. Machines with fewer than 3 such buckets are listed under no_data_in_window.` } } : {}),
+      fields_note: 'Per machine: first/last = smoothed level (mean of the first/last 3 buckets), for trends only. first_bucket/last_bucket = the raw first and last bucket values; change = last_bucket − first_bucket. For a CUMULATIVE COUNTER (energy meter kWh, part or good-part count) the amount in the window is change, read with aggregation Maximum (or LastValue) and the window starting one bucket before the period; never last − first.',
       computed_by: 'Mosaic (code): historian bucket averages → least-squares trend per machine; not the language model',
     },
   }
