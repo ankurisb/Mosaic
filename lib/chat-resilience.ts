@@ -89,8 +89,30 @@ export function toolFailureContent(toolName: string, err: unknown, timeoutMs?: n
     `or ask whether to retry. Do not invent data for the failed step.`
 }
 
+/** Account-level refusals from the AI provider (billing, key, rate limit). Retrying or narrowing the
+ *  question cannot help, so say what is wrong and who can fix it. Real case: the API credit balance ran
+ *  out mid-test and every user saw "try a narrower question". */
+export function providerAccountIssue(err: unknown): string | null {
+  const e = err as { status?: number; message?: string }
+  const msg = String(e?.message || err || '').toLowerCase()
+  const status = Number(e?.status) || Number((/\b(4\d\d|5\d\d)\b/.exec(msg) || [])[1]) || 0
+  if (/credit balance is too low|billing|insufficient.*(credit|funds|quota)|payment required/.test(msg))
+    return 'the AI provider refused the request because the account has run out of credit. An administrator needs to add credit to the AI provider account (for Anthropic: Console → Plans & Billing); retrying will not help until then'
+  if (status === 401 || /invalid x-api-key|authentication_error|invalid api key/.test(msg))
+    return 'the AI provider rejected Mosaic\'s API key. An administrator needs to check the AI provider key in Mosaic\'s settings'
+  if (status === 403 || /permission_error/.test(msg))
+    return 'the AI provider account is not allowed to use this model. An administrator needs to check the AI provider account or model setting'
+  if (status === 429 || /rate_limit_error|rate limit/.test(msg))
+    return 'the AI provider is rate-limiting this account. Please wait a minute and try again'
+  return null
+}
+
 /** User-facing text when the model stream itself dies and we can't recover. */
 export function modelFailureNotice(err: unknown, partial: boolean): string {
+  const acct = providerAccountIssue(err)
+  if (acct) return partial
+    ? `\n\n_(Stopped before I finished: ${acct}.)_`
+    : `Sorry — I couldn’t answer: ${acct}. Nothing was changed.`
   const why = isTimeoutError(err)
     ? 'the AI model stopped responding'
     : isTransientError(err) ? 'the connection to the AI model dropped' : 'the AI model returned an error'
@@ -101,6 +123,8 @@ export function modelFailureNotice(err: unknown, partial: boolean): string {
 
 /** User-facing text for the request's last-resort catch (never a raw stack message). */
 export function friendlyRequestError(err: unknown): string {
+  const acct = providerAccountIssue(err)
+  if (acct) return `Mosaic couldn’t answer: ${acct}. Nothing was saved.`
   if (isTransientError(err)) return 'Mosaic lost the connection while working on this — nothing was saved. Please retry.'
   return 'Something went wrong while working on this — nothing was saved. Please retry.'
 }

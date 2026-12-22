@@ -71,3 +71,20 @@ describe('timeout config', () => {
     expect(longToolTimeoutMs(undefined)).toBe(120_000)
   })
 })
+
+describe('provider account issues', () => {
+  it('credit exhaustion says who must act, not "try a narrower question"', async () => {
+    const { modelFailureNotice, providerAccountIssue } = await import('./chat-resilience')
+    const err = Object.assign(new Error('400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}'), { status: 400 })
+    expect(providerAccountIssue(err)).toMatch(/run out of credit/)
+    const n = modelFailureNotice(err, false)
+    expect(n).toMatch(/administrator needs to add credit/)
+    expect(n).not.toMatch(/narrower question/)
+  })
+  it('bad key, rate limit, and an ordinary error', async () => {
+    const { providerAccountIssue } = await import('./chat-resilience')
+    expect(providerAccountIssue(Object.assign(new Error('401 authentication_error invalid x-api-key'), { status: 401 }))).toMatch(/API key/)
+    expect(providerAccountIssue(Object.assign(new Error('429 rate_limit_error'), { status: 429 }))).toMatch(/rate-limiting/)
+    expect(providerAccountIssue(new Error('something else'))).toBeNull()
+  })
+})
