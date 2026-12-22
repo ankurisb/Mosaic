@@ -3,7 +3,7 @@
 plugins { id("io.ia.sdk.modl") version "0.5.0" }
 
 val sdkVersion: String by project   // 8.3.11 or 8.1.57 (gradle.properties / -PsdkVersion=)
-version = "1.1.0"
+version = "1.1.1"
 
 ignitionModule {
     name.set("Mosaic Connector")
