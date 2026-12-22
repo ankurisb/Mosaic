@@ -18,4 +18,6 @@ def doGet(request, session):
 	if exp:
 		out['licence_warning'] = ('Values from provider(s) %s carry quality Bad_TrialExpired: the trial/licence of the gateway that OWNS those tags has expired '
 			'(for a remote/Gateway Network provider that is the other gateway, not this one). Values are frozen; report a licence problem, not machines offline.') % ', '.join(exp)
+	ln = _licence_note(_licence())
+	if ln: out['licence_warning'] = ln + ((' Also: ' + out['licence_warning']) if out.get('licence_warning') else '')
 	return {'json': out}

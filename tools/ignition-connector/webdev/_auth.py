@@ -80,6 +80,26 @@ def _started():
 	except:
 		return None
 
+def _licence():
+	# THIS gateway's licence straight from its LicenseManager. Quality codes are not enough: 8.1.57+ and 8.3
+	# mark a lapsed trial Bad_TrialExpired, but 8.1.20 shows plain Bad (reads like a device fault), and the
+	# historian then returns NO data at all. None when the gateway does not expose it.
+	try:
+		from com.inductiveautomation.ignition.gateway import IgnitionGateway
+		lm = IgnitionGateway.get().getLicenseManager()
+		if lm.isActivated(): return {'activated': True}
+		left = int(lm.getDemoTimeRemaining())
+		return {'activated': False, 'trial_remaining': left, 'trial_expired': left <= 0}
+	except:
+		return None
+
+def _licence_note(lic):
+	if lic and lic.get('trial_expired'):
+		return ('THIS gateway is not activated and its trial period has EXPIRED (from the gateway licence manager). Its own tags are not being '
+			'updated (quality may read Bad_TrialExpired or, on older 8.1, just Bad) and its historian returns NO data while expired. '
+			'Report a licence problem on this gateway (reset the trial or activate a licence), not devices or machines offline, and not a data gap.')
+	return None
+
 def _gaps(since_by_path, now):
 	# For each tag whose value has held since "since", check the data around that span:
 	#  - before: if the gateway started shortly before "since", or the sample just before it was Bad

@@ -66,6 +66,8 @@ def doGet(request, session):
 		if own: parts.append('THIS gateway\'s trial/licence has EXPIRED (provider %s): its values are frozen' % ', '.join(own))
 		if rem: parts.append('the OTHER gateway behind remote provider %s has an expired trial/licence: those mirrored values are frozen; this gateway\'s own licence is not affected' % ', '.join(rem))
 		lic = '; '.join(parts) + '. Quality Bad_TrialExpired. Report it as a licence problem on that gateway, not as machines being offline.'
+	ln = _licence_note(_licence())
+	if ln: lic = ln + ((' Also: ' + lic) if lic else '')
 	res = {'json': {'gateway': _gwinfo(), 'root': root or '(all providers)', 'provider_kinds': kinds or None, 'resolved_roots': roots if root and not root.startswith('[') else None, 'providers': providers or None, 'count': len(out), 'complete': len(out) < limit, 'tags': out}}
 	if lic: res['json']['licence_warning'] = lic
 	if any(str(v).startswith('remote') for v in kinds.values()):
@@ -83,7 +85,7 @@ def _gwinfo():
 	tz = TimeZone.getDefault()
 	now = system.date.toMillis(system.date.now())
 	off = tz.getOffset(now) / 60000
-	return {'version': str(system.util.getVersion()), 'timezone': str(tz.getID()), 'started': _started(),
+	return {'version': str(system.util.getVersion()), 'timezone': str(tz.getID()), 'started': _started(), 'licence': _licence(),
 		'utc_offset': '%s%02d:%02d' % ('+' if off >= 0 else '-', abs(off) // 60, abs(off) % 60),
 		'note': 'Timestamps from this connector are UTC epoch ms; the plant-local day, shifts and wall-clock times are in this time zone. '
 			'Ignition stamps values with the time it first read them after start-up: a value timestamp (t) within a few minutes after "started" '

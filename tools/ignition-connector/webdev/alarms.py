@@ -62,7 +62,8 @@ def doGet(request, session):
 				'For how long a condition (e.g. machine down) has lasted, use sourceValueSince: when the source tag took its current value. '
 				'If a row has dataGaps (sinceReliable false): since_is_lower_bound = the condition was already present when data resumed after a restart or outage, '
 				'so the true duration is LONGER than measured (say "at least"); gaps_inside = the gateway had no good data for part of the span. '
-				'Say so and give the gap; never present such a duration as clean.', 'gateway_started': _started()}}
+				'Say so and give the gap; never present such a duration as clean.', 'gateway_started': _started(),
+			'licence_warning': _licence_note(_licence())}}
 	if mode == 'journal':
 		start = long(_p(request, 'start')); end = long(_p(request, 'end'))
 		journal = _p(request, 'journal')
