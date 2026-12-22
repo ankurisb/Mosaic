@@ -17,6 +17,26 @@ import { extractSeries, type AssetMap } from './oee'
 const NODES_KEYS = ['paths', 'tags', 'node_ids', 'nodeIds', 'nodes', 'tag_names', 'items']
 const START_KEYS = ['start', 'start_time', 'startTime', 'from', 'begin']
 const END_KEYS = ['end', 'end_time', 'endTime', 'to', 'until']
+/** Engineering unit a history answer gives for one tag ({tag, unit|engUnit|eng_unit}), if any. */
+export function unitOf(raw: unknown, path: string, depth = 0): string | undefined {
+  if (depth > 5 || raw == null || typeof raw !== 'object') return undefined
+  if (Array.isArray(raw)) {
+    for (const e of raw) {
+      if (e && typeof e === 'object') {
+        const o = e as Record<string, unknown>
+        if (String(o.tag ?? o.nodeId ?? o.node_id ?? o.path ?? '') === path) {
+          const u = o.unit ?? o.engUnit ?? o.eng_unit
+          if (typeof u === 'string' && u.trim()) return u.trim()
+        }
+      }
+    }
+    for (const e of raw) { const u = unitOf(e, path, depth + 1); if (u) return u }
+    return undefined
+  }
+  for (const v of Object.values(raw as Record<string, unknown>)) if (v && typeof v === 'object') { const u = unitOf(v, path, depth + 1); if (u) return u }
+  return undefined
+}
+
 /** interval argument → its unit in ms */
 const INTERVAL_KEYS: Array<[string, number]> = [['interval_minutes', 60_000], ['interval_min', 60_000], ['interval_s', 1000], ['interval_seconds', 1000], ['interval_ms', 1], ['bucket_minutes', 60_000]]
 const AGG_KEYS = ['aggregation', 'agg', 'aggregate', 'function']
@@ -180,6 +200,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
   const now0 = Date.now()
   for (const [k, v] of cache) if (now0 - v.at > TTL) cache.delete(k)
   const got = new Map<string, ReturnType<typeof trendOf> | 'nodata'>()
+  const units = new Set<string>()
   let fromCache = 0
   const todo = items.filter(x => { const c = cache.get(keyOf(x.path)); if (c) { got.set(x.path, c.v); fromCache++; return false } return true })
   // One call carries maxItems tags (or one tag when the tool declares no limit), and at most as
@@ -232,6 +253,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       for (const p of b) {
         let s = extractSeries(r.result, p).map(x => ({ t: x.t, v: typeof x.v === 'number' ? x.v : Number(x.v) })).filter(x => x.v != null && Number.isFinite(x.v))
         if (keep) { const k = keep.get(p)!, n0 = s.length; s = s.filter(x => k.has(Math.round((x.t - fromMs) / intervalMs))); condDropped += n0 - s.length }
+        const u = unitOf(r.result, p); if (u) units.add(u)
         const tr = s.length ? trendOf(s) : null
         const v = tr || 'nodata'
         got.set(p, v); cache.set(keyOf(p), { at: Date.now(), v })
@@ -275,6 +297,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       ...(pattern ? { machines_from: `browsing the server for ${pattern}`, ...(browseIncomplete ? { browse_incomplete: 'The server returned only part of the tag list; screen a narrower pattern (one plant or line at a time) to be sure every machine is covered.' } : {}) } : {}),
       machines_matched: picked.length, screened: rows.length, no_data: noData.length, remaining, from_cache: fromCache, elapsed_s: Math.round((Date.now() - started) / 100) / 10, complete: remaining === 0,
       ...(remaining ? { continuation: `NOT COMPLETE: ${remaining} of ${items.length} machines not screened yet (time budget under this connection's limits: ${lim.max_calls_per_min} calls/min, ${lim.max_concurrency} at a time). Call screen_fleet_tags again with exactly the same arguments; screened machines are cached for 30 minutes. Do not present the result as covering the fleet until complete is true.` } : {}),
+      ...(units.size === 1 ? { unit: [...units][0], unit_note: `Values are in ${[...units][0]} (the tag's engineering unit); state it with every number.` } : units.size > 1 ? { units: [...units], unit_note: 'Machines report this tag in different units; check each machine before comparing.' } : {}),
       fleet_baseline: { median_slope_per_day: Math.round(mSlope * 10000) / 10000, median_mean: Math.round(med(rows.map(r => r.mean)) * 10000) / 10000 },
       rising: { count: rising.length, rule: 'slope ≥ 5 robust SDs above the fleet median slope, r² ≥ 0.6', machines: rising.slice(0, 50) },
       ...(falling.length ? { falling: { count: falling.length, machines: falling.slice(0, 20) } } : {}),

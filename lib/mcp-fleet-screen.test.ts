@@ -72,7 +72,7 @@ vi.mock('./mcp-gateway', () => ({
         const noise = ((d * 7 + name.charCodeAt(4)) % 5 - 2) * 0.01
         values.push({ t, v: 1.8 + noise + (RISING.has(name) ? 0.2 * d : 0) + fleetDrift * d })
       }
-      return { tag: p, values }
+      return { tag: p, values, ...(p.endsWith('/Vibration') ? { unit: 'mm/s' } : {}) }
     }) } }
   },
 }))
@@ -116,6 +116,14 @@ describe('screen_fleet_tags', () => {
     expect(b.complete).toBe(true)
     expect(b.from_cache).toBeGreaterThan(0)
     expect(b.rising.count).toBe(2)
+  })
+
+  it('carries the engineering unit from the history answer, and finds it in nested shapes', async () => {
+    const r = (await sc.screenFleetTags(base)).screen as Record<string, any>
+    expect(r.unit).toBe('mm/s'); expect(r.unit_note).toMatch(/mm\/s/)
+    expect(sc.unitOf({ history: [{ tag: 'a', unit: 'mm/s' }, { tag: 'b', engUnit: '°C' }] }, 'b')).toBe('°C')
+    expect(sc.unitOf({ data: { series: [{ nodeId: 'x', eng_unit: 'kWh' }] } }, 'x')).toBe('kWh')
+    expect(sc.unitOf({ history: [{ tag: 'a', unit: '' }] }, 'a')).toBeUndefined()
   })
 
   it('resolves sibling tags for folder paths, dotted OPC UA ids and templates', () => {

@@ -37,13 +37,14 @@ def facts(qid, t, truth):
     head = t[:400]
     f = {'first_machine': (MACH.search(head).group(0) if MACH.search(head) else None)}
     if 'delta' in truth:
-        m = re.search(r'([+\-−]?\s?\d+(?:\.\d+)?)\s*(?:°\s?C|degrees|deg\b)', head)
+        m = re.search(r'([+\-−]?\s?\d+(?:\.\d+)?)\s*(?:°\s?C|degrees|deg\b)', head) \
+            or re.search(r'(?:up|down|stepped|jumped|rose|fell|dropped|shifted)\s+(?:up\s+|down\s+)?by\s+(?:about\s+|roughly\s+|~)?([+\-−]?\d+(?:\.\d+)?)', head)
         f['delta_text'] = m.group(1).replace('−', '-').replace(' ', '') if m else None
         f['date_ok'] = bool(re.search(truth['date'], t[:600], re.I))
         sign_ok = ('drop' in head.lower() or 'fell' in head.lower() or 'down' in head.lower()) if truth['delta'] < 0 else True
         f['delta_ok'] = bool(m) and abs(abs(float(f['delta_text'].replace('+', ''))) - abs(truth['delta'])) <= 0.6 and sign_ok
     if 'rate' in truth:
-        m = re.search(r'(\d+\.\d+)\s*mm/s\s*(?:per|a|/)\s*month', t)
+        m = re.search(r'(\d+\.\d+)\s*(?:mm/s\s*)?(?:per|a|/)\s*month', t)
         f['rate'] = float(m.group(1)) if m else None
         f['rate_ok'] = f['rate'] is not None and abs(f['rate'] - truth['rate']) <= truth['tol']
     if 'hot' in truth:

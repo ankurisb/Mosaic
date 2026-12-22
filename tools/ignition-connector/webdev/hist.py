@@ -54,6 +54,7 @@ def doGet(request, session):
 					v = None
 				vals.append({'t': system.date.toMillis(ds.getValueAt(r, 0)), 'v': v})
 			hist.append({'tag': p, 'values': vals})
+		_units(hist)
 		if emptied: warnings.append('%d bucket(s) hold no stored samples and are returned as null (the historian would otherwise interpolate across the gap).' % emptied)
 		res = {'mode': 'agg', 'aggregation': agg, 'interval_s': iv / 1000, 'history': hist, 'query_ms': system.date.toMillis(system.date.now()) - t}
 		if warnings: res['warnings'] = warnings
@@ -91,13 +92,25 @@ def doGet(request, session):
 	for (p, ts, v, q) in rows:
 		key = p if p in by else ([k for k in paths if k.endswith(p) or p.endswith(k.split(']')[-1])] or [p])[0]
 		by.setdefault(key, []).append({'t': ts, 'v': v, 'q': _qname(q)})
-	res = {'mode': 'raw', 'history': [{'tag': p, 'values': by.get(p, [])} for p in paths], 'query_ms': system.date.toMillis(system.date.now()) - t,
+	hl = [{'tag': p, 'values': by.get(p, [])} for p in paths]
+	_units(hl)
+	res = {'mode': 'raw', 'history': hl, 'query_ms': system.date.toMillis(system.date.now()) - t,
 		'completeness': {'complete': complete, 'returned': len(rows), 'limit': maxp, 'window_end': stop}}
 	if not complete:
 		res['completeness']['reasons'] = reasons
 		res['completeness']['continuation'] = {'start': nxt}
 	_dbstate(res)
 	return {'json': res}
+
+def _units(hist):
+	# Engineering unit of each tag (e.g. mm/s), so answers built from history alone can name it.
+	try:
+		qv = system.tag.readBlocking([h['tag'] + '.engUnit' for h in hist])
+		for h, q in zip(hist, qv):
+			u = q.value
+			if u is not None and str(u).strip(): h['unit'] = str(u)
+	except:
+		pass
 
 MAX_LOAD = 250000   # never pull more rows than this into gateway memory for one request
 
