@@ -438,9 +438,9 @@ export default function TabMcp({ user }: { user: SessionUser }) {
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden', boxShadow: 'var(--shadow)' }}>
           {conns.map((c, i) => (
             <div key={c.id} style={{ borderTop: i > 0 ? '1px solid var(--border)' : 'none' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="ds-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px' }}>
+                <div className="ds-main" style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{c.label}</span>
                     {c.managed ? <Badge label="managed" /> : null}
                     {!c.enabled && <Badge label="disabled" />}
@@ -449,11 +449,13 @@ export default function TabMcp({ user }: { user: SessionUser }) {
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.managed ? (c.description || catEntry(c.catalog_id)?.blurb || 'Managed server') : `${c.endpoint_url}${c.description ? ` · ${c.description}` : ''}`}</div>
                 </div>
+                <div className="ds-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                 {isAdmin && <Btn onClick={() => openReview(c)}>Tool access</Btn>}
                 {isAdmin && <Btn onClick={() => openAssets(c)}>Machine tags</Btn>}
                 <Btn onClick={() => testRow(c)} disabled={rowTest?.id === c.id && rowTest.busy}>{rowTest?.id === c.id && rowTest.busy ? 'Testing…' : 'Test'}</Btn>
                 <Btn onClick={() => c.managed ? startEditManaged(c) : startEdit(c)}>Edit</Btn>
                 <Btn onClick={() => remove(c)}>Delete</Btn>
+                </div>
               </div>
               {rowTest?.id === c.id && !rowTest.busy && (
                 <div style={{ padding: '0 18px 14px' }}>

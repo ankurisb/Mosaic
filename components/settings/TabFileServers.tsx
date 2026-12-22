@@ -246,10 +246,10 @@ export default function TabFileServers({ user, openTransport }: { user: SessionU
             {fsPaged.map((s, i) => {
             const tr = results[s.id]
             return (
-              <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: i < servers.length - 1 ? '1px solid var(--border)' : 'none' }}>
+              <div key={s.id} className="ds-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: i < servers.length - 1 ? '1px solid var(--border)' : 'none' }}>
                 <StatusDot status={tr ? (tr.ok ? 'healthy' : 'down') : 'unknown'} />
                 <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 'var(--radius-sm)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{s.transport.toUpperCase()}</span>
-                <div style={{ flex: 1 }}>
+                <div className="ds-main" style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>
                     {s.label} <Badge label={s.environment} color={ENV_COLOR(s.environment)} />
                   </div>
@@ -258,7 +258,7 @@ export default function TabFileServers({ user, openTransport }: { user: SessionU
                   </div>
                   {tr && <div style={{ fontSize: 11, color: tr.ok ? 'var(--green-t)' : 'var(--red-t)', marginTop: 3 }}>{tr.ok ? (tr.latencyMs != null ? `✓ Connected · ${tr.latencyMs}ms` : '✓ Connected') : `✗ ${tr.message}`}</div>}
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div className="ds-actions" style={{ display: 'flex', gap: 6 }}>
                   <Btn size="sm" onClick={() => test(s.id)} disabled={testing === s.id}>{testing === s.id ? <Spinner size={11} /> : 'Test'}</Btn>
                   {user.role === 'admin' && <Btn size="sm" onClick={() => startEdit(s)}>Edit</Btn>}
                   {user.role === 'admin' && <Btn size="sm" variant="danger" onClick={() => del(s.id, s.label)}>Delete</Btn>}

@@ -480,3 +480,12 @@ div[class*="superset"] iframe {
 @media (pointer: coarse) {
   html.kb-closing .app-vh-shell { transition: height 260ms cubic-bezier(.2, .8, .2, 1); }
 }
+
+/* Settings list rows (data sources, MCP, file servers, Prism, connectors): name block + action buttons.
+   On narrow screens the buttons drop to their own line and wrap, instead of covering the name. */
+.ds-row .ds-main { min-width: 0; }
+@media (max-width: 640px) {
+  .ds-row { flex-wrap: wrap !important; row-gap: 10px !important; }
+  .ds-row > .ds-actions { flex-basis: 100% !important; flex-wrap: wrap !important; flex-shrink: 1 !important; }
+  .ds-row .ds-main { overflow-wrap: anywhere; }
+}

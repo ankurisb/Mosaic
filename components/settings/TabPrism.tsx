@@ -200,9 +200,9 @@ export default function TabPrism({ user, openPreset }: { user: SessionUser; open
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {instances.map(inst => (
-            <div key={inst.id} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div key={inst.id} className="ds-row" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', background: inst.active ? 'var(--green)' : 'var(--text4)', flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="ds-main" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{inst.label}</div>
                 <div style={{ fontSize: 11, color: 'var(--text3)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                   <span>{inst.base_url}</span>
@@ -222,7 +222,7 @@ export default function TabPrism({ user, openPreset }: { user: SessionUser; open
                   )}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+              <div className="ds-actions" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                 {user.role === 'admin' && <Btn size="sm" variant="ghost" onClick={() => setDescribing(inst)} title="Describe telemetry keys so Mosaic's AI understands this source">Describe</Btn>}
                 <Btn size="sm" variant="ghost" onClick={() => openEdit(inst)}>Edit</Btn>
                 <Btn size="sm" variant="ghost" onClick={() => remove(inst.id, inst.label)} style={{ color: 'var(--red)' }}>Remove</Btn>

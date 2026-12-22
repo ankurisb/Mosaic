@@ -376,11 +376,11 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
 
         return (
           <div key={inst.id} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, marginBottom: 12, overflow: 'hidden', boxShadow: 'var(--shadow)' }}>
-            <div style={{ padding: '13px 18px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div className="ds-row" style={{ padding: '13px 18px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ width: 34, height: 34, borderRadius: 8, background: 'linear-gradient(135deg, var(--accent-fg), color-mix(in srgb, var(--accent-fg) 55%, var(--surface)))', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round"><polygon points="11,2 14,8 20,9 16,14 17,20 11,17 5,20 6,14 2,9 8,8"/></svg>
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="ds-main" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{displayEngineLabel(inst.label)}</div>
                 <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {inst.url}{inst.workspace_id ? ` · ws:${inst.workspace_id.slice(0,8)}` : ''}
@@ -388,7 +388,7 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
               </div>
               {ps && ps !== 'loading' && <span style={{ fontSize: 11, color: (ps as any).ok ? 'var(--green-t)' : 'var(--red-t)', fontWeight: 500 }}>{(ps as any).msg}</span>}
               {ps === 'loading' && <Spinner size={12} />}
-              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flexShrink: 0 }}>
+              <div className="ds-actions" style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flexShrink: 0 }}>
                 <Btn size="sm" onClick={() => ping(inst.id)} disabled={ps === 'loading'}>Test</Btn>
                 {!inst.workspace_id && <Btn size="sm" onClick={() => discoverWs(inst.id)}>Discover WS</Btn>}
                 {isAdmin && inst.workspace_id && <Btn size="sm" onClick={() => openWizard(inst.id)}>+ Add source</Btn>}
