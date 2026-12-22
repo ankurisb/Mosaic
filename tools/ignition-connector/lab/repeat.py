@@ -27,14 +27,17 @@ MACH = re.compile(r'\b(PUN|CHE|GUR|BAS)-(CNC|PRESS|LATHE|MOLD)-\d{3}\b')
 
 def answer(qid, i):
     out = subprocess.run(['docker', 'exec', 'mosaic', 'cat', f'/data/ign-tests/lab_R{qid}_{i}.json'], capture_output=True, text=True).stdout
-    try: return re.sub(r'\s+', ' ', json.loads(out)['answer'].split('<rca_output>')[0])
+    try:
+        r = json.loads(out)
+        if r.get('error'): return 'FAILED:' + str(r['error'].get('message', ''))[:80]   # turn never answered (not graded)
+        return re.sub(r'\s+', ' ', r['answer'].split('<rca_output>')[0])
     except Exception: return ''
 
 def facts(qid, t, truth):
     head = t[:400]
     f = {'first_machine': (MACH.search(head).group(0) if MACH.search(head) else None)}
     if 'delta' in truth:
-        m = re.search(r'([+\-−]?\s?\d+(?:\.\d+)?)\s*°C', head)
+        m = re.search(r'([+\-−]?\s?\d+(?:\.\d+)?)\s*(?:°\s?C|degrees|deg\b)', head)
         f['delta_text'] = m.group(1).replace('−', '-').replace(' ', '') if m else None
         f['date_ok'] = bool(re.search(truth['date'], t[:600], re.I))
         sign_ok = ('drop' in head.lower() or 'fell' in head.lower() or 'down' in head.lower()) if truth['delta'] < 0 else True
@@ -73,14 +76,14 @@ else:
         rows = []
         for i in range(1, n + 1):
             t = answer(qid, i)
-            if not t: rows.append(None); continue
+            if not t or t.startswith('FAILED:'): rows.append(None); continue
             f = facts(qid, t, truth)
             ok = all(v for k, v in f.items() if k.endswith('_ok'))
             rows.append((ok, f))
         got = [r for r in rows if r]
         correct = sum(1 for ok, _ in got if ok)
         firsts = [f.get('first_machine') for _, f in got]
-        print(f'{qid}: {correct}/{len(got)} correct | first machine named: {firsts}')
+        print(f'{qid}: {correct}/{len(got)} correct ({n - len(got)} run(s) failed before answering) | first machine named: {firsts}')
         for i, r in enumerate(rows, 1):
             if r and not r[0]: print(f'   run {i} MISS: {r[1]}')
         allres[qid] = {'correct': correct, 'runs': len(got)}
