@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.178] - 2026-12-23
+### Added
+- Managed OPC UA connector on the OPC Foundation's official OPC UA MCP server (pinned by digest): Settings → MCP
+  servers → Add managed server → OPC UA. Read-only preset (browse, live values, history reads; writes, methods,
+  subscriptions and configuration blocked). Mosaic opens the OPC UA session itself, so the login never reaches the
+  AI or the container. The server certificate is pinned by thumbprint ("Read server certificate" → "Use this
+  certificate"); a changed certificate stops the connection. The client certificate persists in a per-connector
+  volume. Fleet screens work over Browse/BrowseAll and history_read_processed. Guide: Docs → Connect OPC UA.
+
 ## [1.6.151] - 2026-12-20
 ### Fixed
 - The "summarise what you found" fallback of research, Diagnose and Agents sub-agents sent the conversation (which

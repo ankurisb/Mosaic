@@ -13,6 +13,7 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'keycloak':     { file: 'KEYCLOAK.md',      title: 'SSO / Keycloak Setup' },
   'backup':       { file: 'BACKUP.md',        title: 'Backup & Restore' },
   'ignition':     { file: 'IGNITION.md',      title: 'Connect Ignition' },
+  'opcua':        { file: 'OPCUA.md',         title: 'Connect OPC UA' },
 }
 
 export async function generateStaticParams() {
