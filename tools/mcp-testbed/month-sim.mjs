@@ -9,7 +9,12 @@ import { generate } from './month-scenario.mjs'
 const { machines, series, truth } = generate()
 fs.writeFileSync(new URL('./month-truth.json', import.meta.url), JSON.stringify(truth, null, 1))
 
-const server = new OPCUAServer({ port: Number(process.env.PORT || 4840), resourcePath: '/UA/Plant', buildInfo: { productName: 'MosaicMonthSim' }, allowAnonymous: true })
+// Optional test login: a file holding "username:password" (lab only; the file is created on the host with mode 600
+// and never committed). Without it the simulator accepts no username logins, only anonymous.
+const loginFile = process.env.SIM_LOGIN_FILE || new URL('./.sim-secrets/login', import.meta.url).pathname
+const readLogin = () => { try { const t = fs.readFileSync(loginFile, 'utf8').trim(); const i = t.indexOf(':'); return i > 0 ? { u: t.slice(0, i), p: t.slice(i + 1) } : null } catch { return null } }
+const userManager = { isValidUser: (u, p) => { const l = readLogin(); return !!l && u === l.u && p === l.p } }
+const server = new OPCUAServer({ port: Number(process.env.PORT || 4840), resourcePath: '/UA/Plant', buildInfo: { productName: 'MosaicMonthSim' }, allowAnonymous: true, userManager })
 await server.initialize()
 const as = server.engine.addressSpace, ns = as.getOwnNamespace()
 const cap = as.findNode('ns=0;i=11193'); if (cap) cap.bindVariable({ get: () => new Variant({ dataType: DataType.Boolean, value: true }) }, true)
