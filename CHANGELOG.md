@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.181] - 2026-12-23
+### Fixed
+- Raw history from the official OPC UA MCP server (OEE, downtime, quality screens): the reply shape
+  `{results:[{nodeId, dataValues}]}` was not parsed, giving empty series. HistoryRead is now read a day at a
+  time with all of a machine's tags in one call; a continuation point in the reply (the server capped the call,
+  which this tool cannot follow) splits the window instead of returning a short series.
+
 ## [1.6.180] - 2026-12-23
 ### Changed
 - OPC UA fleet screens accept a leading wildcard ("**/SpindleTemp"): every plant folder under Objects is crawled,

@@ -56,7 +56,8 @@ export async function saveAssetMaps(connectionId: string, maps: unknown[], ctx: 
   return { ok: true }
 }
 
-export interface HistoryPlan { tool: string; nodeKey?: string; nodesKey?: string; startKey: string; endKey: string; maxKey?: string; maxValue?: number; /** the list argument's declared maxItems: how many tags one call may carry (fleet batching) */ maxNodes?: number }
+export interface HistoryPlan { tool: string; nodeKey?: string; nodesKey?: string; startKey: string; endKey: string; maxKey?: string; maxValue?: number; /** the list argument's declared maxItems: how many tags one call may carry (fleet batching) */ maxNodes?: number
+  /** read the range in windows of this many ms (OPC UA HistoryRead: one call cannot follow a server continuation point) */ chunkMs?: number }
 
 /** Find an approved history-reading tool and how to call it, from its input schema. */
 export async function planHistory(connectionId: string): Promise<HistoryPlan | { error: string }> {
@@ -78,7 +79,11 @@ export async function planHistory(connectionId: string): Promise<HistoryPlan | {
     const maxKey = has(MAX_KEYS)
     const listKey = nodeKey ? undefined : nodesKey
     const maxNodes = listKey && Number.isInteger(props[listKey].maxItems) && props[listKey].maxItems! > 0 ? props[listKey].maxItems : undefined
-    return { tool: t.name, nodeKey, nodesKey: listKey, startKey, endKey, maxKey, maxValue: maxKey ? (props[maxKey].maximum ?? 100_000) : undefined, maxNodes }
+    // The official OPC UA MCP server's HistoryRead returns everything the server sends in one call but
+    // cannot pass a continuation point back. Read a day at a time; a continuation point in the reply means
+    // the server capped the call, and that window is split further (never silently short).
+    const uaHistoryRead = t.name === 'HistoryRead' && listKey === 'nodeIds' && maxKey === 'maxValues'
+    return { tool: t.name, nodeKey, nodesKey: listKey, startKey, endKey, maxKey, maxValue: maxKey ? (props[maxKey].maximum ?? 100_000) : undefined, maxNodes, ...(uaHistoryRead ? { chunkMs: 86_400_000 } : {}) }
   }
   const blocked = cands.filter(t => inv.policy[t.name] !== 'allow').map(t => t.name)
   return { error: blocked.length
@@ -125,7 +130,27 @@ export async function readHistory(connectionId: string, plan: HistoryPlan, nodes
       }
       throw new Error('history too long to page through (over 500 pages); use a shorter window')
     }
-    if (plan.nodesKey) {
+    if (plan.chunkMs && plan.nodesKey) {
+      const capped = (raw: unknown) => {
+        const res = (raw as { results?: Array<{ continuationPoint?: unknown }> })?.results
+        return Array.isArray(res) && res.some(r => r?.continuationPoint != null && String(r.continuationPoint) !== '')
+      }
+      for (const n of nodes) out[n] = []
+      const readWin = async (s: number, e: number, depth: number): Promise<void> => {
+        const raw = await call({ ...base, [plan.startKey]: new Date(s).toISOString(), [plan.endKey]: new Date(e).toISOString(), [plan.nodesKey!]: nodes })
+        if (capped(raw)) {
+          if (depth >= 8 || e - s <= 60_000) throw new Error('the OPC UA server caps how many history values one call returns and the tool cannot continue; ask for a shorter window')
+          const mid = s + Math.floor((e - s) / 2)
+          await readWin(s, mid, depth + 1); await readWin(mid, e, depth + 1); return
+        }
+        for (const n of nodes) appendNew(out[n], extractSeries(raw, n).filter(x => x.t >= s && (x.t < e || (e === toMs && x.t === e))))
+      }
+      let calls = 0
+      for (let s = fromMs; s < toMs; s += plan.chunkMs) {
+        if (++calls > 400) throw new Error('history too long to read (over 400 windows); use a shorter window')
+        await readWin(s, Math.min(toMs, s + plan.chunkMs), 0)
+      }
+    } else if (plan.nodesKey) {
       // Page the multi-tag call along its shared continuation: one machine's five tags take about two
       // calls instead of one plus one per tag. That matters when a fleet is ranked under the
       // connection's calls-per-minute cap. A server that caps without a continuation gets per-tag reads.

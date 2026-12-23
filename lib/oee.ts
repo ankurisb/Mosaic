@@ -90,7 +90,7 @@ export function extractSeries(raw: unknown, nodeId?: string): Sample[] {
     }
     if (typeof x === 'object') {
       const o = x as Record<string, unknown>
-      for (const k of ['values', 'rows', 'records', 'result', 'data', 'history', 'points', 'samples', 'items', 'dataValues']) if (k in o) { const r = walk(o[k], depth + 1); if (r) return r }
+      for (const k of ['values', 'rows', 'records', 'result', 'results', 'data', 'history', 'points', 'samples', 'items', 'dataValues']) if (k in o) { const r = walk(o[k], depth + 1); if (r) return r }
     }
     return null
   }
