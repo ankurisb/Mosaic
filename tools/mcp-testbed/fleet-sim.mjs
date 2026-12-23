@@ -3,7 +3,7 @@
 // (~1.0 M history values; aggregates served by node-opcua-aggregates). Writes fleet-truth.json.
 // Planted: 7 machines whose temperature climbs ~2.5 °C/day; 3 machines with no history at all; the rest
 // flat with noise and a small fleet-wide drift (+0.2 °C/day, which must NOT be flagged).
-import { OPCUAServer, DataType, StatusCodes } from 'node-opcua'
+import { OPCUAServer, Variant, DataType, StatusCodes } from 'node-opcua'
 import { addAggregateSupport } from 'node-opcua-aggregates'
 import fs from 'node:fs'
 
@@ -21,7 +21,7 @@ fs.writeFileSync(new URL('./fleet-truth.json', import.meta.url), JSON.stringify(
 const server = new OPCUAServer({ port: Number(process.env.PORT || 4840), resourcePath: '/UA/Fleet', buildInfo: { productName: 'MosaicFleetSim' }, allowAnonymous: true, maxConnectionsPerEndpoint: 50 })
 await server.initialize()
 const as = server.engine.addressSpace, ns = as.getOwnNamespace()
-const cap = as.findNode('ns=0;i=11193'); if (cap) cap.bindVariable({ get: () => ({ dataType: DataType.Boolean, value: true }) }, true)
+const cap = as.findNode('ns=0;i=11193'); if (cap) cap.bindVariable({ get: () => new Variant({ dataType: DataType.Boolean, value: true }) }, true)
 try { addAggregateSupport(as) } catch (e) { console.warn('aggregates unavailable:', e.message) }
 const fleet = ns.addFolder(as.rootFolder.objects, { browseName: 'Fleet' })
 const folders = new Map()
