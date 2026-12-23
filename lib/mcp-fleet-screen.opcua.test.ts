@@ -8,7 +8,7 @@ import path from 'node:path'
 const TOOLS = JSON.parse(fs.readFileSync(path.join(__dirname, 'test-fixtures/opcua-official-mcp-tools.json'), 'utf8')) as Array<{ name: string; inputSchema?: unknown }>
 const ALLOWED = new Set(['Browse', 'BrowseAll', 'ReadValues', 'history_read_processed', 'history_read_raw', 'HistoryRead', 'history_capabilities'])
 const DAY = 86_400_000, T0 = Date.parse('2026-12-01T00:00:00Z')
-const MACHINES = ['PRESS-77', 'VMC-89', 'LATHE-12', 'CNC-04']
+const MACHINES = ['PRESS-77', 'VMC-89', 'LATHE-12', 'CNC-04', 'DRY-01']   // DRY-01 has no history
 const calls: Array<{ tool: string; args: Record<string, unknown> }> = []
 
 vi.mock('./db', () => ({ getDb: () => async () => [{ asset_map: null }] }))
@@ -36,6 +36,8 @@ vi.mock('./mcp-gateway', () => ({
       }
       return { result: { startingNode: args.nodeId, totalReferences: refs.length, references: refs } }
     }
+    if (tool === 'history_read_raw') return { result: { items: [], hasMore: false, complete: true } }
+    if (tool === 'history_read_processed' && String(args.nodeId).includes('DRY-01')) return { error: 'The MCP tool reported an error: {"error":true,"statusCode":"BadHistoryOperationInvalid"}' }
     if (tool === 'history_read_processed') {
       expect(typeof args.nodeId).toBe('string')                       // one node per call
       expect(args.aggregateId).toBe('i=2342')                         // Average
@@ -59,11 +61,12 @@ describe('fleet screen over the official OPC UA MCP server', () => {
     const r = await sc.screenFleetTags({ connection_id: 'opc1', tag: 'SpindleTemp', tag_pattern: 'Plant/*/SpindleTemp', from: new Date(T0).toISOString(), to: new Date(T0 + 10 * DAY).toISOString(), interval: 'day', budget_s: 60 }) as Record<string, any>
     expect(r.error).toBeUndefined()
     const s = r.screen
-    expect(s.machines_matched).toBe(4)
+    expect(s.machines_matched).toBe(5)
     expect(s.screened).toBe(4)
+    expect(s.no_data).toBe(1)
     expect(s.complete).toBe(true)
     expect(s.rising.machines.map((m: { asset: string }) => m.asset)).toEqual(['VMC-89'])
-    expect(calls.filter(c => c.tool === 'history_read_processed')).toHaveLength(4)
+    expect(calls.filter(c => c.tool === 'history_read_processed')).toHaveLength(5)
     expect(calls.filter(c => c.tool === 'BrowseAll')).toHaveLength(1)
   })
   it('a leading ** crawls every plant folder under Objects (not Server)', async () => {
@@ -71,7 +74,7 @@ describe('fleet screen over the official OPC UA MCP server', () => {
     const sc = await import('./mcp-fleet-screen')
     const r = await sc.screenFleetTags({ connection_id: 'opc1', tag: 'SpindleTemp', tag_pattern: '**/SpindleTemp', from: new Date(T0).toISOString(), to: new Date(T0 + 10 * DAY).toISOString(), interval: 'day', budget_s: 60 }) as Record<string, any>
     expect(r.error).toBeUndefined()
-    expect(r.screen.machines_matched).toBe(4)
+    expect(r.screen.machines_matched).toBe(5)
     expect(calls.filter(c => c.tool === 'BrowseAll').map(c => c.args.nodeId)).toEqual(['ns=1;i=1000'])
   })
   it('maps aggregate names to OPC UA standard aggregate NodeIds', async () => {

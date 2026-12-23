@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.184] - 2026-12-23
+### Fixed
+- OPC UA fleet screens never completed when some machines had no history: the server answers an empty node
+  with a status code (BadNoData, or BadHistoryOperationInvalid on some servers), which was treated as a failed
+  read and retried forever. Such nodes now count as "no data" (BadHistoryOperationInvalid only when a raw read
+  confirms the node is empty). Seen on a 1,000-machine test: 997 screened, 3 stuck as "remaining".
+- Editing a managed connection without a label no longer resets its label to the catalog name.
+### Docs
+- Connect OPC UA: sizing note for large fleets (one tag per aggregated call; raise the connection limit).
+
 ## [1.6.183] - 2026-12-23
 ### Fixed
 - OPC UA: a rejected login looked like an untrusted certificate. The official MCP server retries a failed

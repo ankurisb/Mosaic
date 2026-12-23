@@ -292,6 +292,18 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
   const started = Date.now()
   let next = 0, ok = 0, bad = 0
   const errors: string[] = []
+  // OPC UA "no data" comes back as a status code. BadNoData/BadNoDataAvailable/GoodNoData are explicit;
+  // BadHistoryOperationInvalid is what some servers (node-opcua aggregates) return for an empty node, but it
+  // can also mean "this aggregate is not supported", so it counts as no data only if a raw read is empty too.
+  const opcNoData = async (err: string, node: string): Promise<boolean> => {
+    if (/\b(BadNoData(Available)?|GoodNoData)\b/.test(err)) return true
+    if (!/\bBadHistoryOperationInvalid\b/.test(err)) return false
+    const inv = await refreshTools(input.connection_id)
+    if (!(inv.snapshot.history_read_raw?.cls === 'read' && inv.policy.history_read_raw === 'allow')) return false
+    const raw = await callMcpTool(input.connection_id, 'history_read_raw', { nodeId: node, startTime: new Date(fromMs).toISOString(), endTime: new Date(toMs).toISOString(), maxResults: 1 }, ctx, { raw: true, rateWaitMs }) as Record<string, unknown>
+    const items = (raw.result as { items?: unknown[] } | undefined)?.items
+    return !raw.error && Array.isArray(items) && items.length === 0
+  }
   const worker = async () => {
     for (;;) {
       if (Date.now() - started > budgetMs) return
@@ -299,6 +311,10 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       const args: Record<string, unknown> = { [plan.nodesKey]: plan.single ? b[0] : b, [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString(), [plan.intervalKey]: intervalMs / plan.intervalUnitMs, [plan.aggKey]: plan.aggValue }
       if (plan.maxBucketsKey) args[plan.maxBucketsKey] = Math.min(100_000, buckets * 2)
       const r = await callMcpTool(input.connection_id, plan.tool, args, ctx, { raw: true, rateWaitMs }) as Record<string, unknown>
+      if (r.error && plan.single && await opcNoData(String(r.error), b[0])) {
+        // An OPC UA server says a node has no history in the window with a status code, not an empty list.
+        ok++; got.set(b[0], 'nodata'); cache.set(keyOf(b[0]), { at: Date.now(), v: 'nodata' }); continue
+      }
       if (r.error) { bad++; if (errors.length < 5) errors.push(String(r.error)); if (!ok && bad >= 4) return; continue }
       // Buckets in which the condition held throughout, per value path.
       let keep: Map<string, Set<number>> | null = null

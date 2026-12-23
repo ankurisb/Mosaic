@@ -51,6 +51,10 @@ Then ask your question again: Mosaic retries the session automatically. The cert
 
 Node IDs in answers look like `ns=2;s=Line3.Press7.Temp`. Values whose status is not *Good* are reported as such and not treated as measurements.
 
+### Large fleets
+
+The official OPC UA MCP server reads server-side aggregates **one tag per call**. A screen of 1,000 machines therefore makes about 1,000 small calls; at the default limit of 60 calls a minute that takes about 17 minutes (Mosaic screens in budgeted passes and resumes from cache, so the answer still arrives, but slowly). Each call is cheap for the OPC UA server (a few milliseconds), so for fleets of hundreds of machines an administrator can raise the connection's limit under **Tool access → Limits** (for example 600 calls a minute, 4 at a time) after checking with whoever owns the OPC UA server.
+
 ## 6. Security, in short
 
 - The container runs with no Linux capabilities, a read-only file system, capped memory and CPU, on Mosaic's private network only, with a random bearer token only Mosaic holds.
