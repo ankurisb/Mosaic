@@ -503,7 +503,9 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     const { createHash } = await import('node:crypto')
     opcKey = `${c.endpoint_url}|${createHash('sha256').update(JSON.stringify(cfg)).digest('hex').slice(0, 16)}`
     const sidecar = (await getDb()`SELECT sidecar_name FROM mcp_connections WHERE id=${id}` as Array<{ sidecar_name?: string | null }>)[0]?.sidecar_name
-    await ensureOpcSession(id, opcKey, cfg, opcRpc, { clientUri: clientUriFor(sidecar) })
+    await ensureOpcSession(id, opcKey, cfg, opcRpc, { clientUri: clientUriFor(sidecar),
+      // the window covers this connect attempt only (25 s + margin), not older failures
+      recentCodes: sidecar ? async () => (await import('./mcp-manager')).sidecarLastCodes(sidecar, 40) : undefined })
   }
   if (isOpc) {
     try { await openOpc() }

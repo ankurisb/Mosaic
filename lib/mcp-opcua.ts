@@ -94,9 +94,24 @@ export const CLIENT_CERT_HINT = (clientUri?: string) =>
 /** Application URI of the connector's OPC UA client: the sidecar's (stable) host name. */
 export const clientUriFor = (sidecarName?: string | null) => sidecarName ? `urn:${sidecarName}:UA:McpServer` : undefined
 
+/** Why a connect hung, from the OPC UA status codes the server logged (most recent last). */
+export function connectTimeoutMessage(cfg: OpcUaSessionCfg, timeoutMs: number, codes: string[], clientUri?: string): string {
+  const head = `The OPC UA server at ${cfg.endpoint} did not accept a session within ${Math.round(timeoutMs / 1000)} s`
+  const last = (re: RegExp) => [...codes].reverse().find(c => re.test(c))
+  const login = last(/^Bad(UserAccessDenied|IdentityToken(Rejected|Invalid)|UserSignatureInvalid|IdentityChangeNotSupported)$/)
+  const cert = last(/^Bad(Certificate[A-Za-z]*|SecurityChecksFailed)$/)
+  const mode = last(/^Bad(SecurityModeRejected|SecurityPolicyRejected|NoValidCertificates)$/)
+  const net = last(/^Bad(NotConnected|ConnectionRejected|CommunicationError|ServerNotConnected|Tcp[A-Za-z]+|Timeout|ConnectionClosed|HostUnknown|ResourceUnavailable)$/)
+  if (login) return `${head}: it rejected the login (${login}). ${cfg.authType === 'Username' ? `Check the username${cfg.username ? ` "${cfg.username}"` : ''} and password, and that the account may use OPC UA` : 'This server does not allow anonymous access: set a username and password'} (Settings → MCP servers → Edit).`
+  if (cert) return `${head}: ${cert}: ${CLIENT_CERT_HINT(clientUri)}`
+  if (mode) return `${head}: it refused the security settings (${mode}). Pick a security mode the server offers ("Read server certificate" lists them) in Settings → MCP servers → Edit.`
+  if (net) return `${head}: the connection failed (${net}). Check that the server is running and that its port is reachable from Mosaic.`
+  return `${head}. The usual cause on a first connection: ${CLIENT_CERT_HINT(clientUri)} Otherwise check the security mode and the login.`
+}
+
 /** Make sure Mosaic's OPC UA session is open on the MCP server for this connection. */
 export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSessionCfg, rpc: Rpc,
-  deps: { readThumbprints?: (endpoint: string) => Promise<string[]>; connectTimeoutMs?: number; clientUri?: string } = {}): Promise<void> {
+  deps: { readThumbprints?: (endpoint: string) => Promise<string[]>; connectTimeoutMs?: number; clientUri?: string; recentCodes?: () => Promise<string[]> } = {}): Promise<void> {
   const cur = live.get(connId)
   if (cur && cur.key === key) return
   const inflight = opening.get(connId)
@@ -126,9 +141,10 @@ export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSe
       // The server keeps retrying a failed connect in the background; stop it.
       await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)
       const m = (e as Error).message
-      throw new OpcUaSetupError(/timed? ?out|aborted/i.test(m)
-        ? `The OPC UA server at ${cfg.endpoint} did not accept a session within ${Math.round((deps.connectTimeoutMs ?? 25_000) / 1000)} s. The usual cause on a first connection: ${CLIENT_CERT_HINT(deps.clientUri)} Otherwise check the security mode and the login.`
-        : `Could not open an OPC UA session: ${m.slice(0, 200)}`)
+      if (!/timed? ?out|aborted/i.test(m)) throw new OpcUaSetupError(`Could not open an OPC UA session: ${m.slice(0, 200)}`)
+      // The MCP server swallows the reason into its retry loop; its log has the OPC UA status code.
+      const codes = deps.recentCodes ? await deps.recentCodes().catch(() => [] as string[]) : []
+      throw new OpcUaSetupError(connectTimeoutMessage(cfg, deps.connectTimeoutMs ?? 25_000, codes, deps.clientUri))
     }
     if (r.isError || !/connected/i.test(r.text)) {
       await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)

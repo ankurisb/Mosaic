@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.183] - 2026-12-23
+### Fixed
+- OPC UA: a rejected login looked like an untrusted certificate. The official MCP server retries a failed
+  connect silently, so Mosaic only saw a timeout and guessed. Mosaic now asks the MCP manager for the OPC UA
+  status codes the sidecar logged during that attempt (code names only, never log text, managed containers only)
+  and names the cause: login rejected / anonymous not allowed, client certificate not trusted, security mode
+  refused, or server unreachable.
+
 ## [1.6.182] - 2026-12-23
 ### Fixed
 - OPC UA raw history: follow-up questions on the same machine and period (by shift, by hour, Pareto) re-read

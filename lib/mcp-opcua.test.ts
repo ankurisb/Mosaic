@@ -115,4 +115,21 @@ describe('session handling', () => {
     expect(a.maxResults).toBe(500)
     expect(a.sessionName).toBe('plant')
   })
+  it('a hung connect names the real cause from the logged status codes', async () => {
+    const { connectTimeoutMessage } = await import('./mcp-opcua')
+    const cfg = { endpoint: 'opc.tcp://h:4840', thumbprint: 'AA', authType: 'Username' as const, username: 'bob' }
+    expect(connectTimeoutMessage(cfg, 25000, ['BadCertificateUntrusted', 'BadUserAccessDenied'], 'urn:x')).toMatch(/rejected the login \(BadUserAccessDenied\).*username "bob"/)
+    expect(connectTimeoutMessage({ ...cfg, authType: 'Anonymous' }, 25000, ['BadIdentityTokenRejected'])).toMatch(/does not allow anonymous/)
+    expect(connectTimeoutMessage(cfg, 25000, ['BadSecurityChecksFailed'], 'urn:x')).toMatch(/trust the client certificate named "OPC UA MCP Server" \(application URI urn:x\)/)
+    expect(connectTimeoutMessage(cfg, 25000, ['BadSecurityModeRejected'])).toMatch(/security settings/)
+    expect(connectTimeoutMessage(cfg, 25000, ['BadNotConnected'])).toMatch(/server is running/)
+    expect(connectTimeoutMessage(cfg, 25000, [])).toMatch(/usual cause on a first connection/)
+  })
+  it('ensureOpcSession uses recentCodes on a timeout', async () => {
+    const { ensureOpcSession, _resetOpcSessions } = await import('./mcp-opcua')
+    _resetOpcSessions()
+    const rpc = async (tool: string) => { if (tool === 'Connect') throw new Error('timed out'); return { isError: false, text: 'ok' } }
+    await expect(ensureOpcSession('cX', 'k', { endpoint: 'opc.tcp://h:4840', thumbprint: 'AA', authType: 'Username', username: 'u' }, rpc,
+      { readThumbprints: async () => ['AA'], recentCodes: async () => ['BadUserAccessDenied'] })).rejects.toThrow(/rejected the login/)
+  })
 })

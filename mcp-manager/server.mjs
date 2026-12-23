@@ -184,6 +184,20 @@ async function status(name) {
   return { exists: true, managed: isManaged(info), running: !!info.State?.Running, status: info.State?.Status, startedAt: info.State?.StartedAt, logTail: tail }
 }
 
+// OPC UA status codes (only their names, e.g. BadUserAccessDenied) a managed sidecar logged in the last
+// seconds. Lets Mosaic say WHY a connect hung (the official OPC UA MCP server retries silently) without
+// ever passing log text, which could hold anything, back to the app.
+async function lastCodes(name, sinceS) {
+  const info = await inspect(name)
+  if (!info) return { exists: false, codes: [] }
+  if (!isManaged(info)) throw new Error(`refusing to read "${name}": not a Mosaic-managed container`)
+  const since = Math.floor(Date.now() / 1000) - Math.min(600, Math.max(5, Number(sinceS) || 60))
+  const logs = await docker('GET', `/containers/${encodeURIComponent(name)}/logs?stdout=true&stderr=true&since=${since}&tail=2000`)
+  const seen = []
+  for (const m of (logs.text || '').matchAll(/\b(Bad[A-Z][A-Za-z]{2,60})\b/g)) { const c = m[1]; const i = seen.indexOf(c); if (i >= 0) seen.splice(i, 1); seen.push(c) }
+  return { exists: true, codes: seen.slice(-8) }   // most recent last
+}
+
 // --- HTTP API ------------------------------------------------------------------------------------
 function send(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) }); res.end(b) }
 function readBody(req) { return new Promise((resolve) => { let d = ''; req.on('data', c => { d += c; if (d.length > 1_000_000) req.destroy() }); req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}) } catch { resolve(null) } }) }) }
@@ -206,6 +220,11 @@ const server = http.createServer(async (req, res) => {
       const out = await removeIfManaged(body.name)
       const purged = body.purge === true ? await purgeVolume(body.name) : false
       return send(res, 200, { ok: true, ...out, volume_purged: purged })
+    }
+    if (req.method === 'GET' && url.pathname === '/last-codes') {
+      const name = url.searchParams.get('name') || ''
+      if (!validName(name)) return send(res, 400, { error: 'invalid name' })
+      return send(res, 200, await lastCodes(name, url.searchParams.get('since_s')))
     }
     if (req.method === 'GET' && url.pathname === '/status') {
       const name = url.searchParams.get('name') || ''

@@ -28,4 +28,9 @@ export async function provisionSidecar(args: { name: string; image: string; env:
 /** purge: also delete the sidecar's private data volume (only when the connection itself is deleted). */
 export async function removeSidecar(name: string, opts: { purge?: boolean } = {}): Promise<void> { await call('POST', '/remove', { name, purge: !!opts.purge }, 30000) }
 export async function sidecarStatus(name: string): Promise<Record<string, unknown>> { return call('GET', `/status?name=${encodeURIComponent(name)}`, undefined, 15000) }
+/** OPC UA status-code names a managed sidecar logged recently (no log text). */
+export async function sidecarLastCodes(name: string, sinceS = 60): Promise<string[]> {
+  const r = await call('GET', `/last-codes?name=${encodeURIComponent(name)}&since_s=${sinceS}`, undefined, 10000)
+  return Array.isArray(r.codes) ? (r.codes as unknown[]).map(String).filter(c => /^Bad[A-Za-z]+$/.test(c)) : []
+}
 export async function managerHealth(): Promise<Record<string, unknown>> { return call('GET', '/health', undefined, 8000) }
