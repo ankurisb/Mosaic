@@ -266,7 +266,7 @@ export async function POST(req: Request) {
     }
     await sql`
       UPDATE mcp_connections SET
-        label=${label || entry.name}, env_enc=${encrypt(JSON.stringify(next))},
+        label=COALESCE(NULLIF(${(label || '').trim()}, ''), label, ${entry.name}), env_enc=${encrypt(JSON.stringify(next))},
         updated_at=${new Date().toISOString()}
       WHERE id=${id}`
     // New login / certificate / server: drop Mosaic's MCP session and its record of the open OPC UA session.
