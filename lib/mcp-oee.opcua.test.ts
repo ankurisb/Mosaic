@@ -33,7 +33,7 @@ vi.mock('./mcp-gateway', () => ({
 }))
 
 describe('raw OPC UA history via HistoryRead', () => {
-  beforeEach(() => { calls.length = 0; capAbove = Infinity })
+  beforeEach(async () => { calls.length = 0; capAbove = Infinity; (await import('./mcp-oee'))._resetChunkCache() })
   it('plans HistoryRead with a one-day window', async () => {
     const { planHistory } = await import('./mcp-oee')
     const p = await planHistory('c') as Record<string, unknown>
@@ -62,5 +62,15 @@ describe('raw OPC UA history via HistoryRead', () => {
     const r = await readHistory('c', p, ['ns=1;s=M.PartCount'], from, to) as Record<string, Array<{ t: number }>>
     expect(r['ns=1;s=M.PartCount']).toHaveLength(1441)
     expect(calls.length).toBeGreaterThan(4)
+  })
+  it('a second read of the same period is served from the day cache; a sub-window reuses it too', async () => {
+    const { planHistory, readHistory } = await import('./mcp-oee')
+    const p = await planHistory('c') as never
+    const from = Date.parse('2026-11-01T00:00:00Z'), to = from + 3 * 86_400_000
+    await readHistory('c', p, ['ns=1;s=M.PartCount', 'ns=1;s=M.State'], from, to)
+    expect(calls).toHaveLength(3)
+    const r = await readHistory('c', p, ['ns=1;s=M.PartCount', 'ns=1;s=M.State'], from + 3_600_000, from + 30 * 3_600_000) as Record<string, Array<{ t: number }>>
+    expect(calls).toHaveLength(3)
+    expect(r['ns=1;s=M.PartCount']).toHaveLength(29 * 60 + 1)
   })
 })

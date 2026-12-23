@@ -108,4 +108,11 @@ describe('session handling', () => {
     await ensureOpcSession('c7', 'k', cfg, f.rpc, { readThumbprints: async () => ['AAAA'] })
     expect(f.calls.filter(c => c.tool === 'Connect')).toHaveLength(2)
   })
+  it('clamps integer args to the schema maximum', async () => {
+    const { withSession } = await import('./mcp-opcua')
+    const raw = TOOLS.find(t => t.name === 'history_read_raw')!
+    const a = withSession({ nodeId: 'x', maxResults: 10000, sessionName: 'evil' }, raw.inputSchema)
+    expect(a.maxResults).toBe(500)
+    expect(a.sessionName).toBe('plant')
+  })
 })

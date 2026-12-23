@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.182] - 2026-12-23
+### Fixed
+- OPC UA raw history: follow-up questions on the same machine and period (by shift, by hour, Pareto) re-read
+  the whole month and hit the connection's 60 calls/minute cap. Day windows are now cached (15 min for past
+  days, 1 min for today) and chunked reads wait for the rate cap instead of failing.
+- OPC UA: integer arguments above the server's declared maximum (history_read_raw maxResults > 500) are clamped
+  to it instead of being rejected by the server.
+- Managed OPC UA sidecar memory 384 → 512 MB (it reached ~355 MB after a month of raw history for 3 machines).
+
 ## [1.6.181] - 2026-12-23
 ### Fixed
 - Raw history from the official OPC UA MCP server (OEE, downtime, quality screens): the reply shape

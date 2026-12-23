@@ -105,7 +105,7 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     transport: 'http',
     path: '/mcp',
     color: '#1A4C8B',
-    memoryMb: 384,            // .NET server; ~80 MB in use
+    memoryMb: 512,            // .NET server; ~80 MB idle, ~310 MB after a month of raw HistoryRead for 3 machines
     dataDir: '/home/app',     // its OPC UA client certificate must stay the same across restarts (the plant trusts it once).
                               // The image runs as uid 1654 and owns /home/app; Docker seeds the empty volume with that ownership.
     cmd: ['--transport', 'http', '--port', '5100'],

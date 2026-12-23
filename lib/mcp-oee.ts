@@ -101,6 +101,15 @@ function appendNew(acc: Sample[], got: Sample[]) {
   for (const x of got) if (x.t > last || (x.t === last && !acc.some(y => y.t === x.t && y.v === x.v))) acc.push(x)
 }
 
+// Raw-history windows already read (OPC UA HistoryRead day windows), shared across tool calls in a process.
+const chunkCache = new Map<string, { at: number; ttl: number; v: Record<string, Sample[]> }>()
+function chunkCacheGet(k: string) { const e = chunkCache.get(k); if (!e) return null; if (Date.now() - e.at > e.ttl) { chunkCache.delete(k); return null } return e.v }
+function chunkCachePut(k: string, v: Record<string, Sample[]>, ttl: number) {
+  chunkCache.set(k, { at: Date.now(), ttl, v })
+  if (chunkCache.size > 1500) for (const key of [...chunkCache.keys()].slice(0, 300)) chunkCache.delete(key)
+}
+export function _resetChunkCache() { chunkCache.clear() }
+
 export async function readHistory(connectionId: string, plan: HistoryPlan, nodes: string[], fromMs: number, toMs: number, ctx?: McpCallCtx, io: ReadOpts = {}): Promise<Record<string, Sample[]> | { error: string }> {
   const base: Record<string, unknown> = { [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString() }
   if (plan.maxKey) base[plan.maxKey] = plan.maxValue === 100_000 ? 0 : plan.maxValue   // 0 = 'as many as allowed' on servers that cap
@@ -135,20 +144,39 @@ export async function readHistory(connectionId: string, plan: HistoryPlan, nodes
         const res = (raw as { results?: Array<{ continuationPoint?: unknown }> })?.results
         return Array.isArray(res) && res.some(r => r?.continuationPoint != null && String(r.continuationPoint) !== '')
       }
+      const chunk = plan.chunkMs
       for (const n of nodes) out[n] = []
-      const readWin = async (s: number, e: number, depth: number): Promise<void> => {
-        const raw = await call({ ...base, [plan.startKey]: new Date(s).toISOString(), [plan.endKey]: new Date(e).toISOString(), [plan.nodesKey!]: nodes })
+      // A month is 30 calls per machine: wait for the connection's rate cap instead of failing on it.
+      const waitMs = io.rateWaitMs ?? 65_000
+      const callW = async (args: Record<string, unknown>) => {
+        const r = await callMcpTool(connectionId, plan.tool, args, ctx, { raw: true, rateWaitMs: waitMs }) as Record<string, unknown>
+        if (r.error) throw new Error(String(r.error))
+        return r.result
+      }
+      const readWin = async (s: number, e: number, depth: number, into: Record<string, Sample[]>): Promise<void> => {
+        const raw = await callW({ ...base, [plan.startKey]: new Date(s).toISOString(), [plan.endKey]: new Date(e).toISOString(), [plan.nodesKey!]: nodes })
         if (capped(raw)) {
           if (depth >= 8 || e - s <= 60_000) throw new Error('the OPC UA server caps how many history values one call returns and the tool cannot continue; ask for a shorter window')
           const mid = s + Math.floor((e - s) / 2)
-          await readWin(s, mid, depth + 1); await readWin(mid, e, depth + 1); return
+          await readWin(s, mid, depth + 1, into); await readWin(mid, e, depth + 1, into); return
         }
-        for (const n of nodes) appendNew(out[n], extractSeries(raw, n).filter(x => x.t >= s && (x.t < e || (e === toMs && x.t === e))))
+        for (const n of nodes) appendNew(into[n], extractSeries(raw, n).filter(x => x.t >= s && x.t <= e))   // both ends: the sample at a day boundary is the next window's first too (deduped)
       }
-      let calls = 0
-      for (let s = fromMs; s < toMs; s += plan.chunkMs) {
-        if (++calls > 400) throw new Error('history too long to read (over 400 windows); use a shorter window')
-        await readWin(s, Math.min(toMs, s + plan.chunkMs), 0)
+      // Windows sit on fixed (UTC-day) boundaries and are cached, so follow-up questions on the same
+      // machine and period (by shift, by hour, Pareto …) reuse what was read instead of re-reading it.
+      const first = Math.floor(fromMs / chunk) * chunk
+      let n = 0
+      for (let s = first; s < toMs; s += chunk) {
+        if (++n > 400) throw new Error('history too long to read (over 400 windows); use a shorter window')
+        const e = s + chunk
+        const key = `${connectionId}|${plan.tool}|${[...nodes].sort().join(',')}|${s}`
+        let win = chunkCacheGet(key)
+        if (!win) {
+          win = Object.fromEntries(nodes.map(x => [x, [] as Sample[]]))
+          await readWin(s, e, 0, win)
+          chunkCachePut(key, win, e < Date.now() - 3_600_000 ? 15 * 60_000 : 60_000)
+        }
+        for (const x of nodes) appendNew(out[x], (win[x] || []).filter(v => v.t >= fromMs && v.t <= toMs))
       }
     } else if (plan.nodesKey) {
       // Page the multi-tag call along its shared continuation: one machine's five tags take about two

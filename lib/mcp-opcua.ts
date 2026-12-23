@@ -64,6 +64,12 @@ export function withSession(args: Record<string, unknown> | undefined, schema: u
   const props = (schema && typeof schema === 'object' ? (schema as { properties?: Record<string, unknown> }).properties : undefined) || {}
   if ('sessionName' in props) out.sessionName = OPCUA_SESSION
   else delete out.sessionName
+  // The server rejects an integer above its declared maximum (history_read_raw maxResults ≤ 500) rather
+  // than capping it: clamp to the schema's own limit so a too-large page size still returns a page.
+  for (const [k, v] of Object.entries(out)) {
+    const p = props[k] as { type?: unknown; maximum?: unknown } | undefined
+    if (typeof v === 'number' && p && typeof p.maximum === 'number' && v > p.maximum) out[k] = p.maximum
+  }
   return out
 }
 
