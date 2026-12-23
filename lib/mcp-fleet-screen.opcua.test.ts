@@ -66,6 +66,14 @@ describe('fleet screen over the official OPC UA MCP server', () => {
     expect(calls.filter(c => c.tool === 'history_read_processed')).toHaveLength(4)
     expect(calls.filter(c => c.tool === 'BrowseAll')).toHaveLength(1)
   })
+  it('a leading ** crawls every plant folder under Objects (not Server)', async () => {
+    calls.length = 0
+    const sc = await import('./mcp-fleet-screen')
+    const r = await sc.screenFleetTags({ connection_id: 'opc1', tag: 'SpindleTemp', tag_pattern: '**/SpindleTemp', from: new Date(T0).toISOString(), to: new Date(T0 + 10 * DAY).toISOString(), interval: 'day', budget_s: 60 }) as Record<string, any>
+    expect(r.error).toBeUndefined()
+    expect(r.screen.machines_matched).toBe(4)
+    expect(calls.filter(c => c.tool === 'BrowseAll').map(c => c.args.nodeId)).toEqual(['ns=1;i=1000'])
+  })
   it('maps aggregate names to OPC UA standard aggregate NodeIds', async () => {
     const { opcuaAggregateId } = await import('./mcp-fleet-screen')
     expect(opcuaAggregateId('SimpleAverage')).toBe('i=2342')

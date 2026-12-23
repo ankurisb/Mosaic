@@ -153,35 +153,43 @@ const uaRefs = (r: Record<string, unknown>): UaRef[] => {
 export async function opcuaMachinesFromPattern(connectionId: string, pattern: string, ctx?: McpCallCtx): Promise<{ maps: AssetMap[]; complete: boolean } | { error: string }> {
   const segs = pattern.replace(/^\[[^\]]*\]/, '').split('/').filter(Boolean)
   const first = segs[0] || ''
-  if (!first || /[*]/.test(first)) return { error: 'For OPC UA give the pattern from a top-level folder under Objects, e.g. "Plant/**/SpindleTemp".' }
+  if (!first) return { error: 'Give a tag pattern such as "Plant/**/SpindleTemp" or "**/SpindleTemp".' }
   const top = await callMcpTool(connectionId, 'Browse', { nodeId: 'i=85' }, ctx, { raw: true }) as Record<string, unknown>
   if (top.error) return { error: `Browsing the Objects folder failed: ${String(top.error)}` }
-  const tops = uaRefs(top)
-  const root = tops.find(x => String(x.displayName || '').toLowerCase() === first.toLowerCase())
-  if (!root) return { error: `No folder "${first}" under Objects. Top-level folders: ${tops.map(x => x.displayName).filter(n => n && !/^(Server|Aliases|Locations)$/.test(String(n))).join(', ') || 'none'}.` }
-  const depth = segs.some(x => x === '**') ? 8 : Math.max(1, segs.length - 1)
+  const STD = /^(Server|Aliases|Locations|DeviceSet|DeviceTopology|NetworkSet)$/   // standard OPC UA folders, never plant data
+  const tops = uaRefs(top).filter(x => !STD.test(String(x.displayName || '')))
+  // A wildcard first segment ("**/SpindleTemp") crawls every plant folder under Objects; otherwise just the named one.
+  const roots = /[*]/.test(first) ? tops : tops.filter(x => String(x.displayName || '').toLowerCase() === first.toLowerCase())
+  if (!roots.length) return { error: `No folder "${first}" under Objects. Top-level folders: ${tops.map(x => x.displayName).filter(Boolean).join(', ') || 'none'}.` }
+  const depth = segs.some(x => x.includes('**')) ? 8 : Math.max(1, segs.length - 1)
   const cap = 50_000
-  const all = await callMcpTool(connectionId, 'BrowseAll', { nodeId: root.nodeId, maxDepth: depth, maxResults: cap }, ctx, { raw: true }) as Record<string, unknown>
-  if (all.error) return { error: `Browsing "${first}" failed: ${String(all.error)}` }
-  const refs = uaRefs(all)
-  const byId = new Map<string, UaRef>(refs.map(x => [x.nodeId, x]))
-  const pathOf = (x: UaRef): string => {
-    const names: string[] = []
-    let cur: UaRef | undefined = x
-    for (let i = 0; cur && i < 12; i++) { names.unshift(String(cur.displayName || cur.browseName || cur.nodeId)); cur = cur.parentNodeId && cur.parentNodeId !== root.nodeId ? byId.get(cur.parentNodeId) : undefined }
-    return `${first}/${names.join('/')}`
-  }
   const re = tagGlobRe(segs.join('/'))
   const maps: AssetMap[] = []
-  for (const x of refs) {
-    if (x.nodeClass && x.nodeClass !== 'Variable') continue
-    const p = pathOf(x)
-    if (!re.test(p)) continue
-    const parent = x.parentNodeId ? byId.get(x.parentNodeId) : undefined
-    maps.push({ name: String(parent?.displayName || p.split('/').slice(-2, -1)[0] || x.nodeId), tags: { state: x.nodeId, count: x.nodeId }, states: { running: [1] }, ideal_cycle_s: 1, group: p.split('/').slice(1, -2).join('/') || undefined } as AssetMap)
+  let complete = true
+  for (const root of roots.slice(0, 20)) {
+    const rootName = String(root.displayName || root.browseName || root.nodeId)
+    const all = await callMcpTool(connectionId, 'BrowseAll', { nodeId: root.nodeId, maxDepth: depth, maxResults: cap }, ctx, { raw: true }) as Record<string, unknown>
+    if (all.error) return { error: `Browsing "${rootName}" failed: ${String(all.error)}` }
+    const refs = uaRefs(all)
+    if (refs.length >= cap) complete = false
+    const byId = new Map<string, UaRef>(refs.map(x => [x.nodeId, x]))
+    const pathOf = (x: UaRef): string => {
+      const names: string[] = []
+      let cur: UaRef | undefined = x
+      for (let i = 0; cur && i < 12; i++) { names.unshift(String(cur.displayName || cur.browseName || cur.nodeId)); cur = cur.parentNodeId && cur.parentNodeId !== root.nodeId ? byId.get(cur.parentNodeId) : undefined }
+      return `${rootName}/${names.join('/')}`
+    }
+    for (const x of refs) {
+      if (x.nodeClass && x.nodeClass !== 'Variable') continue
+      const p = pathOf(x)
+      if (!re.test(p)) continue
+      const parent = x.parentNodeId ? byId.get(x.parentNodeId) : undefined
+      maps.push({ name: String(parent?.displayName || p.split('/').slice(-2, -1)[0] || x.nodeId), tags: { state: x.nodeId, count: x.nodeId }, states: { running: [1] }, ideal_cycle_s: 1, group: p.split('/').slice(1, -2).join('/') || undefined } as AssetMap)
+    }
   }
-  if (!maps.length) return { error: `No variable under "${first}" matches "${pattern}".` }
-  return { maps, complete: refs.length < cap }
+  if (roots.length > 20) complete = false
+  if (!maps.length) return { error: `No variable under ${/[*]/.test(first) ? 'Objects' : `"${first}"`} matches "${pattern}".` }
+  return { maps, complete }
 }
 
 /**

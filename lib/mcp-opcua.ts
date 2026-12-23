@@ -143,4 +143,7 @@ export const OPCUA_PROMPT = 'OPC UA (official OPC Foundation server): Mosaic kee
   + 'Find tags with Browse from the Objects folder (nodeId "i=85") or BrowseAll with a small maxDepth; read live values with ReadValues (many nodeIds in one call). '
   + 'History is OPTIONAL in OPC UA: many PLCs and gateways keep none. Before a history question call history_capabilities; if AccessHistoryDataCapability is false, say plainly that this server holds no history and answer from live values (or a historian source) instead of guessing. '
   + 'For trends use history_read_processed with an advertised aggregate (from history_capabilities) and a sensible processingIntervalMilliseconds, not thousands of raw samples. '
+  + 'To tell which variables keep history, Read their Historizing attribute (attributeId 16) or look for a "HA Configuration" child in BrowseAll; do not probe with raw history reads. '
+  + 'history_read_raw accepts maxResults up to 500 per call: page with history_next and the returned cursor while hasMore is true, and prefer history_read_processed for anything longer than a few hours. '
+  + 'For one tag across many machines use screen_fleet_tags with a display-name pattern such as "Plant/**/SpindleTemp" or "**/SpindleTemp". '
   + 'Report the StatusCode: values whose status is not Good are not trustworthy measurements.'

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.180] - 2026-12-23
+### Changed
+- OPC UA fleet screens accept a leading wildcard ("**/SpindleTemp"): every plant folder under Objects is crawled,
+  skipping the standard Server/Aliases/Locations/DeviceSet folders.
+- OPC UA guidance for the AI: check history support with the Historizing attribute or the "HA Configuration" child
+  rather than probing with raw reads; history_read_raw takes at most 500 values per call (page with history_next);
+  use screen_fleet_tags for one tag across many machines. All three were seen in the first live run.
+
 ## [1.6.179] - 2026-12-23
 ### Fixed
 - Managed OPC UA connector crashed at start ("Access to the path '/data/.local' is denied"): the official image runs
