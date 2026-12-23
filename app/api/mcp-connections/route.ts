@@ -128,7 +128,7 @@ export async function POST(req: Request) {
       return Response.json({
         ok: true, application_uri: info.applicationUri, application_name: info.applicationName, product_uri: info.productUri,
         thumbprints: serverThumbprints(info),
-        endpoints: info.endpoints.map(e => ({ security_mode: e.securityMode, security_policy: e.securityPolicyUri.split('#')[1] || e.securityPolicyUri, security_level: e.securityLevel, logins: e.userTokenTypes, thumbprint: e.certificate?.thumbprintSha1 || null })),
+        endpoints: info.endpoints.map(e => ({ security_mode: e.securityMode, security_policy: e.securityPolicyUri.split('#')[1] || e.securityPolicyUri, security_level: e.securityLevel, logins: [...new Set(e.userTokenTypes)], thumbprint: e.certificate?.thumbprintSha1 || null })),
       })
     } catch (e) { return Response.json({ error: `Could not read the server's certificate: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 }) }
   }

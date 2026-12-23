@@ -93,7 +93,7 @@ describe('managed OPC UA connector (official OPC Foundation server)', () => {
     expect(p.env.Kestrel__Endpoints__Http__Url).toBe('http://0.0.0.0:5100')
     expect(p.env.OPCUA_MCP_TOOL_PROFILE).toBe('services,history')
     expect(p.env.OPCUA_MCP_HTTP_TOKEN).toMatch(/^[0-9a-f]{64}$/)
-    expect(p.data_dir).toBe('/data')
+    expect(p.data_dir).toBe('/home/app')
     expect(p.cmd).toEqual(['--transport', 'http', '--port', '5100'])
     expect(p.read_only).toBe(true)
     expect(dbRow(id).endpoint_url).toBe(`http://${p.name}:5100/mcp`)

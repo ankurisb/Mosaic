@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.179] - 2026-12-23
+### Fixed
+- Managed OPC UA connector crashed at start ("Access to the path '/data/.local' is denied"): the official image runs
+  as uid 1654 and the new data volume was root-owned. The volume is now mounted on /home/app, which the image's user
+  owns, so Docker seeds it with that ownership. "Read server certificate" lists each login type once.
+
 ## [1.6.178] - 2026-12-23
 ### Added
 - Managed OPC UA connector on the OPC Foundation's official OPC UA MCP server (pinned by digest): Settings → MCP

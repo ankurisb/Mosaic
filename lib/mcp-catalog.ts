@@ -106,10 +106,11 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     path: '/mcp',
     color: '#1A4C8B',
     memoryMb: 384,            // .NET server; ~80 MB in use
-    dataDir: '/data',         // its OPC UA client certificate must stay the same across restarts (the plant trusts it once)
+    dataDir: '/home/app',     // its OPC UA client certificate must stay the same across restarts (the plant trusts it once).
+                              // The image runs as uid 1654 and owns /home/app; Docker seeds the empty volume with that ownership.
     cmd: ['--transport', 'http', '--port', '5100'],
     fixedEnv: {
-      HOME: '/data',                                            // certificate store + ASP.NET keys live on the data volume
+      HOME: '/home/app',                                            // certificate store + ASP.NET keys live on the data volume
       Kestrel__Endpoints__Http__Url: 'http://0.0.0.0:5100',     // the server otherwise listens on localhost only
       McpServer__Http__AllowedHosts__0: '{{SIDECAR_NAME}}',     // host-header check (DNS-rebinding guard)
       OPCUA_MCP_TOOL_PROFILE: 'services,history',

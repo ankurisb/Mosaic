@@ -121,7 +121,7 @@ const REGISTRY_AUTH = process.env.MCP_REGISTRY_AUTH || ''
 // A sidecar may ask for ONE private data volume (e.g. its own certificate store, which must survive
 // restarts). It is a Docker named volume "<name>-data" with no host path, mounted at an absolute
 // path inside the container; kept when the sidecar is recreated, deleted only with purge.
-const DATA_DIR_RE = /^\/(data|var\/lib\/[a-z0-9_-]+|home\/[a-z0-9_-]+\/data)$/
+const DATA_DIR_RE = /^\/(data|var\/lib\/[a-z0-9_-]+|home\/[a-z0-9_-]+(\/data)?)$/   // a home dir the image's own user owns is preferred: the volume inherits it
 const volName = (name) => `${name}-data`
 async function ensureVolume(name) {
   const v = volName(name)
