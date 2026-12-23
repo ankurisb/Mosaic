@@ -44,10 +44,32 @@ const MAXB_KEYS = ['max_buckets', 'max_points', 'limit']
 // Ignition's time-weighted Average is wrong on large windows (zero buckets): prefer SimpleAverage.
 const AVG_PREF = [/^simpleaverage$/i, /^average$/i, /^avg$/i, /^mean$/i]
 
-interface AggPlan { tool: string; nodesKey: string; startKey: string; endKey: string; intervalKey: string; intervalUnitMs: number; aggKey: string; aggValue: string; maxBucketsKey?: string; maxNodes?: number }
+interface AggPlan { tool: string; nodesKey: string; startKey: string; endKey: string; intervalKey: string; intervalUnitMs: number; aggKey: string; aggValue: string; maxBucketsKey?: string; maxNodes?: number; /** the tool takes ONE node (string), not a list */ single?: boolean }
+
+/** OPC UA standard aggregate functions (OPC 10000-13) → their NodeIds in namespace 0. */
+export function opcuaAggregateId(name?: string): string | null {
+  const n = String(name || 'Average').toLowerCase().replace(/[^a-z]/g, '')
+  const map: Record<string, string> = {
+    average: 'i=2342', simpleaverage: 'i=2342', avg: 'i=2342', mean: 'i=2342', timeaverage: 'i=2343', total: 'i=2344',
+    minimum: 'i=2346', min: 'i=2346', maximum: 'i=2347', max: 'i=2347', range: 'i=2350', count: 'i=2352',
+    interpolative: 'i=2341', start: 'i=2357', first: 'i=2357', end: 'i=2358', last: 'i=2358', lastvalue: 'i=2358', delta: 'i=2359',
+  }
+  return map[n] || null
+}
 
 export async function planAggregated(connectionId: string, aggregation?: string): Promise<AggPlan | { error: string }> {
   const inv = await refreshTools(connectionId)
+  // OPC UA (official OPC Foundation server): history_read_processed reads ONE node per call with a
+  // standard aggregate NodeId and a processing interval in milliseconds.
+  const hrp = inv.tools.find(t => t.name === 'history_read_processed')
+  if (hrp && inv.snapshot[hrp.name]?.cls === 'read' && inv.policy[hrp.name] === 'allow') {
+    const props = ((hrp.input_schema as { properties?: Record<string, unknown> })?.properties) || {}
+    if ('nodeId' in props && 'aggregateId' in props && 'processingIntervalMilliseconds' in props) {
+      const agg = opcuaAggregateId(aggregation)
+      if (!agg) return { error: `OPC UA has no standard aggregate called "${aggregation}". Use Average, Minimum, Maximum, Count, Total, Start, End or Delta.` }
+      return { tool: hrp.name, nodesKey: 'nodeId', startKey: 'startTime', endKey: 'endTime', intervalKey: 'processingIntervalMilliseconds', intervalUnitMs: 1, aggKey: 'aggregateId', aggValue: agg, maxBucketsKey: 'maxResults' in props ? 'maxResults' : undefined, maxNodes: 1, single: true }
+    }
+  }
   for (const t of inv.tools) {
     const snap = inv.snapshot[t.name]
     if (snap?.cls !== 'read' || inv.policy[t.name] !== 'allow') continue
@@ -116,12 +138,60 @@ export function tagGlobRe(glob: string): RegExp {
   return new RegExp('^' + re + '$', 'i')
 }
 
+/** OPC UA reference as returned by Browse / BrowseAll (official OPC Foundation server). */
+interface UaRef { nodeId: string; displayName?: string; browseName?: string; nodeClass?: string; parentNodeId?: string }
+const uaRefs = (r: Record<string, unknown>): UaRef[] => {
+  const body = (r.result ?? r) as Record<string, unknown>
+  const refs = (body && typeof body === 'object' ? (body as { references?: unknown }).references : null)
+  return Array.isArray(refs) ? refs as UaRef[] : []
+}
+/**
+ * OPC UA address spaces are browsed by node, not by path: find the pattern's first folder under Objects
+ * (i=85), crawl below it with BrowseAll, rebuild display-name paths ("Plant/VMC-89/SpindleTemp") and match
+ * the glob. The machine is the matched variable's parent; the tag is its NodeId.
+ */
+export async function opcuaMachinesFromPattern(connectionId: string, pattern: string, ctx?: McpCallCtx): Promise<{ maps: AssetMap[]; complete: boolean } | { error: string }> {
+  const segs = pattern.replace(/^\[[^\]]*\]/, '').split('/').filter(Boolean)
+  const first = segs[0] || ''
+  if (!first || /[*]/.test(first)) return { error: 'For OPC UA give the pattern from a top-level folder under Objects, e.g. "Plant/**/SpindleTemp".' }
+  const top = await callMcpTool(connectionId, 'Browse', { nodeId: 'i=85' }, ctx, { raw: true }) as Record<string, unknown>
+  if (top.error) return { error: `Browsing the Objects folder failed: ${String(top.error)}` }
+  const tops = uaRefs(top)
+  const root = tops.find(x => String(x.displayName || '').toLowerCase() === first.toLowerCase())
+  if (!root) return { error: `No folder "${first}" under Objects. Top-level folders: ${tops.map(x => x.displayName).filter(n => n && !/^(Server|Aliases|Locations)$/.test(String(n))).join(', ') || 'none'}.` }
+  const depth = segs.some(x => x === '**') ? 8 : Math.max(1, segs.length - 1)
+  const cap = 50_000
+  const all = await callMcpTool(connectionId, 'BrowseAll', { nodeId: root.nodeId, maxDepth: depth, maxResults: cap }, ctx, { raw: true }) as Record<string, unknown>
+  if (all.error) return { error: `Browsing "${first}" failed: ${String(all.error)}` }
+  const refs = uaRefs(all)
+  const byId = new Map<string, UaRef>(refs.map(x => [x.nodeId, x]))
+  const pathOf = (x: UaRef): string => {
+    const names: string[] = []
+    let cur: UaRef | undefined = x
+    for (let i = 0; cur && i < 12; i++) { names.unshift(String(cur.displayName || cur.browseName || cur.nodeId)); cur = cur.parentNodeId && cur.parentNodeId !== root.nodeId ? byId.get(cur.parentNodeId) : undefined }
+    return `${first}/${names.join('/')}`
+  }
+  const re = tagGlobRe(segs.join('/'))
+  const maps: AssetMap[] = []
+  for (const x of refs) {
+    if (x.nodeClass && x.nodeClass !== 'Variable') continue
+    const p = pathOf(x)
+    if (!re.test(p)) continue
+    const parent = x.parentNodeId ? byId.get(x.parentNodeId) : undefined
+    maps.push({ name: String(parent?.displayName || p.split('/').slice(-2, -1)[0] || x.nodeId), tags: { state: x.nodeId, count: x.nodeId }, states: { running: [1] }, ideal_cycle_s: 1, group: p.split('/').slice(1, -2).join('/') || undefined } as AssetMap)
+  }
+  if (!maps.length) return { error: `No variable under "${first}" matches "${pattern}".` }
+  return { maps, complete: refs.length < cap }
+}
+
 /**
  * No asset maps (a plain SCADA connection): find the machines by browsing the server for the tag paths
  * that match a pattern such as "[default]Fleet/**\/Vibration". The machine is the tag's parent folder.
  */
 async function machinesFromPattern(connectionId: string, pattern: string, ctx?: McpCallCtx): Promise<{ maps: AssetMap[]; complete: boolean } | { error: string }> {
   const inv = await refreshTools(connectionId)
+  const allowed = (n: string) => inv.snapshot[n]?.cls === 'read' && inv.policy[n] === 'allow'
+  if (allowed('Browse') && allowed('BrowseAll') && inv.tools.some(t => t.name === 'BrowseAll')) return opcuaMachinesFromPattern(connectionId, pattern, ctx)
   const browse = inv.tools.find(t => inv.snapshot[t.name]?.cls === 'read' && inv.policy[t.name] === 'allow' && /^(list|browse)/i.test(t.name) && /tag|node|item|browse/i.test(t.name))
   if (!browse) return { error: 'This MCP server has no approved browse tool (e.g. list_tags) to find the machines by pattern.' }
   const props = ((browse.input_schema as { properties?: Record<string, unknown> })?.properties) || {}
@@ -218,7 +288,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
     for (;;) {
       if (Date.now() - started > budgetMs) return
       const b = batches[next++]; if (!b) return
-      const args: Record<string, unknown> = { [plan.nodesKey]: b, [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString(), [plan.intervalKey]: intervalMs / plan.intervalUnitMs, [plan.aggKey]: plan.aggValue }
+      const args: Record<string, unknown> = { [plan.nodesKey]: plan.single ? b[0] : b, [plan.startKey]: new Date(fromMs).toISOString(), [plan.endKey]: new Date(toMs).toISOString(), [plan.intervalKey]: intervalMs / plan.intervalUnitMs, [plan.aggKey]: plan.aggValue }
       if (plan.maxBucketsKey) args[plan.maxBucketsKey] = Math.min(100_000, buckets * 2)
       const r = await callMcpTool(input.connection_id, plan.tool, args, ctx, { raw: true, rateWaitMs }) as Record<string, unknown>
       if (r.error) { bad++; if (errors.length < 5) errors.push(String(r.error)); if (!ok && bad >= 4) return; continue }
@@ -227,7 +297,7 @@ export async function screenFleetTags(input: { connection_id: string; tag: strin
       if (when && condPlans) {
         const cps = b.map(condOf)
         if (cps.some(c => !c)) { bad++; if (errors.length < 5) errors.push('cannot derive the condition tag path'); continue }
-        const cargs = (pl: AggPlan) => { const a: Record<string, unknown> = { ...args, [pl.nodesKey]: cps, [pl.aggKey]: pl.aggValue }; return a }
+        const cargs = (pl: AggPlan) => { const a: Record<string, unknown> = { ...args, [pl.nodesKey]: pl.single ? cps[0] : cps, [pl.aggKey]: pl.aggValue }; return a }
         const [rl, rh] = await Promise.all([condPlans.lo, condPlans.hi].map(pl => callMcpTool(input.connection_id, pl.tool, cargs(pl), ctx, { raw: true, rateWaitMs }) as Promise<Record<string, unknown>>))
         if (rl.error || rh.error) { bad++; if (errors.length < 5) errors.push(`condition tag: ${String(rl.error || rh.error)}`); continue }
         keep = new Map()

@@ -62,7 +62,7 @@ export function parseTime(t: unknown): number {
 export function extractSeries(raw: unknown, nodeId?: string): Sample[] {
   const vKeys = ['value', 'v', 'val', 'Value']
   const tKeys = ['timestamp', 't', 'time', 'ts', 'source_timestamp', 'sourceTimestamp', 'SourceTimestamp', 'server_timestamp']
-  const qKeys = ['status', 'q', 'quality', 'statusCode', 'status_code', 'StatusCode']
+  const qKeys = ['status', 'q', 'quality', 'statusCode', 'status_code', 'StatusCode', 'Status']
   const pick = (o: Record<string, unknown>, ks: string[]) => { for (const k of ks) if (k in o) return o[k]; return undefined }
   const asSamples = (arr: unknown[]): Sample[] | null => {
     if (!arr.length) return []
@@ -73,7 +73,7 @@ export function extractSeries(raw: unknown, nodeId?: string): Sample[] {
     return arr.map(x => {
       const o = x as Record<string, unknown>
       const q = pick(o, qKeys)
-      return { t: parseTime(pick(o, tKeys)), v: pick(o, vKeys), q: q == null ? undefined : (typeof q === 'object' ? String((q as { name?: string }).name ?? JSON.stringify(q)) : String(q)) }
+      return { t: parseTime(pick(o, tKeys)), v: pick(o, vKeys), q: q == null ? undefined : (typeof q === 'object' ? String((q as { name?: string; Symbol?: string; symbol?: string }).name ?? (q as { Symbol?: string }).Symbol ?? (q as { symbol?: string }).symbol ?? JSON.stringify(q)) : String(q)) }
     }).filter(s => Number.isFinite(s.t))
   }
   const walk = (x: unknown, depth: number): Sample[] | null => {
