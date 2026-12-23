@@ -57,7 +57,8 @@ export async function saveAssetMaps(connectionId: string, maps: unknown[], ctx: 
 }
 
 export interface HistoryPlan { tool: string; nodeKey?: string; nodesKey?: string; startKey: string; endKey: string; maxKey?: string; maxValue?: number; /** the list argument's declared maxItems: how many tags one call may carry (fleet batching) */ maxNodes?: number
-  /** read the range in windows of this many ms (OPC UA HistoryRead: one call cannot follow a server continuation point) */ chunkMs?: number }
+  /** read the range in windows of this many ms (OPC UA HistoryRead: one call cannot follow a server continuation point) */ chunkMs?: number
+  /** single-node raw tool used to check a window was not cut short: anything after the last value read means it was */ verifyTool?: string }
 
 /** Find an approved history-reading tool and how to call it, from its input schema. */
 export async function planHistory(connectionId: string): Promise<HistoryPlan | { error: string }> {
@@ -79,11 +80,14 @@ export async function planHistory(connectionId: string): Promise<HistoryPlan | {
     const maxKey = has(MAX_KEYS)
     const listKey = nodeKey ? undefined : nodesKey
     const maxNodes = listKey && Number.isInteger(props[listKey].maxItems) && props[listKey].maxItems! > 0 ? props[listKey].maxItems : undefined
-    // The official OPC UA MCP server's HistoryRead returns everything the server sends in one call but
-    // cannot pass a continuation point back. Read a day at a time; a continuation point in the reply means
-    // the server capped the call, and that window is split further (never silently short).
+    // The official OPC UA MCP server's HistoryRead reads a day at a time but DROPS the server's continuation
+    // point from its reply (verified against the OPC Foundation's Historical Access reference server): a
+    // historian that caps values per call would return a short series with no sign of it. So each window is
+    // checked with history_read_raw for anything after the last value read; if there is, it is split and re-read.
     const uaHistoryRead = t.name === 'HistoryRead' && listKey === 'nodeIds' && maxKey === 'maxValues'
-    return { tool: t.name, nodeKey, nodesKey: listKey, startKey, endKey, maxKey, maxValue: maxKey ? (props[maxKey].maximum ?? 100_000) : undefined, maxNodes, ...(uaHistoryRead ? { chunkMs: 86_400_000 } : {}) }
+    const rawT = uaHistoryRead ? inv.tools.find(x => x.name === 'history_read_raw') : undefined
+    const verify = rawT && inv.snapshot[rawT.name]?.cls === 'read' && inv.policy[rawT.name] === 'allow' ? rawT.name : undefined
+    return { tool: t.name, nodeKey, nodesKey: listKey, startKey, endKey, maxKey, maxValue: maxKey ? (props[maxKey].maximum ?? 100_000) : undefined, maxNodes, ...(uaHistoryRead ? { chunkMs: 86_400_000, ...(verify ? { verifyTool: verify } : {}) } : {}) }
   }
   const blocked = cands.filter(t => inv.policy[t.name] !== 'allow').map(t => t.name)
   return { error: blocked.length
@@ -148,8 +152,8 @@ export async function readHistory(connectionId: string, plan: HistoryPlan, nodes
       for (const n of nodes) out[n] = []
       // A month is 30 calls per machine: wait for the connection's rate cap instead of failing on it.
       const waitMs = io.rateWaitMs ?? 65_000
-      const callW = async (args: Record<string, unknown>) => {
-        const r = await callMcpTool(connectionId, plan.tool, args, ctx, { raw: true, rateWaitMs: waitMs }) as Record<string, unknown>
+      const callW = async (args: Record<string, unknown>, tool = plan.tool) => {
+        const r = await callMcpTool(connectionId, tool, args, ctx, { raw: true, rateWaitMs: waitMs }) as Record<string, unknown>
         if (r.error) throw new Error(String(r.error))
         return r.result
       }
@@ -160,7 +164,28 @@ export async function readHistory(connectionId: string, plan: HistoryPlan, nodes
           const mid = s + Math.floor((e - s) / 2)
           await readWin(s, mid, depth + 1, into); await readWin(mid, e, depth + 1, into); return
         }
-        for (const n of nodes) appendNew(into[n], extractSeries(raw, n).filter(x => x.t >= s && x.t <= e))   // both ends: the sample at a day boundary is the next window's first too (deduped)
+        const got = Object.fromEntries(nodes.map(n => [n, extractSeries(raw, n).filter(x => x.t >= s && x.t <= e)]))
+        if (plan.verifyTool && await cutShort(got, e)) {
+          if (depth >= 8 || e - s <= 60_000) throw new Error('the OPC UA server returns fewer history values per call than the window holds and the tool cannot continue; ask for a shorter window')
+          const mid = s + Math.floor((e - s) / 2)
+          await readWin(s, mid, depth + 1, into); await readWin(mid, e, depth + 1, into); return
+        }
+        for (const n of nodes) appendNew(into[n], got[n])   // both ends: the sample at a day boundary is the next window's first too (deduped)
+      }
+      // Was the window cut short? A per-tag cap hits the densest tag first; a per-reply cap hits the last tag
+      // with data. Ask for ONE raw value after each of those tags' last value: any value back means more exist.
+      const cutShort = async (got: Record<string, Sample[]>, e: number): Promise<boolean> => {
+        const withData = nodes.filter(n => got[n].length)
+        if (!withData.length) return false
+        const densest = withData.reduce((a, b) => (got[b].length > got[a].length ? b : a))
+        for (const n of [...new Set([densest, withData[withData.length - 1]])]) {
+          const last = got[n][got[n].length - 1].t
+          if (last >= e) continue
+          const r = await callW({ nodeId: n, startTime: new Date(last + 1).toISOString(), endTime: new Date(e).toISOString(), maxResults: 1 }, plan.verifyTool!)
+          const after = extractSeries(r, n).filter(x => x.t > last && x.t <= e)
+          if (after.length) return true
+        }
+        return false
       }
       // Windows sit on fixed (UTC-day) boundaries and are cached, so follow-up questions on the same
       // machine and period (by shift, by hour, Pareto …) reuse what was read instead of re-reading it.

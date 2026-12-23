@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.185] - 2026-12-23
+### Fixed
+- OPC UA raw history could come back silently short on historians that cap values per call. Tested against
+  the OPC Foundation's Historical Access reference server: the server issues continuation points correctly,
+  but the official MCP server's HistoryRead tool drops them from its reply. Each HistoryRead window is now
+  checked with one history_read_raw call after the last value read, for the densest tag (per-tag caps) and the
+  last tag with data (per-reply caps); if more data exists the window is split and re-read. Costs at most two
+  small calls per day window.
+
 ## [1.6.184] - 2026-12-23
 ### Fixed
 - OPC UA fleet screens never completed when some machines had no history: the server answers an empty node
