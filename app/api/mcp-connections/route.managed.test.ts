@@ -68,3 +68,48 @@ describe('managed Ignition connector', () => {
     expect(p.env.IGNITION_KEY).toBe('k'.repeat(40))                   // stored secret carried over
   })
 })
+
+describe('managed OPC UA connector (official OPC Foundation server)', () => {
+  let id = ''
+  const vals = { OPCUA_ENDPOINT: 'opc.tcp://kepware01:49320', OPCUA_AUTH: 'Username', OPCUA_USERNAME: 'mosaic-ro', OPCUA_PASSWORD: 'P'.repeat(20), OPCUA_CERT_THUMBPRINT: '2648322CF8B771CDA363CF2E2773DD96A3A3983A' }
+  it('catalog: pinned image, cert pin, choices; address + thumbprint required', async () => {
+    const { data } = await post({ action: 'catalog' })
+    const e = (data.catalog as Array<Record<string, any>>).find(x => x.id === 'opcua')!
+    expect(e.certPin).toBe('opcua')
+    expect(e.guide).toBe('/docs/opcua')
+    expect(e.fields.find((f: { key: string }) => f.key === 'OPCUA_AUTH').options).toEqual(['Anonymous', 'Username'])
+    expect(e.fields.filter((f: { required?: boolean }) => f.required).map((f: { key: string }) => f.key)).toEqual(['OPCUA_ENDPOINT', 'OPCUA_CERT_THUMBPRINT'])
+    expect((await post({ action: 'provision', catalog_id: 'opcua', values: { OPCUA_ENDPOINT: 'opc.tcp://x:4840' } })).status).toBe(400)
+  })
+  it('provision: the sidecar never receives the OPC UA login, address or thumbprint', async () => {
+    const r = await post({ action: 'provision', catalog_id: 'opcua', label: 'Line 3 PLC', values: vals })
+    expect(r.status).toBe(200)
+    id = r.data.id
+    const p = provisioned.at(-1)! as Record<string, any>
+    expect(p.image).toMatch(/^ghcr\.io\/opcfoundation\/uanetstandard\/mcpserver@sha256:[0-9a-f]{64}$/)
+    for (const k of Object.keys(vals)) expect(p.env[k], k).toBeUndefined()
+    expect(JSON.stringify(p.env)).not.toMatch(/P{20}|mosaic-ro|kepware01/)
+    expect(p.env.McpServer__Http__AllowedHosts__0).toBe(p.name)          // host check = its own name on the network
+    expect(p.env.Kestrel__Endpoints__Http__Url).toBe('http://0.0.0.0:5100')
+    expect(p.env.OPCUA_MCP_TOOL_PROFILE).toBe('services,history')
+    expect(p.env.OPCUA_MCP_HTTP_TOKEN).toMatch(/^[0-9a-f]{64}$/)
+    expect(p.data_dir).toBe('/data')
+    expect(p.cmd).toEqual(['--transport', 'http', '--port', '5100'])
+    expect(p.read_only).toBe(true)
+    expect(dbRow(id).endpoint_url).toBe(`http://${p.name}:5100/mcp`)
+  })
+  it('managed-update keeps the login (blank password = unchanged) and still keeps it out of the sidecar', async () => {
+    const r = await post({ action: 'managed-update', id, values: { OPCUA_SECURITY_MODE: 'Sign', OPCUA_PASSWORD: '' } })
+    expect(r.status).toBe(200)
+    const p = provisioned.at(-1)! as Record<string, any>
+    expect(JSON.stringify(p.env)).not.toMatch(/P{20}|Sign"/)
+    const d = new Database(dbPath); const row = d.prepare('SELECT env_enc FROM mcp_connections WHERE id=?').get(id) as { env_enc: string }; d.close()
+    const { decrypt } = await import('@/lib/encrypt')
+    expect(JSON.parse(decrypt(row.env_enc))).toMatchObject({ OPCUA_PASSWORD: 'P'.repeat(20), OPCUA_SECURITY_MODE: 'Sign' })
+  })
+  it('opcua-cert validates the address and blocks loopback/metadata', async () => {
+    expect((await post({ action: 'opcua-cert', endpoint: 'http://plc:4840' })).status).toBe(400)
+    expect((await post({ action: 'opcua-cert', endpoint: 'opc.tcp://127.0.0.1:4840' })).status).toBe(400)
+    expect((await post({ action: 'opcua-cert', endpoint: 'opc.tcp://169.254.169.254:4840' })).status).toBe(400)
+  })
+})

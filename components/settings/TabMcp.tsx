@@ -36,8 +36,9 @@ const CLS_LABEL: Record<ReviewTool['cls'], { label: string; color: 'green' | 'am
   ot_write: { label: 'controls the process', color: 'red' },
 }
 
-interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string }
-interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; guide?: string; fields: CatalogField[] }
+interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string; options?: string[] }
+interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; guide?: string; certPin?: string; fields: CatalogField[] }
+interface CertInfo { busy?: boolean; error?: string; application_name?: string; application_uri?: string; product_uri?: string; thumbprints?: string[]; endpoints?: Array<{ security_mode: string; security_policy: string; logins: string[]; thumbprint: string | null }> }
 
 const EMPTY = { id: '', label: '', endpoint_url: '', transport: 'http', token: '', description: '', enabled: true, auth_type: 'bearer' as 'none' | 'bearer' | 'oauth', oauth: { token_url: '', client_id: '', client_secret: '', scope: '', audience: '' } }
 
@@ -53,6 +54,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
 
   // Managed-server state
   const [catalog, setCatalog] = useState<CatalogEntry[]>([])
+  const [certInfo, setCertInfo] = useState<CertInfo | null>(null)
   const [managerReady, setManagerReady] = useState(false)
   const [picking, setPicking] = useState(false)
   const [catForm, setCatForm] = useState<CatForm | null>(null)
@@ -143,11 +145,21 @@ export default function TabMcp({ user }: { user: SessionUser }) {
     setTestResult(null); setMsg(null); setPicking(false); setCatForm(null)
   }
   function startPick() { setPicking(true); setForm(null); setCatForm(null); setTestResult(null); setMsg(null) }
+  async function readCert(endpoint: string, id?: string) {
+    setCertInfo({ busy: true })
+    try {
+      const r = await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'opcua-cert', endpoint, id: id || undefined }) })
+      const d = await r.json()
+      setCertInfo(r.ok ? d : { error: d.error || 'Could not read the certificate' })
+    } catch (e) { setCertInfo({ error: (e as Error).message }) }
+  }
   function pickEntry(e: CatalogEntry) {
+    setCertInfo(null)
     setCatForm({ id: '', catalog_id: e.id, name: e.name, label: e.name, values: {} })
     setPicking(false); setTestResult(null); setMsg(null)
   }
   function startEditManaged(c: McpConn) {
+    setCertInfo(null)
     const e = catEntry(c.catalog_id)
     setCatForm({ id: c.id, catalog_id: c.catalog_id || '', name: e?.name || c.label, label: c.label, values: {} })
     setForm(null); setPicking(false); setTestResult(null); setMsg(null)
@@ -319,11 +331,39 @@ export default function TabMcp({ user }: { user: SessionUser }) {
             )}
             {entry.fields.map(f => (
               <Field key={f.key} label={f.label + (f.required ? ' *' : '')}>
-                <input style={INP} type={f.secret ? 'password' : 'text'}
-                  value={catForm.values[f.key] || ''}
-                  onChange={e => setCatForm({ ...catForm, values: { ...catForm.values, [f.key]: e.target.value } })}
-                  placeholder={f.secret && catForm.id ? 'Leave blank to keep existing' : (f.placeholder || '')} />
+                {f.options ? (
+                  <select style={INP} value={catForm.values[f.key] ?? ''} onChange={e => setCatForm({ ...catForm, values: { ...catForm.values, [f.key]: e.target.value } })}>
+                    {catForm.id && <option value="">(keep current)</option>}
+                    {f.options.map(o => <option key={o} value={o}>{o || (f.placeholder || 'default')}</option>)}
+                  </select>
+                ) : (
+                  <input style={INP} type={f.secret ? 'password' : 'text'}
+                    value={catForm.values[f.key] || ''}
+                    onChange={e => setCatForm({ ...catForm, values: { ...catForm.values, [f.key]: e.target.value } })}
+                    placeholder={(f.secret || catForm.id) && catForm.id ? 'Leave blank to keep existing' : (f.placeholder || '')} />
+                )}
                 {f.help && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{f.help}</div>}
+                {entry.certPin === 'opcua' && f.key === 'OPCUA_CERT_THUMBPRINT' && (
+                  <div style={{ marginTop: 8 }}>
+                    <Btn size="sm" disabled={!!certInfo?.busy} onClick={() => readCert(catForm.values.OPCUA_ENDPOINT || '', catForm.id)}>{certInfo?.busy ? 'Reading…' : 'Read server certificate'}</Btn>
+                    {certInfo?.error && <div style={{ marginTop: 8 }}><Alert variant="error">{certInfo.error}</Alert></div>}
+                    {certInfo?.thumbprints && (
+                      <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }}>
+                        <div><strong>{certInfo.application_name || 'OPC UA server'}</strong> <span style={{ color: 'var(--text3)' }}>{certInfo.application_uri}</span></div>
+                        {certInfo.product_uri && <div style={{ color: 'var(--text3)' }}>{certInfo.product_uri}</div>}
+                        <div style={{ marginTop: 6, color: 'var(--text3)' }}>Security offered: {[...new Set((certInfo.endpoints || []).map(e => `${e.security_mode}${e.security_policy && e.security_policy !== 'None' ? ` (${e.security_policy})` : ''}`))].join(', ') || 'none'}; logins: {[...new Set((certInfo.endpoints || []).flatMap(e => e.logins))].join(', ') || 'none'}</div>
+                        {certInfo.thumbprints.length === 0 && <div style={{ marginTop: 6 }}>The server presented no certificate.</div>}
+                        {certInfo.thumbprints.map(t => (
+                          <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--text)' }}>{t.match(/.{2}/g)?.join(':')}</code>
+                            <Btn size="sm" variant="primary" onClick={() => setCatForm({ ...catForm, values: { ...catForm.values, OPCUA_CERT_THUMBPRINT: t } })}>Use this certificate</Btn>
+                          </div>
+                        ))}
+                        <div style={{ marginTop: 8, color: 'var(--text3)' }}>Check this thumbprint against the certificate shown on the OPC UA server before using it. Mosaic will refuse to connect if it ever changes.</div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </Field>
             ))}
 

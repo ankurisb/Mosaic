@@ -20,6 +20,7 @@ import { saveGeneratedFile } from './generated-files'
 import { log } from './logger'
 import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
+import { OPCUA_CATALOG_ID, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
   riskyArgsInCall, type McpToolDef, type ToolClass, type ToolDecision,
@@ -41,6 +42,8 @@ const PENDING_TTL_MS = 30 * 60_000
 
 interface ConnRow {
   asset_map?: string | null
+  catalog_id?: string | null
+  env_enc?: string | null
   oauth_enc?: string | null
   id: string; label: string; endpoint_url: string; token_enc: string | null; enabled: number | boolean
   transport: string | null; tool_policy: string | null; tools_snapshot: string | null; tools_fingerprint: string | null
@@ -71,7 +74,8 @@ async function loadConn(id: string): Promise<ConnRow> {
     schemaReady = true
   }
   const rows = await getDb()`SELECT id, label, endpoint_url, token_enc, enabled, transport, tool_policy, tools_snapshot,
-      tools_fingerprint, tools_checked_at, policy_state, drift_detail, max_calls_per_min, max_concurrency, call_timeout_ms, asset_map, oauth_enc
+      tools_fingerprint, tools_checked_at, policy_state, drift_detail, max_calls_per_min, max_concurrency, call_timeout_ms, asset_map, oauth_enc,
+      catalog_id, env_enc
     FROM mcp_connections WHERE id=${id}`
   if (!rows.length) throw new Error('MCP connection not found')
   return rows[0] as unknown as ConnRow
@@ -259,7 +263,13 @@ export async function refreshTools(id: string, opts: { force?: boolean; ctx?: Mc
 
   if (!c.tools_fingerprint) {
     // Baseline.
-    if (state === 'legacy') {
+    if (c.catalog_id === OPCUA_CATALOG_ID) {
+      // Managed OPC UA (official OPC Foundation server): Mosaic's curated policy — reads allowed,
+      // everything that writes / calls methods / changes history, configuration or subscriptions blocked.
+      for (const t of tools) policy[t.name] = opcuaDecision(t.name)
+      state = 'reviewed'
+      await auditMcp(opts.ctx, 'MCP_POLICY_UPDATE', `mcp:${id}`, 'success', { via: 'opcua_preset', allowed: Object.entries(policy).filter(([, d]) => d === 'allow').map(([n]) => n) })
+    } else if (state === 'legacy') {
       for (const t of tools) policy[t.name] = classifyTool(t).suggested
       state = 'reviewed'
       await auditMcp(opts.ctx, 'MCP_POLICY_UPDATE', `mcp:${id}`, 'success', { via: 'upgrade_baseline', allowed: Object.entries(policy).filter(([, d]) => d === 'allow').map(([n]) => n), blocked: Object.entries(policy).filter(([, d]) => d !== 'allow').map(([n]) => n) })
@@ -294,11 +304,15 @@ async function notifyDrift(label: string, d: { added: string[]; changed: string[
 export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ name: string; description: string; needs_approval: boolean; args?: string }>; note?: string }> {
   const inv = await refreshTools(id)
   const out: Array<{ name: string; description: string; needs_approval: boolean; args?: string }> = []
+  const isOpc = (await loadConn(id)).catalog_id === OPCUA_CATALOG_ID
   for (const t of inv.tools) {
     const d = inv.policy[t.name]
     const cls = inv.snapshot[t.name]?.cls
     if (cls === 'ot_write' || !d || d === 'block') continue
-    out.push({ name: t.name, description: sanitizeToolText(t.description || '', 160), needs_approval: d === 'confirm', args: argSummary(inv.snapshot[t.name]?.input_schema ?? (t as { input_schema?: unknown }).input_schema) })
+    if (isOpc && OPCUA_HIDDEN.has(t.name)) continue
+    let args = argSummary(inv.snapshot[t.name]?.input_schema ?? (t as { input_schema?: unknown }).input_schema)
+    if (isOpc && args) args = args.split(', ').filter(a => !/^sessionName\*?$/.test(a)).join(', ') || undefined   // Mosaic supplies the session
+    out.push({ name: t.name, description: sanitizeToolText(t.description || '', 160), needs_approval: d === 'confirm', args })
   }
   const hidden = inv.tools.length - out.length
   const note = inv.policyState === 'pending' && !out.length
@@ -434,6 +448,11 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: verdict.rule, ms: Date.now() - started })
     return { error: verdict.reason, blocked: true, rule: verdict.rule }
   }
+  const isOpc = c.catalog_id === OPCUA_CATALOG_ID
+  if (isOpc && OPCUA_HIDDEN.has(toolName)) {
+    await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'opcua_managed_tool', ms: Date.now() - started })
+    return { error: `"${toolName}" is not available: Mosaic opens and manages the OPC UA session itself (and discovery/configuration tools are disabled). Call the read tools directly; do not pass sessionName.`, blocked: true, rule: 'opcua_managed_tool' }
+  }
   if (verdict.needsApproval && !_internal.approvedPendingId) {
     // Writes approved as 'confirm' need a person every time: the exact call is recorded (arguments
     // encrypted) and an administrator approves or rejects it from the chat card or Guardrails.
@@ -468,15 +487,59 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   const isRead = inv?.snapshot[toolName]?.cls === 'read' && inv.policy[toolName] === 'allow' && !riskyArgsInCall(inv.snapshot[toolName]?.input_schema, args).length
   let body: Record<string, unknown> | null = null
   let attempt = 0
+  // Managed OPC UA: Mosaic opens the session (login from the encrypted connection settings, certificate
+  // pinned) and supplies the session name; the AI never handles either.
+  let callArgs: Record<string, unknown> = args || {}
+  let opcKey = ''
+  const opcRpc = async (tool: string, a: Record<string, unknown>, ms: number) => {
+    const b = await (await getClient(c)).rpc('tools/call', { name: tool, arguments: a }, false, ms)
+    const n = normalizeResult(((b?.result ?? {}) as Record<string, unknown>))
+    return { isError: n.isError, text: typeof n.value === 'string' ? n.value : JSON.stringify(n.value) }
+  }
+  const openOpc = async () => {
+    let vals: Record<string, string> = {}
+    try { vals = c.env_enc ? JSON.parse(decrypt(c.env_enc)) : {} } catch { /* corrupt */ }
+    const cfg = opcuaCfgFromValues(vals)
+    const { createHash } = await import('node:crypto')
+    opcKey = `${c.endpoint_url}|${createHash('sha256').update(JSON.stringify(cfg)).digest('hex').slice(0, 16)}`
+    const sidecar = (await getDb()`SELECT sidecar_name FROM mcp_connections WHERE id=${id}` as Array<{ sidecar_name?: string | null }>)[0]?.sidecar_name
+    await ensureOpcSession(id, opcKey, cfg, opcRpc, { clientUri: clientUriFor(sidecar) })
+  }
+  if (isOpc) {
+    try { await openOpc() }
+    catch (e) {
+      slot.release()
+      const msg = (e as Error).message
+      await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, stage: 'opcua_session', error: msg.slice(0, 200), ms: Date.now() - started })
+      return { error: e instanceof OpcUaSetupError ? msg : `Could not open the OPC UA session: ${msg}`, rule: 'opcua_session' }
+    }
+    callArgs = withSession(args, inv?.snapshot[toolName]?.input_schema)
+  }
+  let sessionRetried = false
   try {
     for (;;) {
       try {
         const client = await getClient(c)
         const pooled = pool.get(id); if (pooled) { pooled.inflight++; pooled.lastUsed = Date.now() }
-        try { body = await client.rpc('tools/call', { name: toolName, arguments: args || {} }, false, timeoutMs) }
+        try { body = await client.rpc('tools/call', { name: toolName, arguments: callArgs }, false, timeoutMs) }
         finally { const q = pool.get(id); if (q) { q.inflight = Math.max(0, q.inflight - 1); q.lastUsed = Date.now() } scheduleIdleClose(id) }
+        // The OPC UA session can drop (PLC restart, network blip, server idle timeout): reopen once and
+        // repeat a READ. Writes are never repeated.
+        if (isOpc && !sessionRetried && isRead) {
+          const r0 = body?.result as Record<string, unknown> | undefined
+          const n0 = r0 ? normalizeResult(r0) : null
+          const t0 = n0 ? (typeof n0.value === 'string' ? n0.value : JSON.stringify(n0.value)) : ''
+          if (n0?.isError && sessionLost(t0)) {
+            sessionRetried = true
+            forgetOpcSession(id)
+            await openOpc()
+            await auditMcp(ctx, 'MCP_CALL', resource, 'success', { ...base, stage: 'opcua_session_reopened' })
+            continue
+          }
+        }
         break
       } catch (e) {
+        if (e instanceof OpcUaSetupError) throw e
         closePooled(id)
         // An expired/refused token means the server rejected the request without running it, so a
         // retry with a fresh token is safe for reads and writes alike.

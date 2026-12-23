@@ -153,7 +153,7 @@ The manager runs from the Mosaic image but as a separate service. Older boxes ad
     restart: unless-stopped
     environment:
       - MCP_MANAGER_TOKEN=${MCP_MANAGER_TOKEN}   # shared secret, ≥16 chars
-      - MCP_ALLOWED_IMAGES=thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp
+      - MCP_ALLOWED_IMAGES=thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp,ghcr.io/opcfoundation/uanetstandard/mcpserver
       - MCP_NETWORK=mosaic_mosaic-net
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

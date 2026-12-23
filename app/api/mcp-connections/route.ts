@@ -14,9 +14,11 @@ function shortId(): string {
 }
 // Build the full sidecar env from the catalog descriptor's fixedEnv + the user's values,
 // dropping blanks so the server sees only what was actually filled in.
-function buildSidecarEnv(entry: ReturnType<typeof getCatalogEntry>, values: Record<string, string>): Record<string, string> {
-  const env: Record<string, string> = { ...(entry?.fixedEnv || {}) }
+function buildSidecarEnv(entry: ReturnType<typeof getCatalogEntry>, values: Record<string, string>, sidecarName = ''): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [k, v] of Object.entries(entry?.fixedEnv || {})) env[k] = v.replace(/\{\{SIDECAR_NAME\}\}/g, sidecarName)
   for (const f of entry?.fields || []) {
+    if (f.sessionOnly) continue          // Mosaic keeps these (e.g. the OPC UA login); the sidecar never gets them
     const v = values[f.key]
     if (v != null && String(v).trim() !== '') env[f.key] = String(v)
     else if (f.default) env[f.key] = f.default
@@ -105,6 +107,32 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, tools: tools.map(t => ({ name: t.name, description: t.description || '' })) })
   }
 
+  // -- OPC UA CERTIFICATE -- read the certificate an OPC UA server presents, for the admin to confirm --
+  // (GetEndpoints over an unsecured discovery channel; nothing is trusted or stored here.)
+  if (action === 'opcua-cert') {
+    const { endpoint, id: connId } = body as { endpoint?: string; id?: string }
+    let ep = String(endpoint || '').trim()
+    if (!ep && connId) {
+      // Editing: re-read the certificate of the address already stored with the connection.
+      const rows = await sql`SELECT env_enc FROM mcp_connections WHERE id=${connId} AND catalog_id='opcua'`
+      try { ep = String(JSON.parse(decrypt(String((rows[0] as { env_enc?: string })?.env_enc || ''))).OPCUA_ENDPOINT || '') } catch { /* none */ }
+    }
+    const m = /^opc\.tcp:\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?/i.exec(ep)
+    if (!m) return Response.json({ error: 'Enter an opc.tcp://host:port address.' }, { status: 400 })
+    const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+    const safe = await assertUrlSafe(`http://${m[1]}:${m[2] || 4840}/`, 'lan')   // plant LAN allowed; loopback + metadata blocked
+    if (!safe.ok) return Response.json({ error: safe.reason }, { status: 400 })
+    try {
+      const { getServerEndpoints, serverThumbprints } = await import('@/lib/opcua-endpoints')
+      const info = await getServerEndpoints(ep, { timeoutMs: 10_000 })
+      return Response.json({
+        ok: true, application_uri: info.applicationUri, application_name: info.applicationName, product_uri: info.productUri,
+        thumbprints: serverThumbprints(info),
+        endpoints: info.endpoints.map(e => ({ security_mode: e.securityMode, security_policy: e.securityPolicyUri.split('#')[1] || e.securityPolicyUri, security_level: e.securityLevel, logins: e.userTokenTypes, thumbprint: e.certificate?.thumbprintSha1 || null })),
+      })
+    } catch (e) { return Response.json({ error: `Could not read the server's certificate: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 }) }
+  }
+
   // -- TOOL REVIEW -- classified tools + current decisions, drift, limits (MCP gateway) --
   if (action === 'tools-review') {
     const { id } = body as { id?: string }
@@ -170,13 +198,13 @@ export async function POST(req: Request) {
     if (missing.length) return Response.json({ error: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 })
 
     const sidecarName = `mcp-${entry.id}-${shortId()}`
-    const env = buildSidecarEnv(entry, vals)
+    const env = buildSidecarEnv(entry, vals, sidecarName)
     // Servers that require a bearer token get a fresh random one: passed to the sidecar, stored
     // (encrypted) as the connection's token, never shown.
     const genToken = entry.generatedToken ? crypto.randomBytes(32).toString('hex') : null
     if (genToken && entry.generatedToken) env[entry.generatedToken.env] = genToken
     try {
-      await provisionSidecar({ name: sidecarName, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs })
+      await provisionSidecar({ name: sidecarName, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs, data_dir: entry.dataDir, cmd: entry.cmd })
     } catch (e) {
       return Response.json({ error: `Could not start the server: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 })
     }
@@ -223,7 +251,7 @@ export async function POST(req: Request) {
       const v = (values || {})[f.key]
       if (v != null && String(v).trim() !== '') next[f.key] = String(v)
     }
-    const env = buildSidecarEnv(entry, next)
+    const env = buildSidecarEnv(entry, next, row.sidecar_name)
     // Keep the generated bearer token across restarts (the stored connection token must still match).
     if (entry.generatedToken) {
       let tok = ''
@@ -232,7 +260,7 @@ export async function POST(req: Request) {
       env[entry.generatedToken.env] = tok
     }
     try {
-      await provisionSidecar({ name: row.sidecar_name, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs })
+      await provisionSidecar({ name: row.sidecar_name, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs, data_dir: entry.dataDir, cmd: entry.cmd })
     } catch (e) {
       return Response.json({ error: `Could not restart the server: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 })
     }
@@ -241,6 +269,9 @@ export async function POST(req: Request) {
         label=${label || entry.name}, env_enc=${encrypt(JSON.stringify(next))},
         updated_at=${new Date().toISOString()}
       WHERE id=${id}`
+    // New login / certificate / server: drop Mosaic's MCP session and its record of the open OPC UA session.
+    try { const { resetMcpSession } = await import('@/lib/mcp-gateway'); resetMcpSession(id) } catch { /* not loaded */ }
+    try { const { forgetOpcSession } = await import('@/lib/mcp-opcua'); forgetOpcSession(id) } catch { /* not loaded */ }
     return Response.json({ ok: true })
   }
 
@@ -324,7 +355,7 @@ export async function POST(req: Request) {
     const rows = await sql`SELECT sidecar_name, managed FROM mcp_connections WHERE id=${id}`
     const row = rows[0] as { sidecar_name: string | null; managed: number } | undefined
     if (row?.managed && row.sidecar_name) {
-      try { await removeSidecar(row.sidecar_name) } catch { /* best-effort cleanup */ }
+      try { await removeSidecar(row.sidecar_name, { purge: true }) } catch { /* best-effort cleanup */ }
     }
     await sql`DELETE FROM mcp_connections WHERE id=${id}`
     const { resetMcpSession } = await import('@/lib/mcp-gateway'); resetMcpSession(id)

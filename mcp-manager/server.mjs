@@ -73,8 +73,10 @@ async function dockerJson(method, path, body) {
 async function ensureImage(image) {
   const insp = await docker('GET', `/images/${encodeURIComponent(image)}/json`)
   if (insp.status === 200) return
-  const tag = image.includes(':') && !image.endsWith('/') ? image.split(':').pop() : 'latest'
-  const fromImage = image.replace(/:[^/]+$/, '')
+  // repo@sha256:<digest> (pinned) → fromImage=repo, tag=sha256:<digest>; repo:tag → fromImage=repo, tag; bare repo → latest.
+  const at = image.indexOf('@')
+  const fromImage = at > 0 ? image.slice(0, at) : image.replace(/:[^/]+$/, '')
+  const tag = at > 0 ? image.slice(at + 1) : (/:[^/]+$/.test(image) ? image.split(':').pop() : 'latest')
   const r = await docker('POST', `/images/create?fromImage=${encodeURIComponent(fromImage)}&tag=${encodeURIComponent(tag)}`, null, { stream: true, headers: REGISTRY_AUTH ? { 'X-Registry-Auth': REGISTRY_AUTH } : {} })
   if (r.status >= 400) throw new Error(`image pull failed (HTTP ${r.status})${r.status === 401 || r.status === 403 || r.status === 404 ? ' - a private image needs MCP_REGISTRY_AUTH on the manager, or pre-pull it with "docker pull ' + image + '"' : ''}`)
 }
@@ -116,8 +118,35 @@ function hardening({ memory_mb, read_only } = {}) {
 // {"username","password","serveraddress"} in MCP_REGISTRY_AUTH. Without it only public or pre-pulled images work.
 const REGISTRY_AUTH = process.env.MCP_REGISTRY_AUTH || ''
 
-async function provision({ name, image, env, port, memory_mb, read_only }) {
+// A sidecar may ask for ONE private data volume (e.g. its own certificate store, which must survive
+// restarts). It is a Docker named volume "<name>-data" with no host path, mounted at an absolute
+// path inside the container; kept when the sidecar is recreated, deleted only with purge.
+const DATA_DIR_RE = /^\/(data|var\/lib\/[a-z0-9_-]+|home\/[a-z0-9_-]+\/data)$/
+const volName = (name) => `${name}-data`
+async function ensureVolume(name) {
+  const v = volName(name)
+  const r = await dockerJson('POST', '/volumes/create', { Name: v, Labels: { [MANAGED_LABEL]: 'true', 'mosaic.mcp.sidecar': name } })
+  if (r.status >= 400) throw new Error(`volume create failed (HTTP ${r.status})`)
+  return v
+}
+async function purgeVolume(name) {
+  const v = volName(name)
+  const insp = await dockerJson('GET', `/volumes/${encodeURIComponent(v)}`)
+  if (insp.status !== 200) return false
+  if (insp.data?.Labels?.[MANAGED_LABEL] !== 'true') throw new Error(`refusing to delete volume "${v}": not Mosaic-managed`)
+  await docker('DELETE', `/volumes/${encodeURIComponent(v)}`)
+  return true
+}
+
+// Optional arguments appended to the image's own ENTRYPOINT (e.g. "--transport http"). No shell is
+// involved; each token must be plain text, so nothing can be chained or substituted.
+const ARG_RE = /^[A-Za-z0-9._:/=,+@-]{1,128}$/
+function validCmd(cmd) { return cmd == null || (Array.isArray(cmd) && cmd.length <= 16 && cmd.every(a => typeof a === 'string' && ARG_RE.test(a))) }
+
+async function provision({ name, image, env, port, memory_mb, read_only, data_dir, cmd }) {
   if (!validName(name)) throw new Error('invalid sidecar name')
+  if (!validCmd(cmd)) throw new Error('invalid cmd')
+  if (data_dir != null && !DATA_DIR_RE.test(String(data_dir))) throw new Error('invalid data_dir')
   if (!imageAllowed(image)) throw new Error(`image "${image}" is not on the manager allowlist`)
   if (env && typeof env !== 'object') throw new Error('env must be an object')
   await removeIfManaged(name)          // recreate-safe
@@ -125,14 +154,17 @@ async function provision({ name, image, env, port, memory_mb, read_only }) {
   const Env = Object.entries(env || {}).map(([k, v]) => `${k}=${String(v)}`)
   const body = {
     Image: image,
+    Hostname: name,                               // stable identity (e.g. an OPC UA client's application URI) across recreates
     Env,
+    ...(cmd && cmd.length ? { Cmd: cmd } : {}),
     Labels: { [MANAGED_LABEL]: 'true', 'mosaic.mcp.port': String(port || '') },
     HostConfig: {
       NetworkMode: NETWORK,                       // fixed network; no host networking
       RestartPolicy: { Name: 'unless-stopped' },  // survive reboots without the manager
       ...hardening({ memory_mb, read_only }),
-      // Deliberately NO Binds / Mounts / Privileged / CapAdd / PortBindings — a sidecar gets no host
-      // filesystem, no extra capabilities, and no published host ports.
+      // Deliberately NO Binds / Privileged / CapAdd / PortBindings — a sidecar gets no host filesystem,
+      // no extra capabilities and no published host ports. The only mount is its own named volume.
+      ...(data_dir ? { Mounts: [{ Type: 'volume', Source: await ensureVolume(name), Target: String(data_dir) }] } : {}),
     },
   }
   const created = await dockerJson('POST', `/containers/create?name=${encodeURIComponent(name)}`, body)
@@ -171,7 +203,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/remove') {
       const body = await readBody(req); if (!body || !validName(body.name)) return send(res, 400, { error: 'invalid name' })
-      const out = await removeIfManaged(body.name); return send(res, 200, { ok: true, ...out })
+      const out = await removeIfManaged(body.name)
+      const purged = body.purge === true ? await purgeVolume(body.name) : false
+      return send(res, 200, { ok: true, ...out, volume_purged: purged })
     }
     if (req.method === 'GET' && url.pathname === '/status') {
       const name = url.searchParams.get('name') || ''

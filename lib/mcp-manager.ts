@@ -22,9 +22,10 @@ async function call(method: string, path: string, body?: unknown, timeoutMs = 18
   return data
 }
 
-export async function provisionSidecar(args: { name: string; image: string; env: Record<string, string>; port: number; memory_mb?: number; read_only?: boolean }): Promise<{ ok: boolean; id?: string }> {
+export async function provisionSidecar(args: { name: string; image: string; env: Record<string, string>; port: number; memory_mb?: number; read_only?: boolean; data_dir?: string; cmd?: string[] }): Promise<{ ok: boolean; id?: string }> {
   return call('POST', '/provision', args) as Promise<{ ok: boolean; id?: string }>
 }
-export async function removeSidecar(name: string): Promise<void> { await call('POST', '/remove', { name }, 30000) }
+/** purge: also delete the sidecar's private data volume (only when the connection itself is deleted). */
+export async function removeSidecar(name: string, opts: { purge?: boolean } = {}): Promise<void> { await call('POST', '/remove', { name, purge: !!opts.purge }, 30000) }
 export async function sidecarStatus(name: string): Promise<Record<string, unknown>> { return call('GET', `/status?name=${encodeURIComponent(name)}`, undefined, 15000) }
 export async function managerHealth(): Promise<Record<string, unknown>> { return call('GET', '/health', undefined, 8000) }

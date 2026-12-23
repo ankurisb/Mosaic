@@ -1,0 +1,146 @@
+// Managed OPC UA connector built on the OPC Foundation's official OPC UA MCP server
+// (ghcr.io/opcfoundation/uanetstandard/mcpserver). The server exposes OPC UA Part 4 services as MCP
+// tools; Mosaic wraps it so that:
+//   * the plant's OPC UA login never reaches the AI: Mosaic itself calls Connect (server to server)
+//     with the login stored encrypted in the connection, under one fixed session name, and the AI
+//     only ever passes that session name (injected here; Connect/Disconnect are hidden from it);
+//   * the plant server's certificate is pinned: Mosaic reads the thumbprint the server presents
+//     (lib/opcua-endpoints) and connects only if it matches the one an administrator confirmed;
+//   * a curated tool policy pre-approves the read tools and blocks everything that writes, calls
+//     methods, changes history, subscriptions, configuration, discovery or server registration.
+
+import { getServerEndpoints, normThumb, serverThumbprints } from './opcua-endpoints'
+import type { ToolDecision } from './mcp-policy'
+
+export const OPCUA_CATALOG_ID = 'opcua'
+/** The one OPC UA session Mosaic opens on the MCP server for a connection. */
+export const OPCUA_SESSION = 'plant'
+
+/** Tools the AI never sees or calls on this connector — Mosaic manages sessions itself, and the rest
+ *  reach other hosts (discovery, registration) or change the MCP server's own configuration. */
+export const OPCUA_HIDDEN = new Set([
+  'Connect', 'ConnectCertificate', 'ConnectJwt', 'Disconnect',
+  'GetEndpoints', 'FindServers', 'FindServersOnNetwork', 'RegisterServer', 'RegisterServer2',
+  'GetConfiguration', 'SetConfiguration', 'SetTransportConfiguration', 'SetClientConfiguration', 'SetSecurityConfiguration',
+  'Cancel',
+])
+/** Pre-approved: browsing, attribute/value reads and history READS only. */
+export const OPCUA_READ_TOOLS = new Set([
+  'Browse', 'BrowseNext', 'BrowseAll', 'TranslateBrowsePaths', 'QueryFirst', 'QueryNext',
+  'Read', 'ReadValue', 'ReadValues', 'ReadNode', 'GetConnectionStatus',
+  'HistoryRead', 'history_capabilities', 'history_configuration', 'history_read_raw', 'history_read_processed',
+  'history_read_at_time', 'history_read_modified', 'history_read_events', 'history_read_annotations', 'history_next', 'history_release',
+])
+
+/** Built-in decision for a tool on this connector (everything not a known read is blocked). */
+export function opcuaDecision(tool: string): ToolDecision {
+  if (OPCUA_HIDDEN.has(tool)) return 'block'
+  return OPCUA_READ_TOOLS.has(tool) ? 'allow' : 'block'
+}
+
+/** The connection settings an administrator enters (stored encrypted; never sent to the AI or the sidecar). */
+export interface OpcUaSessionCfg {
+  endpoint: string
+  securityMode?: string          // None | Sign | SignAndEncrypt; blank = strongest offered
+  authType?: string              // Anonymous | Username
+  username?: string
+  password?: string
+  thumbprint?: string            // confirmed server certificate (SHA-1, hex)
+}
+export function opcuaCfgFromValues(v: Record<string, string>): OpcUaSessionCfg {
+  return {
+    endpoint: String(v.OPCUA_ENDPOINT || '').trim(),
+    securityMode: String(v.OPCUA_SECURITY_MODE || '').trim() || undefined,
+    authType: /^user/i.test(String(v.OPCUA_AUTH || '')) || (v.OPCUA_USERNAME && !v.OPCUA_AUTH) ? 'Username' : 'Anonymous',
+    username: v.OPCUA_USERNAME || undefined,
+    password: v.OPCUA_PASSWORD || undefined,
+    thumbprint: normThumb(v.OPCUA_CERT_THUMBPRINT) || undefined,
+  }
+}
+
+/** Arguments with Mosaic's session injected (whatever the AI passed). */
+export function withSession(args: Record<string, unknown> | undefined, schema: unknown): Record<string, unknown> {
+  const out = { ...(args || {}) }
+  const props = (schema && typeof schema === 'object' ? (schema as { properties?: Record<string, unknown> }).properties : undefined) || {}
+  if ('sessionName' in props) out.sessionName = OPCUA_SESSION
+  else delete out.sessionName
+  return out
+}
+
+/** Does a tool reply say our OPC UA session is gone (server restart, idle timeout, network drop)? */
+export function sessionLost(text: string): boolean {
+  return /no active sessions?|session ['"]?\w*['"]? (was )?not found|unknown session|not connected|BadSession(IdInvalid|Closed|NotActivated)|BadSecureChannel(Closed|IdInvalid)|BadConnectionClosed|BadNotConnected|BadServerNotConnected|disconnected/i.test(text)
+}
+
+type Rpc = (tool: string, args: Record<string, unknown>, timeoutMs: number) => Promise<{ isError: boolean; text: string }>
+
+/** Connected sessions per connection (keyed by the sidecar endpoint + login fingerprint). */
+const live = new Map<string, { key: string; at: number }>()
+const opening = new Map<string, Promise<void>>()
+export function forgetOpcSession(connId: string) { live.delete(connId) }
+export function _resetOpcSessions() { live.clear(); opening.clear() }
+
+export class OpcUaSetupError extends Error {}
+
+/** What an OPC UA server administrator must trust for Mosaic's connector to connect. */
+export const CLIENT_CERT_HINT = (clientUri?: string) =>
+  `the OPC UA server does not trust Mosaic's client certificate yet. On that server (e.g. Kepware's OPC UA Configuration Manager, the PLC's certificate settings) trust the client certificate named "OPC UA MCP Server"${clientUri ? ` (application URI ${clientUri})` : ''} from its rejected or untrusted list, then try again.`
+/** Application URI of the connector's OPC UA client: the sidecar's (stable) host name. */
+export const clientUriFor = (sidecarName?: string | null) => sidecarName ? `urn:${sidecarName}:UA:McpServer` : undefined
+
+/** Make sure Mosaic's OPC UA session is open on the MCP server for this connection. */
+export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSessionCfg, rpc: Rpc,
+  deps: { readThumbprints?: (endpoint: string) => Promise<string[]>; connectTimeoutMs?: number; clientUri?: string } = {}): Promise<void> {
+  const cur = live.get(connId)
+  if (cur && cur.key === key) return
+  const inflight = opening.get(connId)
+  if (inflight) return inflight
+  const job = (async () => {
+    if (!cfg.endpoint) throw new OpcUaSetupError('This OPC UA connection has no server address. Edit it in Settings → MCP servers.')
+    if (!cfg.thumbprint) throw new OpcUaSetupError('The OPC UA server\'s certificate has not been confirmed. Edit the connection in Settings → MCP servers and confirm the certificate thumbprint.')
+    // Pin: the server must still present the certificate the administrator confirmed.
+    const read = deps.readThumbprints || (async (ep: string) => serverThumbprints(await getServerEndpoints(ep, { timeoutMs: 10_000 })))
+    let thumbs: string[]
+    try { thumbs = await read(cfg.endpoint) }
+    catch (e) { throw new OpcUaSetupError(`Could not reach the OPC UA server at ${cfg.endpoint}: ${(e as Error).message}`) }
+    if (!thumbs.includes(cfg.thumbprint)) {
+      throw new OpcUaSetupError(`The OPC UA server's certificate has CHANGED (now ${thumbs.join(', ') || 'none'}; confirmed ${cfg.thumbprint}). Mosaic will not connect until an administrator confirms the new certificate in Settings → MCP servers — it may be a legitimate renewal, or a different machine answering at that address.`)
+    }
+    // Drop any stale session of ours first (ignored if none), then connect with the stored login.
+    await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)
+    const args: Record<string, unknown> = {
+      endpointUrl: cfg.endpoint, name: OPCUA_SESSION, autoAcceptCerts: true,   // accepted only because the thumbprint was just verified above
+      authType: cfg.authType === 'Username' ? 'Username' : 'Anonymous',
+      ...(cfg.securityMode ? { securityMode: cfg.securityMode } : {}),
+      ...(cfg.authType === 'Username' ? { username: cfg.username || '', password: cfg.password || '' } : {}),
+    }
+    let r: { isError: boolean; text: string }
+    try { r = await rpc('Connect', args, deps.connectTimeoutMs ?? 25_000) }
+    catch (e) {
+      // The server keeps retrying a failed connect in the background; stop it.
+      await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)
+      const m = (e as Error).message
+      throw new OpcUaSetupError(/timed? ?out|aborted/i.test(m)
+        ? `The OPC UA server at ${cfg.endpoint} did not accept a session within ${Math.round((deps.connectTimeoutMs ?? 25_000) / 1000)} s. The usual cause on a first connection: ${CLIENT_CERT_HINT(deps.clientUri)} Otherwise check the security mode and the login.`
+        : `Could not open an OPC UA session: ${m.slice(0, 200)}`)
+    }
+    if (r.isError || !/connected/i.test(r.text)) {
+      await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)
+      const t = r.text
+      const hint = /BadUserAccessDenied|BadIdentityTokenRejected|BadIdentityTokenInvalid/i.test(t) ? ' The username or password was rejected.'
+        : /BadCertificate|untrusted|BadSecurityChecksFailed/i.test(t) ? ` ${CLIENT_CERT_HINT(deps.clientUri)}`
+        : ''
+      throw new OpcUaSetupError(`The OPC UA server refused the session.${hint} (${t.replace(/\s+/g, ' ').slice(0, 200)})`)
+    }
+    live.set(connId, { key, at: Date.now() })
+  })()
+  opening.set(connId, job)
+  try { await job } finally { opening.delete(connId) }
+}
+
+/** Guidance added to the MCP prompt for an OPC UA connection. */
+export const OPCUA_PROMPT = 'OPC UA (official OPC Foundation server): Mosaic keeps the session open for you, so never pass sessionName and never try to connect. '
+  + 'Find tags with Browse from the Objects folder (nodeId "i=85") or BrowseAll with a small maxDepth; read live values with ReadValues (many nodeIds in one call). '
+  + 'History is OPTIONAL in OPC UA: many PLCs and gateways keep none. Before a history question call history_capabilities; if AccessHistoryDataCapability is false, say plainly that this server holds no history and answer from live values (or a historian source) instead of guessing. '
+  + 'For trends use history_read_processed with an advertised aggregate (from history_capabilities) and a sensible processingIntervalMilliseconds, not thousands of raw samples. '
+  + 'Report the StatusCode: values whose status is not Good are not trustworthy measurements.'

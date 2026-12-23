@@ -16,6 +16,10 @@ export interface McpCatalogField {
   help?: string
   group?: string         // optional grouping hint (e.g. 'auth') for the form
   default?: string       // value used when the field is left blank
+  // Kept by Mosaic only (encrypted with the connection) and NOT passed to the sidecar — e.g. the OPC UA
+  // login, which Mosaic uses itself to open the session so the AI and the sidecar's env never hold it.
+  sessionOnly?: boolean
+  options?: string[]     // fixed choices (rendered as a select)
 }
 
 export interface McpCatalogEntry {
@@ -38,6 +42,10 @@ export interface McpCatalogEntry {
   // Resource limits for the sidecar (the manager clamps memory to 128–2048 MB and hardens every sidecar).
   memoryMb?: number
   writableRootfs?: boolean   // true only if the server must write outside /tmp
+  dataDir?: string           // a private persistent volume mounted here (e.g. a certificate store that must survive restarts)
+  cmd?: string[]             // arguments appended to the image's entrypoint (plain tokens, no shell)
+  // fixedEnv values may use {{SIDECAR_NAME}} (the container's name on the Mosaic network).
+  certPin?: 'opcua'          // the form offers "Read server certificate" for the endpoint field and pins the thumbprint
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -87,6 +95,38 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'IGNITION_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated plant network: with http:// the token crosses the network unencrypted.' },
     ],
   },
+  {
+    id: 'opcua',
+    name: 'OPC UA (OPC Foundation official MCP server)',
+    blurb: 'Browse, live values and history from any OPC UA server (PLCs, Kepware, gateways), through the OPC Foundation\'s official MCP server. Read-only in Mosaic.',
+    // Pinned by digest: the exact build Mosaic was tested with (OPC UA MCP Server 2.0.4.3, profile services,history).
+    image: 'ghcr.io/opcfoundation/uanetstandard/mcpserver@sha256:0856d5f7b76cf0e045a63bfb811e0694c29f3bdf99b23d0e8e761f69f5d5d3cc',
+    port: 5100,
+    transport: 'http',
+    path: '/mcp',
+    color: '#1A4C8B',
+    memoryMb: 384,            // .NET server; ~80 MB in use
+    dataDir: '/data',         // its OPC UA client certificate must stay the same across restarts (the plant trusts it once)
+    cmd: ['--transport', 'http', '--port', '5100'],
+    fixedEnv: {
+      HOME: '/data',                                            // certificate store + ASP.NET keys live on the data volume
+      Kestrel__Endpoints__Http__Url: 'http://0.0.0.0:5100',     // the server otherwise listens on localhost only
+      McpServer__Http__AllowedHosts__0: '{{SIDECAR_NAME}}',     // host-header check (DNS-rebinding guard)
+      OPCUA_MCP_TOOL_PROFILE: 'services,history',
+    },
+    generatedToken: { env: 'OPCUA_MCP_HTTP_TOKEN' },
+    guide: '/docs/opcua',
+    certPin: 'opcua',
+    authNote: 'Mosaic opens the OPC UA session itself with the login below; the AI never sees it. Read and confirm the server certificate before saving.',
+    fields: [
+      { key: 'OPCUA_ENDPOINT', label: 'OPC UA server address', required: true, sessionOnly: true, placeholder: 'opc.tcp://kepware01.plant.local:49320', help: 'The opc.tcp:// address of the PLC, gateway or OPC UA server.' },
+      { key: 'OPCUA_SECURITY_MODE', label: 'Security mode', sessionOnly: true, options: ['', 'SignAndEncrypt', 'Sign', 'None'], placeholder: 'strongest offered', help: 'Leave blank to use the strongest the server offers. None only on an isolated network.' },
+      { key: 'OPCUA_AUTH', label: 'Login', sessionOnly: true, options: ['Anonymous', 'Username'], default: 'Anonymous', group: 'auth' },
+      { key: 'OPCUA_USERNAME', label: 'Username', sessionOnly: true, group: 'auth', help: 'Only for Login = Username. Use a read-only account on the OPC UA server.' },
+      { key: 'OPCUA_PASSWORD', label: 'Password', secret: true, sessionOnly: true, group: 'auth' },
+      { key: 'OPCUA_CERT_THUMBPRINT', label: 'Server certificate thumbprint (SHA-1)', required: true, sessionOnly: true, placeholder: 'read it with the button, then check it', help: 'Mosaic connects only while the server presents this certificate. Compare it with the one shown on the OPC UA server before saving.' },
+    ],
+  },
 ]
 
 export function getCatalogEntry(id: string): McpCatalogEntry | undefined {
@@ -103,7 +143,7 @@ export function sidecarEndpoint(entry: McpCatalogEntry, sidecarName: string): st
 export function catalogForClient() {
   return MCP_CATALOG.map(e => ({
     id: e.id, name: e.name, blurb: e.blurb, transport: e.transport, color: e.color,
-    authNote: e.authNote, guide: e.guide,
-    fields: e.fields.map(f => ({ key: f.key, label: f.label, secret: !!f.secret, required: !!f.required, placeholder: f.placeholder, help: f.help, group: f.group, default: f.default })),
+    authNote: e.authNote, guide: e.guide, certPin: e.certPin,
+    fields: e.fields.map(f => ({ key: f.key, label: f.label, secret: !!f.secret, required: !!f.required, placeholder: f.placeholder, help: f.help, group: f.group, default: f.default, options: f.options })),
   }))
 }

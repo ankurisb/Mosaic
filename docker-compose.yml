@@ -704,7 +704,7 @@ services:
     command: ["node", "/app/mcp-manager/server.mjs"]
     environment:
       - MCP_MANAGER_TOKEN=${MCP_MANAGER_TOKEN:-}
-      - MCP_ALLOWED_IMAGES=${MCP_ALLOWED_IMAGES:-thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp}
+      - MCP_ALLOWED_IMAGES=${MCP_ALLOWED_IMAGES:-thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp,ghcr.io/opcfoundation/uanetstandard/mcpserver}
       - MCP_NETWORK=mosaic_mosaic-net
       # base64 of {"username","password","serveraddress"} so the manager can pull private images
       - MCP_REGISTRY_AUTH=${MCP_REGISTRY_AUTH:-}

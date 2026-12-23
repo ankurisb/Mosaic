@@ -40,7 +40,7 @@ class W {
   buf() { return Buffer.concat(this.parts) }
 }
 // OPC UA DateTime: 100 ns ticks since 1601-01-01.
-const uaNow = () => BigInt(Date.now()) * 10_000n + 116_444_736_000_000_000n
+const uaNow = () => BigInt(Date.now()) * BigInt(10_000) + BigInt("116444736000000000")
 
 function requestHeader(w: W, handle: number, timeoutMs: number) {
   w.nullNodeId()            // AuthenticationToken
@@ -113,6 +113,9 @@ function parseUrl(endpointUrl: string): { host: string; port: number } {
   return { host: m[1].replace(/^\[|\]$/g, ''), port: m[2] ? Number(m[2]) : 4840 }
 }
 
+// Internal marker for a dropped connection (distinct from a real OPC UA 'ERR' message, which carries a status code).
+const FAIL = '\u0000fail'
+
 /** Reads whole UA TCP messages (and reassembles chunked MSG/OPN replies). */
 class Conn {
   private buf = Buffer.alloc(0)
@@ -124,7 +127,7 @@ class Conn {
     s.on('error', e => this.fail(e))
     s.on('close', () => this.fail(new Error('connection closed by the server')))
   }
-  private fail(e: Error) { if (!this.err) this.err = e; while (this.waiters.length) this.waiters.shift()!({ type: 'ERR', final: 'F', body: Buffer.alloc(0) }) }
+  private fail(e: Error) { if (!this.err) this.err = e; while (this.waiters.length) this.waiters.shift()!({ type: FAIL, final: 'F', body: Buffer.alloc(0) }) }
   private drain() {
     while (this.buf.length >= 8) {
       const size = this.buf.readUInt32LE(4)
@@ -138,7 +141,7 @@ class Conn {
   next(): Promise<{ type: string; final: string; body: Buffer }> {
     const q = this.queue.shift(); if (q) return Promise.resolve(q)
     if (this.err) return Promise.reject(this.err)
-    return new Promise(res => this.waiters.push(res)).then(m => { if ((m as { type: string }).type === 'ERR') throw this.err || new Error('connection failed'); return m as { type: string; final: string; body: Buffer } })
+    return new Promise(res => this.waiters.push(res)).then(m => { if ((m as { type: string }).type === FAIL) throw this.err || new Error('connection failed'); return m as { type: string; final: string; body: Buffer } })
   }
   send(b: Buffer) { this.s.write(b) }
 }
