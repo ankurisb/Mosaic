@@ -82,7 +82,7 @@ Give the credentials to the Mosaic administrator through the site's usual secure
 
 ## 3. Run the setup wizard in Mosaic (Mosaic admin)
 
-Go to **Settings → MCP → Add managed server → Litmus Edge**. The wizard has three steps. Every check runs from the Mosaic server and changes nothing on Litmus Edge.
+Go to **Settings → Data sources → MCP servers → + Add managed server → Litmus Edge**. The wizard has three steps. Every check runs from the Mosaic server and changes nothing on Litmus Edge.
 
 **Step 1: Litmus Edge and certificate.**
 - Enter a name for the connection (e.g. *Pune plant, Litmus Edge*) and the HTTPS URL.
@@ -109,7 +109,7 @@ If the URL is an IP address the certificate does not cover, the check names the 
 | Stored history | each device has history, and how far back | tick **Enable Data Store** (step 2.3) |
 
 How the two "cannot change" checks work:
-- The API client check asks Litmus Edge to stop a device that does not exist (`mosaic-readonly-probe-…`). A read-only client is refused; nothing can happen either way.
+- The API client check asks Litmus Edge to stop a device that does not exist (a fresh random ID). A read-only client is refused; nothing can happen either way. If Litmus Edge rejects the request without a permission decision, the check shows **Check**: confirm the client is in the Viewers group only.
 - The DataHub check sends a write that is deliberately malformed, so nothing could be stored even if the user had write rights.
 
 Items marked **Fix** must be resolved; items marked **Check** can be accepted, for example a device with no history that you don't need.

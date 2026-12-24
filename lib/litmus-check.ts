@@ -117,6 +117,14 @@ export const realDeps: CheckDeps = {
 }
 
 // ── the checks ─────────────────────────────────────────────────────────────────────────────────────────
+/** How a change request for a non-existent device was answered: a permission refusal, an answer that says
+ *  nothing about permissions (validation / not found), or acceptance. */
+export function probeVerdict(status: number, msg: string): 'refused' | 'inconclusive' | 'allowed' {
+  if (status === 401 || status === 403 || /permission|forbidden|unauthori[sz]ed|denied|not allowed|access|privilege|role/i.test(msg)) return 'refused'
+  if (/invalid|incorrect|uuid|not found|no such|does not exist|doesn't exist|unknown|cannot find|validation|length/i.test(msg) || status >= 400) return 'inconclusive'
+  return 'allowed'
+}
+
 export async function runLitmusChecks(vals: Record<string, string>, deps: CheckDeps = realDeps): Promise<LitmusCheckResult> {
   const steps: CheckStep[] = []
   const out: LitmusCheckResult = { at: new Date().toISOString(), url: String(vals.LITMUS_URL || ''), ok: false, steps }
@@ -199,18 +207,24 @@ export async function runLitmusChecks(vals: Record<string, string>, deps: CheckD
     return stop()
   }
   devicesRaw = dlj.data!.ListDevices!
-  // Read-only probe: "stop" a device ID that cannot exist. Refused = read-only. Anything else = can change things.
-  const probeId = `mosaic-readonly-probe-${crypto.randomUUID()}`
+  // Read-only probe: "stop" a device that cannot exist (a fresh random UUID, so it passes input validation and
+  // reaches the permission check). Refused for permissions = read-only. Rejected as invalid / not found =
+  // inconclusive (the server answered before or without checking permissions). Accepted = can change things.
+  const probeId = crypto.randomUUID()
   const pr = await gql('mutation StopDevicesRequest($input: StopDevicesRequest!) { StopDevices(input: $input) }', { input: { IDs: [probeId] } })
   let prj: { data?: unknown; errors?: Array<{ message?: string }> } = {}
   try { prj = JSON.parse(pr.text) } catch { /* */ }
-  const refusedMsg = [pr.status === 401 || pr.status === 403 ? `HTTP ${pr.status}` : '', ...(prj.errors || []).map(e => e.message || '')].join(' ')
-  const refused = pr.status === 401 || pr.status === 403 || /permission|forbidden|unauthori[sz]ed|denied|not allowed|access/i.test(refusedMsg)
-  add({ id: 'api_client', title: TITLES.api_client, status: refused ? 'pass' : 'fail',
-    detail: refused ? `Logged in; DeviceHub readable (${devicesRaw.length} device${devicesRaw.length === 1 ? '' : 's'}); a change request was refused, so the client is read-only.`
-      : `Logged in and readable, but a change request was NOT refused (${refusedMsg || `HTTP ${pr.status}`}): this client can change Litmus Edge.`,
-    fix: refused ? undefined : 'Edit the API client so its only group is Viewers. Mosaic blocks writes itself, but the client should not be able to make them either.' })
-  if (!refused) return stop()
+  const probeMsg = [pr.status === 401 || pr.status === 403 ? `HTTP ${pr.status}` : '', ...(prj.errors || []).map(e => e.message || '')].join(' ').trim()
+  const outcome = probeVerdict(pr.status, probeMsg)
+  const n = `${devicesRaw.length} device${devicesRaw.length === 1 ? '' : 's'}`
+  add({ id: 'api_client', title: TITLES.api_client, status: outcome === 'refused' ? 'pass' : outcome === 'inconclusive' ? 'warn' : 'fail',
+    detail: outcome === 'refused' ? `Logged in; DeviceHub readable (${n}); a change request was refused, so the client is read-only.`
+      : outcome === 'inconclusive' ? `Logged in; DeviceHub readable (${n}). Read-only could not be proven: Litmus Edge rejected the test request without a permission decision (${probeMsg || `HTTP ${pr.status}`}).`
+      : `Logged in and readable, but a change request was accepted (${probeMsg || `HTTP ${pr.status}`}): this client can change Litmus Edge.`,
+    fix: outcome === 'refused' ? undefined : outcome === 'inconclusive'
+      ? 'Confirm on Litmus Edge (System → Access Control → Tokens) that the client\'s only group is Viewers. Mosaic blocks writes itself either way.'
+      : 'Edit the API client so its only group is Viewers. Mosaic blocks writes itself, but the client should not be able to make them either.' })
+  if (outcome === 'allowed') return stop()
 
   // 5. Version
   try {

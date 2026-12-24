@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.187] - 2026-12-24
+### Fixed
+- Litmus setup wizard: the read-only check sent a device ID that was not a UUID, so Litmus Edge rejected it on
+  input validation and the check wrongly reported the client as able to change Litmus Edge. It now sends a
+  random, non-existent device UUID; an answer with no permission decision (validation, not found) is shown as
+  Check instead of Fix, and the remaining checks run.
+
 ## [1.6.186] - 2026-12-24
 ### Added
 - Managed **Litmus Edge** connector on Litmus Automation's official MCP server (pinned image). Read-only:
