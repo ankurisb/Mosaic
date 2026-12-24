@@ -614,6 +614,13 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'litmus_tls_unverified', ms: Date.now() - started })
     return { error: `Refused data from ${c.label}: the connection to Litmus Edge could not be verified against the confirmed certificate (the server marked it "tls_warning"). Nothing from this reply was used. An administrator should check the Litmus Edge certificate (Settings → MCP servers → Edit → Read certificate).`, blocked: true, rule: 'litmus_tls_unverified' }
   }
+  // Litmus reports failures as ordinary replies ({success:false, error, message}); treat them as tool errors so
+  // the repeated-failure stop and the error path apply, rather than handing them to the model as data.
+  if (!norm.isError && c.catalog_id === LITMUS_CATALOG_ID && norm.value && typeof norm.value === 'object' && (norm.value as { success?: unknown }).success === false) {
+    const f = norm.value as { error?: unknown; message?: unknown }
+    norm.isError = true
+    norm.value = `${f.error ? `${String(f.error)}: ` : ''}${String(f.message ?? 'failed')}`
+  }
   if (norm.isError) {
     await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, tool_error: true, chars, ms: Date.now() - started })
     const msg = typeof norm.value === 'string' ? norm.value : JSON.stringify(norm.value)

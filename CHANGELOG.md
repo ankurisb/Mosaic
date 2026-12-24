@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.191] - 2026-12-24
+### Fixed
+- Litmus reports failures (DataHub login refused, Litmus Edge unreachable) as ordinary replies with
+  `success: false`. They are now treated as tool errors, so the error path and the repeated-failure stop apply
+  instead of the failure being handed to the model as data.
+
 ## [1.6.190] - 2026-12-24
 ### Fixed
 - Litmus history replies that hit their record limit are now marked INCOMPLETE, with the span they actually
