@@ -202,15 +202,23 @@ export async function ensureLitmusPin(connId: string, c: LitmusCfg, read: (c: Li
 }
 export function forgetLitmusPin(connId: string) { checked.delete(connId) }
 
+/** Tools that read live values over Litmus Edge's NATS (4222). NATS requires a login (auth_required on 4.4.3):
+ *  without a token the server drops the connection and each of these waits out a 30 s timeout, so they are
+ *  hidden and refused when no token is configured. Current values then come from DataHub (stored every second). */
+export const LITMUS_NATS_TOOLS = new Set(['list_nats_topics', 'get_current_value_from_topic', 'get_multiple_values_from_topic', 'get_current_value_of_devicehub_tag'])
+export const litmusHasNats = (vals: Record<string, string>) => !!String(vals.LITMUS_NATS_TOKEN || '').trim()
+export const LITMUS_NO_NATS_MSG = 'Live topics are not configured on this Litmus Edge connection (no NATS token), so this tool is unavailable. Take the current value as the latest stored point instead: get_device_data_for_inference with time_range "5m", sample_size 1 and include_statistics false (all tags of a device), or query_tag_data for one tag; give the timestamp with the value.'
+
 export const LITMUS_PROMPT = 'Litmus Edge (official Litmus MCP server): Mosaic supplies the Litmus Edge address and credentials, so never pass project_id, lem_device_id, device_id, nats_source or nats_port. '
-  + 'Find devices with get_devicehub_devices and their tags with get_devicehub_device_tags; read live values with get_current_value_of_devicehub_tag; history with query_tag_data or get_device_historical_data (DataHub keeps a limited window on the edge, so say how far back data goes). '
+  + 'Find devices with get_devicehub_devices and their tags with get_devicehub_device_tags. Current values: if get_current_value_of_devicehub_tag is listed use it; otherwise use the latest stored point from get_device_data_for_inference (time_range "5m", sample_size 1, include_statistics false) and give its timestamp. '
+  + 'History: get_historical_data_from_influxdb (measurement = the device measurement from list_influxdb_measurements, up to 100,000 records) for long or dense windows, query_tag_data (max 500 records) for short ones, get_tag_statistics for min/max/average; DataHub keeps a limited window on the edge, so say how far back data goes. '
   + 'If a device or tag has no history, say that DataHub storage may be off for it rather than guessing.'
 
 /** Everything the sidecar needs for a VERIFIED connection, checked before it is started: the presented
  *  certificate must be the confirmed one, and a client trusting only the resulting trust file must accept
  *  the server under the name the sidecar will use. Throws LitmusSetupError with the exact fix otherwise. */
 export async function litmusSidecarExtras(vals: Record<string, string>, read: typeof readEdgeCert = readEdgeCert, verify: typeof verifiesWith = verifiesWith,
-  lookup: (h: string) => Promise<string> = async h => (await (await import('node:dns')).promises.lookup(h)).address): Promise<{ trust_pem: string; extra_hosts?: Array<{ name: string; ip: string }> }> {
+  lookup: (h: string) => Promise<string> = async h => (await (await import('node:dns')).promises.lookup(h)).address): Promise<{ trust_pem: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs: string[] }> {
   let c: LitmusCfg
   try { c = litmusCfgFromValues(vals) } catch (e) { throw new LitmusSetupError((e as Error).message) }
   if (!c.certSha256) throw new LitmusSetupError('Read the Litmus Edge certificate and confirm its fingerprint before saving.')
@@ -235,5 +243,8 @@ export async function litmusSidecarExtras(vals: Record<string, string>, read: ty
     if (!net.isIP(ip)) { try { ip = await lookup(c.address) } catch { throw new LitmusSetupError(`Could not resolve ${c.address}.`) } }
     extra_hosts = [{ name: c.tlsName, ip }]
   }
-  return { trust_pem, ...(extra_hosts ? { extra_hosts } : {}) }
+  // The official server runs litmus-cli (Go) with a clean environment, so SSL_CERT_FILE never reaches it: it uses
+  // the system store, fails on the edge certificate and is retried unverified (tls_warning). Mounting the trust
+  // file as /etc/ssl/certs makes the CLI verify against exactly the confirmed certificate too.
+  return { trust_pem, ...(extra_hosts ? { extra_hosts } : {}), trust_dirs: ['/etc/ssl/certs'] }
 }

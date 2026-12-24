@@ -88,6 +88,7 @@ describe('sidecar trust file (before anything starts)', () => {
   it('builds the trust file from the presented chain (plus a company CA when given)', async () => {
     const r = await litmusSidecarExtras(vals(), async () => cert(), ok)
     expect(r.trust_pem).toContain('BEGIN CERTIFICATE'); expect(r.extra_hosts).toBeUndefined()
+    expect(r.trust_dirs).toEqual(['/etc/ssl/certs'])   // litmus-cli (Go) gets a clean env: it must find the trust file as the system store
     expect(trustBundle(cert(), '-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----')).toMatch(/AAAA[\s\S]*CA/)
   })
   it('refuses a certificate that is not the confirmed one', async () => {

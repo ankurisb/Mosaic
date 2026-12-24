@@ -173,11 +173,16 @@ const HOSTNAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,
 const IP_RE = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]{2,39})$/i
 function validExtraHosts(x) { return x == null || (Array.isArray(x) && x.length <= 4 && x.every(e => e && HOSTNAME_RE.test(String(e.name || '')) && IP_RE.test(String(e.ip || '')))) }
 
-async function provision({ name, image, env, port, memory_mb, read_only, data_dir, cmd, trust_pem, extra_hosts }) {
+// Where a sidecar may see its trust file as the system certificate store (read-only), for tools that run
+// subprocesses with a clean environment (Litmus: the Go litmus-cli ignores SSL_CERT_FILE because it is not passed).
+const TRUST_DIRS = new Set(['/etc/ssl/certs'])
+async function provision({ name, image, env, port, memory_mb, read_only, data_dir, cmd, trust_pem, extra_hosts, trust_dirs }) {
   if (!validName(name)) throw new Error('invalid sidecar name')
   if (!validTrustPem(trust_pem)) throw new Error('invalid trust_pem (PEM certificates only, at most 8, 32 KB)')
   if (trust_pem != null && !data_dir) throw new Error('trust_pem needs a data_dir')
   if (!validExtraHosts(extra_hosts)) throw new Error('invalid extra_hosts')
+  if (trust_dirs != null && (!Array.isArray(trust_dirs) || trust_dirs.length > 2 || trust_dirs.some(d => !TRUST_DIRS.has(String(d))))) throw new Error('invalid trust_dirs')
+  if (trust_dirs?.length && !trust_pem) throw new Error('trust_dirs needs trust_pem')
   if (!validCmd(cmd)) throw new Error('invalid cmd')
   if (data_dir != null && !DATA_DIR_RE.test(String(data_dir))) throw new Error('invalid data_dir')
   if (!imageAllowed(image)) throw new Error(`image "${image}" is not on the manager allowlist`)
@@ -197,7 +202,9 @@ async function provision({ name, image, env, port, memory_mb, read_only, data_di
       ...hardening({ memory_mb, read_only }),
       // Deliberately NO Binds / Privileged / CapAdd / PortBindings — a sidecar gets no host filesystem,
       // no extra capabilities and no published host ports. The only mount is its own named volume.
-      ...(data_dir ? { Mounts: [{ Type: 'volume', Source: await ensureVolume(name), Target: String(data_dir) }] } : {}),
+      ...(data_dir ? { Mounts: [{ Type: 'volume', Source: await ensureVolume(name), Target: String(data_dir) },
+        // the same volume (it holds only the trust file) as the system certificate store, read-only
+        ...(trust_dirs || []).map(d => ({ Type: 'volume', Source: volName(name), Target: String(d), ReadOnly: true }))] } : {}),
       ...(extra_hosts && extra_hosts.length ? { ExtraHosts: extra_hosts.map(e => `${String(e.name).toLowerCase()}:${e.ip}`) } : {}),
     },
   }

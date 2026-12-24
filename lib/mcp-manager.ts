@@ -22,7 +22,7 @@ async function call(method: string, path: string, body?: unknown, timeoutMs = 18
   return data
 }
 
-export async function provisionSidecar(args: { name: string; image: string; env: Record<string, string>; port: number; memory_mb?: number; read_only?: boolean; data_dir?: string; cmd?: string[]; trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }> }): Promise<{ ok: boolean; id?: string }> {
+export async function provisionSidecar(args: { name: string; image: string; env: Record<string, string>; port: number; memory_mb?: number; read_only?: boolean; data_dir?: string; cmd?: string[]; trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] }): Promise<{ ok: boolean; id?: string }> {
   return call('POST', '/provision', args) as Promise<{ ok: boolean; id?: string }>
 }
 /** purge: also delete the sidecar's private data volume (only when the connection itself is deleted). */

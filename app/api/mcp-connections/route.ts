@@ -16,7 +16,7 @@ function shortId(): string {
 // dropping blanks so the server sees only what was actually filled in.
 // Litmus: SSRF-check the address (plant LAN allowed; loopback and cloud metadata never), then check the
 // certificate and build the sidecar's trust file (lib/mcp-litmus). Returns the exact fix on failure.
-async function litmusPrepare(vals: Record<string, string>): Promise<{ trust_pem: string; extra_hosts?: Array<{ name: string; ip: string }> } | { error: string }> {
+async function litmusPrepare(vals: Record<string, string>): Promise<{ trust_pem: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } | { error: string }> {
   const { litmusSidecarExtras, parseLitmusUrl, LitmusSetupError } = await import('@/lib/mcp-litmus')
   try {
     const u = parseLitmusUrl(vals.LITMUS_URL || '')
@@ -213,7 +213,7 @@ export async function POST(req: Request) {
     if (missing.length) return Response.json({ error: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 })
 
     // Litmus: the certificate is checked and the sidecar's trust file built BEFORE anything starts.
-    let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }> } = {}
+    let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
     if (entry.certPin === 'litmus') {
       const r = await litmusPrepare(vals); if ('error' in r) return Response.json({ error: r.error }, { status: 400 }); litmusExtras = r
     }
@@ -299,7 +299,7 @@ export async function POST(req: Request) {
       const v = (values || {})[f.key]
       if (v != null && String(v).trim() !== '') next[f.key] = String(v)
     }
-    let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }> } = {}
+    let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
     if (entry.certPin === 'litmus') {
       const r = await litmusPrepare(next); if ('error' in r) return Response.json({ error: r.error }, { status: 400 }); litmusExtras = r
     }

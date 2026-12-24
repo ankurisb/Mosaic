@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.189] - 2026-12-24
+### Fixed
+- Litmus: tools the official server runs through its `litmus-cli` (Go) helper, such as tag status, came back
+  with a `tls_warning` and were (correctly) refused. The server starts that helper with a clean environment, so
+  the trust file set through SSL_CERT_FILE never reached it; it used the system store, failed on the edge
+  certificate and was retried unverified. The sidecar's trust volume is now also mounted read-only as
+  /etc/ssl/certs, so the helper verifies against exactly the confirmed certificate. Existing Litmus connections
+  pick this up on Edit → Update & restart.
+- Litmus: Litmus Edge's live-topic server (NATS, 4222) requires a login. Without a NATS token the four live-value
+  tools only waited out a 30-second timeout each; they are now hidden and refused, and current values are taken
+  as the latest stored point from DataHub (with its timestamp).
+
 ## [1.6.188] - 2026-12-24
 ### Changed
 - Litmus setup wizard: the read-only check now reads the permission scopes Litmus Edge lists in the client's

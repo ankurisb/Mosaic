@@ -28,6 +28,8 @@ vi.mock('./guardrails', () => ({
 const audits: Array<{ action: string; resource: string; outcome: string; detail: Record<string, unknown> }> = []
 vi.mock('./audit', () => ({ audit: async (_r: unknown, _a: unknown, action: string, resource: string, outcome: string, detail: Record<string, unknown>) => { audits.push({ action, resource, outcome, detail }) } }))
 const files: Array<{ name: string; bytes: Buffer }> = []
+// Litmus: the certificate re-check does a real TLS handshake; the gateway's own handling is what is tested here.
+vi.mock('./mcp-litmus', async (orig) => ({ ...(await orig() as object), ensureLitmusPin: async () => {} }))
 vi.mock('./generated-files', () => ({ saveGeneratedFile: async (p: { name: string; bytes: Buffer }) => { files.push(p); return { id: `F${files.length}`, name: p.name, mime: 'application/json', size: p.bytes.length } } }))
 
 let srv: FakeMcp
@@ -360,5 +362,43 @@ describe('MCP gateway — client hardening', () => {
       expect(JSON.stringify(bad)).not.toContain('wrong-secret')    // the IdP echoed it; Mosaic does not
       expect(JSON.stringify(audits)).not.toContain('s3cret-value')
     } finally { gw._resetCaches(); await secured.close(); await idp.close() }
+  })
+})
+
+describe('MCP gateway — managed Litmus Edge', () => {
+  it('without a NATS token the live-topic tools are hidden and refused (they would only time out); a tls_warning reply is refused', async () => {
+    const lit = await startFakeMcp({
+      tools: [
+        { name: 'get_devicehub_devices', description: 'List devices', annotations: { readOnlyHint: true } },
+        { name: 'get_current_value_of_devicehub_tag', description: 'Live tag value', annotations: { readOnlyHint: true } },
+        { name: 'get_all_tags_status', description: 'Tag status', annotations: { readOnlyHint: true } },
+        { name: 'create_devicehub_device', description: 'Create a device' },
+      ],
+      handlers: {
+        get_devicehub_devices: () => text({ success: true, devices: [{ name: 'plc-lab' }] }),
+        get_current_value_of_devicehub_tag: () => text({ success: true, value: 1 }),
+        get_all_tags_status: () => text({ success: true, statuses: [], tls_warning: 'TLS certificate verification FAILED for this call; retried without verification' }),
+      },
+    })
+    try {
+      const { encrypt } = await import('./encrypt')
+      const vals = { LITMUS_URL: 'https://litmusedge', LITMUS_CLIENT_ID: 'cid', LITMUS_CLIENT_SECRET: 'sec', LITMUS_CERT_SHA256: 'AC'.repeat(32) }
+      addConn('LIT1', lit.url, { managed: 1, catalog_id: 'litmus', env_enc: encrypt(JSON.stringify(vals)) })
+      const listed = (await gw.listToolsForPrompt('LIT1')).tools.map(t => t.name)
+      expect(listed).toEqual(['get_devicehub_devices', 'get_all_tags_status'])          // preset: create blocked; live tool hidden
+      const r = await gw.callMcpTool('LIT1', 'get_current_value_of_devicehub_tag', { device_name: 'plc-lab', tag_name: 'StepUp' }, ctx) as Record<string, unknown>
+      expect(r.rule).toBe('litmus_no_live_topics'); expect(String(r.error)).toMatch(/get_device_data_for_inference/)
+      expect(lit.stats.calls.get_current_value_of_devicehub_tag).toBeUndefined()        // never sent
+      const ok = await gw.callMcpTool('LIT1', 'get_devicehub_devices', {}, ctx) as Record<string, unknown>
+      expect(ok.error).toBeUndefined()
+      const tw = await gw.callMcpTool('LIT1', 'get_all_tags_status', {}, ctx) as Record<string, unknown>
+      expect(tw.rule).toBe('litmus_tls_unverified'); expect(JSON.stringify(tw)).not.toMatch(/statuses/)
+      // with a token, the live tool is listed and reaches the server
+      gw._resetCaches()
+      addConn('LIT2', lit.url, { managed: 1, catalog_id: 'litmus', env_enc: encrypt(JSON.stringify({ ...vals, LITMUS_NATS_TOKEN: 'tok' })) })
+      expect((await gw.listToolsForPrompt('LIT2')).tools.map(t => t.name)).toContain('get_current_value_of_devicehub_tag')
+      const live = await gw.callMcpTool('LIT2', 'get_current_value_of_devicehub_tag', { device_name: 'plc-lab', tag_name: 'StepUp' }, ctx) as Record<string, unknown>
+      expect(live.error).toBeUndefined(); expect(lit.stats.calls.get_current_value_of_devicehub_tag).toBe(1)
+    } finally { await lit.close() }
   })
 })

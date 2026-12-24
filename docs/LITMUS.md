@@ -42,7 +42,7 @@ Most failed commissioning visits come down to three things, and the pack settles
 | Litmus Edge address, e.g. `https://le-pune-01.plant.local` | everything | site |
 | **OAuth 2.0 API client** in the **Viewers** group | devices, tags, live values, twins, events | Litmus admin |
 | **DataHub DB user** with **READ** on `tsdata` | history | Litmus admin |
-| Access token for live topics (optional) | live topic values | Litmus admin |
+| Access token for live topics (optional) | live values pushed by Litmus Edge. Without it, Mosaic takes the current value as the latest point stored in DataHub (stored every 1–10 s, with its timestamp), and the live-topic tools are switched off | Litmus admin |
 | TCP **443** open from the Mosaic server | everything | site IT/OT |
 | TCP **8086** open from the Mosaic server | history | site IT/OT |
 | TCP **4222** open from the Mosaic server (only with a token) | live topics | site IT/OT |

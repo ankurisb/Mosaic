@@ -23,7 +23,7 @@ vi.mock('@/lib/mcp-manager', () => ({
 vi.mock('@/lib/mcp-litmus', async (orig) => ({ ...(await orig() as object),
   litmusSidecarExtras: async (v: Record<string, string>) => {
     if (v.LITMUS_CERT_SHA256 === 'BAD') { const { LitmusSetupError } = await orig() as typeof import('@/lib/mcp-litmus'); throw new LitmusSetupError('The certificate Litmus Edge presents now is not the one confirmed') }
-    return { trust_pem: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n', ...(v.LITMUS_TLS_NAME ? { extra_hosts: [{ name: v.LITMUS_TLS_NAME, ip: '10.2.0.40' }] } : {}) }
+    return { trust_pem: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n', trust_dirs: ['/etc/ssl/certs'], ...(v.LITMUS_TLS_NAME ? { extra_hosts: [{ name: v.LITMUS_TLS_NAME, ip: '10.2.0.40' }] } : {}) }
   } }))
 type Route = typeof import('./route')
 let route: Route
@@ -132,7 +132,7 @@ describe('managed Litmus Edge connector', () => {
     const r = await post({ action: 'provision', catalog_id: 'litmus', label: 'Pune Litmus', values: lv })
     expect(r.status).toBe(200)
     const p = provisioned[0] as unknown as Record<string, any>
-    expect(p.trust_pem).toContain('BEGIN CERTIFICATE')
+    expect(p.trust_pem).toContain('BEGIN CERTIFICATE'); expect(p.trust_dirs).toEqual(['/etc/ssl/certs'])
     expect(p.extra_hosts).toEqual([{ name: 'le-pune-01', ip: '10.2.0.40' }])
     expect(p.cmd).toEqual(['/app/.venv/bin/python3', 'src/server.py'])
     expect(p.data_dir).toBe('/data')

@@ -20,7 +20,7 @@ import { saveGeneratedFile } from './generated-files'
 import { log } from './logger'
 import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
-import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
+import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, LITMUS_NATS_TOOLS, LITMUS_NO_NATS_MSG, litmusHasNats, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
 import { OPCUA_CATALOG_ID, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
@@ -318,14 +318,18 @@ async function notifyDrift(label: string, d: { added: string[]; changed: string[
 export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ name: string; description: string; needs_approval: boolean; args?: string }>; note?: string }> {
   const inv = await refreshTools(id)
   const out: Array<{ name: string; description: string; needs_approval: boolean; args?: string }> = []
-  const catalogId = (await loadConn(id)).catalog_id
+  const conn = await loadConn(id)
+  const catalogId = conn.catalog_id
   const isOpc = catalogId === OPCUA_CATALOG_ID
   const isLitmus = catalogId === LITMUS_CATALOG_ID
+  let litmusNats = true
+  if (isLitmus) { try { litmusNats = litmusHasNats(conn.env_enc ? JSON.parse(decrypt(conn.env_enc)) : {}) } catch { litmusNats = false } }
   for (const t of inv.tools) {
     const d = inv.policy[t.name]
     const cls = inv.snapshot[t.name]?.cls
     if (cls === 'ot_write' || !d || d === 'block') continue
     if (isOpc && OPCUA_HIDDEN.has(t.name)) continue
+    if (isLitmus && !litmusNats && LITMUS_NATS_TOOLS.has(t.name)) continue   // NATS needs a token; without one these only time out
     let args = argSummary(inv.snapshot[t.name]?.input_schema ?? (t as { input_schema?: unknown }).input_schema)
     if (isOpc && args) args = args.split(', ').filter(a => !/^sessionName\*?$/.test(a)).join(', ') || undefined   // Mosaic supplies the session
     if (isLitmus && args) args = args.split(', ').filter(a => !LITMUS_STRIPPED_ARGS.includes(a.replace(/\*$/, ''))).join(', ') || undefined   // routing args are Mosaic's
@@ -541,6 +545,11 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
       let vals: Record<string, string> = {}
       try { vals = c.env_enc ? JSON.parse(decrypt(c.env_enc)) : {} } catch { /* corrupt */ }
       await ensureLitmusPin(id, litmusCfgFromValues(vals))
+      if (LITMUS_NATS_TOOLS.has(toolName) && !litmusHasNats(vals)) {
+        slot.release()
+        await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'litmus_no_live_topics' })
+        return { error: LITMUS_NO_NATS_MSG, blocked: true, rule: 'litmus_no_live_topics' }
+      }
     } catch (e) {
       slot.release()
       const msg = (e as Error).message
