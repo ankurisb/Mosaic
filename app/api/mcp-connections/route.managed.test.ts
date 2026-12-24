@@ -152,4 +152,9 @@ describe('managed Litmus Edge connector', () => {
       expect([u, r.status]).toEqual([u, 400])
     }
   })
+  it('litmus-check refuses loopback/metadata addresses and non-Litmus connections', async () => {
+    for (const u of ['https://127.0.0.1', 'https://169.254.169.254', 'http://le']) expect((await post({ action: 'litmus-check', values: { ...lv, LITMUS_URL: u } })).status).toBe(400)
+    const ign = await post({ action: 'provision', catalog_id: 'ignition', label: 'x', values: { IGNITION_URL: 'https://gw:8043', IGNITION_KEY: 'k'.repeat(40) } })
+    expect((await post({ action: 'litmus-check', id: ign.data.id, values: {} })).status).toBe(400)
+  })
 })

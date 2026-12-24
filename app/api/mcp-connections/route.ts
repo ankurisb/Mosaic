@@ -237,6 +237,34 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, id: (rows[0] as { id: string })?.id, sidecar_name: sidecarName, endpoint_url: endpoint })
   }
 
+  // -- LITMUS SETUP CHECKS -- the wizard: address, ports, certificate, API client (read-only), version, DataHub,
+  // NATS and stored history, each pass/warn/fail with the fix, plus a commissioning report. Changes nothing.
+  if (action === 'litmus-check') {
+    const { values, id, site } = body as { values?: Record<string, string>; id?: string; site?: string }
+    let vals: Record<string, string> = {}
+    if (id) {   // editing: blank fields (secrets) keep the stored values
+      const rows = await sql`SELECT env_enc, catalog_id FROM mcp_connections WHERE id=${id}`
+      const row = rows[0] as { env_enc: string | null; catalog_id: string | null } | undefined
+      if (!row || row.catalog_id !== 'litmus') return Response.json({ error: 'Not a Litmus connection' }, { status: 400 })
+      try { vals = row.env_enc ? JSON.parse(decrypt(row.env_enc)) : {} } catch { /* corrupt */ }
+    }
+    for (const [k, v] of Object.entries(values || {})) if (v != null && String(v).trim() !== '') vals[k] = String(v)
+    if (values && 'LITMUS_CERT_SHA256' in values && String(values.LITMUS_CERT_SHA256 || '').trim() === '' && !id) delete vals.LITMUS_CERT_SHA256
+    try {
+      const { parseLitmusUrl } = await import('@/lib/mcp-litmus')
+      const u = parseLitmusUrl(vals.LITMUS_URL || '')
+      const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+      const safe = await assertUrlSafe(`https://${u.host.includes(':') ? `[${u.host}]` : u.host}:${u.port}/`, 'lan')
+      if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+    } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+    const { runLitmusChecks, litmusReportMarkdown } = await import('@/lib/litmus-check')
+    const result = await runLitmusChecks(vals)
+    let mosaicVersion = ''
+    try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
+    try { const { audit } = await import('@/lib/audit'); await audit(req, { id: session.id, email: session.email, role: session.role }, 'MCP_SETUP_CHECK', `mcp:${id || 'new-litmus'}`, result.ok ? 'success' : 'failure', { url: result.url, steps: result.steps.map(s => `${s.id}:${s.status}`) }) } catch { /* audit best-effort */ }
+    return Response.json({ ok: true, result, report_md: litmusReportMarkdown(result, { site: site || undefined, by: session.email, mosaicVersion }) })
+  }
+
   // -- MANAGED STATUS -- inspect a managed sidecar (running state + log tail) --
   if (action === 'managed-status') {
     const { id } = body as { id?: string }

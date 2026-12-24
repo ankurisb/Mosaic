@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { SessionUser } from '@/lib/auth'
 import { PageTitle, PageSub, INP, SEL, Btn, Badge, Field, Alert, Spinner, Toggle } from './ui'
+import LitmusWizard from './LitmusWizard'
 
 interface McpConn {
   id: string
@@ -37,7 +38,7 @@ const CLS_LABEL: Record<ReviewTool['cls'], { label: string; color: 'green' | 'am
 }
 
 interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string; options?: string[] }
-interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; guide?: string; certPin?: string; fields: CatalogField[] }
+interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; guide?: string; certPin?: string; wizard?: string; fields: CatalogField[] }
 interface CertInfo { busy?: boolean; error?: string; application_name?: string; application_uri?: string; product_uri?: string; thumbprints?: string[]; endpoints?: Array<{ security_mode: string; security_policy: string; logins: string[]; thumbprint: string | null }> }
 
 const EMPTY = { id: '', label: '', endpoint_url: '', transport: 'http', token: '', description: '', enabled: true, auth_type: 'bearer' as 'none' | 'bearer' | 'oauth', oauth: { token_url: '', client_id: '', client_secret: '', scope: '', audience: '' } }
@@ -322,7 +323,10 @@ export default function TabMcp({ user }: { user: SessionUser }) {
         return (
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow)' }}>
             <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>{catForm.id ? `Edit ${entry.name}` : `Set up ${entry.name}`}</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>{entry.blurb}</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>{entry.blurb}{entry.wizard && entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
+            {entry.wizard === 'litmus' ? (
+              <LitmusWizard form={catForm} setForm={setCatForm} onSave={saveManaged} saving={busy} testResult={testResult} onCancel={() => { setCatForm(null); setTestResult(null) }} />
+            ) : (<>
             <Field label="Name">
               <input style={INP} value={catForm.label} onChange={e => setCatForm({ ...catForm, label: e.target.value })} placeholder={entry.name} />
             </Field>
@@ -379,6 +383,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
               <Btn variant="primary" onClick={saveManaged} disabled={busy || !catForm.label}>{busy ? (catForm.id ? 'Updating…' : 'Provisioning…') : (catForm.id ? 'Update & restart' : 'Provision & connect')}</Btn>
               <Btn onClick={() => { setCatForm(null); setTestResult(null) }}>Cancel</Btn>
             </div>
+            </>)}
           </div>
         )
       })()}
