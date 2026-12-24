@@ -57,11 +57,12 @@ class HttpMcpClient implements McpClient {
   private sessionId?: string
   negotiatedVersion = MCP_PROTOCOL_VERSION
   serverVersion?: string
-  constructor(private endpoint: string, private token?: string, private maxBytes = 1_000_000) {}
+  constructor(private endpoint: string, private token?: string, private maxBytes = 1_000_000, private extraHeaders: Record<string, string> = {}) {}
   async rpc(method: string, params: Record<string, unknown>, isNotification = false, timeoutMs = 30000) {
     const msg: Record<string, unknown> = { jsonrpc: '2.0', method, params }
     if (!isNotification) msg.id = 1
     const headers: Record<string, string> = {
+      ...this.extraHeaders,   // per-connection headers some servers take credentials in (e.g. Litmus); set by the gateway only
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       'MCP-Protocol-Version': this.negotiatedVersion,
@@ -285,7 +286,7 @@ async function readCapped(res: Response, maxBytes: number): Promise<string> {
 }
 
 // Connect + MCP handshake (initialize → notifications/initialized) for the chosen transport.
-export async function mcpConnect(endpoint: string, token?: string, timeoutMs = 15000, transport: McpTransport = 'http', maxBytes = 1_000_000): Promise<McpClient> {
+export async function mcpConnect(endpoint: string, token?: string, timeoutMs = 15000, transport: McpTransport = 'http', maxBytes = 1_000_000, extraHeaders?: Record<string, string>): Promise<McpClient> {
   let client: McpClient
   if (transport === 'stdio') {
     // No URL/SSRF check — `endpoint` is a launcher command, guarded in spawnProc().
@@ -298,8 +299,9 @@ export async function mcpConnect(endpoint: string, token?: string, timeoutMs = 1
     // own API) and cloud-metadata stay blocked.
     const safe = await assertUrlSafe(endpoint, 'lan')
     if (!safe.ok) throw new Error(`MCP endpoint blocked: ${safe.reason}`)
+    if (transport === 'sse' && extraHeaders && Object.keys(extraHeaders).length) throw new Error('per-connection headers need the Streamable HTTP transport')
     if (transport === 'sse') { const s = new SseMcpClient(endpoint, token, maxBytes); await s.open(timeoutMs); client = s }
-    else client = new HttpMcpClient(endpoint, token, maxBytes)
+    else client = new HttpMcpClient(endpoint, token, maxBytes, extraHeaders)
   }
   const init = await client.rpc('initialize', { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'mosaic', version: '1.0' } }, false, timeoutMs)
   const sv = String(((init?.result as Record<string, unknown> | undefined)?.protocolVersion) || '')

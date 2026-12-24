@@ -20,6 +20,7 @@ import { saveGeneratedFile } from './generated-files'
 import { log } from './logger'
 import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
+import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
 import { OPCUA_CATALOG_ID, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
@@ -144,14 +145,22 @@ const connecting = new Map<string, Promise<McpClient>>()
 async function getClient(c: ConnRow, forceNewToken = false): Promise<McpClient> {
   const token = await tokenFor(c, forceNewToken)
   const { createHash } = await import('node:crypto')
-  const key = `${c.endpoint_url}|${c.transport || 'http'}|${createHash('sha256').update(token || '').digest('hex').slice(0, 16)}`
+  // Managed Litmus: the server takes the Litmus Edge address and credentials as headers on each request.
+  // They come from the encrypted connection settings here and never reach the AI or the sidecar's config.
+  let extra: Record<string, string> | undefined
+  if (c.catalog_id === LITMUS_CATALOG_ID) {
+    let vals: Record<string, string> = {}
+    try { vals = c.env_enc ? JSON.parse(decrypt(c.env_enc)) : {} } catch { /* corrupt */ }
+    extra = litmusHeaders(litmusCfgFromValues(vals))
+  }
+  const key = `${c.endpoint_url}|${c.transport || 'http'}|${createHash('sha256').update(token || '').update(JSON.stringify(extra || {})).digest('hex').slice(0, 16)}`
   const p = pool.get(c.id)
   if (p && p.key === key) return p.client
   const inflight = connecting.get(`${c.id}|${key}`)
   if (inflight) return inflight
   if (p) closePooled(c.id)
   const job = (async () => {
-    return mcpConnect(c.endpoint_url, token, 15_000, (c.transport as McpTransport) || 'http', MAX_RESPONSE_BYTES)
+    return mcpConnect(c.endpoint_url, token, 15_000, (c.transport as McpTransport) || 'http', MAX_RESPONSE_BYTES, extra)
   })()
   connecting.set(`${c.id}|${key}`, job)
   let client: McpClient
@@ -269,6 +278,11 @@ export async function refreshTools(id: string, opts: { force?: boolean; ctx?: Mc
       for (const t of tools) policy[t.name] = opcuaDecision(t.name)
       state = 'reviewed'
       await auditMcp(opts.ctx, 'MCP_POLICY_UPDATE', `mcp:${id}`, 'success', { via: 'opcua_preset', allowed: Object.entries(policy).filter(([, d]) => d === 'allow').map(([n]) => n) })
+    } else if (c.catalog_id === LITMUS_CATALOG_ID) {
+      // Managed Litmus Edge (official Litmus server): Mosaic's curated read-only policy (lib/mcp-litmus).
+      for (const t of tools) policy[t.name] = litmusDecision(t.name)
+      state = 'reviewed'
+      await auditMcp(opts.ctx, 'MCP_POLICY_UPDATE', `mcp:${id}`, 'success', { via: 'litmus_preset', allowed: Object.entries(policy).filter(([, d]) => d === 'allow').map(([n]) => n) })
     } else if (state === 'legacy') {
       for (const t of tools) policy[t.name] = classifyTool(t).suggested
       state = 'reviewed'
@@ -304,7 +318,9 @@ async function notifyDrift(label: string, d: { added: string[]; changed: string[
 export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ name: string; description: string; needs_approval: boolean; args?: string }>; note?: string }> {
   const inv = await refreshTools(id)
   const out: Array<{ name: string; description: string; needs_approval: boolean; args?: string }> = []
-  const isOpc = (await loadConn(id)).catalog_id === OPCUA_CATALOG_ID
+  const catalogId = (await loadConn(id)).catalog_id
+  const isOpc = catalogId === OPCUA_CATALOG_ID
+  const isLitmus = catalogId === LITMUS_CATALOG_ID
   for (const t of inv.tools) {
     const d = inv.policy[t.name]
     const cls = inv.snapshot[t.name]?.cls
@@ -312,6 +328,7 @@ export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ n
     if (isOpc && OPCUA_HIDDEN.has(t.name)) continue
     let args = argSummary(inv.snapshot[t.name]?.input_schema ?? (t as { input_schema?: unknown }).input_schema)
     if (isOpc && args) args = args.split(', ').filter(a => !/^sessionName\*?$/.test(a)).join(', ') || undefined   // Mosaic supplies the session
+    if (isLitmus && args) args = args.split(', ').filter(a => !LITMUS_STRIPPED_ARGS.includes(a.replace(/\*$/, ''))).join(', ') || undefined   // routing args are Mosaic's
     out.push({ name: t.name, description: sanitizeToolText(t.description || '', 160), needs_approval: d === 'confirm', args })
   }
   const hidden = inv.tools.length - out.length
@@ -517,6 +534,21 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     }
     callArgs = withSession(args, inv?.snapshot[toolName]?.input_schema)
   }
+  const isLitmus = c.catalog_id === LITMUS_CATALOG_ID
+  if (isLitmus) {
+    // The Litmus Edge certificate must still be the one an administrator confirmed (re-checked every 10 min).
+    try {
+      let vals: Record<string, string> = {}
+      try { vals = c.env_enc ? JSON.parse(decrypt(c.env_enc)) : {} } catch { /* corrupt */ }
+      await ensureLitmusPin(id, litmusCfgFromValues(vals))
+    } catch (e) {
+      slot.release()
+      const msg = (e as Error).message
+      await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, stage: 'litmus_certificate', error: msg.slice(0, 200), ms: Date.now() - started })
+      return { error: e instanceof LitmusSetupError ? msg : `Could not check the Litmus Edge certificate: ${msg}`, rule: 'litmus_certificate' }
+    }
+    callArgs = litmusArgs(args)
+  }
   let sessionRetried = false
   try {
     for (;;) {
@@ -566,6 +598,13 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   const norm = normalizeResult(result)
   const serialized = typeof norm.value === 'string' ? norm.value : JSON.stringify(norm.value)
   const chars = serialized?.length || 0
+  if (c.catalog_id === LITMUS_CATALOG_ID && tlsWarningIn(serialized || '')) {
+    // The Litmus server fell back to an UNVERIFIED connection (it retries without certificate checks and marks
+    // the reply). With Mosaic's pinned trust file that means the certificate no longer matches: refuse the data.
+    forgetLitmusPin(id)
+    await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'litmus_tls_unverified', ms: Date.now() - started })
+    return { error: `Refused data from ${c.label}: the connection to Litmus Edge could not be verified against the confirmed certificate (the server marked it "tls_warning"). Nothing from this reply was used. An administrator should check the Litmus Edge certificate (Settings → MCP servers → Edit → Read certificate).`, blocked: true, rule: 'litmus_tls_unverified' }
+  }
   if (norm.isError) {
     await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, tool_error: true, chars, ms: Date.now() - started })
     const msg = typeof norm.value === 'string' ? norm.value : JSON.stringify(norm.value)

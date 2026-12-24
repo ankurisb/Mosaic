@@ -35,7 +35,8 @@ export async function mcpPromptSection(conns: McpConnRow[]): Promise<string> {
         ? `\n    compute_oee machines on this connection (${assets.length}): ${assets.join(', ')} — use compute_oee (with group_by for trends/shifts) for OEE, downtime, MTBF/MTTR and energy per part; for several machines use ONE compute_oee call with assets; to screen one tag across machines use screen_fleet_tags; use query_mcp for other tags.`
         : `\n    compute_oee fleet on this connection: ${assets.length} machines (e.g. ${assets.slice(0, 12).join(', ')} …; this list is NOT complete). For rankings, plant/line comparisons or "which machines" questions make ONE compute_oee call with assets ["*"] or a pattern (and rollup_by) — never one call per machine. To COUNT or LIST machines (per plant: rollup_by) use compute_oee with list_only: true — it reads no history. To screen ONE tag across the fleet (rising vibration, temperature, current) use screen_fleet_tags — never loop query_mcp over machines. For one machine, pass its exact name.`
     const { OPCUA_CATALOG_ID, OPCUA_PROMPT } = await import('./mcp-opcua')
-    const opcLine = m.catalog_id === OPCUA_CATALOG_ID ? `\n    ${OPCUA_PROMPT}` : ''
+    const { LITMUS_CATALOG_ID, LITMUS_PROMPT } = await import('./mcp-litmus')
+    const opcLine = m.catalog_id === OPCUA_CATALOG_ID ? `\n    ${OPCUA_PROMPT}` : m.catalog_id === LITMUS_CATALOG_ID ? `\n    ${LITMUS_PROMPT}` : ''
     return `- connection_id:"${m.id}" | "${m.label}"${descNote}\n${toolLines}${opcLine}${assetLine}`
   }))
   return '\n\n## MCP servers (query_mcp tool — use connection_id + tool_name)\nThe tool names below are NOT tools you can call directly: always call query_mcp({ connection_id, tool_name, arguments }). Use exactly the argument names shown (* = required).\n' +

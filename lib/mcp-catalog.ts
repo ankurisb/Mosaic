@@ -45,7 +45,8 @@ export interface McpCatalogEntry {
   dataDir?: string           // a private persistent volume mounted here (e.g. a certificate store that must survive restarts)
   cmd?: string[]             // arguments appended to the image's entrypoint (plain tokens, no shell)
   // fixedEnv values may use {{SIDECAR_NAME}} (the container's name on the Mosaic network).
-  certPin?: 'opcua'          // the form offers "Read server certificate" for the endpoint field and pins the thumbprint
+  certPin?: 'opcua' | 'litmus'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
+  wizard?: 'litmus'          // guided setup with live checks (Settings → MCP servers)
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -128,6 +129,41 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'OPCUA_CERT_THUMBPRINT', label: 'Server certificate thumbprint (SHA-1)', required: true, sessionOnly: true, placeholder: 'read it with the button, then check it', help: 'Mosaic connects only while the server presents this certificate. Compare it with the one shown on the OPC UA server before saving.' },
     ],
   },
+  {
+    id: 'litmus',
+    name: 'Litmus Edge (Litmus official MCP server)',
+    blurb: 'DeviceHub devices and tags, live values, DataHub history, digital twins and system events from Litmus Edge, through Litmus Automation\'s official MCP server. Read-only in Mosaic.',
+    // Pinned by digest: the exact build Mosaic was tested with (Litmus MCP Server 1.5.0, Dec 2026).
+    image: 'ghcr.io/litmusautomation/litmus-mcp-server@sha256:8a2ec33fe3fb150391ffb957a5366a45b9c5e670413161b7f1ae8a7353798104',
+    port: 8000,
+    transport: 'http',
+    path: '/mcp',
+    color: '#12302E',
+    memoryMb: 512,
+    dataDir: '/data',                                   // holds the trust file (Litmus Edge's confirmed certificate)
+    cmd: ['/app/.venv/bin/python3', 'src/server.py'],   // the MCP server only; the image's default also starts an unauthenticated web chat UI
+    fixedEnv: {
+      HOME: '/tmp', XDG_CACHE_HOME: '/tmp/.cache',      // the SDK caches under $HOME; the root filesystem stays read-only
+      REQUESTS_CA_BUNDLE: '/data/mosaic-trust.pem',     // the ONLY certificates the server trusts: Litmus Edge's confirmed one
+      SSL_CERT_FILE: '/data/mosaic-trust.pem',
+      VALIDATE_CERTIFICATE: 'true',
+    },
+    guide: '/docs/litmus',
+    certPin: 'litmus',
+    wizard: 'litmus',
+    authNote: 'Mosaic adds these credentials to each request itself; the AI never sees them and the server keeps none. Use the setup wizard to check each step.',
+    fields: [
+      { key: 'LITMUS_URL', label: 'Litmus Edge URL', required: true, sessionOnly: true, placeholder: 'https://le-pune-01.plant.local', help: 'HTTPS address of Litmus Edge (host or host:port).' },
+      { key: 'LITMUS_TLS_NAME', label: 'Name on the certificate', sessionOnly: true, placeholder: 'only if the URL is an IP the certificate does not cover', help: 'Mosaic connects using this name and maps it to the URL\'s address, so the certificate check still passes.' },
+      { key: 'LITMUS_CLIENT_ID', label: 'API client ID (OAuth 2.0)', required: true, sessionOnly: true, help: 'System → Access Control → Tokens → OAuth 2.0 Client, in the Viewers group only.' },
+      { key: 'LITMUS_CLIENT_SECRET', label: 'API client secret', required: true, secret: true, sessionOnly: true },
+      { key: 'LITMUS_DB_USER', label: 'DataHub user (history)', sessionOnly: true, help: 'DataHub → DB Users, READ on tsdata. Leave blank for live values only.' },
+      { key: 'LITMUS_DB_PASSWORD', label: 'DataHub password', secret: true, sessionOnly: true },
+      { key: 'LITMUS_NATS_TOKEN', label: 'NATS token (optional, live topics)', secret: true, sessionOnly: true },
+      { key: 'LITMUS_CERT_SHA256', label: 'Litmus Edge certificate fingerprint (SHA-256)', required: true, sessionOnly: true, placeholder: 'read it with the button, then check it', help: 'Mosaic connects only while Litmus Edge presents this certificate.' },
+      { key: 'LITMUS_CA_PEM', label: 'Company root CA (PEM, optional)', sessionOnly: true, help: 'Only if Litmus Edge uses a company-CA certificate and does not send the full chain.' },
+    ],
+  },
 ]
 
 export function getCatalogEntry(id: string): McpCatalogEntry | undefined {
@@ -144,7 +180,7 @@ export function sidecarEndpoint(entry: McpCatalogEntry, sidecarName: string): st
 export function catalogForClient() {
   return MCP_CATALOG.map(e => ({
     id: e.id, name: e.name, blurb: e.blurb, transport: e.transport, color: e.color,
-    authNote: e.authNote, guide: e.guide, certPin: e.certPin,
+    authNote: e.authNote, guide: e.guide, certPin: e.certPin, wizard: e.wizard,
     fields: e.fields.map(f => ({ key: f.key, label: f.label, secret: !!f.secret, required: !!f.required, placeholder: f.placeholder, help: f.help, group: f.group, default: f.default, options: f.options })),
   }))
 }

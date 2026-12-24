@@ -46,7 +46,7 @@ function validName(n) { return typeof n === 'string' && /^[a-z0-9][a-z0-9_-]{1,6
 // --- raw Docker Engine API over the unix socket (unversioned paths use the daemon default) --------
 function docker(method, path, body, { stream = false, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
-    const payload = body != null ? Buffer.from(JSON.stringify(body)) : null
+    const payload = body == null ? null : Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))
     const req = http.request({ socketPath: SOCKET, method, path, headers: {
       'Content-Type': 'application/json', ...(payload ? { 'Content-Length': payload.length } : {}), ...headers,
     } }, res => {
@@ -143,8 +143,41 @@ async function purgeVolume(name) {
 const ARG_RE = /^[A-Za-z0-9._:/=,+@-]{1,128}$/
 function validCmd(cmd) { return cmd == null || (Array.isArray(cmd) && cmd.length <= 16 && cmd.every(a => typeof a === 'string' && ARG_RE.test(a))) }
 
-async function provision({ name, image, env, port, memory_mb, read_only, data_dir, cmd }) {
+// A sidecar may be given ONE trust file: PEM certificates only (e.g. the plant server's own certificate, so
+// the sidecar's TLS verification trusts exactly that and nothing else). It is written into the sidecar's own
+// data volume before the container starts; no shell, no host path.
+const TRUST_FILE = 'mosaic-trust.pem'
+function validTrustPem(p) {
+  if (p == null) return true
+  if (typeof p !== 'string' || p.length > 32768) return false
+  const blocks = p.match(/-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----/g) || []
+  return blocks.length > 0 && blocks.length <= 8 && p.replace(/-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----/g, '').trim() === ''
+}
+// One-file POSIX tar for Docker's archive API.
+function tarOne(filename, content) {
+  const data = Buffer.from(content, 'utf8')
+  const h = Buffer.alloc(512)
+  const put = (str, off, len) => h.write(str.slice(0, len), off, 'ascii')
+  put(filename, 0, 100); put('0000644\0', 100, 8); put('0000000\0', 108, 8); put('0000000\0', 116, 8)
+  put(data.length.toString(8).padStart(11, '0') + '\0', 124, 12)
+  put(Math.floor(Date.now() / 1000).toString(8).padStart(11, '0') + '\0', 136, 12)
+  h.fill(0x20, 148, 156); put('0', 156, 1); put('ustar\0', 257, 6); put('00', 263, 2)
+  let sum = 0; for (const b of h) sum += b
+  put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8)
+  const pad = Buffer.alloc((512 - (data.length % 512)) % 512)
+  return Buffer.concat([h, data, pad, Buffer.alloc(1024)])
+}
+// Optional static name → IP entries (e.g. the name on a plant server's certificate when the site has no DNS
+// for it). DNS-name : IPv4/IPv6 only.
+const HOSTNAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/
+const IP_RE = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]{2,39})$/i
+function validExtraHosts(x) { return x == null || (Array.isArray(x) && x.length <= 4 && x.every(e => e && HOSTNAME_RE.test(String(e.name || '')) && IP_RE.test(String(e.ip || '')))) }
+
+async function provision({ name, image, env, port, memory_mb, read_only, data_dir, cmd, trust_pem, extra_hosts }) {
   if (!validName(name)) throw new Error('invalid sidecar name')
+  if (!validTrustPem(trust_pem)) throw new Error('invalid trust_pem (PEM certificates only, at most 8, 32 KB)')
+  if (trust_pem != null && !data_dir) throw new Error('trust_pem needs a data_dir')
+  if (!validExtraHosts(extra_hosts)) throw new Error('invalid extra_hosts')
   if (!validCmd(cmd)) throw new Error('invalid cmd')
   if (data_dir != null && !DATA_DIR_RE.test(String(data_dir))) throw new Error('invalid data_dir')
   if (!imageAllowed(image)) throw new Error(`image "${image}" is not on the manager allowlist`)
@@ -165,11 +198,16 @@ async function provision({ name, image, env, port, memory_mb, read_only, data_di
       // Deliberately NO Binds / Privileged / CapAdd / PortBindings — a sidecar gets no host filesystem,
       // no extra capabilities and no published host ports. The only mount is its own named volume.
       ...(data_dir ? { Mounts: [{ Type: 'volume', Source: await ensureVolume(name), Target: String(data_dir) }] } : {}),
+      ...(extra_hosts && extra_hosts.length ? { ExtraHosts: extra_hosts.map(e => `${String(e.name).toLowerCase()}:${e.ip}`) } : {}),
     },
   }
   const created = await dockerJson('POST', `/containers/create?name=${encodeURIComponent(name)}`, body)
   if (created.status >= 400) throw new Error(`create failed (HTTP ${created.status}): ${created.data?.message || created.text}`)
   const id = created.data.Id
+  if (trust_pem) {
+    const up = await docker('PUT', `/containers/${id}/archive?path=${encodeURIComponent(String(data_dir))}`, tarOne(TRUST_FILE, trust_pem), { headers: { 'Content-Type': 'application/x-tar' } })
+    if (up.status >= 400) { await docker('DELETE', `/containers/${id}?force=true`); throw new Error(`trust file upload failed (HTTP ${up.status}): ${up.text.slice(0, 200)}`) }
+  }
   const started = await docker('POST', `/containers/${id}/start`)
   if (started.status >= 400) throw new Error(`start failed (HTTP ${started.status})`)
   return { ok: true, id, name }

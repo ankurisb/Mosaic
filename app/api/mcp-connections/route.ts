@@ -14,6 +14,21 @@ function shortId(): string {
 }
 // Build the full sidecar env from the catalog descriptor's fixedEnv + the user's values,
 // dropping blanks so the server sees only what was actually filled in.
+// Litmus: SSRF-check the address (plant LAN allowed; loopback and cloud metadata never), then check the
+// certificate and build the sidecar's trust file (lib/mcp-litmus). Returns the exact fix on failure.
+async function litmusPrepare(vals: Record<string, string>): Promise<{ trust_pem: string; extra_hosts?: Array<{ name: string; ip: string }> } | { error: string }> {
+  const { litmusSidecarExtras, parseLitmusUrl, LitmusSetupError } = await import('@/lib/mcp-litmus')
+  try {
+    const u = parseLitmusUrl(vals.LITMUS_URL || '')
+    const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+    const safe = await assertUrlSafe(`https://${u.host.includes(':') ? `[${u.host}]` : u.host}:${u.port}/`, 'lan')
+    if (!safe.ok) return { error: safe.reason || 'address not allowed' }
+    return await litmusSidecarExtras(vals)
+  } catch (e) {
+    return { error: e instanceof LitmusSetupError || e instanceof Error ? e.message : String(e) }
+  }
+}
+
 function buildSidecarEnv(entry: ReturnType<typeof getCatalogEntry>, values: Record<string, string>, sidecarName = ''): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries(entry?.fixedEnv || {})) env[k] = v.replace(/\{\{SIDECAR_NAME\}\}/g, sidecarName)
@@ -197,6 +212,11 @@ export async function POST(req: Request) {
     const missing = entry.fields.filter(f => f.required && String(vals[f.key] || '').trim() === '').map(f => f.label)
     if (missing.length) return Response.json({ error: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 })
 
+    // Litmus: the certificate is checked and the sidecar's trust file built BEFORE anything starts.
+    let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }> } = {}
+    if (entry.certPin === 'litmus') {
+      const r = await litmusPrepare(vals); if ('error' in r) return Response.json({ error: r.error }, { status: 400 }); litmusExtras = r
+    }
     const sidecarName = `mcp-${entry.id}-${shortId()}`
     const env = buildSidecarEnv(entry, vals, sidecarName)
     // Servers that require a bearer token get a fresh random one: passed to the sidecar, stored
@@ -204,7 +224,7 @@ export async function POST(req: Request) {
     const genToken = entry.generatedToken ? crypto.randomBytes(32).toString('hex') : null
     if (genToken && entry.generatedToken) env[entry.generatedToken.env] = genToken
     try {
-      await provisionSidecar({ name: sidecarName, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs, data_dir: entry.dataDir, cmd: entry.cmd })
+      await provisionSidecar({ name: sidecarName, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs, data_dir: entry.dataDir, cmd: entry.cmd, ...litmusExtras })
     } catch (e) {
       return Response.json({ error: `Could not start the server: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 })
     }
@@ -251,6 +271,10 @@ export async function POST(req: Request) {
       const v = (values || {})[f.key]
       if (v != null && String(v).trim() !== '') next[f.key] = String(v)
     }
+    let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }> } = {}
+    if (entry.certPin === 'litmus') {
+      const r = await litmusPrepare(next); if ('error' in r) return Response.json({ error: r.error }, { status: 400 }); litmusExtras = r
+    }
     const env = buildSidecarEnv(entry, next, row.sidecar_name)
     // Keep the generated bearer token across restarts (the stored connection token must still match).
     if (entry.generatedToken) {
@@ -260,7 +284,7 @@ export async function POST(req: Request) {
       env[entry.generatedToken.env] = tok
     }
     try {
-      await provisionSidecar({ name: row.sidecar_name, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs, data_dir: entry.dataDir, cmd: entry.cmd })
+      await provisionSidecar({ name: row.sidecar_name, image: entry.image, env, port: entry.port, memory_mb: entry.memoryMb, read_only: !entry.writableRootfs, data_dir: entry.dataDir, cmd: entry.cmd, ...litmusExtras })
     } catch (e) {
       return Response.json({ error: `Could not restart the server: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 })
     }
@@ -272,6 +296,7 @@ export async function POST(req: Request) {
     // New login / certificate / server: drop Mosaic's MCP session and its record of the open OPC UA session.
     try { const { resetMcpSession } = await import('@/lib/mcp-gateway'); resetMcpSession(id) } catch { /* not loaded */ }
     try { const { forgetOpcSession } = await import('@/lib/mcp-opcua'); forgetOpcSession(id) } catch { /* not loaded */ }
+    try { const { forgetLitmusPin } = await import('@/lib/mcp-litmus'); forgetLitmusPin(id) } catch { /* not loaded */ }
     return Response.json({ ok: true })
   }
 
