@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.188] - 2026-12-24
+### Changed
+- Litmus setup wizard: the read-only check now reads the permission scopes Litmus Edge lists in the client's
+  access token and passes only if all are View (plus auth:AcceptEula / auth:ChangePassword, which every Viewer
+  holds). No change request is sent to Litmus Edge. Verified on 4.4.3, where the previous probe could not
+  decide: Litmus looks a device up before it checks permissions, so stopping a non-existent device returns
+  "not found" for any client. The probe remains as a fallback for tokens without scopes.
+
 ## [1.6.187] - 2026-12-24
 ### Fixed
 - Litmus setup wizard: the read-only check sent a device ID that was not a UUID, so Litmus Edge rejected it on

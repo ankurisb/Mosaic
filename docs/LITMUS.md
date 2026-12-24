@@ -109,7 +109,7 @@ If the URL is an IP address the certificate does not cover, the check names the 
 | Stored history | each device has history, and how far back | tick **Enable Data Store** (step 2.3) |
 
 How the two "cannot change" checks work:
-- The API client check asks Litmus Edge to stop a device that does not exist (a fresh random ID). A read-only client is refused; nothing can happen either way. If Litmus Edge rejects the request without a permission decision, the check shows **Check**: confirm the client is in the Viewers group only.
+- The API client check reads the permissions Litmus Edge itself lists in the client's access token. It passes only if every one is a View permission (plus the account housekeeping scopes every Viewer gets: accept the EULA, change its own password). No change request is sent. On versions whose tokens list no permissions, it falls back to asking Litmus Edge to stop a device that does not exist; if that is answered without a permission decision the check shows **Check**.
 - The DataHub check sends a write that is deliberately malformed, so nothing could be stored even if the user had write rights.
 
 Items marked **Fix** must be resolved; items marked **Check** can be accepted, for example a device with no history that you don't need.

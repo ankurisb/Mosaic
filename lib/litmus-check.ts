@@ -119,6 +119,23 @@ export const realDeps: CheckDeps = {
 // ── the checks ─────────────────────────────────────────────────────────────────────────────────────────
 /** How a change request for a non-existent device was answered: a permission refusal, an answer that says
  *  nothing about permissions (validation / not found), or acceptance. */
+/** The permission scopes in a Litmus access token (a JWT), or null if the token is opaque or lists none.
+ *  The payload is only read, not trusted for anything else: it came straight from Litmus Edge over the pinned TLS. */
+export function tokenScopes(token: string): string[] | null {
+  const p = token.split('.')
+  if (p.length !== 3) return null
+  try {
+    const c = JSON.parse(Buffer.from(p[1], 'base64url').toString('utf8')) as { scopes?: unknown; gscopes?: unknown }
+    const all = [c.scopes, c.gscopes].flatMap(x => Array.isArray(x) ? x.map(String) : [])
+    return all.length ? all : null
+  } catch { return null }
+}
+/** Scopes a read-only client should not hold. Every Viewer also gets auth:AcceptEula and auth:ChangePassword
+ *  (its own account housekeeping, no access to Litmus Edge data or configuration). */
+export function writeScopes(scopes: string[]): string[] {
+  return scopes.filter(s => !/:View[A-Za-z]*$/.test(s) && s !== 'auth:AcceptEula' && s !== 'auth:ChangePassword')
+}
+
 export function probeVerdict(status: number, msg: string): 'refused' | 'inconclusive' | 'allowed' {
   if (status === 401 || status === 403 || /permission|forbidden|unauthori[sz]ed|denied|not allowed|access|privilege|role/i.test(msg)) return 'refused'
   if (/invalid|incorrect|uuid|not found|no such|does not exist|doesn't exist|unknown|cannot find|validation|length/i.test(msg) || status >= 400) return 'inconclusive'
@@ -207,24 +224,36 @@ export async function runLitmusChecks(vals: Record<string, string>, deps: CheckD
     return stop()
   }
   devicesRaw = dlj.data!.ListDevices!
-  // Read-only probe: "stop" a device that cannot exist (a fresh random UUID, so it passes input validation and
-  // reaches the permission check). Refused for permissions = read-only. Rejected as invalid / not found =
-  // inconclusive (the server answered before or without checking permissions). Accepted = can change things.
-  const probeId = crypto.randomUUID()
-  const pr = await gql('mutation StopDevicesRequest($input: StopDevicesRequest!) { StopDevices(input: $input) }', { input: { IDs: [probeId] } })
-  let prj: { data?: unknown; errors?: Array<{ message?: string }> } = {}
-  try { prj = JSON.parse(pr.text) } catch { /* */ }
-  const probeMsg = [pr.status === 401 || pr.status === 403 ? `HTTP ${pr.status}` : '', ...(prj.errors || []).map(e => e.message || '')].join(' ').trim()
-  const outcome = probeVerdict(pr.status, probeMsg)
   const n = `${devicesRaw.length} device${devicesRaw.length === 1 ? '' : 's'}`
-  add({ id: 'api_client', title: TITLES.api_client, status: outcome === 'refused' ? 'pass' : outcome === 'inconclusive' ? 'warn' : 'fail',
-    detail: outcome === 'refused' ? `Logged in; DeviceHub readable (${n}); a change request was refused, so the client is read-only.`
-      : outcome === 'inconclusive' ? `Logged in; DeviceHub readable (${n}). Read-only could not be proven: Litmus Edge rejected the test request without a permission decision (${probeMsg || `HTTP ${pr.status}`}).`
-      : `Logged in and readable, but a change request was accepted (${probeMsg || `HTTP ${pr.status}`}): this client can change Litmus Edge.`,
-    fix: outcome === 'refused' ? undefined : outcome === 'inconclusive'
-      ? 'Confirm on Litmus Edge (System → Access Control → Tokens) that the client\'s only group is Viewers. Mosaic blocks writes itself either way.'
-      : 'Edit the API client so its only group is Viewers. Mosaic blocks writes itself, but the client should not be able to make them either.' })
-  if (outcome === 'allowed') return stop()
+  // Read-only, from Litmus's own permission list: the access token is a JWT whose `scopes` claim names every
+  // permission the client holds (Viewers: "<component>:View" plus auth:AcceptEula / auth:ChangePassword).
+  // Nothing is sent to Litmus Edge for this. (Verified on 4.4.3: Litmus checks a device exists before it checks
+  // permissions, so a change request for a non-existent device cannot prove read-only.)
+  const scopes = tokenScopes(bearer)
+  if (scopes) {
+    const extra = writeScopes(scopes)
+    add({ id: 'api_client', title: TITLES.api_client, status: extra.length ? 'fail' : 'pass',
+      detail: extra.length ? `Logged in and readable (${n}), but the client holds permissions beyond View: ${extra.slice(0, 8).join(', ')}${extra.length > 8 ? ` and ${extra.length - 8} more` : ''}.`
+        : `Logged in; DeviceHub readable (${n}); the client holds only View permissions (${scopes.length} scopes), so it is read-only.`,
+      fix: extra.length ? 'Edit the API client so its only group is Viewers. Mosaic blocks writes itself, but the client should not be able to make them either.' : undefined,
+      data: { scopes } })
+    if (extra.length) return stop()
+  } else {
+    // Token without scopes (other versions): fall back to a change request for a random, non-existent device.
+    const pr = await gql('mutation StopDevicesRequest($input: StopDevicesRequest!) { StopDevices(input: $input) }', { input: { IDs: [crypto.randomUUID()] } })
+    let prj: { data?: unknown; errors?: Array<{ message?: string }> } = {}
+    try { prj = JSON.parse(pr.text) } catch { /* */ }
+    const probeMsg = [pr.status === 401 || pr.status === 403 ? `HTTP ${pr.status}` : '', ...(prj.errors || []).map(e => e.message || '')].join(' ').trim()
+    const outcome = probeVerdict(pr.status, probeMsg)
+    add({ id: 'api_client', title: TITLES.api_client, status: outcome === 'refused' ? 'pass' : outcome === 'inconclusive' ? 'warn' : 'fail',
+      detail: outcome === 'refused' ? `Logged in; DeviceHub readable (${n}); a change request was refused, so the client is read-only.`
+        : outcome === 'inconclusive' ? `Logged in; DeviceHub readable (${n}). Read-only could not be proven: the token lists no permissions and Litmus Edge answered a test request without a permission decision (${probeMsg || `HTTP ${pr.status}`}).`
+        : `Logged in and readable, but a change request was accepted (${probeMsg || `HTTP ${pr.status}`}): this client can change Litmus Edge.`,
+      fix: outcome === 'refused' ? undefined : outcome === 'inconclusive'
+        ? 'Confirm on Litmus Edge (System → Access Control → Tokens) that the client\'s only group is Viewers. Mosaic blocks writes itself either way.'
+        : 'Edit the API client so its only group is Viewers. Mosaic blocks writes itself, but the client should not be able to make them either.' })
+    if (outcome === 'allowed') return stop()
+  }
 
   // 5. Version
   try {
