@@ -25,6 +25,10 @@ const NAV_ITEMS = [
     icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="1.5" y="3" width="4" height="8" rx="1"/><rect x="8.5" y="3" width="4" height="8" rx="1"/><path d="M5.5 7h3"/></svg> },
   { slug: 'opcua',       label: 'Connect OPC UA',
     icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><circle cx="7" cy="7" r="5.5"/><path d="M4.5 7h5M7 4.5v5"/></svg> },
+  { slug: 'litmus',      label: 'Connect Litmus Edge',
+    icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="2" y="2" width="10" height="10" rx="2"/><path d="M5 9V5M7 9V6.5M9 9V4.5"/></svg> },
+  { slug: 'litmus-previsit', label: 'Litmus pre-visit pack',
+    icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="3" y="2" width="8" height="10.5" rx="1.2"/><path d="M5 5.5h4M5 8h4M5 10.5h2"/></svg> },
 ]
 
 // Rewrite markdown file links to internal /docs/ routes
@@ -41,6 +45,9 @@ function rewriteDocLinks(content: string): string {
     'docs/IGNITION.md': '/docs/ignition',
     'OPCUA.md':        '/docs/opcua',
     'docs/OPCUA.md':   '/docs/opcua',
+    'LITMUS.md':       '/docs/litmus',
+    'docs/LITMUS.md':  '/docs/litmus',
+    'LITMUS_PREVISIT.md': '/docs/litmus-previsit',
     'docs/INSTALL.md':      '/docs/install',
     'docs/FIRST_STEPS.md':  '/docs/first-steps',
     'docs/UPDATING.md':     '/docs/updating',

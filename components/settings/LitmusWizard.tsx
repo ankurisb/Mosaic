@@ -147,7 +147,7 @@ export default function LitmusWizard({ form, setForm, onSave, saving, testResult
           <div style={{ color: 'var(--text)' }}><strong>Ready to connect {form.label || 'Litmus Edge'}</strong></div>
           <div style={{ marginTop: 6 }}>Mosaic will start Litmus's official MCP server next to itself (no web UI, no published ports, read-only file system), give it only this Litmus Edge's confirmed certificate to trust, and pre-approve the 26 read-only tools. Credentials are stored encrypted and added to each request by Mosaic.</div>
           {result?.version && <div style={{ marginTop: 6 }}>Litmus Edge {result.version}{result.devices ? `, ${result.devices.length} device${result.devices.length === 1 ? '' : 's'}` : ''}.</div>}
-          <div style={{ marginTop: 6 }}>After connecting: for OEE and downtime, save asset maps for the connection (which tag is the counter, state and reason per machine).</div>
+          <div style={{ marginTop: 6 }}>After connecting: for OEE and downtime, press Machine tags on the connection to map (which tag is the counter, state and reason per machine).</div>
         </div>
       )}
       {stage === 3 && testResult && (

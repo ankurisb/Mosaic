@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.186] - 2026-12-24
+### Added
+- Managed **Litmus Edge** connector on Litmus Automation's official MCP server (pinned image). Read-only:
+  26 read tools pre-approved, every tool that changes Litmus Edge blocked; credentials stored encrypted and
+  added per request as headers, never written into the container. The server runs without its web UI, with a
+  read-only file system and all capabilities dropped.
+- TLS to Litmus Edge is verified against the certificate the administrator confirmed (fingerprint pin, re-checked
+  every 10 minutes); the sidecar trusts only that certificate. Any reply where the MCP server fell back to an
+  unverified connection (`tls_warning`) is refused. An IP the certificate does not cover can be mapped to the
+  certificate's own name.
+- Litmus setup wizard with live checks run from the Mosaic server (address, ports 443/8086/4222, certificate,
+  API client read-only probe, version, DataHub read and write probe, live topics, stored history per device),
+  each with the exact fix, and a downloadable commissioning report with no credentials in it.
+- Guides: Connect Litmus Edge, Litmus pre-visit pack (site questionnaire, admin to-do, preflight); and
+  tools/litmus-preflight.sh (no credentials needed).
+- The MCP manager can place a trust file in a sidecar's data volume and add host-name mappings.
+
 ## [1.6.185] - 2026-12-23
 ### Fixed
 - OPC UA raw history could come back silently short on historians that cap values per call. Tested against

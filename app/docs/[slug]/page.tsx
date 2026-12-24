@@ -14,6 +14,8 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'backup':       { file: 'BACKUP.md',        title: 'Backup & Restore' },
   'ignition':     { file: 'IGNITION.md',      title: 'Connect Ignition' },
   'opcua':        { file: 'OPCUA.md',         title: 'Connect OPC UA' },
+  'litmus':       { file: 'LITMUS.md',        title: 'Connect Litmus Edge' },
+  'litmus-previsit': { file: 'LITMUS_PREVISIT.md', title: 'Litmus Edge: pre-visit pack' },
 }
 
 export async function generateStaticParams() {

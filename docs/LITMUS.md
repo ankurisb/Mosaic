@@ -1,118 +1,190 @@
 # Connect Litmus Edge
 
-For the site's Litmus Edge administrator and the Mosaic administrator. Allow about 30 minutes per Litmus Edge.
+For the Mosaic administrator commissioning a site, with the site's Litmus Edge administrator. Allow 30–45 minutes per Litmus Edge, most of it on the Litmus side.
 
-> **Draft (23 Dec 2026).** Written ahead of lab testing against Litmus Edge Developer Edition. Steps marked
-> *(confirm in lab)* are taken from Litmus documentation and will be checked against a running Litmus Edge before
-> this guide is published in the app.
+Mosaic reads Litmus Edge through **Litmus Automation's official MCP server**. Mosaic runs it for you as a locked-down container. The connection is **read-only**. Mosaic can:
 
-Mosaic reads Litmus Edge through **Litmus Automation's official MCP server**, which Mosaic runs for you as a
-locked-down container. The connection is **read-only**. It lists DeviceHub devices and tags, reads live values,
-reads history from DataHub, and reads digital-twin models and system events. It cannot create, change or delete
-devices, tags or twins, run containers, start packet captures or change configuration. Those tools are blocked
-and never shown to the AI.
+- list DeviceHub devices and tags;
+- read live values;
+- read history from DataHub;
+- read digital-twin models and system events.
+
+It cannot create, change or delete devices, tags or twins. It cannot run containers or change configuration. The tools that could are blocked and never shown to the AI.
 
 ```
-Mosaic ── MCP (Streamable HTTP, private network) ──▶ litmus-mcp (official image, Mosaic-managed)
-            Litmus Edge credentials sent per request                    │
-            as headers, never stored in the container                   ├── HTTPS  ──▶ Litmus Edge API (OAuth2 client)
-                                                                        ├── 8086   ──▶ DataHub history (InfluxDB user)
-                                                                        └── 4222   ──▶ DataHub live topics (NATS token, optional)
+Mosaic ── MCP (private network) ──▶ litmus-mcp (official image, run by Mosaic)
+           credentials added per request                 │
+           by Mosaic, never stored in the container       ├── HTTPS 443  ──▶ Litmus Edge API (OAuth 2.0 client, Viewers group)
+                                                          ├── TCP 8086   ──▶ DataHub history (read-only DB user)
+                                                          └── TCP 4222   ──▶ live topics (optional token)
 ```
+
+Validated against **Litmus Edge 4.4.3 LTS** (Docker edition). Other versions: see [Versions and limits](#8-versions-and-limits).
+
+## 0. Before the site visit
+
+Send the site the **[pre-visit pack](/docs/litmus-previsit)**. It holds:
+
+- a questionnaire;
+- the Litmus admin's to-do list;
+- a preflight command to run on the Mosaic server.
+
+Most failed commissioning visits come down to three things, and the pack settles them before anyone travels:
+
+- a blocked port between IT and OT;
+- an IP address the certificate does not cover;
+- nobody on site with Litmus admin rights.
 
 ## 1. What you need
 
-| Item | Used for | Where |
+| Item | Used for | Who creates it |
 |---|---|---|
-| Litmus Edge address, e.g. `https://10.0.4.20` | everything | your Litmus Edge |
-| **OAuth2 API client** (client ID + secret), read-only role | devices, tags, live values, twins, events | Litmus Edge → System → Access Control *(confirm in lab)* |
-| **DataHub user** (username + password), read-only | history (DataHub / InfluxDB) | Litmus Edge → DataHub *(confirm in lab)* |
-| **NATS access token** (optional) | live topic values | Litmus Edge → System → Access Control → Tokens |
-| Firewall: TCP **8086** open from Mosaic | history | Litmus Edge → System → Network → Firewall |
-| Firewall: TCP **4222** open from Mosaic (only with a NATS token) | live topics | same |
+| Litmus Edge address, e.g. `https://le-pune-01.plant.local` | everything | site |
+| **OAuth 2.0 API client** in the **Viewers** group | devices, tags, live values, twins, events | Litmus admin |
+| **DataHub DB user** with **READ** on `tsdata` | history | Litmus admin |
+| Access token for live topics (optional) | live topic values | Litmus admin |
+| TCP **443** open from the Mosaic server | everything | site IT/OT |
+| TCP **8086** open from the Mosaic server | history | site IT/OT |
+| TCP **4222** open from the Mosaic server (only with a token) | live topics | site IT/OT |
+| The certificate's SHA-256 fingerprint, read on Litmus Edge or confirmed by its admin | certificate check | Litmus admin |
 
-Use **read-only** roles. Mosaic never needs write access, and a read-only role is a second guard behind Mosaic's
-own tool policy.
+## 2. Create the credentials on Litmus Edge (Litmus admin)
 
-## 2. Create the credentials on Litmus Edge
+Sign in to the Litmus Edge web UI as an administrator.
 
-1. **API client:** create an OAuth2 client for Mosaic with a read-only role. Copy the client ID and secret; the
-   secret is shown once. *(Exact menu and role names: confirm in lab.)*
-2. **DataHub user:** create a user that can read the time-series database (default database `tsdata`).
-3. **Firewall:** allow TCP 8086 (and 4222 if you use NATS) **from the Mosaic server's address only**, not from
-   any address.
-4. **Optional, NATS token:** System → Access Control → Tokens → create a token limited to reading topics.
+1. **API client.**
+   1. Go to **System → Access Control → Tokens → Add API Credentials → OAuth 2.0 Client**.
+   2. Name it `mosaic-readonly`.
+   3. Add it to the **Viewers** group (built-in `default_viewers_group`, role *Viewer*) and to **no other group**.
+   4. Copy the **client ID** and **client secret**. The secret is shown once.
+2. **DataHub user.**
+   1. Go to **DataHub → DB Users → Add**.
+   2. Name it `mosaic_ro`. `admin`, `user` and `observer` are reserved.
+   3. Give it **READ** on database **`tsdata`**, and nothing else.
+   4. Set a strong password.
+3. **Store history for each device Mosaic should analyse.**
+   1. Go to **DeviceHub → Devices → (device) → Edit → Optional Settings**.
+   2. Tick **Enable Data Store**.
 
-## 3. Connect it in Mosaic
+   Without this, Mosaic sees live values but no history for that device.
+4. **Firewall.** This applies to **appliance** installs (ISO / VM / hardware).
+   1. Go to **System → Network → Firewall**.
+   2. Allow TCP **8086**, and **4222** if used, from the Mosaic server's address. 443 is normally open already.
 
-*Managed servers are part of Mosaic Enterprise and enabled by the installer.*
+   The Docker edition has no firewall of its own; the host's network rules apply.
+5. **Certificate fingerprint.**
+   1. Open the certificate shown in the browser's address bar on Litmus Edge.
+   2. Note its **SHA-256** fingerprint.
 
-1. **Settings → Data sources → MCP servers → + Add managed server → Litmus Edge (Litmus official MCP server).**
-2. Enter:
-   - **Name:** e.g. "Chennai plant (Litmus Edge)".
-   - **Litmus Edge URL:** `https://…` (HTTPS only).
-   - **API client ID** and **API client secret.**
-   - **DataHub username** and **password** (for history).
-   - **NATS token** (optional, for live topics).
-3. Click **Read Litmus Edge certificate**. Mosaic shows the certificate's fingerprint (SHA-256). Compare it with the
-   one shown on Litmus Edge (System → Certificates *(confirm in lab)*), then click **Use this certificate**.
-4. Click **Provision & connect.** Mosaic starts the official MCP server next to itself, hardened, with no published
-   ports and its web chat UI disabled. It then applies the read-only tool policy and checks the connection.
+   You will compare it with what Mosaic reads in step 3. If the site uses a company CA, also export the **root CA certificate (PEM)**.
 
-Mosaic stores the credentials encrypted and adds them to each request it makes. The AI never sees them, and the
-container keeps none of them.
+Give the credentials to the Mosaic administrator through the site's usual secure channel. Do not send them by chat or email. They are typed only into Mosaic's setup wizard, which stores them encrypted.
 
-**Certificate pinning.** Litmus's MCP server, by default, retries a rejected certificate *without* verification
-and returns a warning. Mosaic does not rely on that. It checks the Litmus Edge certificate against the fingerprint
-you confirmed before every session, and treats any certificate warning as a failure. If the certificate changes, for
-example on renewal, Mosaic stops and asks an administrator to confirm the new one.
+## 3. Run the setup wizard in Mosaic (Mosaic admin)
 
-## 4. What the AI can ask
+Go to **Settings → MCP → Add managed server → Litmus Edge**. The wizard has three steps. Every check runs from the Mosaic server and changes nothing on Litmus Edge.
 
-- **Devices and tags:** which devices exist, their drivers and connection status, which tags each has, and tag status.
-- **Live values:** the current value of a tag, or of a DataHub topic if a NATS token is set.
-- **History:** raw values and statistics for tags over a time range, from DataHub.
-- **Digital twins:** models, instances, attributes, transformations and the hierarchy, read-only.
-- **System events:** recent Litmus Edge events and their statistics.
-- **OEE, downtime and fleet screens:** these work on Litmus history as on other sources, once asset maps (count,
-  state, reason and energy tags per machine) are saved for the connection.
+**Step 1: Litmus Edge and certificate.**
+- Enter a name for the connection (e.g. *Pune plant, Litmus Edge*) and the HTTPS URL.
+- Press **Check address and certificate**.
+- Mosaic reads the certificate and shows who it was issued to, its expiry and its SHA-256 fingerprint.
+- Compare the fingerprint with the one from step 2.5. Only if they match, press **Use this certificate**.
+- From then on Mosaic verifies Litmus Edge against exactly this certificate and **stops** if it ever changes.
 
-## 5. Tool policy (read-only preset)
+If the URL is an IP address the certificate does not cover, the check names the certificate's own name. Press **Use the name …**. Mosaic then connects by that name and maps it to the IP, so no DNS change is needed. If the certificate is signed by a company CA and Litmus Edge does not send the full chain, paste the root CA under **Show certificate options**.
 
-**Allowed:** get_litmusedge_driver_list, get_devicehub_devices, get_device_connection_status,
-get_devicehub_device_tags, get_current_value_of_devicehub_tag, get_tag_status, get_all_tags_status,
-get_litmusedge_friendly_name, get_cloud_activation_status, list_nats_topics, get_current_value_from_topic,
-get_multiple_values_from_topic, get_historical_data_from_influxdb, list_influxdb_measurements,
-get_device_historical_data, query_tag_data, get_tag_statistics, get_system_events, get_system_event_stats,
-list_digital_twin_models, list_digital_twin_instances, list_static_attributes, list_dynamic_attributes,
-list_transformations, get_digital_twin_hierarchy, get_mcp_server_info.
+**Step 2: Credentials and checks.**
+- Enter the API client ID and secret, and the DataHub user and password. Add the access token only if you want live topics.
+- Press **Run all checks**:
 
-**Blocked:** every tool that creates, changes or deletes (create_*, update_*, delete_*, set_*, save_*), runs
-containers (run_docker_container_on_litmusedge), starts or stops packet captures, changes the server's
-connection settings (update_environment_config, update_config), and the generic SDK tools (litmus_sdk_*).
-Also blocked:
-- Litmus Edge Manager (lem_*) and container listing, which are not needed for plant questions.
-- Tools that read the server's or the device's configuration (get_current_environment_config,
-  get_current_config), since they could echo connection settings.
-- Network and firewall details (get_firewall_rules, get_network_interface_info, packet-capture status), which are
-  security information rather than plant data.
+| Check | What it proves | Typical fix |
+|---|---|---|
+| Address | the name resolves from the Mosaic server | add a DNS record, or use the IP plus *Name on the certificate* |
+| Ports | 443 / 8086 / 4222 reachable | open them from the Mosaic server (step 2.4) |
+| Certificate | name covered, fingerprint confirmed, verifies, not expiring | step 1 above |
+| API client (read-only) | the token is issued, devices can be listed, and a change is **refused** | wrong secret → regenerate; change allowed → keep only the Viewers group |
+| Version | Litmus Edge version is one Mosaic was validated on | see section 8 |
+| DataHub history | the user can read `tsdata` and **cannot write** | READ only on `tsdata` |
+| Live topics | token accepted over TLS | optional |
+| Stored history | each device has history, and how far back | tick **Enable Data Store** (step 2.3) |
 
-If a new version of the server adds or changes tools, they stay blocked until an administrator reviews them
-(**Tool access** on the connection).
+How the two "cannot change" checks work:
+- The API client check asks Litmus Edge to stop a device that does not exist (`mosaic-readonly-probe-…`). A read-only client is refused; nothing can happen either way.
+- The DataHub check sends a write that is deliberately malformed, so nothing could be stored even if the user had write rights.
 
-## 6. Litmus Edge Developer Edition (evaluation)
+Items marked **Fix** must be resolved; items marked **Check** can be accepted, for example a device with no history that you don't need.
 
-The free Developer Edition is the full platform, but its session resets every two hours. A connection made to it
-stops working when the session lapses: Mosaic reports a licence or trial problem, not "machines offline". Renew
-the trial in Litmus Edge, then ask again. Do not use the Developer Edition for production answers.
+**Step 3: Connect.**
+- Press **Provision & connect**. Mosaic starts Litmus's official MCP server next to itself:
+  - no web UI and no published ports;
+  - read-only file system, all Linux capabilities dropped;
+  - trusts only this Litmus Edge's certificate.
+- Mosaic pre-approves the 26 read-only tools.
+- Press **Download commissioning report** for the site file. It lists every check, the certificate, the version and each device's history range, and contains no credentials.
+
+## 4. Check it works
+
+Ask in a chat with the connection enabled:
+- *"Which devices are connected to Litmus Edge and are they all online?"*
+- *"What is the current value of every tag on <device>?"*
+- *"Show <tag> on <device> for the last hour: min, max, average."*
+
+Answers should cite the Litmus tools used. Compare one value with the Litmus Edge UI (DeviceHub → device → Tags).
+
+**For OEE and downtime:**
+1. Press **Machine tags** on the connection.
+2. Map, per machine, which tag is the part counter, the run state and the stop reason.
+
+Mosaic then computes OEE from history and does not guess.
+
+## 5. What Mosaic does and doesn't do
+
+- **Read-only, three layers deep:**
+  - the Viewers role on Litmus Edge;
+  - the read-only DataHub user;
+  - Mosaic's tool policy, which shows the AI only the 26 read tools.
+
+  Tools that change devices, tags, twins, containers or the marketplace are blocked. The MCP server's own *server info / upgrade* tool is blocked too.
+- **TLS is always verified.**
+  - The official MCP server normally falls back to an unverified connection when verification fails, and reports it with a `tls_warning`.
+  - Mosaic gives the server only the confirmed certificate to trust, and **refuses any answer that carries a `tls_warning`**.
+  - Mosaic re-checks the certificate every 10 minutes.
+- **Credentials:**
+  - stored encrypted in Mosaic;
+  - added by Mosaic to each request to the MCP server, on the private Docker network;
+  - never written into the container, never shown again in the UI, never sent to the AI.
+- Every call is in **Settings → Audit**.
+
+## 6. Change or rotate credentials
+
+1. Open the connection and choose **Edit**. The wizard opens with blank secret fields; blank keeps the stored value.
+2. Enter the new secret, run the checks, then press **Update & restart**.
+
+If Litmus Edge gets a new certificate, the connection stops with *"certificate has CHANGED"*. Run step 1 again, confirm the new fingerprint with the Litmus admin, and update.
 
 ## 7. Troubleshooting
 
-| Symptom | Cause |
-|---|---|
-| "certificate has CHANGED" | Litmus Edge's certificate is not the one confirmed. Check with the Litmus Edge administrator, then confirm the new one (Edit → Read certificate) |
-| 401 / "invalid client" | Wrong API client ID or secret, or the client was deleted |
-| History questions fail, live values work | Port 8086 is blocked, or the DataHub user is wrong |
-| Live topic values unavailable | No NATS token set, or port 4222 is blocked |
-| Answers stop after about two hours (Developer Edition) | The evaluation session reset; renew it in Litmus Edge |
-| A tool is suddenly blocked after an upgrade | Mosaic holds changed tools until an administrator reviews them (**Tool access**) |
+| Message | Cause | Fix |
+|---|---|---|
+| *Could not reach Litmus Edge* | network / firewall / wrong URL | Ports check in the wizard |
+| *certificate has CHANGED* | new or replaced certificate (or interception) | confirm the new fingerprint with the Litmus admin before accepting |
+| *certificate is for … not …* | IP not in the certificate | set **Name on the certificate** |
+| API client check *Fix: token refused* | wrong ID/secret, or client deleted | regenerate under System → Access Control → Tokens |
+| *client can change Litmus Edge* | client is in a group with more than Viewer | remove it from every group except Viewers |
+| DataHub *401* | wrong DataHub password | reset under DataHub → DB Users |
+| No history for a device | Data Store not enabled, or retention expired | step 2.3; see retention below |
+| *Litmus Edge did not verify (tls_warning)* | certificate trust broken mid-session | re-run the wizard's certificate step |
+
+## 8. Versions and limits
+
+- **Versions.**
+  - Validated on **4.4.3 LTS**.
+  - Other 4.x releases are expected to work; the wizard warns and the checks show what works.
+  - **3.16 LTS is not validated.**
+- **Litmus Edge Manager (LEM)** is not supported yet. Connect each Litmus Edge directly.
+- **Retention.** DataHub keeps a limited window, set on Litmus Edge. For long trends, Mosaic should read the site's historian or warehouse, where the data usually also lives.
+- **DataHub (8086) is plain HTTP on Litmus Edge.**
+  - The DataHub password and the history crossing that link are not encrypted.
+  - Keep the Mosaic server and Litmus Edge on a trusted network segment, and use a password not used anywhere else.
+  - The wizard notes this as **Check**.
+- **Air-gapped sites.** Mosaic needs the image `ghcr.io/litmusautomation/litmus-mcp-server` (pinned by digest). Bundle it with the Mosaic install (`docker save` / `docker load`); it must also be listed in `MCP_ALLOWED_IMAGES`.
