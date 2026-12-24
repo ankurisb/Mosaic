@@ -109,3 +109,29 @@ describe('sidecar trust file (before anything starts)', () => {
     await expect(litmusSidecarExtras(vals({ LITMUS_URL: 'http://x' }))).rejects.toBeInstanceOf(LitmusSetupError)
   })
 })
+
+describe('Litmus history completeness (the server never says when it hit its limit)', () => {
+  const rows = (n: number, startMs: number, stepMs: number, desc = false) => Array.from({ length: n }, (_, i) => ({ time: new Date(desc ? startMs - i * stepMs : startMs + i * stepMs).toISOString(), value: i }))
+  const T0 = Date.parse('2026-12-24T00:00:00Z')
+  it('query_tag_data at its 500 cap keeps the newest: marked incomplete, window start missing, span given', async () => {
+    const { litmusPartial } = await import('./mcp-litmus')
+    const p = litmusPartial('query_tag_data', { device_name: 'plc-lab', tag_name: 'SlowDouble1', time_range: '2h', limit: 10000 }, { count: 500, data: rows(500, T0, 10_000, true) })!
+    expect(p.limit).toBe(500); expect(p.how_to_get_all).toMatch(/NEWEST[\s\S]*get_tag_statistics/)
+    expect(p.covers).toEqual({ from: new Date(T0 - 499 * 10_000).toISOString(), to: new Date(T0).toISOString() })
+    expect(litmusPartial('query_tag_data', { limit: 1000 }, { count: 499, data: rows(499, T0, 1000) })).toBeNull()
+  })
+  it('full-history tool: limit read from the echoed query; keeps the OLDEST, so it must not give a latest value', async () => {
+    const { litmusPartial } = await import('./mcp-litmus')
+    const p = litmusPartial('get_historical_data_from_influxdb', { measurement: 'm', time_range: '24h' }, { query: 'SELECT * FROM "m" WHERE time > now() - 24h LIMIT 10000', count: 10000, data: rows(10000, T0, 400) })!
+    expect(p.limit).toBe(10000); expect(p.how_to_get_all).toMatch(/OLDEST[\s\S]*do not report any value from this as the latest/)
+    expect(litmusPartial('get_historical_data_from_influxdb', { limit: 100000 }, { query: 'SELECT * FROM "m" WHERE time > now() - 2h LIMIT 100000', count: 18712, data: [] })).toBeNull()
+  })
+  it('device history: per-measurement cap, and a loosely matched name is flagged as NOT that device', async () => {
+    const { litmusPartial, litmusFuzzyWarning } = await import('./mcp-litmus')
+    const reply = { device_query: 'press-2', matched_measurements: ['press-1.AB12'], results: [{ measurement: 'press-1.AB12', count: 1000, data: rows(1000, T0, 1000) }] }
+    expect(litmusPartial('get_device_historical_data', { device_query: 'press-2' }, reply)?.limit).toBe(1000)
+    expect(litmusFuzzyWarning('get_device_historical_data', { device_query: 'press-2' }, reply)).toMatch(/no device is named "press-2"[\s\S]*press-1\.AB12[\s\S]*NOT for "press-2"/)
+    expect(litmusFuzzyWarning('get_device_historical_data', { device_query: 'plc-lab' }, { matched_measurements: ['plc-lab.C005'] })).toBeNull()
+    expect(litmusFuzzyWarning('get_device_historical_data', { device_query: 'x' }, { matched_measurements: [] })).toBeNull()
+  })
+})

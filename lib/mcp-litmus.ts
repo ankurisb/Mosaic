@@ -248,3 +248,77 @@ export async function litmusSidecarExtras(vals: Record<string, string>, read: ty
   // file as /etc/ssl/certs makes the CLI verify against exactly the confirmed certificate too.
   return { trust_pem, ...(extra_hosts ? { extra_hosts } : {}), trust_dirs: ['/etc/ssl/certs'] }
 }
+
+// ── Completeness of Litmus history replies ─────────────────────────────────────────────────────────────────
+// The official server's history tools say nothing when they hit their record limit (verified in its source,
+// LitmusMCPServer 1.5.0):
+//   query_tag_data                    ORDER BY time DESC LIMIT ≤500   → keeps the NEWEST records; the window start is missing
+//   get_historical_data_from_influxdb SELECT * … LIMIT n (no order)   → keeps the OLDEST records (all tags mixed); the newest are missing
+//   get_device_historical_data        same as above, per matched measurement, and the device name is FUZZY-matched
+// A reply whose record count reaches the limit is therefore marked incomplete, with the span it does cover.
+
+export interface LitmusPartial { returned: number; limit: number; reason: string; covers?: { from: string; to: string }; how_to_get_all: string }
+
+const LIMITS: Record<string, { def: number; max: number; keeps: 'newest' | 'oldest' }> = {
+  query_tag_data: { def: 500, max: 500, keeps: 'newest' },
+  get_historical_data_from_influxdb: { def: 10000, max: 100000, keeps: 'oldest' },
+  get_device_historical_data: { def: 1000, max: 100000, keeps: 'oldest' },
+}
+
+function spanOf(rows: unknown): { from: string; to: string } | undefined {
+  if (!Array.isArray(rows) || !rows.length) return undefined
+  let lo = Infinity, hi = -Infinity, loS = '', hiS = ''
+  for (const r of rows) {
+    const t = (r as { time?: unknown })?.time
+    const ms = typeof t === 'number' ? (t > 1e14 ? t / 1e6 : t) : Date.parse(String(t))
+    if (!Number.isFinite(ms)) continue
+    if (ms < lo) { lo = ms; loS = new Date(ms).toISOString() }
+    if (ms > hi) { hi = ms; hiS = new Date(ms).toISOString() }
+  }
+  return loS ? { from: loS, to: hiS } : undefined
+}
+
+/** The limit actually applied: the server echoes its query for some tools ("… LIMIT 10000"); otherwise
+ *  the requested limit clamped the way the server clamps it. */
+function effectiveLimit(tool: string, args: Record<string, unknown>, query?: unknown): number {
+  const m = typeof query === 'string' ? /\bLIMIT\s+(\d+)/i.exec(query) : null
+  if (m) return Number(m[1])
+  const L = LIMITS[tool]
+  const req = Number(args.limit)
+  return Math.min(Number.isFinite(req) && req > 0 ? Math.floor(req) : L.def, L.max)
+}
+
+const HOW_ALL = {
+  newest: 'Only the NEWEST records of the window came back (this tool returns at most 500), so the start of the window is missing. For min/max/average/count use get_tag_statistics (computed by DataHub over the whole window); for every point use get_historical_data_from_influxdb with time_range covering the window and limit up to 100000, and check it is not cut off too.',
+  oldest: 'Only the OLDEST records of the window came back (the limit was reached and Litmus returns the earliest rows first), so the most recent data is missing: do not report any value from this as the latest. Raise limit (max 100000) or shorten time_range, or use get_tag_statistics for min/max/average/count.',
+}
+
+/** null when the reply is complete; otherwise what came back, the limit, the span covered and how to get all of it. */
+export function litmusPartial(tool: string, args: Record<string, unknown>, value: unknown): LitmusPartial | null {
+  const L = LIMITS[tool]
+  if (!L || !value || typeof value !== 'object') return null
+  const v = value as Record<string, unknown>
+  if (tool === 'get_device_historical_data') {
+    const results = Array.isArray(v.results) ? v.results as Array<Record<string, unknown>> : []
+    const lim = effectiveLimit(tool, args)
+    const cut = results.filter(r => Number(r.count) >= lim)
+    if (!cut.length) return null
+    return { returned: Number(cut[0].count), limit: lim, reason: `record limit reached for ${cut.map(r => String(r.measurement)).join(', ')}`, covers: spanOf(cut[0].data), how_to_get_all: HOW_ALL.oldest }
+  }
+  const count = Number(v.count ?? (Array.isArray(v.data) ? v.data.length : NaN))
+  if (!Number.isFinite(count)) return null
+  const lim = effectiveLimit(tool, args, v.query)
+  if (count < lim) return null
+  return { returned: count, limit: lim, reason: `record limit reached (${lim})`, covers: spanOf(v.data), how_to_get_all: HOW_ALL[L.keeps] }
+}
+
+/** get_device_historical_data fuzzy-matches the device name (difflib, cutoff 0.35): a name that is not a device
+ *  can return ANOTHER device's data. Warn when no matched measurement is exactly "<device_query>.<id>". */
+export function litmusFuzzyWarning(tool: string, args: Record<string, unknown>, value: unknown): string | null {
+  if (tool !== 'get_device_historical_data' || !value || typeof value !== 'object') return null
+  const q = String(args.device_query || '').trim().toLowerCase()
+  const matched = Array.isArray((value as Record<string, unknown>).matched_measurements) ? (value as { matched_measurements: unknown[] }).matched_measurements.map(String) : []
+  if (!q || !matched.length) return null
+  const exact = matched.some(m => m.toLowerCase() === q || m.toLowerCase().startsWith(q + '.'))
+  return exact ? null : `NAME NOT MATCHED: no device is named "${args.device_query}". Litmus matched it loosely to ${matched.slice(0, 5).join(', ')}. This data is NOT for "${args.device_query}": do not present it as such. Check the device list (get_devicehub_devices) and ask which device is meant.`
+}

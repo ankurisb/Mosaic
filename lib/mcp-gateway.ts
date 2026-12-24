@@ -20,7 +20,7 @@ import { saveGeneratedFile } from './generated-files'
 import { log } from './logger'
 import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
-import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, LITMUS_NATS_TOOLS, LITMUS_NO_NATS_MSG, litmusHasNats, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
+import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, LITMUS_NATS_TOOLS, litmusPartial, litmusFuzzyWarning, LITMUS_NO_NATS_MSG, litmusHasNats, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
 import { OPCUA_CATALOG_ID, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
@@ -620,7 +620,14 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     return { error: `The MCP tool reported an error: ${sanitizeToolText(msg, 600)}`, tool_error: true, via: 'mcp', connection: c.label }
   }
   const extra: Record<string, unknown> = {}
-  const partial = partialInfo(norm.value)
+  if (c.catalog_id === LITMUS_CATALOG_ID) {
+    // Litmus history tools hit their record limit silently and keep a different end of the window per tool.
+    const lp = litmusPartial(toolName, callArgs, norm.value)
+    if (lp) extra.incomplete_result = { ...lp, warning: `INCOMPLETE: ${lp.returned} records, the limit for this call${lp.covers ? `; they cover only ${lp.covers.from} to ${lp.covers.to}` : ''}. Do not compute totals, averages, counts or trends from this alone. ${lp.how_to_get_all}` }
+    const fw = litmusFuzzyWarning(toolName, callArgs, norm.value)
+    if (fw) extra.name_warning = fw
+  }
+  const partial = extra.incomplete_result ? null : partialInfo(norm.value)
   if (partial) {
     // Say it loudly and at the top: a partial result must never be analysed as if it covered the range.
     extra.incomplete_result = {

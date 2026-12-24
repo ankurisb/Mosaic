@@ -373,11 +373,13 @@ describe('MCP gateway — managed Litmus Edge', () => {
         { name: 'get_current_value_of_devicehub_tag', description: 'Live tag value', annotations: { readOnlyHint: true } },
         { name: 'get_all_tags_status', description: 'Tag status', annotations: { readOnlyHint: true } },
         { name: 'create_devicehub_device', description: 'Create a device' },
+        { name: 'query_tag_data', description: 'Tag history', annotations: { readOnlyHint: true } },
       ],
       handlers: {
         get_devicehub_devices: () => text({ success: true, devices: [{ name: 'plc-lab' }] }),
         get_current_value_of_devicehub_tag: () => text({ success: true, value: 1 }),
         get_all_tags_status: () => text({ success: true, statuses: [], tls_warning: 'TLS certificate verification FAILED for this call; retried without verification' }),
+        query_tag_data: () => text({ success: true, count: 500, data: Array.from({ length: 500 }, (_, i) => ({ time: new Date(Date.parse('2026-12-24T01:00:00Z') - i * 10_000).toISOString(), value: i })) }),
       },
     })
     try {
@@ -385,12 +387,15 @@ describe('MCP gateway — managed Litmus Edge', () => {
       const vals = { LITMUS_URL: 'https://litmusedge', LITMUS_CLIENT_ID: 'cid', LITMUS_CLIENT_SECRET: 'sec', LITMUS_CERT_SHA256: 'AC'.repeat(32) }
       addConn('LIT1', lit.url, { managed: 1, catalog_id: 'litmus', env_enc: encrypt(JSON.stringify(vals)) })
       const listed = (await gw.listToolsForPrompt('LIT1')).tools.map(t => t.name)
-      expect(listed).toEqual(['get_devicehub_devices', 'get_all_tags_status'])          // preset: create blocked; live tool hidden
+      expect(listed).toEqual(['get_devicehub_devices', 'get_all_tags_status', 'query_tag_data'])   // preset: create blocked; live tool hidden
       const r = await gw.callMcpTool('LIT1', 'get_current_value_of_devicehub_tag', { device_name: 'plc-lab', tag_name: 'StepUp' }, ctx) as Record<string, unknown>
       expect(r.rule).toBe('litmus_no_live_topics'); expect(String(r.error)).toMatch(/get_device_data_for_inference/)
       expect(lit.stats.calls.get_current_value_of_devicehub_tag).toBeUndefined()        // never sent
       const ok = await gw.callMcpTool('LIT1', 'get_devicehub_devices', {}, ctx) as Record<string, unknown>
       expect(ok.error).toBeUndefined()
+      const capped = await gw.callMcpTool('LIT1', 'query_tag_data', { device_name: 'plc-lab', tag_name: 'SlowDouble1', time_range: '2h', limit: 5000 }, ctx) as Record<string, any>
+      expect(capped.incomplete_result?.limit).toBe(500); expect(capped.incomplete_result.warning).toMatch(/INCOMPLETE: 500 records[\s\S]*cover only 2026-12-23T23:36:50\.000Z to 2026-12-24T01:00:00\.000Z/)
+      expect(Object.keys(capped).indexOf('incomplete_result')).toBeLessThan(Object.keys(capped).indexOf('result'))   // ahead of the data, so a later cap keeps it
       const tw = await gw.callMcpTool('LIT1', 'get_all_tags_status', {}, ctx) as Record<string, unknown>
       expect(tw.rule).toBe('litmus_tls_unverified'); expect(JSON.stringify(tw)).not.toMatch(/statuses/)
       // with a token, the live tool is listed and reaches the server

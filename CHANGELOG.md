@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.190] - 2026-12-24
+### Fixed
+- Litmus history replies that hit their record limit are now marked INCOMPLETE, with the span they actually
+  cover. The official server never says so itself, and its tools keep different ends of the window:
+  query_tag_data (max 500) keeps the newest records, get_historical_data_from_influxdb and
+  get_device_historical_data keep the oldest, so the most recent data silently goes missing. Seen live: a
+  2-hour read returned exactly 10,000 of ~18,000 rows (the first 67 minutes) with nothing marking it.
+- get_device_historical_data matches device names loosely; a reply for a name that is not a device is now
+  flagged so it is never presented as that device's data.
+
 ## [1.6.189] - 2026-12-24
 ### Fixed
 - Litmus: tools the official server runs through its `litmus-cli` (Go) helper, such as tag status, came back
