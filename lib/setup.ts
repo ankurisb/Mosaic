@@ -1125,6 +1125,10 @@ export async function setupDatabase() {
     created_at      TEXT DEFAULT (datetime('now')),
     expires_at      TEXT
   )`.catch(() => {})
+  // kind: 'attachment' for a file the user attached in chat (kept with the conversation so later turns can
+  // re-open it); null for files Mosaic produced. note: short description shown to the model on later turns.
+  await sql`ALTER TABLE generated_files ADD COLUMN kind TEXT`.catch(() => {})
+  await sql`ALTER TABLE generated_files ADD COLUMN note TEXT`.catch(() => {})
 
   // NCR / 8D drafts (quality-report skill). Content is the structured input + computed facts;
   // status draft → approved | rejected by a person. Used for recurrence checks across reports.

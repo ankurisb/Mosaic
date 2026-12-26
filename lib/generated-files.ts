@@ -26,6 +26,9 @@ export async function saveGeneratedFile(params: {
   mime: string
   bytes: Buffer
   ttlDays?: number
+  /** 'attachment' = a file the user attached in chat; omitted for files Mosaic produced. */
+  kind?: 'attachment'
+  note?: string
 }): Promise<StoredFileMeta> {
   if (params.bytes.length > MAX_FILE_BYTES) throw new Error('file exceeds size limit')
   await fs.mkdir(FILE_DIR, { recursive: true })
@@ -42,7 +45,22 @@ export async function saveGeneratedFile(params: {
             ${/* A file saved into a chat (e.g. a run_code chart) lives as long as that chat — it is part of the
                  answer. Only files with no chat expire. They used to expire after 7 days, so charts vanished
                  from older chats. */ params.conversationId && params.ttlDays === undefined ? null : isoIn(params.ttlDays ?? DEFAULT_TTL_DAYS)})`
+  if (params.kind || params.note) {
+    await sql`UPDATE generated_files SET kind = ${params.kind || null}, note = ${(params.note || '').slice(0, 500) || null} WHERE id = ${id}`.catch(() => {})
+  }
   return { id, name, mime: params.mime, size: params.bytes.length }
+}
+
+export interface ConversationAttachment { id: string; name: string; mime: string; size: number; note: string | null }
+
+/** Files the user attached earlier in this conversation (oldest first). */
+export async function listConversationAttachments(conversationId: string, userId: string): Promise<ConversationAttachment[]> {
+  const sql = getDb()
+  try {
+    const rows = await sql`SELECT id, name, mime, size, note FROM generated_files
+      WHERE conversation_id = ${conversationId} AND user_id = ${userId} AND kind = 'attachment' ORDER BY created_at, id`
+    return rows as unknown as ConversationAttachment[]
+  } catch { return [] }
 }
 
 export interface GeneratedFileRow { id: string; name: string; mime: string; size: number; path: string; user_id: string | null; conversation_id: string | null; expires_at: string | null }

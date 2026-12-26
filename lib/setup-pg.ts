@@ -830,6 +830,8 @@ export async function setupDatabasePostgres(): Promise<void> {
   )`.catch(() => {})
   await sql`CREATE INDEX IF NOT EXISTS idx_generated_files_user ON generated_files(user_id)`.catch(() => {})
   await sql`CREATE INDEX IF NOT EXISTS idx_generated_files_conv ON generated_files(conversation_id)`.catch(() => {})
+  await sql`ALTER TABLE generated_files ADD COLUMN IF NOT EXISTS kind TEXT`.catch(() => {})
+  await sql`ALTER TABLE generated_files ADD COLUMN IF NOT EXISTS note TEXT`.catch(() => {})
 
   // NCR / 8D drafts (quality-report skill). Content is the structured input + computed facts;
   // status draft → approved | rejected by a person. Used for recurrence checks across reports.

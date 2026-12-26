@@ -10,6 +10,7 @@ import { getSchemaHints } from '@/lib/semantic'
 import { enrichPlan } from '@/lib/dashboard-build'
 import type { DashboardPlan } from '@/lib/dashboard-plan'
 import { buildUserContent, type IncomingAttachment } from '@/lib/attachments'
+import { listConversationAttachments } from '@/lib/generated-files'
 import { sanitizeHistory, stripThinkingBlocks, reconstructHistory, trimHistory as trimHistoryLib } from '@/lib/chat-history'
 import { getSession } from '@/lib/auth'
 import { getDb, nowExpr } from '@/lib/db'
@@ -722,14 +723,26 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
         // content with image blocks (native vision) and extracted document text,
         // so uploaded files actually reach the model. No attachments => unchanged
         // string content (cheapest path).
+        // Files attached in EARLIER turns are not in the text history (only the turn a file came with carries
+        // it), so a follow-up about the same report used to find nothing. List them for the model.
+        let earlierFiles: Array<{ id: string; name: string; note: string | null }> = []
+        if (convId && history.length > 0) {
+          try { earlierFiles = await listConversationAttachments(convId, session.id) } catch { /* best-effort */ }
+        }
         if (Array.isArray(attachments) && attachments.length > 0 && history.length > 0) {
           for (let i = history.length - 1; i >= 0; i--) {
             if (history[i].role === 'user') {
               const baseText = typeof history[i].content === 'string' ? history[i].content as string : ''
-              history[i] = { role: 'user', content: await buildUserContent(baseText, attachments as IncomingAttachment[]) }
+              history[i] = { role: 'user', content: await buildUserContent(baseText, attachments as IncomingAttachment[], { userId: session.id, conversationId: convId }) }
               break
             }
           }
+        }
+        if (earlierFiles.length && history.length > 0 && history[history.length - 1].role === 'user') {
+          const last = history[history.length - 1]
+          const blocks: Anthropic.ContentBlockParam[] = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : [...last.content as Anthropic.ContentBlockParam[]]
+          blocks.push({ type: 'text', text: `[Files attached earlier in this conversation, still available — open one with read_attachment (file_id; as "text" or "images", optionally pages):\n${earlierFiles.slice(-20).map(f => `- ${f.name} — file_id ${f.id}${f.note ? ` (${f.note})` : ''}`).join('\n')}]` })
+          history[history.length - 1] = { role: 'user', content: blocks }
         }
         let totalInput = 0, totalOutput = 0, totalCacheRead = 0, totalCacheWrite = 0
         // Send real DB conversation ID to client so it can sync local state

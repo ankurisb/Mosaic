@@ -67,8 +67,79 @@ async def convert(file: UploadFile = File(...), filename: str = Form(None)):
             try: os.unlink(tmp_path)
             except Exception: pass
 
+def _parse_pages(spec):
+    # "1,3,5-7" -> [0, 2, 4, 5, 6] (1-based in, 0-based out). None/blank -> None (all pages).
+    if not spec or not str(spec).strip():
+        return None
+    out = []
+    for part in str(spec).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-", 1)
+            a, b = int(a), int(b)
+            out.extend(range(a - 1, b))
+        else:
+            out.append(int(part) - 1)
+    return sorted(set(i for i in out if i >= 0))
+
+
+@app.post("/pdf_profile")
+async def pdf_profile(file: UploadFile = File(...), filename: str = Form(None), max_pages: int = Form(300)):
+    # Per-page profile of a PDF, so the caller can tell which pages carry content that text
+    # extraction cannot read: embedded images (photos, scans, pasted chart screenshots) and
+    # vector drawings (charts drawn as paths). Cheap: no rendering.
+    import time
+    name = filename or (file.filename if file else None) or "document"
+    started = time.time()
+    try:
+        import fitz  # PyMuPDF
+        data = await file.read()
+        if not data:
+            return {"ok": False, "error": "empty file", "pages": []}
+        doc = fitz.open(stream=data, filetype="pdf")
+        pages = []
+        for i, page in enumerate(doc):
+            if i >= max_pages:
+                break
+            try:
+                text_chars = len((page.get_text("text") or "").strip())
+            except Exception:
+                text_chars = 0
+            area = abs(page.rect.width * page.rect.height) or 1.0
+            images, image_area = 0, 0.0
+            try:
+                for info in page.get_image_info():
+                    x0, y0, x1, y1 = info.get("bbox", (0, 0, 0, 0))
+                    images += 1
+                    image_area += max(0.0, (x1 - x0)) * max(0.0, (y1 - y0))
+            except Exception:
+                pass
+            drawings, filled = 0, 0
+            try:
+                for d in page.get_drawings():
+                    drawings += 1
+                    if d.get("fill") is not None:
+                        filled += 1
+            except Exception:
+                pass
+            # image_area: share of the page covered by images (summed, capped at 1) - a logo is ~0.01,
+            # a chart or a scan is 0.1-1. filled_drawings: filled vector shapes (bars, areas, pies).
+            pages.append({"n": i + 1, "text_chars": text_chars, "images": images,
+                          "image_area": round(min(1.0, image_area / area), 3),
+                          "drawings": drawings, "filled_drawings": filled})
+        total = doc.page_count
+        encrypted = bool(doc.needs_pass)
+        doc.close()
+        return {"ok": True, "filename": name, "page_count": total, "encrypted": encrypted, "pages": pages,
+                "profiled": len(pages), "elapsed_ms": round((time.time() - started) * 1000)}
+    except BaseException as e:
+        return {"ok": False, "filename": name, "error": str(e)[:300], "pages": []}
+
+
 @app.post("/rasterize")
-async def rasterize(file: UploadFile = File(...), filename: str = Form(None), max_pages: int = Form(12), dpi: int = Form(120)):
+async def rasterize(file: UploadFile = File(...), filename: str = Form(None), max_pages: int = Form(12), dpi: int = Form(120), pages: str = Form(None)):
     # Rasterise a PDF's pages to PNG images (base64) so the caller can send them to a
     # vision model — for reading charts/figures embedded as images that text extraction
     # (MarkItDown) can't parse. On-demand only (the app gets user consent first).
@@ -85,15 +156,17 @@ async def rasterize(file: UploadFile = File(...), filename: str = Form(None), ma
         images = []
         zoom = max(0.5, min(dpi / 72.0, 3.0))
         mat = fitz.Matrix(zoom, zoom)
-        for i, page in enumerate(doc):
-            if i >= max_pages:
-                break
-            pix = page.get_pixmap(matrix=mat, alpha=False)
+        wanted = _parse_pages(pages)
+        order = [i for i in (wanted if wanted is not None else range(doc.page_count)) if i < doc.page_count]
+        rendered_pages = []
+        for i in order[:max(0, max_pages)]:
+            pix = doc[i].get_pixmap(matrix=mat, alpha=False)
             images.append(base64.b64encode(pix.tobytes("png")).decode("ascii"))
+            rendered_pages.append(i + 1)
         total = doc.page_count
         doc.close()
-        return {"ok": True, "filename": name, "images": images, "page_count": total,
-                "rendered": len(images), "truncated": total > len(images),
+        return {"ok": True, "filename": name, "images": images, "page_count": total, "pages": rendered_pages,
+                "rendered": len(images), "truncated": len(order) > len(images),
                 "elapsed_ms": round((time.time() - started) * 1000)}
     except BaseException as e:
         return {"ok": False, "filename": name, "error": str(e)[:300], "images": []}

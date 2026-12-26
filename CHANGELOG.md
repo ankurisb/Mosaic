@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.192] - 2026-12-26
+### Fixed
+- Charts, pictures and scans in attached documents now reach the model. A PDF attached in chat used to go
+  through text extraction only, so a dashboard export (the numbers all in chart images) arrived as titles and
+  headline figures, and the model said it could not see the charts. The visual reader (page rendering + vision)
+  existed only for files in a connected local folder.
+  - PDF: each page is profiled (stats sidecar /pdf_profile: text, image coverage, filled vector shapes). Pages
+    with charts, images or scans are rendered (110 dpi) and sent as images with the text. Up to
+    CHAT_ATTACHMENT_PAGE_IMAGES (default 10) per message; pages left out are named.
+  - Word / PowerPoint / Excel: chart data stored in the file is read exactly (title, categories, series values)
+    and embedded pictures (screenshots, photos, pasted charts) are sent to vision, largest first.
+- Follow-up questions about an attached file: the file only reached the turn it was attached to. Attached files
+  (pictures too) are now kept with the conversation; later turns list them, and the new read_attachment tool
+  opens one again as text, page images, or both. They are deleted with the conversation.
+
 ## [1.6.191] - 2026-12-24
 ### Fixed
 - Litmus reports failures (DataHub login refused, Litmus Edge unreachable) as ordinary replies with

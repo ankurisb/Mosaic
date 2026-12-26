@@ -264,6 +264,19 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: 'read_attachment',
+    description: 'Open a file the user attached in THIS conversation (in an earlier message or this one) again: its text, its pages as images (charts, figures, scans, screenshots), or both. Attached files are listed with their file_id in the user message. Use it for any follow-up about an attached file, e.g. to read a chart, a downtime breakdown or a scanned table from a report. as: "auto" (default: text plus images of the pages or pictures that hold charts/images), "text", or "images". pages: optional PDF page list such as "2" or "1-3,5".',
+    input_schema: {
+      type: 'object',
+      properties: {
+        file_id: { type: 'string', description: 'The file_id of the attached file' },
+        as: { type: 'string', enum: ['auto', 'text', 'images'], description: 'What to return (default auto)' },
+        pages: { type: 'string', description: 'PDF pages to render, e.g. "2" or "1-3,5" (default: the pages with charts or images, up to 10)' },
+      },
+      required: ['file_id']
+    },
+  },
+  {
     name: 'query_airbyte',
     description: 'Query data from an Airbyte-synced source, check sync status, or trigger a sync job.',
     input_schema: {
@@ -1179,6 +1192,10 @@ async function runToolCore(
     case 'list_files': {
       const srcId = String(input.server_id || '')
       return await listAllFiles(srcId, input.file_type ? String(input.file_type) : undefined)
+    }
+
+    case 'read_attachment': {
+      return await readAttachment(input, auditCtx, role)
     }
 
     case 'read_file_as_images': {
@@ -3058,6 +3075,64 @@ async function readFileAsImages(serverId: string, fileHint: string, maxPages: nu
     note: `Rendered ${data.rendered} page(s) of ${best.rel} as images for visual analysis${data.truncated ? ` (first ${data.rendered} of ${data.page_count} pages)` : ''}. Interpret the charts and figures directly.`,
     images,
   }
+}
+
+// Re-open a file the user attached in this conversation (lib/attachments keeps each one as kind 'attachment').
+async function readAttachment(input: Record<string, unknown>, auditCtx: GuardrailAuditCtx | undefined, role: string): Promise<unknown> {
+  const id = String(input.file_id || '').trim()
+  if (!id) return { error: 'file_id is required (see the attached files listed in the user message).' }
+  if (!auditCtx?.userId) return { error: 'No user session for reading an attachment.' }
+  const { getGeneratedFileForUser, readGeneratedFileBytes } = await import('./generated-files')
+  const row = await getGeneratedFileForUser(id, auditCtx.userId, role)
+  if (!row) return { error: `No attached file with id ${id} is available to you.` }
+  const buf = await readGeneratedFileBytes(row)
+  const ext = (row.name.split('.').pop() || '').toLowerCase()
+  const mode = ['text', 'images'].includes(String(input.as)) ? String(input.as) : 'auto'
+  const V = await import('./attachment-visuals')
+  const audit = async (detail: Record<string, unknown>) => {
+    try {
+      const { audit } = await import('./audit')
+      await audit(null, { id: auditCtx.userId!, email: auditCtx.userEmail || 'unknown', role }, 'file.read_attachment', `generated_file:${id}`, 'success', { file: row.name, mode, ...detail })
+    } catch { /* best-effort */ }
+  }
+  const IMG: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }
+  if (IMG[ext]) {
+    await audit({ kind: 'image' })
+    return { content_type: 'images', file: row.name, pages_rendered: 1, note: `The attached image ${row.name}.`, images: [{ type: 'image', source: { type: 'base64', media_type: IMG[ext], data: buf.toString('base64') } }] }
+  }
+  const text = mode === 'images' ? '' : await extractFileText(buf, row.name, 60_000).catch(() => '')
+  const images: Array<{ type: 'image'; source: { type: 'base64'; media_type: string; data: string } }> = []
+  const parts: string[] = []
+  if (ext === 'pdf' && mode !== 'text') {
+    let pages: number[] = []
+    const spec = String(input.pages || '').trim()
+    if (spec) {
+      for (const part of spec.split(',')) {
+        const m = /^\s*(\d+)\s*(?:-\s*(\d+))?\s*$/.exec(part)
+        if (m) { const a = Number(m[1]), b = Number(m[2] || m[1]); for (let n = a; n <= Math.min(b, a + 50); n++) pages.push(n) }
+      }
+    } else {
+      const prof = await V.profilePdf(buf, row.name)
+      const vis = prof ? V.visualPages(prof.pages).map(v => v.n) : []
+      pages = vis.length ? vis : (mode === 'images' && prof ? Array.from({ length: Math.min(prof.page_count, 10) }, (_, i) => i + 1) : [])
+    }
+    pages = [...new Set(pages)].sort((a, b) => a - b).slice(0, 10)
+    const r = pages.length ? await V.renderPdfPages(buf, row.name, pages) : null
+    if (r) r.images.forEach(d => images.push({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: d } }))
+    if (r?.images.length) parts.push(`Pages ${V.pageList(r.pages)} of ${r.page_count} follow as images.`)
+    else if (pages.length) parts.push('The pages could not be rendered as images (the page renderer is unavailable).')
+  } else if (['docx', 'pptx', 'xlsx'].includes(ext) && mode !== 'text') {
+    const ov = await V.officeVisuals(buf, { maxImages: 10 })
+    if (ov.charts.length) parts.push(`Chart data stored in the file (exact):\n${V.chartsMarkdown(ov.charts)}`)
+    ov.images.forEach(im => images.push({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } }))
+    if (ov.images.length) parts.push(`${ov.images.length} embedded picture(s) follow, largest first.`)
+  }
+  await audit({ pages_rendered: images.length, text_chars: text.length })
+  const textPart = text && text.trim() ? `Text of ${row.name}:\n${text}` : ''
+  if (images.length) {
+    return { content_type: 'images', file: row.name, pages_rendered: images.length, note: [textPart, ...parts].filter(Boolean).join('\n\n').slice(0, 80_000), images }
+  }
+  return { file: row.name, content_type: 'text', text: [textPart, ...parts].filter(Boolean).join('\n\n') || '(No text or images could be read from this file.)' }
 }
 
 async function listAllFiles(serverId: string, filterExt?: string): Promise<unknown> {
