@@ -24,10 +24,10 @@
 
 import type Anthropic from '@anthropic-ai/sdk'
 import { extractFileText } from '@/lib/tools'
-import { profilePdf, visualPages, renderPdfPages, pageList, officeVisuals, chartsMarkdown } from '@/lib/attachment-visuals'
+import { profilePdf, visualPages, renderPdfVisuals, pageList, officeVisuals, chartsMarkdown } from '@/lib/attachment-visuals'
 import {
   classifyAttachment, base64Bytes, humanBytes, imageTooLarge,
-  SUPPORTED_IMAGE_MIME, extOf, MAX_IMAGE_BYTES,
+  SUPPORTED_IMAGE_MIME, extOf, MAX_IMAGE_BYTES, MAX_IMAGES_PER_REQUEST,
 } from '@/lib/attachment-limits'
 
 export interface IncomingAttachment {
@@ -86,7 +86,9 @@ export async function buildUserContent(
   ctx?: AttachmentCtx,
 ): Promise<string | Anthropic.ContentBlockParam[]> {
   if (!attachments || attachments.length === 0) return text
-  let visualsLeft = MAX_VISUALS_PER_TURN
+  // Rendered figures share the request's image allowance with the pictures the user attached directly.
+  const nativeImages = attachments.filter(a => classifyAttachment((a.type || '').toLowerCase(), a.name) === 'image-native').length
+  let visualsLeft = Math.max(0, Math.min(MAX_VISUALS_PER_TURN, MAX_IMAGES_PER_REQUEST - nativeImages))
   // Keep the file with the conversation, so a later turn can open it again (read_attachment). Without this,
   // only the turn the file came with could see it: follow-up questions about the same report had nothing.
   const keep = async (att: IncomingAttachment, buf: Buffer, note: string): Promise<string> => {
@@ -189,16 +191,18 @@ export async function buildUserContent(
           if (vis.length) {
             note += `; charts, images or scans on page${vis.length === 1 ? '' : 's'} ${pageList(vis.map(v => v.n))}`
             const pick = [...vis].sort((a, b) => b.score - a.score || a.n - b.n).slice(0, visualsLeft).map(v => v.n).sort((a, b) => a - b)
-            const r = pick.length ? await renderPdfPages(buf, att.name, pick) : null
-            if (r && r.images.length) {
-              visualsLeft -= r.images.length
-              visual.push({ type: 'text', text: `[${att.name}: page${r.pages.length === 1 ? '' : 's'} ${pageList(r.pages)} hold${r.pages.length === 1 ? 's' : ''} charts, images or scanned content that text extraction cannot read, so ${r.pages.length === 1 ? 'it follows as a page image' : 'they follow as page images'}. Read the values from them; values read off a chart without data labels are approximate.]` })
-              r.images.forEach((img, i) => {
-                visual.push({ type: 'text', text: `[${att.name} — page ${r.pages[i]} of ${prof.page_count}]` })
-                visual.push({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: img } })
-              })
+            const r = pick.length ? await renderPdfVisuals(buf, att.name, pick, visualsLeft) : null
+            const shownPages = [...new Set((r?.items || []).map(it => it.page))]
+            if (r && r.items.length) {
+              visualsLeft -= r.items.length
+              const cropped = r.items.some(it => !it.full_page)
+              visual.push({ type: 'text', text: `[${att.name}: page${shownPages.length === 1 ? '' : 's'} ${pageList(shownPages)} hold${shownPages.length === 1 ? 's' : ''} charts, images or scanned content that text extraction cannot read, so they follow as images${cropped ? ' (each chart or picture cropped from its page where the rest of the page is text, which is already above)' : ''}. Read the values from them; values read off a chart without data labels are approximate.]` })
+              for (const it of r.items) {
+                visual.push({ type: 'text', text: it.full_page ? `[${att.name} — page ${it.page} of ${r.page_count}]` : `[${att.name} — page ${it.page} of ${r.page_count}, figure ${it.region} of ${it.regions}]` })
+                visual.push({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: it.image } })
+              }
             }
-            const notShown = vis.map(v => v.n).filter(n => !(r?.pages || []).includes(n))
+            const notShown = vis.map(v => v.n).filter(n => !shownPages.includes(n))
             if (notShown.length) visualNote = `\n[Page${notShown.length === 1 ? '' : 's'} ${pageList(notShown)} also hold${notShown.length === 1 ? 's' : ''} charts or images but ${r ? `${notShown.length === 1 ? 'was' : 'were'} not included in this message (image limit per message)` : 'could not be rendered'}. read_attachment with pages opens ${notShown.length === 1 ? 'it' : 'them'}.]`
           }
         }

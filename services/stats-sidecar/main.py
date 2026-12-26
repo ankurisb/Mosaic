@@ -138,6 +138,119 @@ async def pdf_profile(file: UploadFile = File(...), filename: str = Form(None), 
         return {"ok": False, "filename": name, "error": str(e)[:300], "pages": []}
 
 
+def _merge_rects(rects, gap):
+    # Merge rectangles that touch or lie within `gap` points of each other (repeat until stable).
+    import fitz
+    rs = [fitz.Rect(r) for r in rects]
+    changed = True
+    while changed and len(rs) > 1:
+        changed = False
+        out = []
+        while rs:
+            r = rs.pop()
+            grown = fitz.Rect(r.x0 - gap, r.y0 - gap, r.x1 + gap, r.y1 + gap)
+            i = 0
+            while i < len(rs):
+                if grown.intersects(rs[i]):
+                    r |= rs.pop(i)
+                    grown = fitz.Rect(r.x0 - gap, r.y0 - gap, r.x1 + gap, r.y1 + gap)
+                    changed = True
+                else:
+                    i += 1
+            out.append(r)
+        rs = out
+    return rs
+
+
+def _visual_regions(page):
+    # Regions of a page holding charts or pictures: embedded images, and clusters of vector shapes (a chart drawn
+    # as paths) widened to take in their labels and legend. Returns (regions, full_page_reason or None).
+    import fitz
+    pr = page.rect
+    area = abs(pr.width * pr.height) or 1.0
+    text_chars = len((page.get_text("text") or "").strip())
+    boxes = []
+    try:
+        for info in page.get_image_info():
+            r = fitz.Rect(info.get("bbox", (0, 0, 0, 0))) & pr
+            if not r.is_empty and r.get_area() / area >= 0.01:   # skip logos and icons
+                boxes.append(r)
+    except Exception:
+        pass
+    try:
+        drawings = page.get_drawings()
+        filled = [fitz.Rect(d["rect"]) & pr for d in drawings if d.get("fill") is not None]
+        if len(filled) >= 8:
+            for cluster in _merge_rects([r for r in filled if not r.is_empty], 40):
+                if cluster.get_area() / area < 0.02:
+                    continue
+                # axes, gridlines and labels sit around the filled shapes
+                # (a straight line has a zero-width rect, which never "intersects": give lines 1 pt of thickness)
+                strokes = [(fitz.Rect(d["rect"]) + (-1, -1, 1, 1)) & pr for d in drawings]
+                for s_ in strokes:
+                    if s_.intersects(cluster + (-30, -30, 30, 30)):
+                        cluster |= s_
+                for b in page.get_text("blocks"):
+                    br = fitz.Rect(b[:4])
+                    if br.intersects(cluster + (-48, -40, 48, 40)) and br.get_area() / area < 0.05:
+                        cluster |= br
+                boxes.append(cluster)
+    except Exception:
+        pass
+    if text_chars < 100:
+        return [], "scanned or graphic-only page"
+    if not boxes:
+        return [], "no distinct chart regions"
+    regions = [(r + (-12, -12, 12, 12)) & pr for r in _merge_rects(boxes, 18)]
+    covered = sum(r.get_area() for r in regions) / area
+    if covered >= 0.6:
+        return [], "charts cover most of the page"
+    if len(regions) > 4:
+        return [], "many separate figures"
+    regions.sort(key=lambda r: (round(r.y0 / 20), r.x0))   # reading order
+    return regions, None
+
+
+@app.post("/render_visuals")
+async def render_visuals(file: UploadFile = File(...), filename: str = Form(None), pages: str = Form(None),
+                         dpi: int = Form(110), max_edge: int = Form(1568), max_images: int = Form(10)):
+    # Render the chart/picture regions of the given pages (cropped), or the whole page where cropping would not
+    # help (scans, pages mostly covered by charts). Cropping cuts vision tokens on text-heavy pages with a figure.
+    # Every image stays within max_edge px on its long side (portable across Claude API / Bedrock / Vertex limits).
+    import base64, time, fitz
+    name = filename or (file.filename if file else None) or "document"
+    started = time.time()
+    try:
+        data = await file.read()
+        doc = fitz.open(stream=data, filetype="pdf")
+        wanted = _parse_pages(pages) or list(range(min(doc.page_count, max_images)))
+        items = []
+        for i in [i for i in wanted if i < doc.page_count]:
+            if len(items) >= max_images:
+                break
+            page = doc[i]
+            regions, why_full = _visual_regions(page)
+            clips = regions or [page.rect]
+            for k, clip in enumerate(clips):
+                if len(items) >= max_images:
+                    break
+                zoom = max(0.5, min(dpi / 72.0, 3.0))
+                long_side = max(clip.width, clip.height) * zoom
+                if long_side > max_edge:
+                    zoom *= max_edge / long_side
+                pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, alpha=False)
+                items.append({"page": i + 1, "region": k + 1, "regions": len(clips), "full_page": not regions,
+                              "reason": why_full, "bbox": [round(v, 1) for v in clip],
+                              "width": pix.width, "height": pix.height,
+                              "image": base64.b64encode(pix.tobytes("png")).decode("ascii")})
+        total = doc.page_count
+        doc.close()
+        return {"ok": True, "filename": name, "page_count": total, "items": items,
+                "elapsed_ms": round((time.time() - started) * 1000)}
+    except BaseException as e:
+        return {"ok": False, "filename": name, "error": str(e)[:300], "items": []}
+
+
 @app.post("/rasterize")
 async def rasterize(file: UploadFile = File(...), filename: str = Form(None), max_pages: int = Form(12), dpi: int = Form(120), pages: str = Form(None)):
     # Rasterise a PDF's pages to PNG images (base64) so the caller can send them to a

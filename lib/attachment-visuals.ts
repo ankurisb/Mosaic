@@ -16,14 +16,15 @@ export interface VisualPage { n: number; reason: 'scanned or graphic-only' | 'ch
 
 /** Pages whose content text extraction cannot read. Pure, so the thresholds are tested:
  *  - almost no text but something drawn → a scan or a graphic-only page
- *  - images covering ≥10% of the page → charts, photos or screenshots (a logo is ~1%)
+ *  - images covering ≥4% of the page → charts, photos or screenshots (a logo or icon is 0.3–2%; a modest
+ *    300×165 pt chart on A4 is ~10%, so a 10% threshold missed it)
  *  - ≥8 filled vector shapes → a chart drawn as paths (bars, areas, pie slices) */
 export function visualPages(pages: PageProfile[]): VisualPage[] {
   const out: VisualPage[] = []
   for (const p of pages) {
     const area = Number(p.image_area) || 0
     if (p.text_chars < 100 && (p.images > 0 || p.drawings > 0)) out.push({ n: p.n, reason: 'scanned or graphic-only', score: 3 + area })
-    else if (area >= 0.1) out.push({ n: p.n, reason: 'charts or images', score: 2 + area })
+    else if (area >= 0.04) out.push({ n: p.n, reason: 'charts or images', score: 2 + area })
     else if (p.filled_drawings >= 8) out.push({ n: p.n, reason: 'vector charts', score: 1 + Math.min(1, p.filled_drawings / 100) })
   }
   return out
@@ -58,6 +59,29 @@ export async function profilePdf(buf: Buffer, filename: string): Promise<{ page_
   const r = await postPdf('/pdf_profile', buf, filename, { max_pages: '300' }, 30_000)
   if (!r || !r.ok || !Array.isArray(r.pages)) return null
   return { page_count: Number(r.page_count) || (r.pages as unknown[]).length, pages: r.pages as PageProfile[] }
+}
+
+export interface VisualItem { page: number; region: number; regions: number; full_page: boolean; reason?: string | null; width: number; height: number; image: string }
+
+/** Approximate vision tokens for an image (Claude: width × height / 750, after its own resize to ≤1568 px). */
+export function imageTokens(w: number, h: number): number {
+  const s = Math.min(1, 1568 / Math.max(w, h, 1))
+  return Math.ceil((w * s) * (h * s) / 750)
+}
+
+/** Render the charts / pictures of the given pages: each figure cropped from its page where the rest of the page is
+ *  text (a text page with one chart costs ~200–400 tokens instead of ~1,560), the whole page where cropping would not
+ *  help (scans, pages mostly covered by charts) or when wholePages is set. Long edge ≤1568 px. Falls back to whole-page
+ *  rendering on an older sidecar without /render_visuals. */
+export async function renderPdfVisuals(buf: Buffer, filename: string, pages: number[], maxImages: number, opts: { wholePages?: boolean } = {}): Promise<{ page_count: number; items: VisualItem[] } | null> {
+  if (!pages.length || maxImages <= 0) return { page_count: 0, items: [] }
+  if (!opts.wholePages) {
+    const r = await postPdf('/render_visuals', buf, filename, { pages: pages.join(','), max_images: String(maxImages), dpi: '110', max_edge: '1568' }, 90_000)
+    if (r && r.ok && Array.isArray(r.items)) return { page_count: Number(r.page_count) || 0, items: r.items as VisualItem[] }
+  }
+  const w = await renderPdfPages(buf, filename, pages.slice(0, maxImages))
+  if (!w) return null
+  return { page_count: w.page_count, items: w.images.map((image, i) => ({ page: w.pages[i], region: 1, regions: 1, full_page: true, width: 0, height: 0, image })) }
 }
 
 /** Render the given 1-based pages to PNG (base64). dpi 110 keeps chart labels legible at ~1.5k tokens a page. */

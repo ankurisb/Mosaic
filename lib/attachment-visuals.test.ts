@@ -1,6 +1,6 @@
 // What text extraction misses in an attached document: chart/scan pages of a PDF, Office chart data and pictures.
 import { describe, it, expect } from 'vitest'
-import { visualPages, pageList, parseChartXml, chartsMarkdown, officeVisuals } from './attachment-visuals'
+import { visualPages, pageList, parseChartXml, chartsMarkdown, officeVisuals, imageTokens } from './attachment-visuals'
 
 describe('visual pages of a PDF', () => {
   it('a dashboard export (the Daily Performance Summary: 6 chart images per page, ~300 chars of titles) is all visual', () => {
@@ -18,9 +18,16 @@ describe('visual pages of a PDF', () => {
       { n: 3, text_chars: 0, images: 1, image_area: 1, drawings: 0, filled_drawings: 0 },            // scanned page
       { n: 4, text_chars: 900, images: 0, image_area: 0, drawings: 40, filled_drawings: 24 },        // bar chart drawn as paths
       { n: 5, text_chars: 1800, images: 1, image_area: 0.18, drawings: 0, filled_drawings: 0 },      // text with one chart image
+      { n: 6, text_chars: 2600, images: 1, image_area: 0.099, drawings: 0, filled_drawings: 0 },     // text with a modest chart (300×165 pt)
+      { n: 7, text_chars: 2600, images: 2, image_area: 0.02, drawings: 0, filled_drawings: 0 },      // logo + signature
     ])
-    expect(v.map(p => [p.n, p.reason])).toEqual([[3, 'scanned or graphic-only'], [4, 'vector charts'], [5, 'charts or images']])
+    expect(v.map(p => [p.n, p.reason])).toEqual([[3, 'scanned or graphic-only'], [4, 'vector charts'], [5, 'charts or images'], [6, 'charts or images']])
     expect(v[0].score).toBeGreaterThan(v[2].score)   // scans first when the per-message image limit bites
+  })
+  it('vision token estimate (w×h/750 after Claude\'s own resize to ≤1568 px)', () => {
+    expect(imageTokens(910, 1287)).toBe(1562)        // A4 page at 110 dpi
+    expect(imageTokens(742, 358)).toBe(355)          // the cropped vector chart from the sidecar test
+    expect(imageTokens(1287, 1820)).toBe(imageTokens(1109, 1568))   // A3 at 110 dpi is resized by Claude anyway
   })
   it('page lists read naturally', () => {
     expect(pageList([5, 1, 2, 3, 9, 10])).toBe('1–3, 5, 9–10'); expect(pageList([2])).toBe('2')

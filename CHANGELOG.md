@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.193] - 2026-12-26
+### Changed
+- Charts and pictures in attached PDFs are cropped from their pages where the rest of the page is text (already
+  sent as text), instead of rendering whole pages: a text page with one chart costs ~200–400 vision tokens instead
+  of ~1,560. Scans and pages mostly covered by charts are still rendered whole. Vector charts are cropped with their
+  axes, labels and legend. New stats-sidecar endpoint /render_visuals; an older sidecar falls back to whole pages.
+  read_attachment crops too, with whole_pages: true for full pages.
+- Every rendered image is at most 1568 px on its long side (Claude resizes larger images anyway; A3 pages were sent
+  at 1820 px).
+### Fixed
+- A page with a modest chart (e.g. 300×165 pt on A4, ~10% of the page) could be missed: the image-coverage
+  threshold for sending a page to vision is now 4% (logos and icons are 0.3–2%).
+- Limits made portable across every route Mosaic runs Claude on (Claude API, Bedrock, Vertex, Foundry): at most 20
+  images per request (rendered figures share the allowance with attached pictures), and the per-image cap is 5 MB
+  base64-encoded (3.75 MB decoded), the Bedrock / Vertex limit.
+
 ## [1.6.192] - 2026-12-26
 ### Fixed
 - Charts, pictures and scans in attached documents now reach the model. A PDF attached in chat used to go

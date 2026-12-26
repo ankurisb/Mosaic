@@ -33,7 +33,13 @@ export const HEIC_EXT = new Set(['heic', 'heif'])
 export const DOC_EXT = new Set(['pdf', 'csv', 'tsv', 'xlsx', 'xls', 'json', 'xml', 'txt', 'md', 'log', 'docx', 'pptx'])
 
 // Hard ceilings.
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024        // Anthropic per-image cap (decoded)
+// Per-image cap, portable across every route Mosaic can run Claude on: 5 MB *base64-encoded* on Amazon Bedrock and
+// Google Vertex (10 MB on the direct API). Base64 adds a third, so the decoded cap is 3.75 MB. The browser shrinks
+// photos to ~1568 px first, so in practice only old clients come near this.
+export const MAX_IMAGE_BYTES = Math.floor(5 * 1024 * 1024 * 3 / 4)
+/** Images per request kept at or under this: above 20, Claude applies a stricter per-image size limit (and on
+ *  Bedrock / Vertex, document blocks count too). */
+export const MAX_IMAGES_PER_REQUEST = 20
 export const MAX_IMAGE_EDGE = 1568                    // Anthropic's recommended max long edge (px)
 export const TARGET_IMAGE_JPEG_QUALITY = 0.85         // re-encode quality when downscaling photos
 export const MAX_DOC_BYTES = 25 * 1024 * 1024         // reject documents larger than this

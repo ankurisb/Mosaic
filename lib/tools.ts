@@ -272,6 +272,7 @@ export const TOOLS: Anthropic.Tool[] = [
         file_id: { type: 'string', description: 'The file_id of the attached file' },
         as: { type: 'string', enum: ['auto', 'text', 'images'], description: 'What to return (default auto)' },
         pages: { type: 'string', description: 'PDF pages to render, e.g. "2" or "1-3,5" (default: the pages with charts or images, up to 10)' },
+        whole_pages: { type: 'boolean', description: 'Render whole pages instead of the charts/pictures cropped from them (default false). Use when the page layout matters, e.g. a form or a table drawn as an image.' },
       },
       required: ['file_id']
     },
@@ -3117,10 +3118,11 @@ async function readAttachment(input: Record<string, unknown>, auditCtx: Guardrai
       pages = vis.length ? vis : (mode === 'images' && prof ? Array.from({ length: Math.min(prof.page_count, 10) }, (_, i) => i + 1) : [])
     }
     pages = [...new Set(pages)].sort((a, b) => a - b).slice(0, 10)
-    const r = pages.length ? await V.renderPdfPages(buf, row.name, pages) : null
-    if (r) r.images.forEach(d => images.push({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: d } }))
-    if (r?.images.length) parts.push(`Pages ${V.pageList(r.pages)} of ${r.page_count} follow as images.`)
-    else if (pages.length) parts.push('The pages could not be rendered as images (the page renderer is unavailable).')
+    const r = pages.length ? await V.renderPdfVisuals(buf, row.name, pages, 12, { wholePages: input.whole_pages === true }) : null
+    if (r) r.items.forEach(it => images.push({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: it.image } }))
+    if (r?.items.length) {
+      parts.push(`Images follow, in order: ${r.items.map(it => it.full_page ? `page ${it.page}` : `page ${it.page} figure ${it.region}/${it.regions}`).join('; ')} (of ${r.page_count} pages).${r.items.some(it => !it.full_page) ? ' Figures are cropped from their pages; whole_pages: true renders full pages.' : ''}`)
+    } else if (pages.length) parts.push('The pages could not be rendered as images (the page renderer is unavailable).')
   } else if (['docx', 'pptx', 'xlsx'].includes(ext) && mode !== 'text') {
     const ov = await V.officeVisuals(buf, { maxImages: 10 })
     if (ov.charts.length) parts.push(`Chart data stored in the file (exact):\n${V.chartsMarkdown(ov.charts)}`)
