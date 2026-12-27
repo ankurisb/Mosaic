@@ -132,7 +132,7 @@ describe('renderTemplateReport (daily performance summary)', () => {
     calls.length = 0
     await renderTemplateReport({ template: 'daily-performance-summary', mapping: 'factoryos-v1', fetchJson, timeZone: 'Asia/Kolkata', date: D })
     expect(new Set(calls).size).toBe(calls.length)
-    expect(calls.length).toBe(1 + 2 + 3 + 3 + 2)    // lines, machines×2 lines, runtime×3, downtime×3, previous day×2
+    expect(calls.length).toBe(1 + 1 + 2 + 3 + 3 + 2)    // shift calendar, lines, machines×2 lines, runtime×3, downtime×3, previous day×2
   })
 })
 
@@ -150,5 +150,54 @@ describe('untracedNumbers: dates in words', () => {
   const facts = { date: '2030-05-10', previous_date: '2030-05-09', plant_output_note: '', legacy_rule_in_use: false, lines: [] }
   it('ignores day numbers in written dates', () => {
     expect(untracedNumbers('Overall, 26 December: output rose. On December 26, 2026 and 3rd Jan it fell.', facts)).toEqual([])
+  })
+})
+
+import { orderByClock } from './template'
+import { nextPagePath, loadDataset } from './mapping'
+
+describe('shift periods in time order', () => {
+  const ref = [
+    { period: 'S2', start: '19:00:00', is_shift: true }, { period: 'Shift Change 1', start: '07:00:00', is_shift: false },
+    { period: 'Dinner', start: '21:00:00', is_shift: false }, { period: 'S1', start: '07:00:00', is_shift: true },
+    { period: 'Tea Break', start: '10:00:00', is_shift: false }, { period: 'Lunch', start: '12:30:00', is_shift: false },
+    { period: 'Tea Break 3', start: '01:00:00', is_shift: false },
+  ]
+  it('orders by start within the plant day, wrapping past midnight; shifts before same-time breaks', () => {
+    expect(orderByClock(['Tea Break 3', 'Dinner', 'S1', 'Shift Change 1', 'S2', 'Lunch', 'Tea Break', 'Unknown'], ref, 'period', 'start'))
+      .toEqual(['S1', 'Shift Change 1', 'Tea Break', 'Lunch', 'S2', 'Dinner', 'Tea Break 3', 'Unknown'])
+  })
+  it('keeps the given order without a calendar', () => {
+    expect(orderByClock(['b', 'a'], [], 'period', 'start')).toEqual(['b', 'a'])
+  })
+})
+
+describe('pagination', () => {
+  it('applies the next link query to the dataset path (proxy-safe)', () => {
+    expect(nextPagePath('/api/settings/shifts/', 'https://host/settings/shifts/?page=2')).toBe('/api/settings/shifts/?page=2')
+    expect(nextPagePath('/api/x/?date=1', 'https://h/x/?date=1&page=3')).toBe('/api/x/?date=1&page=3')
+    expect(nextPagePath('/api/x/', null)).toBeNull()
+  })
+  it('follows pages and concatenates items', async () => {
+    const pages: Record<string, unknown> = {
+      '/api/settings/shifts/': { next: 'https://h/settings/shifts/?page=2', results: [{ shift_name: 'A', start_time: '07:00', is_shift: true }] },
+      '/api/settings/shifts/?page=2': { next: null, results: [{ shift_name: 'B', start_time: '12:00', is_shift: false }] },
+    }
+    const rows = await loadDataset(MAPPINGS['factoryos-v1'], 'shift_periods', {}, async p => pages[p], new Map())
+    expect(rows.map(r => r.period)).toEqual(['A', 'B'])
+  })
+})
+
+describe('axis ticks', () => {
+  const labels = (svg: string) => [...svg.matchAll(/text-anchor="end">([\d.,]+)<\/text>/g)].map(m => m[1])
+  it('never repeats a tick label for small values', () => {
+    const svg = renderBarChart({ kind: 'bar', title: 'T', width: 'half', orientation: 'vertical', stacked: true, categories: ['A', 'B'], series: [{ name: 'S', values: [0.11, 0.17] }], decimals: 2 })
+    const l = labels(svg)
+    expect(l.length).toBe(6)
+    expect(new Set(l).size).toBe(6)
+  })
+  it('uses whole numbers for large values', () => {
+    const svg = renderBarChart({ kind: 'bar', title: 'T', width: 'half', orientation: 'vertical', stacked: true, categories: ['A'], series: [{ name: 'S', values: [73] }], decimals: 0 })
+    expect(labels(svg)).toEqual(['0', '16', '32', '48', '64', '80'])
   })
 })

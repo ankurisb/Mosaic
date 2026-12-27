@@ -46,16 +46,19 @@ export function renderBarChart(c: ChartModel, opts: { width?: number; height?: n
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="${esc(c.title)}">`)
   // grid + value axis
   const ticks = 5
+  // Enough decimals that every tick label differs (0.04 steps need two).
+  const step = max / ticks
+  const tickDec = step >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(step) - 1e-9) + (Math.abs(step * Math.pow(10, Math.ceil(-Math.log10(step) - 1e-9)) % 1) > 1e-6 ? 1 : 0))
   for (let t = 0; t <= ticks; t++) {
     const v = (max * t) / ticks
     if (horizontal) {
       const x = m.l + (pw * t) / ticks
       out.push(`<line x1="${x}" y1="${m.t}" x2="${x}" y2="${m.t + ph}" stroke="#E5E7EB"/>`)
-      out.push(`<text x="${x}" y="${m.t + ph + 14}" font-size="10" fill="#6B7280" text-anchor="middle">${fmtNum(v, max < 5 ? 1 : 0)}</text>`)
+      out.push(`<text x="${x}" y="${m.t + ph + 14}" font-size="10" fill="#6B7280" text-anchor="middle">${fmtNum(v, tickDec)}</text>`)
     } else {
       const y = m.t + ph - (ph * t) / ticks
       out.push(`<line x1="${m.l}" y1="${y}" x2="${m.l + pw}" y2="${y}" stroke="#E5E7EB"/>`)
-      out.push(`<text x="${m.l - 6}" y="${y + 3}" font-size="10" fill="#6B7280" text-anchor="end">${fmtNum(v, max < 5 ? 1 : 0)}</text>`)
+      out.push(`<text x="${m.l - 6}" y="${y + 3}" font-size="10" fill="#6B7280" text-anchor="end">${fmtNum(v, tickDec)}</text>`)
     }
   }
   if (c.axisLabel) {

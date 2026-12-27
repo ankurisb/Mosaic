@@ -26,6 +26,8 @@ export interface SectionSpec {
   axis_label?: string
   rule_option?: string
   when_option?: string
+  /** Order series by another dataset, e.g. shift periods by start time in the plant's day. */
+  series_order?: { dataset: string; key: string; by: string }
 }
 export interface ReportTemplate {
   id: string
@@ -54,7 +56,7 @@ export interface LineData {
   /** rows for the previous day (only datasets a kpi_compare needs, only its machine) */
   previous: Record<string, Row[]>
 }
-export interface Collected { date: string; previousDate: string; lines: LineData[]; constants: Record<string, string>; calls: number }
+export interface Collected { date: string; previousDate: string; lines: LineData[]; constants: Record<string, string>; calls: number; shared: Record<string, Row[]> }
 
 // ── dates ────────────────────────────────────────────────────────────────────
 /** YYYY-MM-DD of `now` in a time zone. */
@@ -106,6 +108,15 @@ export async function collect(template: ReportTemplate, mapping: DataMapping, fe
   const machineDatasets = [...new Set(sections.map(s => s.dataset).filter((d): d is string => !!d && (mapping.datasets[d]?.scope || []).includes('machine_id')))]
   const kpi = template.sections.filter(s => s.type === 'kpi_compare' && s.compare === 'previous_day' && s.dataset)
 
+  // Reference datasets used for ordering (e.g. the shift calendar): loaded once.
+  // A failure here only loses the ordering, never the report.
+  const shared: Record<string, Row[]> = {}
+  for (const s of sections) {
+    const ds = s.series_order?.dataset
+    if (!ds || shared[ds] || !mapping.datasets[ds]) continue
+    shared[ds] = await loadDataset(mapping, ds, { date }, counted, cache).catch(() => [])
+  }
+
   const lineRows = await loadDataset(mapping, 'lines', { date }, counted, cache)
   const lines: LineData[] = []
   for (const l of lineRows) {
@@ -131,7 +142,7 @@ export async function collect(template: ReportTemplate, mapping: DataMapping, fe
     }
     lines.push({ line_id, line, machines, rows, previous })
   }
-  return { date, previousDate, lines, constants: mappingConstants(mapping), calls }
+  return { date, previousDate, lines, constants: mappingConstants(mapping), calls, shared }
 }
 
 // ── evaluation ───────────────────────────────────────────────────────────────
@@ -161,6 +172,29 @@ export function applyRule(rows: Row[], rule: unknown): Row[] {
     return rows.filter(r => keep.has(r))
   }
   throw new Error(`Unknown counting rule "${String(rule)}"`)
+}
+
+const secs = (hhmm: unknown) => {
+  const m = String(hhmm ?? '').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0) : null
+}
+/**
+ * Order names by a clock time from a reference dataset (e.g. shift periods by
+ * start), counted from the start of the plant's day: the earliest start among
+ * rows flagged is_shift (else the earliest start), wrapping past midnight, so a
+ * 07:00 day reads Shift 1, Lunch, Shift 2 (19:00), Dinner (21:00), and a 07:00
+ * shift-change after them. Names with no time keep their order, at the end.
+ */
+export function orderByClock(names: string[], ref: Row[], key: string, by: string): string[] {
+  const when = new Map<string, number>()
+  for (const r of ref) { const t = secs(r[by]); const k = String(r[key]); if (t != null && !when.has(k)) when.set(k, t) }
+  if (!when.size) return names
+  const shiftStarts = ref.filter(r => r.is_shift === true).map(r => secs(r[by])).filter((x): x is number => x != null)
+  const dayStart = Math.min(...(shiftStarts.length ? shiftStarts : [...when.values()]))
+  const rel = (n: string) => { const t = when.get(n); return t == null ? Infinity : (t - dayStart + 86400) % 86400 }
+  const isShift = new Set(ref.filter(r => r.is_shift === true).map(r => String(r[key])))
+  return names.map((n, i) => ({ n, i })).sort((a, b) =>
+    rel(a.n) - rel(b.n) || Number(isShift.has(b.n)) - Number(isShift.has(a.n)) || a.i - b.i).map(x => x.n)
 }
 
 function title(t: string | undefined, line: string): string {
@@ -197,7 +231,8 @@ export function evaluateSection(s: SectionSpec, ld: LineData, c: Collected, opti
       series = s.values.map(v => ({ name: v.label, values: categories.map(k => aggregate(rows.filter(r => String(r[cat]) === k).map(r => Number(r[v.field]) || 0), s.agg) * scale) }))
     } else {
       const sk = s.series || ''
-      const names = sk === 'machine' ? ld.machines.map(m => m.machine).filter(n => rows.some(r => r.machine === n)) : [...new Set(rows.map(r => String(r[sk])))]
+      let names = sk === 'machine' ? ld.machines.map(m => m.machine).filter(n => rows.some(r => r.machine === n)) : [...new Set(rows.map(r => String(r[sk])))]
+      if (s.series_order) names = orderByClock(names, c.shared[s.series_order.dataset] || [], s.series_order.key, s.series_order.by)
       series = names.map(n => ({ name: n, values: categories.map(k => aggregate(rows.filter(r => String(r[cat]) === k && String(r[sk]) === n).map(r => Number(r[s.value!]) || 0), s.agg) * scale) }))
     }
     return { kind: 'bar', title: title(s.title, ld.line), width, orientation: s.orientation || 'vertical', stacked: !!s.stacked, categories, series, axisLabel: s.axis_label, decimals: s.decimals ?? 0 }

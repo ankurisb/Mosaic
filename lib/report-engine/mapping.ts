@@ -13,6 +13,9 @@
 //   fields:  column -> expression on the walked value ("a.b", "[7]", "a[2].b")
 //   sort:    columns to sort by (numbers ascending)
 //   constants: named values templates can refer to as "$name"
+//   paginate: { next: "next", items: "results", max_pages?: 20 } — follow a page link
+//            and concatenate the item arrays. The link's QUERY STRING is applied to
+//            the dataset's own path (proxies often rewrite the link's host/prefix).
 
 export type Row = Record<string, unknown>
 export type FetchJson = (path: string) => Promise<unknown>
@@ -24,6 +27,7 @@ export interface DatasetSpec {
   fields: Record<string, string>
   sort?: string[]
   constants?: Record<string, string>
+  paginate?: { next: string; items: string; max_pages?: number }
 }
 export interface DataMapping { profile: string; notes?: string; datasets: Record<string, DatasetSpec> }
 
@@ -116,9 +120,39 @@ export async function loadDataset(
   const spec = mapping.datasets[name]
   if (!spec) throw new Error(`The ${mapping.profile} mapping has no dataset "${name}"`)
   const path = requestPath(spec, vars)
-  if (!cache.has(path)) cache.set(path, fetchJson(path))
+  if (!cache.has(path)) cache.set(path, spec.paginate ? fetchAllPages(path, spec.paginate, fetchJson) : fetchJson(path))
   const data = await cache.get(path)!
   return rowsFrom(data, spec)
+}
+
+/** The next page's path: the dataset's own path with the link's query string. */
+export function nextPagePath(path: string, link: unknown): string | null {
+  if (typeof link !== 'string' || !link) return null
+  let search = ''
+  try { search = new URL(link, 'http://x').search } catch { return null }
+  if (!search) return null
+  const base = path.split('?')[0]
+  const params = new URLSearchParams(path.includes('?') ? path.slice(path.indexOf('?') + 1) : '')
+  new URLSearchParams(search).forEach((v, k) => params.set(k, v))
+  return `${base}?${params.toString()}`
+}
+
+async function fetchAllPages(path: string, pg: NonNullable<DatasetSpec['paginate']>, fetchJson: FetchJson): Promise<unknown> {
+  const first = await fetchJson(path) as Record<string, unknown>
+  const items = [...((readExpr(first, pg.items) as unknown[]) || [])]
+  let link = readExpr(first, pg.next)
+  let cur = path
+  const seen = new Set([path])
+  for (let i = 1; i < (pg.max_pages ?? 20); i++) {
+    const nxt = nextPagePath(cur, link)
+    if (!nxt || seen.has(nxt)) break
+    seen.add(nxt)
+    const page = await fetchJson(nxt) as Record<string, unknown>
+    items.push(...((readExpr(page, pg.items) as unknown[]) || []))
+    link = readExpr(page, pg.next)
+    cur = nxt
+  }
+  return { ...first, [pg.items]: items }
 }
 
 /** Every constant the mapping declares, for "$name" references in templates. */

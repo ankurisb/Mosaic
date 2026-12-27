@@ -3,34 +3,114 @@
   "notes": "How FactoryOS v1 serves the datasets that report templates ask for. Report templates never see endpoints or field positions; only this file does. FactoryOS v2 gets its own mapping file. Row layouts verified 27 Dec 2026 against the Zoho Echjay_Runtime / Echjay_Downtime tables, which are copies of these API rows.",
   "datasets": {
     "lines": {
-      "scope": ["date"],
-      "request": { "path": "/api/monitoring/get-daily-summary/", "query": { "date": "{date}" } },
-      "walk": ["path:lines", "index:order"],
-      "fields": { "line_id": "id", "line": "name" }
+      "scope": [
+        "date"
+      ],
+      "request": {
+        "path": "/api/monitoring/get-daily-summary/",
+        "query": {
+          "date": "{date}"
+        }
+      },
+      "walk": [
+        "path:lines",
+        "index:order"
+      ],
+      "fields": {
+        "line_id": "id",
+        "line": "name"
+      }
     },
     "machines": {
-      "scope": ["date", "line_id"],
-      "request": { "path": "/api/monitoring/get-daily-summary/", "query": { "date": "{date}", "line_id": "{line_id}" } },
-      "walk": ["path:summaries.results", "index:i"],
-      "fields": { "machine_id": "asset_id", "machine": "asset_name", "order": "line_serial" },
-      "sort": ["order"]
+      "scope": [
+        "date",
+        "line_id"
+      ],
+      "request": {
+        "path": "/api/monitoring/get-daily-summary/",
+        "query": {
+          "date": "{date}",
+          "line_id": "{line_id}"
+        }
+      },
+      "walk": [
+        "path:summaries.results",
+        "index:i"
+      ],
+      "fields": {
+        "machine_id": "asset_id",
+        "machine": "asset_name",
+        "order": "line_serial"
+      },
+      "sort": [
+        "order"
+      ]
     },
     "machine_periods": {
-      "scope": ["date", "machine_id"],
-      "request": { "path": "/api/reporting/runtime-report/{machine_id}/date/{date}/" },
-      "walk": ["key:period"],
-      "fields": {
-        "good": "[7]", "ng": "[8]", "pass": "[9]", "fail": "[10]", "quantity": "[11]",
-        "cycle_s": "[12]", "downtime_s": "[13]", "setup_s": "[15]",
-        "availability": "[16]", "utilization": "[17]", "quality": "[18]", "oee": "[19]"
+      "scope": [
+        "date",
+        "machine_id"
+      ],
+      "request": {
+        "path": "/api/reporting/runtime-report/{machine_id}/date/{date}/"
       },
-      "constants": { "whole_day_period": "All" }
+      "walk": [
+        "key:period"
+      ],
+      "fields": {
+        "good": "[7]",
+        "ng": "[8]",
+        "pass": "[9]",
+        "fail": "[10]",
+        "quantity": "[11]",
+        "cycle_s": "[12]",
+        "downtime_s": "[13]",
+        "setup_s": "[15]",
+        "availability": "[16]",
+        "utilization": "[17]",
+        "quality": "[18]",
+        "oee": "[19]"
+      },
+      "constants": {
+        "whole_day_period": "All"
+      }
     },
     "downtime_events": {
-      "scope": ["date", "machine_id"],
-      "request": { "path": "/api/reporting/downtime-report/{machine_id}/date/{date}/" },
-      "walk": ["key:period", "index:seq", "key:reason"],
-      "fields": { "seconds": "[9]" }
+      "scope": [
+        "date",
+        "machine_id"
+      ],
+      "request": {
+        "path": "/api/reporting/downtime-report/{machine_id}/date/{date}/"
+      },
+      "walk": [
+        "key:period",
+        "index:seq",
+        "key:reason"
+      ],
+      "fields": {
+        "seconds": "[9]"
+      }
+    },
+    "shift_periods": {
+      "scope": [],
+      "request": {
+        "path": "/api/settings/shifts/"
+      },
+      "paginate": {
+        "next": "next",
+        "items": "results"
+      },
+      "walk": [
+        "path:results",
+        "index:i"
+      ],
+      "fields": {
+        "period": "shift_name",
+        "start": "start_time",
+        "end": "end_time",
+        "is_shift": "is_shift"
+      }
     }
   }
 }

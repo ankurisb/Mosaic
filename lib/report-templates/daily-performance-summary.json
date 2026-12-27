@@ -4,27 +4,117 @@
   "notes": "Layout of the FactoryOS / Zoho Daily Performance Summary, in business terms only. Repeats over whatever lines and machines the tenant has on the day. Datasets: lines, machines, machine_periods (one row per shift period plus a whole-day row), downtime_events (one row per stop reason per shift period).",
   "date": "yesterday",
   "options": {
-    "downtime_rule": { "default": "all", "choices": ["all", "legacy_last_per_period"], "label": "Downtime reasons counted" },
-    "reconcile_downtime": { "default": true, "label": "Add a reconciled downtime table when the legacy rule is used" },
-    "commentary": { "default": true, "label": "AI commentary" }
+    "downtime_rule": {
+      "default": "all",
+      "choices": [
+        "all",
+        "legacy_last_per_period"
+      ],
+      "label": "Downtime reasons counted"
+    },
+    "reconcile_downtime": {
+      "default": true,
+      "label": "Add a reconciled downtime table when the legacy rule is used"
+    },
+    "commentary": {
+      "default": true,
+      "label": "AI commentary"
+    }
   },
   "repeat": "lines",
   "sections": [
-    { "type": "kpi_compare", "width": "full", "title": "{line} Output",
-      "dataset": "machine_periods", "machine": "last", "where": { "period": "$whole_day_period" }, "value": "good", "compare": "previous_day" },
-    { "type": "bar", "width": "half", "title": "{line} Machine Wise Production", "orientation": "horizontal", "stacked": true,
-      "dataset": "machine_periods", "where": { "period": { "not": "$whole_day_period" } },
-      "category": "machine", "series": "period", "value": "good", "agg": "max", "axis_label": "Production Count" },
-    { "type": "bar", "width": "half", "title": "{line} Downtime Reason", "orientation": "vertical", "stacked": true,
-      "dataset": "downtime_events", "rule_option": "downtime_rule",
-      "category": "reason", "series": "machine", "value": "seconds", "agg": "sum", "scale": 0.0002777777777777778, "decimals": 2, "axis_label": "Duration (Hours)" },
-    { "type": "bar", "width": "full", "title": "{line} - 24 Hour Split", "orientation": "vertical", "stacked": true,
-      "dataset": "machine_periods", "where": { "period": "$whole_day_period" }, "category": "machine",
-      "values": [ { "field": "cycle_s", "label": "Cycle Time Hrs" }, { "field": "downtime_s", "label": "Downtime Hrs" }, { "field": "setup_s", "label": "Setup Time Hrs" } ],
-      "agg": "sum", "scale": 0.0002777777777777778, "decimals": 2, "axis_label": "Hours" }
+    {
+      "type": "kpi_compare",
+      "width": "full",
+      "title": "{line} Output",
+      "dataset": "machine_periods",
+      "machine": "last",
+      "where": {
+        "period": "$whole_day_period"
+      },
+      "value": "good",
+      "compare": "previous_day"
+    },
+    {
+      "type": "bar",
+      "width": "half",
+      "title": "{line} Machine Wise Production",
+      "orientation": "horizontal",
+      "stacked": true,
+      "dataset": "machine_periods",
+      "where": {
+        "period": {
+          "not": "$whole_day_period"
+        }
+      },
+      "category": "machine",
+      "series": "period",
+      "value": "good",
+      "agg": "max",
+      "axis_label": "Production Count",
+      "series_order": {
+        "dataset": "shift_periods",
+        "key": "period",
+        "by": "start"
+      }
+    },
+    {
+      "type": "bar",
+      "width": "half",
+      "title": "{line} Downtime Reason",
+      "orientation": "vertical",
+      "stacked": true,
+      "dataset": "downtime_events",
+      "rule_option": "downtime_rule",
+      "category": "reason",
+      "series": "machine",
+      "value": "seconds",
+      "agg": "sum",
+      "scale": 0.0002777777777777778,
+      "decimals": 2,
+      "axis_label": "Duration (Hours)"
+    },
+    {
+      "type": "bar",
+      "width": "full",
+      "title": "{line} - 24 Hour Split",
+      "orientation": "vertical",
+      "stacked": true,
+      "dataset": "machine_periods",
+      "where": {
+        "period": "$whole_day_period"
+      },
+      "category": "machine",
+      "values": [
+        {
+          "field": "cycle_s",
+          "label": "Cycle Time Hrs"
+        },
+        {
+          "field": "downtime_s",
+          "label": "Downtime Hrs"
+        },
+        {
+          "field": "setup_s",
+          "label": "Setup Time Hrs"
+        }
+      ],
+      "agg": "sum",
+      "scale": 0.0002777777777777778,
+      "decimals": 2,
+      "axis_label": "Hours"
+    }
   ],
   "after": [
-    { "type": "downtime_reconciliation", "title": "Downtime reconciliation", "when_option": "reconcile_downtime" },
-    { "type": "ai_commentary", "title": "AI commentary", "when_option": "commentary" }
+    {
+      "type": "downtime_reconciliation",
+      "title": "Downtime reconciliation",
+      "when_option": "reconcile_downtime"
+    },
+    {
+      "type": "ai_commentary",
+      "title": "AI commentary",
+      "when_option": "commentary"
+    }
   ]
 }

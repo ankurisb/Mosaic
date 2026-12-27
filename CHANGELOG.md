@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.201] - 2026-12-27
+### Added
+- Template reports order shift periods by the tenant's shift calendar (start time within the plant's day, wrapping
+  past midnight; a shift before a break that starts at the same time) instead of the API's key order. Echjay reads
+  Shift 1, LUNCH 1, Shift 2, LUNCH 2 (Zoho's order); ASK's eleven periods read S1, Shift Change 1, Tea Break, Lunch,
+  Tea Break 2, S2, Shift Change 2, Dinner, Tea Break 3, Tea Break 4, Shift End.
+- Data mappings can follow pagination (`paginate: { next, items }`): the page link's query string is applied to the
+  dataset's own path, since proxies rewrite the link's host and prefix (FactoryOS's links drop /api).
+- FactoryOS v1 mapping: `shift_periods` dataset (/api/settings/shifts/).
+### Fixed
+- Chart axes repeated tick labels for small values (0.2, 0.2, 0.1, 0.1); tick precision now follows the step size.
+
 ## [1.6.200] - 2026-12-27
 ### Fixed
 - Scheduled report emails were never sent on SQLite deployments. The SQLite layer auto-parses JSON-looking TEXT
