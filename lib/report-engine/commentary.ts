@@ -79,7 +79,10 @@ function factNumbers(facts: unknown, out: number[] = []): number[] {
 export function untracedNumbers(text: string, facts: ReportFacts): string[] {
   const nums = factNumbers(facts)
   const names = JSON.stringify(facts).match(/"(?:line|machine|reason)":"[^"]*"/g)?.map(s => s.split(':"')[1].slice(0, -1)) || []
+  const MON = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?'
   let scrub = text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+    .replace(new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${MON}(?:\\s+\\d{4})?`, 'gi'), ' ')   // 26 December (2026)
+    .replace(new RegExp(`\\b${MON}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?`, 'gi'), ' ')  // December 26(, 2026)
   for (const n of names.sort((a, b) => b.length - a.length)) if (/\d/.test(n)) scrub = scrub.split(n).join(' ')
   const out: string[] = []
   const re = /(?<![\w.])-?\d[\d,]*(?:\.\d+)?/g

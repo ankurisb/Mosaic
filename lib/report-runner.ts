@@ -100,7 +100,9 @@ function narrativeParams(prompt: string, rows: Row[], model: string, localeDir =
   return {
     // Model resolved dynamically (lib/models) — not hardcoded.
     model,
-    max_tokens: 600,
+    // Room for adaptive thinking: newer models may think first, and a small budget
+    // can be spent entirely on thinking, leaving no text at all.
+    max_tokens: 4000,
     ...(sys ? { system: sys } : {}),
     messages: [{
       role: 'user' as const,
@@ -113,7 +115,7 @@ async function generateNarrative(prompt: string, rows: Row[]): Promise<string> {
   const client = await getAiClient()
   const localeDir = await localeSystemDirectives()
   const msg = await client.messages.create(narrativeParams(prompt, rows, await getDefaultModelId(), localeDir))
-  return (msg.content[0] as { text: string }).text || ''
+  return (msg.content as Array<{ type: string; text?: string }>).filter(b => b.type === 'text').map(b => b.text || '').join('\n').trim()
 }
 
 // Phase 8 (gated by REPORTS_USE_BATCHES): generate several narratives in one
@@ -264,7 +266,7 @@ async function renderTemplateSection(section: ReportSection): Promise<string> {
     options: section.options,
     subtitle: svc.label,
     generate: async (prompt: string) => {
-      const msg = await client.messages.create({ model, max_tokens: 900, ...(localeDir.trim() ? { system: localeDir.trim() } : {}), messages: [{ role: 'user', content: prompt }] })
+      const msg = await client.messages.create({ model, max_tokens: 8000, ...(localeDir.trim() ? { system: localeDir.trim() } : {}), messages: [{ role: 'user', content: prompt }] })
       // Join every text block: with extended thinking on, the first block is not text.
       return (msg.content as Array<{ type: string; text?: string }>).filter(b => b.type === 'text').map(b => b.text || '').join('\n').trim()
     },

@@ -145,3 +145,10 @@ describe('untracedNumbers', () => {
     expect(untracedNumbers('Cell 2 lost 14.2 hours to job changes.', facts)).toEqual(['14.2'])
   })
 })
+
+describe('untracedNumbers: dates in words', () => {
+  const facts = { date: '2030-05-10', previous_date: '2030-05-09', plant_output_note: '', legacy_rule_in_use: false, lines: [] }
+  it('ignores day numbers in written dates', () => {
+    expect(untracedNumbers('Overall, 26 December: output rose. On December 26, 2026 and 3rd Jan it fell.', facts)).toEqual([])
+  })
+})

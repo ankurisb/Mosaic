@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.197] - 2026-12-27
+### Fixed
+- AI text in reports could come back empty: newer default models (e.g. claude-sonnet-5-6) think adaptively before
+  answering, and the small output budgets (600 tokens for report narratives, 900 for template commentary) could be
+  spent entirely on thinking (stop_reason max_tokens, no text block). Budgets are now 4,000 and 8,000 tokens, and
+  report narratives read every text block instead of only the first.
+- The commentary number check no longer flags day numbers in dates written in words ("26 December",
+  "December 26, 2026").
+
 ## [1.6.196] - 2026-12-27
 ### Fixed
 - Template reports: the AI commentary was dropped when the model's reply did not start with a text block (extended
