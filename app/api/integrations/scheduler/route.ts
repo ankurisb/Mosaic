@@ -775,6 +775,9 @@ export async function POST(req: Request) {
           })
           if (!emailResult.ok) {
             reportErrors.push(`${templateId} email: ${emailResult.error}`)
+            log.error({ service: 'scheduler', data: { templateId, recipients: recipients.length } }, `Report email failed: ${emailResult.error}`)
+          } else {
+            log.info({ service: 'scheduler', data: { templateId, recipients: recipients.length } }, 'Report emailed')
           }
         }
       } else {
@@ -782,6 +785,7 @@ export async function POST(req: Request) {
       }
     } catch (e) {
       reportErrors.push(`${templateId}: ${(e as Error).message}`)
+      log.error({ service: 'scheduler', data: { templateId } }, `Scheduled report failed: ${(e as Error).message}`)
     }
   }
 

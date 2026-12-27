@@ -2,6 +2,7 @@
 // Dispatch notifications to Slack, Teams, Email, and Webhook channels.
 // Called by the scheduler route after a rule fires.
 
+import { smtpClientName } from './smtp-name'
 import { decrypt } from './encrypt'
 import { getKey }  from './keys'
 import { assertUrlSafe } from './ssrf-guard'
@@ -213,6 +214,7 @@ async function sendEmail(
     host, port,
     secure: port === 465,
     auth: user ? { user, pass } : undefined,
+    name: smtpClientName(from),
   })
 
   // Convert plain text message to basic HTML
@@ -259,7 +261,7 @@ export async function sendReportEmail(opts: {
     const nodemailer = await import('nodemailer').catch(() => null)
     if (!nodemailer) return { ok: false, error: 'nodemailer not installed', latency_ms: Date.now() - start }
 
-    const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: user ? { user, pass } : undefined })
+    const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: user ? { user, pass } : undefined, name: smtpClientName(from) })
     await t.sendMail({
       from, to: opts.recipients.join(', '), subject: opts.subject,
       text: opts.body, html: opts.body.replace(/\n/g, '<br>'),
@@ -282,6 +284,7 @@ export async function sendReportEmail(opts: {
   const transporter = nodemailer.createTransport({
     host, port, secure: port === 465,
     auth: user ? { user, pass } : undefined,
+    name: smtpClientName(from),
   })
 
   await transporter.sendMail({

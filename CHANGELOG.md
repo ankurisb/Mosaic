@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.198] - 2026-12-27
+### Fixed
+- Emails (scheduled reports, alerts, welcome emails) were never delivered through Google's SMTP relay. Inside Docker,
+  Mosaic greeted the relay with the container's hostname (a bare id like "d4d239faca48"), which smtp-relay.gmail.com
+  refuses with "421 4.7.0 Try again later, closing connection. (EHLO)". Mosaic now greets with a real domain name:
+  SMTP_EHLO_NAME if set, else the host of the app's public URL, else the sender address's domain.
+- A failed scheduled-report email is now logged (it was only returned in the scheduler's response, which nobody
+  reads), and a successful one is logged too.
+
 ## [1.6.197] - 2026-12-27
 ### Fixed
 - AI text in reports could come back empty: newer default models (e.g. claude-sonnet-5-6) think adaptively before

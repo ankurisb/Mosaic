@@ -1,3 +1,4 @@
+import { smtpClientName } from './smtp-name'
 import { getDb } from './db'
 import { log } from './logger'
 import { decrypt } from './encrypt'
@@ -30,6 +31,7 @@ export async function sendWelcomeEmail(
       port: Number(cfg.port || 587),
       secure: Number(cfg.port) === 465,
       auth: cfg.username ? { user: cfg.username as string, pass } : undefined,
+      name: smtpClientName(cfg.from_address as string | undefined),
     })
 
     const html = `<div style="font-family:sans-serif;font-size:14px;line-height:1.6;max-width:600px;margin:0 auto;">
