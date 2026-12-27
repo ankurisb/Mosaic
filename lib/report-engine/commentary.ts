@@ -20,7 +20,7 @@ export interface LineFacts {
   downtime_not_in_legacy_chart_h?: number
   machines: { machine: string; good: number; downtime_h: number; cycle_h: number; setup_h: number; availability_pct: number; oee_pct: number }[]
 }
-export interface ReportFacts { date: string; previous_date: string; plant_output_note: string; lines: LineFacts[]; legacy_rule_in_use: boolean }
+export interface ReportFacts { date: string; previous_date: string; plant_output_note: string; lines: LineFacts[]; legacy_rule_in_use: boolean; partial_day?: { generated_before: string } }
 
 export function buildFacts(c: Collected, kpis: Map<string, { value: number | null; previous: number | null }>, recon: DowntimeRecon[], legacy: boolean): ReportFacts {
   const lines: LineFacts[] = c.lines.map(ld => {
@@ -54,6 +54,9 @@ export function commentaryPrompt(facts: ReportFacts): string {
     'Cover, in this order: (1) overall picture for the day; (2) each line in one or two sentences: output against the previous day, the main downtime reasons, the machine holding the line back; (3) the two or three actions most worth taking today.',
     facts.legacy_rule_in_use
       ? 'The downtime-by-reason charts in this report follow the legacy rule (only the last reason per machine per shift), so they under-count. Where downtime_not_in_legacy_chart_h is large, say how many hours the charts do not show and which reasons they are, using downtime_by_reason_h (that list is complete).'
+      : '',
+    facts.partial_day
+      ? `IMPORTANT: this report was generated before the plant day ended (it ends at ${facts.partial_day.generated_before}). Figures for the day are incomplete. Say so first, do not describe falls in output or high downtime as performance problems, and keep actions to checking the full-day report.`
       : '',
     'Plain text, short paragraphs, no markdown headers, no tables, at most 250 words. Name lines and machines exactly as in FACTS.',
     '',

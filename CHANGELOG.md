@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.202] - 2026-12-27
+### Added
+- Template reports detect an incomplete plant day: when a report is built before the plant day ends (the next day's
+  first shift start, from the tenant's shift calendar and time zone), it carries an "Incomplete day" banner and the
+  commentary is told to say so and not read falls in output as performance problems. Found when a manual 05:08 IST
+  run described a day whose night shift ran until 07:00.
+### Fixed
+- The commentary heading no longer sits alone at the foot of the first page.
+
 ## [1.6.201] - 2026-12-27
 ### Added
 - Template reports order shift periods by the tenant's shift calendar (start time within the plant's day, wrapping

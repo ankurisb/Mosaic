@@ -201,3 +201,29 @@ describe('axis ticks', () => {
     expect(labels(svg)).toEqual(['0', '16', '32', '48', '64', '80'])
   })
 })
+
+import { plantDayIncomplete, dayStartSeconds } from './template'
+
+describe('incomplete plant day', () => {
+  it('finds the day start from the shift calendar', () => {
+    expect(dayStartSeconds([{ start: '19:00:00', is_shift: true }, { start: '07:00:00', is_shift: true }, { start: '01:00:00', is_shift: false }])).toBe(7 * 3600)
+  })
+  it('flags a run before the next day-start in the tenant time zone', () => {
+    const at = (iso: string) => plantDayIncomplete('2026-12-27', new Date(iso), 'Asia/Kolkata', 7 * 3600)
+    expect(at('2026-12-27T23:38:00Z')).toBe(true)     // 05:08 IST on the 28th: night shift still running
+    expect(at('2026-12-28T03:15:00Z')).toBe(false)    // 08:45 IST on the 28th: scheduled run, day complete
+    expect(at('2026-12-27T10:00:00Z')).toBe(true)     // same day
+  })
+  it('banners the report and tells the commentary', async () => {
+    let prompt = ''
+    const out = await renderTemplateReport({ template: 'daily-performance-summary', mapping: 'factoryos-v1', fetchJson, timeZone: 'Asia/Kolkata', date: D, now: new Date('2030-05-10T12:00:00Z'), generate: async p => { prompt = p; return 'Figures are incomplete.' } })
+    expect(out.partial).toBe(true)
+    expect(out.html).toContain('Incomplete day.')
+    expect(prompt).toContain('generated before the plant day ended')
+  })
+  it('no banner for a finished day', async () => {
+    const out = await renderTemplateReport({ template: 'daily-performance-summary', mapping: 'factoryos-v1', fetchJson, timeZone: 'Asia/Kolkata', date: D, now: new Date('2030-05-12T12:00:00Z') })
+    expect(out.partial).toBe(false)
+    expect(out.html).not.toContain('Incomplete day.')
+  })
+})

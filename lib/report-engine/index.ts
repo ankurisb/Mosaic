@@ -2,8 +2,9 @@
 // Template reports: a report template (business terms) + a backend data mapping
 // (endpoints and field positions, as data) + named options → report HTML.
 // Nothing here knows any particular backend, tenant, line or machine.
-import { collect, evaluateSection, resolveOptions, reportDate, downtimeRecon, type ReportTemplate, type SectionModel, type Collected, type KpiModel, type DowntimeRecon } from './template'
+import { collect, evaluateSection, resolveOptions, reportDate, downtimeRecon, dayStartSeconds, plantDayIncomplete, type ReportTemplate, type SectionModel, type Collected, type KpiModel, type DowntimeRecon } from './template'
 import type { DataMapping, FetchJson } from './mapping'
+import { addDays } from './template'
 import { renderBarChart, fmtNum } from './svg-chart'
 import { buildFacts, commentaryPrompt, untracedNumbers, type ReportFacts } from './commentary'
 import dailyPerformance from '../report-templates/daily-performance-summary.json'
@@ -36,6 +37,7 @@ export interface TemplateReportOutput {
   facts: ReportFacts
   commentary?: { text: string; untraced: string[] }
   calls: number
+  partial: boolean
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -64,7 +66,8 @@ function renderRecon(recon: DowntimeRecon[]): string {
 
 const STYLE = `<style>
 .tr-line{break-inside:auto;margin:0 0 18px}
-.tr-line h2{font-size:17px;margin:18px 0 8px;padding:6px 10px;background:#17475E;color:#fff;border-radius:4px}
+.tr-line h2{font-size:17px;margin:18px 0 8px;padding:6px 10px;background:#17475E;color:#fff;border-radius:4px;break-after:avoid}
+.tr-commentary{break-inside:avoid}
 .tr-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:12px;break-inside:avoid}
 .tr-cell{box-sizing:border-box;border:1px solid #D1D5DB;border-radius:8px;padding:10px 12px;break-inside:avoid}
 .tr-cell.full{flex:1 1 100%}.tr-cell.half{flex:1 1 calc(50% - 6px);max-width:calc(50% - 6px)}
@@ -98,8 +101,15 @@ export async function renderTemplateReport(input: TemplateReportInput): Promise<
     return [m.line, { value: k?.value ?? null, previous: k?.previous ?? null }]
   }))
   const facts = buildFacts(c, kpis, recon, legacy)
+  // A day whose plant day had not ended when the report was built is incomplete:
+  // say so on the page and to the commentary, never present it as a full day.
+  const ds = dayStartSeconds(c.shared.shift_periods || [])
+  const hhmm = ds == null ? '' : `${String(Math.floor(ds / 3600)).padStart(2, '0')}:${String(Math.floor((ds % 3600) / 60)).padStart(2, '0')}`
+  const partial = plantDayIncomplete(date, input.now || new Date(), input.timeZone, ds ?? 0)
+  if (partial) facts.partial_day = { generated_before: `${hhmm || '00:00'} on ${addDays(date, 1)} (${input.timeZone})` }
 
   const parts: string[] = [STYLE]
+  if (partial) parts.push(`<div class="tr-flag" style="font-size:12.5px;margin:0 0 10px"><b>Incomplete day.</b> This report was built before the plant day for ${esc(date)} ended (${esc(facts.partial_day!.generated_before)}), so its figures cover only part of the day. The scheduled report after the day ends is the one to use.</div>`)
   parts.push(`<div style="font-size:12px;color:#4B5563;margin:-6px 0 10px">${esc(input.subtitle || '')}${input.subtitle ? ' · ' : ''}Report date <b>${esc(date)}</b> · ${c.lines.length} lines · ${c.lines.reduce((a, l) => a + l.machines.length, 0)} machines</div>`)
   const lineParts: string[] = []
   models.forEach((m) => {
@@ -146,5 +156,5 @@ export async function renderTemplateReport(input: TemplateReportInput): Promise<
     }
   }
   parts.push(...top, ...lineParts, ...bottom)
-  return { title: template.title, date, html: parts.join('\n'), models, recon, facts, commentary, calls: c.calls }
+  return { title: template.title, date, html: parts.join('\n'), models, recon, facts, commentary, calls: c.calls, partial }
 }

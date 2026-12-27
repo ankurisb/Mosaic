@@ -185,6 +185,32 @@ const secs = (hhmm: unknown) => {
  * 07:00 day reads Shift 1, Lunch, Shift 2 (19:00), Dinner (21:00), and a 07:00
  * shift-change after them. Names with no time keep their order, at the end.
  */
+/** Start of the plant's day in seconds after midnight: the earliest is_shift start (else the earliest start). */
+export function dayStartSeconds(ref: Row[], by = 'start'): number | null {
+  const shifts = ref.filter(r => r.is_shift === true).map(r => secs(r[by])).filter((x): x is number => x != null)
+  const all = ref.map(r => secs(r[by])).filter((x): x is number => x != null)
+  const pick = shifts.length ? shifts : all
+  return pick.length ? Math.min(...pick) : null
+}
+
+/** Seconds after local midnight of `now` in a time zone. */
+export function localSeconds(now: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(now)
+  const g = (t: string) => Number(parts.find(p => p.type === t)?.value || 0)
+  return g('hour') * 3600 + g('minute') * 60 + g('second')
+}
+
+/**
+ * Whether the plant day for `date` was still running at `now`: the day ends at
+ * the next calendar day's day-start (e.g. 07:00), in the tenant's time zone.
+ */
+export function plantDayIncomplete(date: string, now: Date, timeZone: string, dayStart: number): boolean {
+  const today = localDate(now, timeZone)
+  if (today <= date) return true
+  if (today === addDays(date, 1) && localSeconds(now, timeZone) < dayStart) return true
+  return false
+}
+
 export function orderByClock(names: string[], ref: Row[], key: string, by: string): string[] {
   const when = new Map<string, number>()
   for (const r of ref) { const t = secs(r[by]); const k = String(r[key]); if (t != null && !when.has(k)) when.set(k, t) }
