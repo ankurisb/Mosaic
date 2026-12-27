@@ -262,12 +262,12 @@ export async function sendReportEmail(opts: {
     if (!nodemailer) return { ok: false, error: 'nodemailer not installed', latency_ms: Date.now() - start }
 
     const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: user ? { user, pass } : undefined, name: smtpClientName(from) })
-    await t.sendMail({
+    const info0 = await t.sendMail({
       from, to: opts.recipients.join(', '), subject: opts.subject,
       text: opts.body, html: opts.body.replace(/\n/g, '<br>'),
       attachments: [{ filename: opts.pdfName, content: opts.pdfBuffer, contentType: 'application/pdf' }],
     })
-    return { ok: true, latency_ms: Date.now() - start }
+    return mailOutcome(info0, start)
   }
 
   const c = cfg as Record<string, unknown>
@@ -287,7 +287,7 @@ export async function sendReportEmail(opts: {
     name: smtpClientName(from),
   })
 
-  await transporter.sendMail({
+  const info = await transporter.sendMail({
     from,
     to:      opts.recipients.join(', '),
     subject: opts.subject,
@@ -304,7 +304,15 @@ export async function sendReportEmail(opts: {
     }],
   })
 
-  return { ok: true, latency_ms: Date.now() - start }
+  return mailOutcome(info, start)
+}
+
+/** The relay's verdict on a sent message: accepted/rejected recipients, its reply line and the message id. */
+function mailOutcome(info: { accepted?: unknown[]; rejected?: unknown[]; response?: string; messageId?: string }, start: number): NotifyResult {
+  const rejected = (info.rejected || []).map(String)
+  const detail = `${String(info.response || '').slice(0, 160)} ${info.messageId || ''}`.trim()
+  if (rejected.length) return { ok: false, error: `Relay rejected ${rejected.join(', ')}: ${detail}`, latency_ms: Date.now() - start }
+  return { ok: true, message: detail, latency_ms: Date.now() - start }
 }
 
 // -- Message template renderer ---------------------------------

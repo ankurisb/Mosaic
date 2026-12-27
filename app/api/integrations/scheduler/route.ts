@@ -772,7 +772,17 @@ export async function POST(req: Request) {
             body,
             pdfBuffer: result.pdf_buffer,
             pdfName:   `${String(t.name).replace(/[^a-z0-9]/gi, '_')}_${now.toISOString().slice(0,10)}.pdf`,
-          })
+          }).catch((e: unknown) => ({ ok: false as const, error: (e as Error).message, latency_ms: 0, message: undefined as string | undefined }))
+          // Record the outcome per recipient on the report run (report_deliveries), so
+          // whether a report email left Mosaic is answerable from the database and the
+          // Reports page, not only from logs.
+          if (result.instance_id) {
+            for (const rcpt of recipients) {
+              await sql`INSERT INTO report_deliveries (report_id, recipient, status, sent_at, error, detail)
+                VALUES (${result.instance_id}, ${rcpt}, ${emailResult.ok ? 'sent' : 'failed'}, ${now.toISOString()},
+                        ${emailResult.ok ? null : String(emailResult.error || '').slice(0, 500)}, ${emailResult.ok ? String(emailResult.message || '').slice(0, 300) : null})`.catch(() => {})
+            }
+          }
           if (!emailResult.ok) {
             reportErrors.push(`${templateId} email: ${emailResult.error}`)
             log.error({ service: 'scheduler', data: { templateId, recipients: recipients.length } }, `Report email failed: ${emailResult.error}`)

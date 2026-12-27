@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.199] - 2026-12-27
+### Added
+- Report email delivery is recorded per recipient in report_deliveries (sent or failed, the relay's reply line and
+  message id, or the error), so whether a scheduled report email left Mosaic is answerable from the database and the
+  Reports page's delivery counts, which previously stayed at zero because nothing wrote that table. The relay's
+  verdict is read from nodemailer's accepted/rejected lists; a rejected recipient now counts as a failure.
+- A report email that throws no longer aborts the scheduler's report loop; it is recorded as failed.
+
 ## [1.6.198] - 2026-12-27
 ### Fixed
 - Emails (scheduled reports, alerts, welcome emails) were never delivered through Google's SMTP relay. Inside Docker,
