@@ -1,0 +1,16 @@
+{
+  "id": "factoryos-v1",
+  "name": "FactoryOS (legacy Django API, v1)",
+  "notes": "Profile for the legacy FactoryOS backend (factoryos.smartudyog.in and on-prem copies). Data only: Mosaic code holds no FactoryOS knowledge. FactoryOS v2 gets its own profile, generated from its API spec.",
+  "detect": {
+    "all_of": [
+      "/api/reporting/runtime-report/{p}/date/{p}",
+      "/api/reporting/downtime-report/{p}/date/{p}",
+      "/api/monitoring/get-daily-summary"
+    ]
+  },
+  "blocked_get": [
+    { "path": "/api/monitoring/daily-utilization-summary/{asset_id}", "reason": "This GET recomputes and writes FactoryOS summary tables (update_db) before answering." },
+    { "path": "/api/monitoring/update-asset-summary/{asset_id}", "reason": "Recomputes and writes asset summary rows." }
+  ]
+}

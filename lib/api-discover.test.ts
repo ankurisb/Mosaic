@@ -3,7 +3,7 @@
 // and the collection selector. Uses a fragment shaped like the real FactoryOS
 // 404 debug page that motivated this.
 import { describe, it, expect } from 'vitest'
-import { parseDjangoDebugRoutes, selectCollectionPaths, collectionsFromEdmx, parseSapCatalog, diagnoseSapActivation, collectionsFromOpenApi, filterCollectionsByBasePath } from './api-discover'
+import { parseDjangoDebugRoutes, readDjangoRouteMap, includePrefixes, selectCollectionPaths, selectOperations, normaliseRoute, operationsFromOpenApi, mergeOperations, collectionsFromEdmx, parseSapCatalog, diagnoseSapActivation, collectionsFromOpenApi, filterCollectionsByBasePath } from './api-discover'
 
 // Shaped like the REAL FactoryOS page: each <code> block is indented so its
 // content starts with a newline (the path is the first non-empty line, the
@@ -50,12 +50,30 @@ describe('parseDjangoDebugRoutes', () => {
     expect(parseDjangoDebugRoutes('<html><body>Just a 404</body></html>')).toEqual([])
   })
 
-  it('extracts patterns and their names, decoding &lt;&gt;', () => {
+  it('joins the include prefix with each leaf, keeps names, decodes &lt;&gt;', () => {
     const routes = parseDjangoDebugRoutes(DEBUG_PAGE)
     const paths = routes.map(r => r.path)
-    expect(paths).toContain('mes/shifts/')
-    expect(paths).toContain('mes/assets/<asset_id>/oee/')   // &lt;&gt; decoded
-    expect(routes.find(r => r.path === 'mes/shifts/' && r.name === 'list_shifts')).toBeTruthy()
+    expect(paths).toContain('api/mes/shifts/')
+    expect(paths).toContain('api/mes/assets/<asset_id>/oee/')   // &lt;&gt; decoded
+    expect(routes.find(r => r.path === 'api/mes/shifts/' && r.name === 'list_shifts')).toBeTruthy()
+    expect(routes.find(r => r.path === 'api/assets/' && r.name === 'list_assets')).toBeTruthy()   // name after </code>
+    expect(paths).toContain('admin/')
+  })
+
+  it('joins three nesting levels (api/ + app/ + leaf), the real FactoryOS layout', () => {
+    const page = `<p>Django tried these URL patterns</p><ol>
+      <li><code>api/</code><code>reporting/</code><code>runtime-report/&lt;slug1&gt;/date/&lt;slug2&gt;/</code></li>
+      <li><code>
+          api/
+        </code><code>
+          monitoring/
+        </code><code>
+          get-daily-summary/
+          [name='daily_summary']
+        </code></li></ol>`
+    const routes = parseDjangoDebugRoutes(page)
+    expect(routes.map(r => r.path)).toEqual(['api/reporting/runtime-report/<slug1>/date/<slug2>/', 'api/monitoring/get-daily-summary/'])
+    expect(routes[1].name).toBe('daily_summary')
   })
 })
 
@@ -64,28 +82,28 @@ describe('selectCollectionPaths', () => {
   const paths = cols.map(c => c.path)
 
   it('keeps param-free resource collections, normalised with a leading slash', () => {
-    expect(paths).toContain('/mes/shifts')
-    expect(paths).toContain('/mes/assets/oee')
-    expect(paths).toContain('/core/tenants')
-    expect(paths).toContain('/core/sites')
-    expect(paths).toContain('/accounts/user-menu')
-    expect(paths).toContain('/assets')
+    expect(paths).toContain('/api/mes/shifts')
+    expect(paths).toContain('/api/mes/assets/oee')
+    expect(paths).toContain('/api/core/tenants')
+    expect(paths).toContain('/api/core/sites')
+    expect(paths).toContain('/api/accounts/user-menu')
+    expect(paths).toContain('/api/assets')
   })
 
   it('drops routes with path parameters', () => {
     expect(paths.some(p => p.includes('<') || p.includes('asset_id') || p.includes('shift_id'))).toBe(false)
-    expect(paths).not.toContain('/mes/assets/oee/history')  // only the param-free collection, not the <id> variant
+    expect(paths).not.toContain('/api/mes/assets/oee/history')  // only the param-free collection, not the <id> variant
   })
 
   it('drops admin, docs, spec files and auth actions', () => {
     expect(paths).not.toContain('/admin')
-    expect(paths).not.toContain('/docs')
+    expect(paths).not.toContain('/api/docs')
     expect(paths.some(p => p.includes('openapi'))).toBe(false)
-    expect(paths).not.toContain('/accounts/login')
+    expect(paths).not.toContain('/api/accounts/login')
   })
 
   it('de-duplicates list+create on the same path', () => {
-    expect(paths.filter(p => p === '/mes/shifts').length).toBe(1)
+    expect(paths.filter(p => p === '/api/mes/shifts').length).toBe(1)
   })
 
   it('gives each a label', () => {
@@ -227,5 +245,127 @@ describe('diagnoseSapActivation', () => {
   })
   it('does NOT flag a 2xx', () => {
     expect(diagnoseSapActivation(200, { d: { results: [] } }).likelyInactive).toBe(false)
+  })
+})
+
+// --- Full catalogue: templated operations, write exclusion, merge -----------
+describe('normaliseRoute', () => {
+  it('turns Django converters into typed {name} params', () => {
+    expect(normaliseRoute('api/reporting/runtime-report/<slug1>/date/<slug2>/')).toEqual({
+      path: '/api/reporting/runtime-report/{slug1}/date/{slug2}',
+      params: [{ name: 'slug1', type: 'string' }, { name: 'slug2', type: 'string' }],
+    })
+    expect(normaliseRoute('api/asset/<uuid:asset_id>/')!.params).toEqual([{ name: 'asset_id', type: 'uuid' }])
+    expect(normaliseRoute('api/x/<int:pk>/')!.params).toEqual([{ name: 'pk', type: 'integer' }])
+  })
+  it('handles old-style regex groups, OpenAPI braces and Express colons', () => {
+    expect(normaliseRoute('^api/orders/(?P<pk>[0-9]+)/$')).toEqual({ path: '/api/orders/{pk}', params: [{ name: 'pk', type: 'integer' }] })
+    expect(normaliseRoute('/machines/{id}/status')!.path).toBe('/machines/{id}/status')
+    expect(normaliseRoute('/machines/:id/status')!.path).toBe('/machines/{id}/status')
+  })
+  it('rejects regex leftovers and files', () => {
+    expect(normaliseRoute('^api/(?:v1|v2)/x$')).toBeNull()
+    expect(normaliseRoute('openapi.json')).toBeNull()
+    expect(normaliseRoute('')).toBeNull()
+  })
+})
+
+describe('selectOperations', () => {
+  const routes = [
+    { path: 'api/reporting/runtime-report/<slug1>/date/<slug2>/' },
+    { path: 'api/monitoring/get-daily-summary/' },
+    { path: 'api/asset/upload-asset-image/<slug>/' },
+    { path: 'api/monitoring/update-asset-summary/<str:asset_id>/' },
+    { path: 'api/auth/jwt/refresh/' },
+    { path: 'admin/' },
+    { path: 'api/docs/' },
+  ]
+  const r = selectOperations(routes)
+  const paths = r.ops.map(o => o.path)
+  it('keeps templated reads with their params', () => {
+    expect(paths).toContain('/api/reporting/runtime-report/{slug1}/date/{slug2}')
+    expect(r.ops.find(o => o.path.includes('runtime-report'))!.params!.length).toBe(2)
+    expect(paths).toContain('/api/monitoring/get-daily-summary')
+  })
+  it('leaves out write-like routes and counts them', () => {
+    expect(paths.some(p => p.includes('upload') || p.includes('update'))).toBe(false)
+    expect(r.excludedWrites).toBe(2)
+  })
+  it('leaves out auth actions, admin and docs', () => {
+    expect(paths.some(p => p.includes('jwt') || p.includes('admin') || p.includes('docs'))).toBe(false)
+  })
+  it('selectCollectionPaths keeps only the param-free ones', () => {
+    expect(selectCollectionPaths(routes).map(c => c.path)).toEqual(['/api/monitoring/get-daily-summary'])
+  })
+})
+
+describe('operationsFromOpenApi + mergeOperations', () => {
+  const spec = {
+    swagger: '2.0', basePath: '/api',
+    paths: {
+      '/monitoring/get-daily-summary/': { get: { operationId: 'daily' } },
+      '/asset/asset/{id}/': { get: { parameters: [{ in: 'path', name: 'id', type: 'string', format: 'uuid' }] } },
+    },
+  }
+  const specOps = operationsFromOpenApi(spec).ops
+  it('keeps templated spec operations with typed params', () => {
+    expect(specOps.find(o => o.path === '/api/asset/asset/{id}')!.params).toEqual([{ name: 'id', type: 'uuid' }])
+  })
+  it('merges spec and route map, matching paths whatever the param names', () => {
+    const routeOps = selectOperations([
+      { path: 'api/asset/asset/<slug>/' },
+      { path: 'api/monitoring/get-daily-summary/' },
+      { path: 'api/reporting/downtime-report/<slug1>/date/<slug2>/' },
+    ]).ops
+    const merged = mergeOperations(specOps, routeOps)
+    expect(merged).toHaveLength(3)
+    expect(merged.find(o => o.path === '/api/asset/asset/{id}')!.origin).toBe('both')
+    expect(merged.find(o => o.path.includes('downtime-report'))!.origin).toBe('route-map')
+  })
+})
+
+describe('readDjangoRouteMap (newer Django layout, proxied under /api)', () => {
+  const page = (title: string, lis: string[]) => `<html><head><title>Page not found at ${title}</title></head><body>
+    <p>Using the URLconf defined in <code>cfg.urls</code>, Django tried these URL patterns, in this order:</p><ol>
+    ${lis.map(l => `<li>\n${l}\n</li>`).join('\n')}</ol></body></html>`
+  const site: Record<string, string> = {
+    '/__mosaic_discover_404__/': '<!DOCTYPE html><html><head><title>UGX.Ai</title></head><body><div id="root"></div></body></html>',
+    '/api/__mosaic_discover_404__/': page('/__mosaic_discover_404__/', ['admin/', 'reporting/', 'monitoring/', "tenants/\n[name='tenants']"]),
+    '/api/reporting/__mosaic_discover_404__/': page('/reporting/__mosaic_discover_404__/', [
+      "reporting/\n runtime-report/&lt;slug1&gt;/date/&lt;slug2&gt;/\n[name='runtime_report']",
+      "reporting/\n downtime-report/&lt;slug1&gt;/date/&lt;slug2&gt;/\n[name='downtime_report']",
+    ]),
+    '/api/monitoring/__mosaic_discover_404__/': page('/monitoring/__mosaic_discover_404__/', [
+      "monitoring/\n get-daily-summary/\n[name='daily_summary']",
+      "monitoring/\n daily-utilization-summary/&lt;str:asset_id&gt;/\n[name='util']",
+      'monitoring/\n cbm/',
+    ]),
+    '/api/monitoring/cbm/__mosaic_discover_404__/': page('/monitoring/cbm/__mosaic_discover_404__/', ["monitoring/\ncbm/\n alerts/\n[name='alerts']"]),
+  }
+  const fetchPage = async (p: string) => site[p] ?? '<html>Not Found</html>'
+
+  it('finds the /api mount, expands includes (two levels) and restores the prefix', async () => {
+    const rm = await readDjangoRouteMap(fetchPage)
+    expect(rm.mount).toBe('api')
+    const paths = rm.routes.map(r => r.path)
+    expect(paths).toContain('api/reporting/runtime-report/<slug1>/date/<slug2>/')
+    expect(paths).toContain('api/monitoring/get-daily-summary/')
+    expect(paths).toContain('api/monitoring/cbm/alerts/')
+    expect(paths).toContain('api/tenants/')
+    expect(paths.some(p => p === 'api/reporting/' || p === 'api/monitoring/')).toBe(false)
+  })
+  it('feeds selectOperations: templated reads kept, the profile-blocked GET left out', async () => {
+    const r = selectOperations((await readDjangoRouteMap(fetchPage)).routes)
+    const paths = r.ops.map(o => o.path)
+    expect(paths).toContain('/api/reporting/downtime-report/{slug1}/date/{slug2}')
+    expect(paths.some(p => p.includes('daily-utilization-summary'))).toBe(false)
+    expect(r.excludedWrites).toBeGreaterThanOrEqual(1)
+  })
+  it('respects maxPages', async () => {
+    const rm = await readDjangoRouteMap(fetchPage, { maxPages: 2 })
+    expect(rm.pages).toBeLessThanOrEqual(2)
+  })
+  it('includePrefixes picks unnamed single-segment entries only', () => {
+    expect(includePrefixes([{ path: 'reporting/' }, { path: 'tenants/', name: 't' }, { path: 'a/b/' }, { path: 'admin/' }])).toEqual(['reporting/'])
   })
 })

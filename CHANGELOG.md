@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.194] - 2026-12-27
+### Fixed
+- API catalogues were missing most of a backend's endpoints. On FactoryOS, the stored catalogue had 138 operations
+  while the server has 429 routes. Four causes, all fixed:
+  - Discovery stopped at the first source found: a partial OpenAPI spec meant the server's route map was never read.
+    Spec and route map are now merged (same path from both counts once; the spec's typed parameters win).
+  - The Django route map was read wrongly. Each route is one list item holding one piece per nesting level
+    ("reporting/" + "runtime-report/<slug1>/date/<slug2>/"), as `<code>` blocks or bare lines depending on the
+    Django version; pieces were read on their own, losing the include prefixes. Mosaic also now finds where Django
+    is mounted (the site root often serves a web app, with Django proxied at /api) and opens each include's own
+    page, since Django lists one include level per page (capped at 120 pages; FactoryOS needs 28, about 7 s).
+  - Routes with path parameters (per-asset, per-date reports) were dropped. They are now kept as templates such as
+    /api/reporting/runtime-report/{slug1}/date/{slug2} with typed parameters; list_operations shows them.
+  - Catalogues were per tenant and built lazily, so 21 of 24 FactoryOS tenants had none. One catalogue is now
+    shared by every service on the same backend (same base URL).
+- A 404 on a GET marks the catalogue stale (at most once an hour), so the next list_operations re-reads the backend.
+  Each refresh records how many routes were added or removed.
+### Added
+- Backend profiles (lib/backend-profiles/*.json): per-backend knowledge kept as data, not code. A profile says how to
+  recognise a backend from its routes and which GETs write. First profile: FactoryOS v1, whose
+  /api/monitoring/daily-utilization-summary/{asset_id} recomputes and stores summary tables on a GET.
+- GETs that write are refused in the API client itself (chat, reports and agents alike): the profiles' block lists,
+  plus any path whose own words name a write action (update, delete, upload, assign, sync…). Such routes are also
+  left out of the catalogue.
+- Discovery reports coverage (from the spec, from the route map, with parameters, writes left out) and the
+  recognised backend; shown in the API builder's discovery note.
+
 ## [1.6.193] - 2026-12-26
 ### Changed
 - Charts and pictures in attached PDFs are cropped from their pages where the rest of the page is text (already

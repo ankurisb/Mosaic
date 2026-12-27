@@ -1,6 +1,6 @@
 // Unit tests for the list_operations persisted-cache round-trip (B-lazy).
 import { describe, it, expect } from 'vitest'
-import { toPersistedOps, parsePersistedOps } from './api-ops-cache'
+import { toPersistedOps, parsePersistedOps, freshestPersisted, backendKey } from './api-ops-cache'
 import type { DiscoverResult } from './api-discover'
 
 const disc: DiscoverResult = {
@@ -48,5 +48,39 @@ describe('api-ops-cache round-trip', () => {
     const back = parsePersistedOps(raw, 20, 1000)
     expect(back).not.toBeNull()
     expect(back!.collections).toEqual([])
+  })
+})
+
+describe('api-ops-cache: params, coverage, changes, sharing', () => {
+  const full: DiscoverResult = {
+    source: 'spec', note: 'n',
+    coverage: { spec: 1, routeMap: 2, merged: 2, withParams: 1, excludedWrites: 3 },
+    profile: 'factoryos-v1',
+    collections: [
+      { path: '/api/a', label: 'a' },
+      { path: '/api/r/{id}', label: 'r', params: [{ name: 'id', type: 'uuid' }] },
+    ],
+  }
+  it('round-trips params, coverage and profile', () => {
+    const back = parsePersistedOps(JSON.stringify(toPersistedOps(full, 10)), 20, 1000)!
+    expect(back.collections[1].params).toEqual([{ name: 'id', type: 'uuid' }])
+    expect(back.coverage!.excludedWrites).toBe(3)
+    expect(back.profile).toBe('factoryos-v1')
+  })
+  it('records what changed against the previous catalogue', () => {
+    const prev = JSON.stringify(toPersistedOps(disc, 1))
+    const p = toPersistedOps(full, 10, prev)
+    expect(p.changes).toEqual({ added: 2, removed: 2, previous: 2 })
+  })
+  it('picks the freshest usable blob across tenants of one backend', () => {
+    const old = JSON.stringify(toPersistedOps(disc, 100))
+    const newer = JSON.stringify(toPersistedOps(full, 200))
+    const stale = JSON.stringify(toPersistedOps(full, 1))
+    expect(freshestPersisted([old, newer, null, 'junk'], 300, 1000)!.collections).toHaveLength(2)
+    expect(freshestPersisted([newer, old], 300, 1000)!.profile).toBe('factoryos-v1')
+    expect(freshestPersisted([stale], 2000, 1000)).toBeNull()
+  })
+  it('keys a backend by its base URL, case and trailing slash ignored', () => {
+    expect(backendKey('https://FactoryOS.smartudyog.in/')).toBe(backendKey('https://factoryos.smartudyog.in'))
   })
 })

@@ -183,7 +183,9 @@ export async function POST(req: Request) {
       if (service_id && disc.source !== 'none' && disc.collections.length > 0) {
         persistServiceOperations(String(service_id), disc).catch(() => {})
       }
-      const candidates = disc.collections.slice(0, 200)
+      // Connection proposals are probed and saved as-is, so only param-free collections
+      // qualify; templated operations stay in the catalogue for list_operations.
+      const candidates = disc.collections.filter(c => !c.params?.length).slice(0, 200)
       const validated = await mapLimit(candidates, 8, async (c) => {
         const out = await runCandidateProbe({
           cacheKey, baseUrl: String(svc!.base_url), basePath: c.path,
@@ -201,7 +203,7 @@ export async function POST(req: Request) {
       const proposed = validated.filter(v => v.cls === 'data' || v.cls === 'empty')
       const summary: Record<string, number> = { scanned: disc.collections.length, probed: validated.length, data: 0, empty: 0, dead: 0, auth: 0, error: 0 }
       for (const v of validated) summary[v.cls] = (summary[v.cls] || 0) + 1
-      return Response.json({ ok: true, source: disc.source, note: disc.note, odata_version: disc.odataVersion, proposed, all: validated, summary })
+      return Response.json({ ok: true, source: disc.source, note: disc.note, odata_version: disc.odataVersion, coverage: disc.coverage, profile: disc.profile, proposed, all: validated, summary })
     }
 
     if (action === 'sap_catalog') {

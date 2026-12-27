@@ -60,7 +60,8 @@ import type { Pool as MysqlPool } from 'mysql2/promise'
 import { applyAuth, parseAuthConfig } from '@/lib/api-auth'
 import { runCandidateProbe } from '@/lib/api-probe'
 import { discoverEndpoints, filterCollectionsByBasePath, type DiscoverResult } from '@/lib/api-discover'
-import { parsePersistedOps, toPersistedOps } from '@/lib/api-ops-cache'
+import { blockedGetReason } from '@/lib/backend-profiles'
+import { toPersistedOps, freshestPersisted, backendKey } from '@/lib/api-ops-cache'
 import type { AuthConfig } from '@/lib/api-auth'
 import { mapLimit } from '@/lib/concurrency'
 import { diagnoseApiConnection, mergeStoredSecrets, type AgentCandidate } from '@/lib/ai/api-agent'
@@ -95,12 +96,15 @@ async function discoverServiceOperations(serviceId: string, svc: ApiServiceConfi
   const hit = opsCache.get(serviceId)
   if (hit && Date.now() - hit.at < OPS_CACHE_TTL_MS) return hit.result
 
-  // Tier 2: persisted column.
+  // Tier 2: persisted column — this service's own, or a sibling tenant's on the
+  // same backend (one catalogue per backend: tenants of one deployment expose the
+  // same routes, so a tenant never needs its own discovery to get a catalogue).
+  const bk = backendKey(String(svc.base_url || ''))
   try {
     const db = getDb()
-    const rows = await db`SELECT operations_json FROM api_services WHERE id=${serviceId} LIMIT 1`
-    const raw = rows.length ? (rows[0] as Record<string, unknown>).operations_json : null
-    const result = parsePersistedOps(raw, Date.now(), OPS_DB_TTL_MS)
+    const rows = await db`SELECT id, base_url, operations_json FROM api_services WHERE operations_json IS NOT NULL` as Record<string, unknown>[]
+    const same = rows.filter(r => String(r.id) === serviceId || (bk && backendKey(String(r.base_url || '')) === bk))
+    const result = freshestPersisted(same.map(r => r.operations_json), Date.now(), OPS_DB_TTL_MS)
     if (result) {
       opsCache.set(serviceId, { at: Date.now(), result })
       return result
@@ -125,11 +129,42 @@ async function discoverServiceOperations(serviceId: string, svc: ApiServiceConfi
   return result
 }
 
-/** Write-through of a discovery to api_services.operations_json. Best-effort. */
+/**
+ * Write-through of a discovery to api_services.operations_json, for this service
+ * and every other service on the same backend. Records what changed against the
+ * previous catalogue. Best-effort.
+ */
 export async function persistServiceOperations(serviceId: string, result: DiscoverResult): Promise<void> {
-  const payload = toPersistedOps(result, Date.now())
   const db = getDb()
-  await db`UPDATE api_services SET operations_json=${JSON.stringify(payload)} WHERE id=${serviceId}`
+  const me = await db`SELECT base_url, operations_json FROM api_services WHERE id=${serviceId} LIMIT 1` as Record<string, unknown>[]
+  const payload = JSON.stringify(toPersistedOps(result, Date.now(), me[0]?.operations_json))
+  await db`UPDATE api_services SET operations_json=${payload} WHERE id=${serviceId}`
+  const bk = backendKey(String(me[0]?.base_url || ''))
+  if (!bk) return
+  const rows = await db`SELECT id, base_url FROM api_services` as Record<string, unknown>[]
+  for (const r of rows) {
+    if (String(r.id) !== serviceId && backendKey(String(r.base_url || '')) === bk) {
+      await db`UPDATE api_services SET operations_json=${payload} WHERE id=${String(r.id)}`
+      opsCache.delete(String(r.id))
+    }
+  }
+}
+
+/** Forget the cached catalogue for a service (and its backend siblings) so the
+ *  next list_operations re-discovers. Called when a call 404s: routes change. */
+async function invalidateServiceOperations(serviceId: string): Promise<void> {
+  opsCache.delete(serviceId)
+  try {
+    const db = getDb()
+    const me = await db`SELECT base_url, operations_json FROM api_services WHERE id=${serviceId} LIMIT 1` as Record<string, unknown>[]
+    const raw = me[0]?.operations_json
+    if (!raw) return
+    const p = JSON.parse(String(raw)) as { at?: number }
+    // Only once per hour: a burst of 404s from bad guesses must not trigger rediscovery storms.
+    if (typeof p.at === 'number' && Date.now() - p.at < 3600_000) return
+    p.at = 0
+    await db`UPDATE api_services SET operations_json=${JSON.stringify(p)} WHERE id=${serviceId}`
+  } catch { /* best-effort */ }
 }
 
 /** Compact, human-readable diff of a proposed connection fix vs the current config. */
@@ -1042,17 +1077,20 @@ async function runToolCore(
         return { error: `Could not read this service's endpoints: ${e instanceof Error ? e.message : String(e)}. Fall back to list_endpoints and the connection base_paths.` }
       }
       const ops = filterCollectionsByBasePath(disc.collections, String(input.base_path || ''))
-      const CAP = 300
+      const CAP = 500
       const capped = ops.length > CAP
       return {
         service_id: svcId,
         service: String((svcRow[0] as Record<string, unknown>).label),
         source: disc.source,          // 'spec' | 'metadata' | 'route-map' | 'none'
         count: ops.length,
-        operations: ops.slice(0, CAP).map(c => ({ path: c.path, label: c.label })),
+        ...(disc.coverage ? { coverage: disc.coverage } : {}),
+        operations: ops.slice(0, CAP).map(c => c.params?.length
+          ? { path: c.path, label: c.label, params: c.params.map(p => `${p.name}:${p.type}`).join(', ') }
+          : { path: c.path, label: c.label }),
         note: (disc.note ? disc.note + ' ' : '') +
-          'These are listable GET paths — pass one straight to call_api as the path. Query params (e.g. ?date=, ?limit=) are not listed here; add them per the resource.' +
-          (capped ? ` Showing the first ${CAP} of ${ops.length}.` : ''),
+          'These are callable GET paths. Pass one straight to call_api as the path; for a path with {placeholders}, replace each with a real value (ids from a listing call, dates as YYYY-MM-DD) and keep the trailing slash. Query params (e.g. ?date=, ?line_id=) are not listed; add them per the resource. Routes that write were left out.' +
+          (capped ? ` Showing the first ${CAP} of ${ops.length}; pass base_path to narrow.` : ''),
       }
     }
 
@@ -2719,6 +2757,13 @@ async function callApi(connectionId: string, method: string, path: string, body?
     for (const [k, v] of new URLSearchParams(qs)) mergedParams.set(k, v)
   }
   const mergedQuery = mergedParams.toString()
+  // Never send a GET that writes. Some legacy APIs recompute and store data on a
+  // GET (see lib/backend-profiles). Enforced here so chat, reports and agents
+  // are all covered, not just the model's tool layer.
+  if (String(method || 'GET').toUpperCase() === 'GET') {
+    const why = blockedGetReason(basePathOnly + callerPath)
+    if (why) throw new Error(`Mosaic blocked this call: ${why} Use a read-only endpoint instead.`)
+  }
   let url = base + basePathOnly + callerPath + (mergedQuery ? '?' + mergedQuery : '')
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   try { Object.assign(headers, JSON.parse((conn.default_headers as string) || '{}')) } catch {}
@@ -2828,6 +2873,7 @@ async function callApi(connectionId: string, method: string, path: string, body?
       }
     }
     clearTimeout(timeout)
+    if (res.status === 404 && method === 'GET') invalidateServiceOperations(String(conn.service_id)).catch(() => {})
     if (!res.ok) throw new Error(`API returned ${res.status}: ${looksLikeHtml(text) ? 'not found (no such path on this API — check list_operations)' : text.slice(0, 200)}`)
     if (looksLikeHtml(text)) throw new Error('API returned an HTML page, not data — that path does not exist on this API (check list_operations)')
     if (resolvedUrl && data && typeof data === 'object' && !Array.isArray(data)) {
