@@ -17,7 +17,7 @@ import { join }             from 'path'
 
 export interface ReportSection {
   id: string
-  type: 'kpi' | 'table' | 'chart' | 'ai_narrative' | 'text'
+  type: 'kpi' | 'table' | 'chart' | 'ai_narrative' | 'text' | 'template'
   title: string
   source_type: 'database' | 'api' | 'none'
   source_id: string            // db_connection id, or api_connection id (aligned with rules)
@@ -28,6 +28,14 @@ export interface ReportSection {
   ai_prompt: string
   content: string
   chart_type?: string
+  // type 'template': a whole report built from a report template + the backend's
+  // data mapping (lib/report-engine). service_id is the tenant's API service.
+  template_id?: string
+  service_id?: string
+  backend?: string                    // backend profile id; default: the one discovery recognised
+  options?: Record<string, unknown>   // template options (e.g. downtime_rule)
+  timezone?: string                   // tenant time zone for "yesterday" (default Asia/Kolkata)
+  report_date?: string                // fixed YYYY-MM-DD (re-runs); default from the template
 }
 
 type Row = Record<string, unknown>
@@ -232,6 +240,37 @@ function renderEvidence(rows: Row[]): string {
   return `<div style="margin-top:10px"><div style="font-size:10px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Based on</div><table>${`<thead>${thead}</thead>`}<tbody>${body}</tbody></table>${more}</div>`
 }
 
+// ── Template sections (lib/report-engine) ───────────────────────────────────
+async function renderTemplateSection(section: ReportSection): Promise<string> {
+  const { renderTemplateReport } = await import('./report-engine')
+  const { callServiceApi } = await import('./tools')
+  const sql = getDb()
+  const serviceId = String(section.service_id || '')
+  if (!section.template_id || !serviceId) throw new Error('Template section needs template_id and service_id.')
+  const [svc] = await sql`SELECT label, operations_json FROM api_services WHERE id = ${serviceId} LIMIT 1` as unknown as { label: string; operations_json: string | null }[]
+  if (!svc) throw new Error('The API service for this report no longer exists.')
+  let backend = section.backend
+  if (!backend && svc.operations_json) { try { backend = (JSON.parse(String(svc.operations_json)) as { profile?: string }).profile } catch { /* none */ } }
+  if (!backend) throw new Error('Mosaic has not recognised this API backend yet. Open the API catalogue for the service once (list_operations), or set the backend on the report.')
+  const client = await getAiClient()
+  const model = await getDefaultModelId()
+  const localeDir = await localeSystemDirectives()
+  const out = await renderTemplateReport({
+    template: section.template_id,
+    mapping: backend,
+    fetchJson: (p: string) => callServiceApi(serviceId, 'GET', p),
+    timeZone: section.timezone || 'Asia/Kolkata',
+    date: section.report_date,
+    options: section.options,
+    subtitle: svc.label,
+    generate: async (prompt: string) => {
+      const msg = await client.messages.create({ model, max_tokens: 900, ...(localeDir.trim() ? { system: localeDir.trim() } : {}), messages: [{ role: 'user', content: prompt }] })
+      return (msg.content[0] as { text: string }).text || ''
+    },
+  })
+  return `<div class="section" style="flex:1 1 100%;max-width:100%;box-sizing:border-box">${out.html}</div>`
+}
+
 async function renderSectionHtml(
   section: ReportSection,
   precomputed?: Map<string, { rows: Row[]; text: string }>,
@@ -239,6 +278,10 @@ async function renderSectionHtml(
   const title = section.title ? `<div class="section-title">${section.title}</div>` : ''
   if (section.type === 'text') {
     return `<div class="section">${title}<div style="line-height:1.65">${section.content}</div></div>`
+  }
+  if (section.type === 'template') {
+    try { return await renderTemplateSection(section) }
+    catch (e) { return `<div class="section">${title}<div class="insight" style="color:#dc2626">⚠ Report could not be built: ${(e as Error).message}</div></div>` }
   }
   // Phase 8 batch path: this narrative (and its data) was precomputed in one
   // Message Batch — render without re-querying or a second model call. An empty

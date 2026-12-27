@@ -2730,6 +2730,29 @@ async function callApi(connectionId: string, method: string, path: string, body?
   // Draft sources are not live — refuse even if an id leaks through (defence in depth;
   // the chat tool list already excludes drafts).
   if (conn.service_status === 'draft') throw new Error(`API source for "${connectionId}" is a draft — publish it before using it in chat.`)
+  return callApiWithRow(conn, method, path, body)
+}
+
+/**
+ * GET (or other method) a path on an API service itself, relative to its base
+ * URL, with the service's auth — for callers that work in service-level paths
+ * (template reports driven by a backend mapping) rather than a connection group.
+ * Same client as call_api: auth, path recovery, GET-that-writes refusal, caps.
+ */
+export async function callServiceApi(serviceId: string, method: string, path: string, body?: Record<string, unknown>) {
+  const db = getDb()
+  const rows = await db`
+    SELECT s.id AS service_id, s.base_url, s.auth_type, s.auth_config, s.default_headers,
+           s.api_version, s.version_header, s.request_timeout_ms,
+           COALESCE(s.status,'published') AS service_status
+    FROM api_services s WHERE s.id = ${serviceId}`
+  if (!rows.length) throw new Error(`API service "${serviceId}" not found.`)
+  const conn: Record<string, unknown> = { ...(rows[0] as Record<string, unknown>), base_path: '', pagination_style: 'none' }
+  if (conn.service_status === 'draft') throw new Error(`API service "${serviceId}" is a draft — publish it first.`)
+  return callApiWithRow(conn, method, path, body)
+}
+
+async function callApiWithRow(conn: Record<string, unknown>, method: string, path: string, body?: Record<string, unknown>) {
   const base = (conn.base_url as string).replace(/\/$/, '')
   const basePath = ((conn.base_path as string) || '').replace(/\/$/, '')
 

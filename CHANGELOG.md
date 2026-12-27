@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.195] - 2026-12-27
+### Added
+- Template reports (lib/report-engine). A report can now be one `template` section: a report template written in
+  business terms (lib/report-templates/*.json: lines, machines, shift periods, stop reasons) plus the backend's data
+  mapping (lib/backend-profiles/<profile>.mapping.json: endpoints, response walk and field positions, as data). The
+  template repeats over whatever lines and machines the tenant has on the day, so one template serves every tenant
+  of a backend; a new backend version (e.g. FactoryOS v2) is a new mapping file, with no code change.
+  - First template: Daily Performance Summary (per line: output vs previous day, machine-wise production by shift,
+    downtime by reason and machine, 24-hour split of cycle / downtime / setup time).
+  - First mapping: FactoryOS v1 (get-daily-summary, runtime-report, downtime-report).
+  - Named options per report. `downtime_rule`: `all` (default) or `legacy_last_per_period`, which reproduces the
+    legacy FactoryOS/Zoho downtime chart (it keeps only the last stop reason per machine per shift). With the legacy
+    rule a reconciliation table shows, per line, the 24-hour-split downtime, all stop reasons, what the chart shows,
+    and the largest omissions.
+  - AI commentary grounded in a FACTS object computed from the report's own data; every number in the commentary
+    is checked against it and any it cannot trace is listed beneath it.
+  - Server-side SVG bar charts (stacked or grouped, horizontal or vertical, segment and total labels); no client
+    charting library or network access, so PDFs render air-gapped.
+  - Golden check on a live tenant (22 Dec 2026 report): 138 of 139 printed values identical to the existing PDF; the
+    one difference is a stop relabelled after the existing report's 08:45 snapshot.
+- callServiceApi: service-level API calls (paths relative to the service base URL) through the same client as
+  call_api, including the refusal of GETs that write.
+
 ## [1.6.194] - 2026-12-27
 ### Fixed
 - API catalogues were missing most of a backend's endpoints. On FactoryOS, the stored catalogue had 138 operations
