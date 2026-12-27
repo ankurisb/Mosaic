@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.200] - 2026-12-27
+### Fixed
+- Scheduled report emails were never sent on SQLite deployments. The SQLite layer auto-parses JSON-looking TEXT
+  columns into objects, and the scheduler then ran JSON.parse(String(recipients)): String() of an array of objects
+  is "[object Object]", the parse failed silently and every report had zero recipients, so the email step was
+  skipped with no error. Postgres (which returns text) was unaffected. Same double-parse fixed in four other places
+  that silently fell back to defaults on SQLite: API default headers in graph materialisation, the stale-catalogue
+  marker on a 404, MCP tool-snapshot lookups, and the backend profile lookup for template reports.
+- New lib/json-col (jsonCol): reads a JSON column the same way on both databases.
+
 ## [1.6.199] - 2026-12-27
 ### Added
 - Report email delivery is recorded per recipient in report_deliveries (sent or failed, the relay's reply line and

@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
+import { jsonCol } from '@/lib/json-col'
 import { annotateCompleteness, withIncomplete } from './completeness'
 import { spillLargeResult, loadDataFileRows } from './data-spill'
 import { log } from './logger'
@@ -159,7 +160,7 @@ async function invalidateServiceOperations(serviceId: string): Promise<void> {
     const me = await db`SELECT base_url, operations_json FROM api_services WHERE id=${serviceId} LIMIT 1` as Record<string, unknown>[]
     const raw = me[0]?.operations_json
     if (!raw) return
-    const p = JSON.parse(String(raw)) as { at?: number }
+    const p = { ...jsonCol<{ at?: number }>(raw, {}) }
     // Only once per hour: a burst of 404s from bad guesses must not trigger rediscovery storms.
     if (typeof p.at === 'number' && Date.now() - p.at < 3600_000) return
     p.at = 0
@@ -1408,7 +1409,7 @@ async function runToolCore(
       try {
         const rows = await getDb()`SELECT id, label, tools_snapshot FROM mcp_connections WHERE enabled=1` as Array<{ id: string; label: string; tools_snapshot?: string | null }>
         const scope = guardrailCtx?.allowedSources?.length ? new Set(guardrailCtx.allowedSources) : null
-        const offering = rows.filter(r => (!scope || scope.has(String(r.id))) && (() => { try { const snap = JSON.parse(String(r.tools_snapshot || '{}')); return !!snap && typeof snap === 'object' && Object.prototype.hasOwnProperty.call(snap, name) } catch { return false } })())
+        const offering = rows.filter(r => (!scope || scope.has(String(r.id))) && (() => { try { const snap = jsonCol<Record<string, unknown>>(r.tools_snapshot, {}); return !!snap && typeof snap === 'object' && Object.prototype.hasOwnProperty.call(snap, name) } catch { return false } })())
         if (offering.length) return { error: `"${name}" is a tool of an MCP server, not a Mosaic tool. Call query_mcp({ connection_id, tool_name: "${name}", arguments }) instead — offered by: ${offering.map(o => `"${o.label}" (connection_id "${o.id}")`).join(', ')}.` }
       } catch { /* fall through */ }
       throw new Error(`Unknown tool: ${name}`)

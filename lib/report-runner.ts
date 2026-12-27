@@ -3,6 +3,7 @@
 // and the scheduler (scheduled run). Keeps both paths in sync.
 
 import { getDb }            from './db'
+import { jsonCol } from './json-col'
 import { nowExpr } from '@/lib/db'
 import { renderHtmlToPdf, htmlShell } from './pdf-renderer'
 import Anthropic            from '@anthropic-ai/sdk'
@@ -252,7 +253,7 @@ async function renderTemplateSection(section: ReportSection): Promise<string> {
   const [svc] = await sql`SELECT label, operations_json FROM api_services WHERE id = ${serviceId} LIMIT 1` as unknown as { label: string; operations_json: string | null }[]
   if (!svc) throw new Error('The API service for this report no longer exists.')
   let backend = section.backend
-  if (!backend && svc.operations_json) { try { backend = (JSON.parse(String(svc.operations_json)) as { profile?: string }).profile } catch { /* none */ } }
+  if (!backend && svc.operations_json) backend = jsonCol<{ profile?: string }>(svc.operations_json, {}).profile
   if (!backend) throw new Error('Mosaic has not recognised this API backend yet. Open the API catalogue for the service once (list_operations), or set the backend on the report.')
   const client = await getAiClient()
   const model = await getDefaultModelId()

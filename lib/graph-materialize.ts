@@ -14,6 +14,7 @@
 // no cross edges). That is the correct result, not a failure.
 
 import { getDb, nowExpr } from './db'
+import { jsonCol } from '@/lib/json-col'
 import { getSemanticModel } from './semantic-model'
 import { isIdentifierName } from './dashboard-readiness'
 import { queryDatabase, queryPrism } from './tools'
@@ -234,7 +235,7 @@ export function apiUrlCandidates(baseUrl: string, opPath: string): string[] {
 
 async function fetchEntityList(svc: Record<string, unknown>, opPath: string): Promise<unknown | null> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' }
-  try { Object.assign(headers, JSON.parse(String(svc.default_headers || '{}'))) } catch { /* none */ }
+  Object.assign(headers, jsonCol<Record<string, string>>(svc.default_headers, {}))
   const auth = await applyAuth(String(svc.id), String(svc.auth_type || ''), parseAuthConfig(svc.auth_config as string), headers, String(svc.base_url || ''), API_FETCH_MS)
   if (!auth.ok) return null
   if (svc.api_version && svc.version_header) headers[String(svc.version_header)] = String(svc.api_version)

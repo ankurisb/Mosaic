@@ -5,6 +5,7 @@
 // executes them, sends notifications, updates run timestamps.
 
 import { getDb, nowExpr } from '@/lib/db'
+import { jsonCol } from '@/lib/json-col'
 import { log } from '@/lib/logger'
 import { extractRows, evaluateCondition, type CompareOp } from '@/lib/condition-eval'
 import { runTool }         from '@/lib/tools'
@@ -728,7 +729,8 @@ export async function POST(req: Request) {
     const schedule   = t.schedule as string
     // Recipients stored as RecipientEntry objects or legacy plain strings
     const recipientRaw: unknown[] = (() => {
-      try { return JSON.parse(String(t.recipients || '[]')) } catch { return [] }
+      const v = jsonCol<unknown>(t.recipients, [])
+      return Array.isArray(v) ? v : []
     })()
     const recipients: string[] = recipientRaw.flatMap(r => {
       if (typeof r === 'string') return [r]
