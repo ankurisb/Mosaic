@@ -65,7 +65,7 @@ function renderRecon(recon: DowntimeRecon[]): string {
 const STYLE = `<style>
 .tr-line{break-inside:auto;margin:0 0 18px}
 .tr-line h2{font-size:17px;margin:18px 0 8px;padding:6px 10px;background:#17475E;color:#fff;border-radius:4px}
-.tr-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.tr-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:12px;break-inside:avoid}
 .tr-cell{box-sizing:border-box;border:1px solid #D1D5DB;border-radius:8px;padding:10px 12px;break-inside:avoid}
 .tr-cell.full{flex:1 1 100%}.tr-cell.half{flex:1 1 calc(50% - 6px);max-width:calc(50% - 6px)}
 .tr-cell h3{font-size:13px;margin:0 0 6px;color:#111827}
@@ -101,19 +101,32 @@ export async function renderTemplateReport(input: TemplateReportInput): Promise<
 
   const parts: string[] = [STYLE]
   parts.push(`<div style="font-size:12px;color:#4B5563;margin:-6px 0 10px">${esc(input.subtitle || '')}${input.subtitle ? ' · ' : ''}Report date <b>${esc(date)}</b> · ${c.lines.length} lines · ${c.lines.reduce((a, l) => a + l.machines.length, 0)} machines</div>`)
-  models.forEach((m, i) => {
-    const cells = m.sections.map(s => s.kind === 'kpi'
+  const lineParts: string[] = []
+  models.forEach((m) => {
+    // Rows: a full-width section is its own block; consecutive half-width sections
+    // pair up in a flex row. Chromium will not split one flex row across pages, so
+    // one big row per line pushed whole lines onto the next page.
+    const cell = (s: SectionModel) => s.kind === 'kpi'
       ? `<div class="tr-cell ${s.width}">${renderKpi(s)}</div>`
-      : `<div class="tr-cell ${s.width}"><h3>${esc(s.title)}</h3>${renderBarChart(s)}</div>`).join('')
-    parts.push(`<div class="tr-line${i > 0 ? ' tr-pagebreak' : ''}"><h2>${esc(m.line)}</h2><div class="tr-row">${cells}</div></div>`)
+      : `<div class="tr-cell ${s.width}"><h3>${esc(s.title)}</h3>${renderBarChart(s)}</div>`
+    const rows: string[] = []
+    for (let j = 0; j < m.sections.length; j++) {
+      const s = m.sections[j], nx = m.sections[j + 1]
+      if (s.width === 'half' && nx && nx.width === 'half') { rows.push(`<div class="tr-row">${cell(s)}${cell(nx)}</div>`); j++ }
+      else rows.push(`<div class="tr-row">${cell(s)}</div>`)
+    }
+    lineParts.push(`<div class="tr-line tr-pagebreak"><h2>${esc(m.line)}</h2>${rows.join('')}</div>`)
   })
+  // Order: header, commentary (an executive summary on the first page), one page
+  // per line, then the reconciliation.
+  const top: string[] = [], bottom: string[] = []
 
   let commentary: TemplateReportOutput['commentary']
   for (const s of template.after || []) {
     if (s.when_option && !options[s.when_option]) continue
     if (s.type === 'downtime_reconciliation') {
       if (!legacy) continue
-      parts.push(`<div class="tr-line tr-pagebreak"><h2>${esc(s.title || 'Downtime reconciliation')}</h2><div class="tr-cell full">${renderRecon(recon)}</div></div>`)
+      bottom.push(`<div class="tr-line tr-pagebreak"><h2>${esc(s.title || 'Downtime reconciliation')}</h2><div class="tr-cell full">${renderRecon(recon)}</div></div>`)
     }
     if (s.type === 'ai_commentary' && input.generate) {
       let text = ''
@@ -123,11 +136,15 @@ export async function renderTemplateReport(input: TemplateReportInput): Promise<
         commentary = { text, untraced }
         const paras = text.split(/\n{2,}|\n(?=[-•*]\s)/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p.replace(/^[-•*]\s+/, ''))}</p>`).join('')
         const flag = untraced.length ? `<div class="tr-flag">Figures in this commentary that could not be traced to the report data: ${esc(untraced.join(', '))}. Check them before relying on them.</div>` : ''
-        parts.push(`<div class="tr-line"><h2>${esc(s.title || 'AI commentary')}</h2><div class="tr-cell full tr-commentary">${paras}${flag}<div class="tr-note">Written by AI from this report's own figures; every number is checked against them.</div></div></div>`)
+        top.push(`<div class="tr-line"><h2>${esc(s.title || 'AI commentary')}</h2><div class="tr-cell full tr-commentary">${paras}${flag}<div class="tr-note">Written by AI from this report's own figures; every number is checked against them.</div></div></div>`)
+      } else if (!commentary) {
+        commentary = { text: '', untraced: ['Commentary could not be generated: the model returned no text.'] }
+        top.push(`<div class="tr-line"><h2>${esc(s.title || 'AI commentary')}</h2><div class="tr-cell full"><div class="tr-flag">${esc(commentary.untraced[0])}</div></div></div>`)
       } else if (commentary?.untraced.length) {
-        parts.push(`<div class="tr-line"><h2>${esc(s.title || 'AI commentary')}</h2><div class="tr-cell full"><div class="tr-flag">${esc(commentary.untraced[0])}</div></div></div>`)
+        top.push(`<div class="tr-line"><h2>${esc(s.title || 'AI commentary')}</h2><div class="tr-cell full"><div class="tr-flag">${esc(commentary.untraced[0])}</div></div></div>`)
       }
     }
   }
+  parts.push(...top, ...lineParts, ...bottom)
   return { title: template.title, date, html: parts.join('\n'), models, recon, facts, commentary, calls: c.calls }
 }

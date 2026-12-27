@@ -265,10 +265,11 @@ async function renderTemplateSection(section: ReportSection): Promise<string> {
     subtitle: svc.label,
     generate: async (prompt: string) => {
       const msg = await client.messages.create({ model, max_tokens: 900, ...(localeDir.trim() ? { system: localeDir.trim() } : {}), messages: [{ role: 'user', content: prompt }] })
-      return (msg.content[0] as { text: string }).text || ''
+      // Join every text block: with extended thinking on, the first block is not text.
+      return (msg.content as Array<{ type: string; text?: string }>).filter(b => b.type === 'text').map(b => b.text || '').join('\n').trim()
     },
   })
-  return `<div class="section" style="flex:1 1 100%;max-width:100%;box-sizing:border-box">${out.html}</div>`
+  return `<div style="flex:1 1 100%;max-width:100%;box-sizing:border-box">${out.html}</div>`
 }
 
 async function renderSectionHtml(

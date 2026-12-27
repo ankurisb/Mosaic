@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.196] - 2026-12-27
+### Fixed
+- Template reports: the AI commentary was dropped when the model's reply did not start with a text block (extended
+  thinking puts a thinking block first). Every text block is now read, and an empty reply shows a visible note
+  instead of a silently missing section.
+- Template report PDFs no longer leave the first page empty: a template section is no longer wrapped in a block that
+  forbids page breaks, and each line's charts sit in rows of at most two, which Chromium can break between pages.
+### Changed
+- Template report order: commentary first (an executive summary on page 1), then one page per line, then the
+  downtime reconciliation.
+
 ## [1.6.195] - 2026-12-27
 ### Added
 - Template reports (lib/report-engine). A report can now be one `template` section: a report template written in
