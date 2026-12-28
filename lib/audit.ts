@@ -12,6 +12,7 @@
 import { createHash } from 'crypto'
 import { getDb } from './db'
 import { log } from './logger'
+import { jsonCol } from './json-col'
 
 // ── Action constants ───────────────────────────────────────────────────────
 export const AUDIT = {
@@ -137,7 +138,19 @@ function buildPayload(
 
 // ── Main audit() function ─────────────────────────────────────────────────
 // Fire-and-forget safe — never throws, never blocks the caller.
-export async function audit(
+//
+// Writes are serialised through one in-process queue. Each event's prev_hash is
+// the checksum of the event written immediately before it, so two events must
+// never read the chain tip at the same time: when they did (parallel MCP calls,
+// the nightly verify + purge), both linked to the same parent and the chain
+// forked, which the checker reported as a break (first on 12 Oct 2026; 33
+// forks by 28 Dec, no event altered). All writers live in this one Node
+// process, so a promise queue is sufficient.
+let writeQueue: Promise<void> = Promise.resolve()
+let tipChecksum: string | null = null   // checksum of the last event this process wrote
+let serialisedMarked = false
+
+export function audit(
   req: Request | null,
   actor: AuditActor | null,
   action: AuditAction | string,
@@ -145,9 +158,40 @@ export async function audit(
   outcome: AuditOutcome = 'success',
   detail?: Record<string, unknown> | null,
 ): Promise<void> {
+  const run = writeQueue.then(() => writeAuditEvent(req, actor, action, resource, outcome, detail))
+  writeQueue = run.catch(() => {})
+  return run
+}
+
+/** Current chain tip: the newest event that no other event links to. Read once per process. */
+async function readTip(sql: ReturnType<typeof getDb>): Promise<string> {
+  const rows = await sql`SELECT timestamp, prev_hash, checksum FROM audit_events` as { timestamp: string; prev_hash: string; checksum: string }[]
+  if (!rows.length) return '0'
+  const linked = new Set(rows.map(r => r.prev_hash))
+  let tip: { timestamp: string; checksum: string } | null = null
+  for (const r of rows) if (!linked.has(r.checksum) && (!tip || r.timestamp > tip.timestamp)) tip = r
+  return tip?.checksum ?? '0'
+}
+
+async function writeAuditEvent(
+  req: Request | null,
+  actor: AuditActor | null,
+  action: AuditAction | string,
+  resource: string,
+  outcome: AuditOutcome,
+  detail?: Record<string, unknown> | null,
+): Promise<void> {
   try {
     const sql = getDb()
-    const timestamp = new Date().toISOString()
+    if (!serialisedMarked) {
+      // Record when serialised writing began: forks before this are the known
+      // historical ones; a fork after it fails verification.
+      serialisedMarked = true
+      const now = new Date().toISOString()
+      await sql`INSERT INTO audit_settings (key, value, updated_at)
+        SELECT 'chain_serialised_since', ${now}, ${now}
+        WHERE NOT EXISTS (SELECT 1 FROM audit_settings WHERE key = 'chain_serialised_since')`.catch(() => {})
+    }
     const actorIp = getActorIp(req)
 
     // Extract bare resource ID from "type:id" format
@@ -157,10 +201,9 @@ export async function audit(
     const safeDetail = detail ? sanitiseDetail(detail) : null
     const detailStr = safeDetail ? JSON.stringify(safeDetail) : null
 
-    // Get previous row's checksum for hash chain
-    const prevRows = await sql`
-      SELECT checksum FROM audit_events ORDER BY timestamp DESC LIMIT 1`
-    const prevHash = (prevRows[0] as { checksum: string } | undefined)?.checksum ?? '0'
+    // Previous event's checksum (cached after the first write in this process)
+    const prevHash = tipChecksum ?? await readTip(sql)
+    const timestamp = new Date().toISOString()
 
     // Build checksum = SHA-256(prevHash + payload)
     const payload = buildPayload(timestamp, actor?.id ?? null, actor?.email ?? null, action, resource, outcome, detailStr)
@@ -175,7 +218,9 @@ export async function audit(
          ${actorIp}, ${actor?.role ?? null}, ${actor?.sessionId ?? null},
          ${action}, ${resource}, ${resourceId}, ${outcome},
          ${detailStr}, ${prevHash}, ${checksum})`
+    tipChecksum = checksum
   } catch (err) {
+    tipChecksum = null // re-read the tip from the database next time
     // Audit must never crash the calling code
     log.error({ service: 'audit', err, action, resource }, 'Audit write failed')
   }
@@ -185,16 +230,42 @@ export async function audit(
 export interface ChainVerifyResult {
   valid: boolean
   totalRows: number
-  brokenAt?: { id: string; timestamp: string; expected: string; got: string }
+  /** First problem found (kept for the UI and the CHAIN_VERIFY event). */
+  brokenAt?: { id: string; timestamp: string; expected: string; got: string; reason: ChainBreakReason }
+  /** Forks from concurrent writes before writes were serialised. Recorded, not failures. */
+  historicalForks?: number
 }
+export type ChainBreakReason = 'modified' | 'missing_predecessor' | 'fork' | 'extra_root'
 
+/**
+ * Verifies the audit trail by following each event's link (prev_hash) rather
+ * than timestamp order, so events written in the same millisecond verify
+ * correctly. Fails when:
+ *  - modified: an event's checksum is not SHA-256(prev_hash + its own fields);
+ *  - missing_predecessor: an event links to a checksum no event has and that is
+ *    not a recorded purge anchor (an event was deleted from the middle);
+ *  - extra_root: more than one event starts a chain ('0');
+ *  - fork: two events link to the same parent and the later one was written
+ *    after writes were serialised (chain_serialised_since). Older forks are
+ *    counted in historicalForks.
+ * As with any hash chain, deleting the newest events is not detectable here.
+ */
 export async function verifyAuditChain(): Promise<ChainVerifyResult> {
   const sql = getDb()
   const rows = await sql`
     SELECT id, timestamp, actor_id, actor_email, action, resource, outcome, detail, prev_hash, checksum
-    FROM audit_events ORDER BY timestamp ASC` as Array<Record<string, string | null>>
+    FROM audit_events ORDER BY timestamp ASC, id ASC` as Array<Record<string, string | null>>
+  const settings = await getAuditSettings()
+  const anchorSet = new Set(jsonCol<string[]>(settings.chain_anchors, []))
+  const serialisedSince = settings.chain_serialised_since || null
 
-  let prevChecksum = '0'
+  const checksums = new Set(rows.map(r => r.checksum!))
+  const childrenSeen = new Map<string, number>()
+  let roots = 0
+  let historicalForks = 0
+  const fail = (row: Record<string, string | null>, reason: ChainBreakReason, expected: string): ChainVerifyResult =>
+    ({ valid: false, totalRows: rows.length, historicalForks, brokenAt: { id: row.id!, timestamp: row.timestamp!, expected, got: row.checksum!, reason } })
+
   for (const row of rows) {
     // detail may be auto-parsed as object by SQLite driver — re-stringify for hash consistency
     const detailForHash = row.detail == null
@@ -203,13 +274,25 @@ export async function verifyAuditChain(): Promise<ChainVerifyResult> {
         ? row.detail
         : JSON.stringify(row.detail)
     const payload = buildPayload(row.timestamp!, row.actor_id ?? null, row.actor_email ?? null, row.action!, row.resource!, row.outcome!, detailForHash)
-    const expected = sha256(prevChecksum + payload)
-    if (expected !== row.checksum) {
-      return { valid: false, totalRows: rows.length, brokenAt: { id: row.id!, timestamp: row.timestamp!, expected, got: row.checksum! } }
+    const prev = row.prev_hash ?? ''
+    const expected = sha256(prev + payload)
+    if (expected !== row.checksum) return fail(row, 'modified', expected)
+
+    if (prev === '0') {
+      roots++
+      if (roots > 1) return fail(row, 'extra_root', expected)
+    } else if (!checksums.has(prev) && !anchorSet.has(prev)) {
+      return fail(row, 'missing_predecessor', prev)
     }
-    prevChecksum = row.checksum!
+
+    const seen = childrenSeen.get(prev) ?? 0
+    if (seen > 0 && prev !== '0') {
+      if (serialisedSince && row.timestamp! >= serialisedSince) return fail(row, 'fork', prev)
+      historicalForks++
+    }
+    childrenSeen.set(prev, seen + 1)
   }
-  return { valid: true, totalRows: rows.length }
+  return { valid: true, totalRows: rows.length, historicalForks }
 }
 
 // ── Sensitive field sanitiser ─────────────────────────────────────────────
@@ -247,12 +330,25 @@ export async function purgeOldAuditEvents(): Promise<{ purged: number; retention
     const purged = Number((countRows[0] as { cnt: string })?.cnt || 0)
 
     if (purged > 0) {
+      // Checksums of purged events that surviving events link to. They are
+      // recorded as anchors so verification still accepts those links, without
+      // rewriting any surviving event (rewriting prev_hash would itself break
+      // that event's checksum).
+      const cut = await sql`
+        SELECT DISTINCT c.prev_hash AS h FROM audit_events c
+        JOIN audit_events p ON p.checksum = c.prev_hash
+        WHERE p.timestamp < ${cutoff} AND c.timestamp >= ${cutoff}` as { h: string }[]
+      if (cut.length) {
+        const settings = await getAuditSettings()
+        const anchors = jsonCol<string[]>(settings.chain_anchors, [])
+        const merged = JSON.stringify([...new Set([...anchors, ...cut.map(r => r.h)])])
+        const now = new Date().toISOString()
+        await sql`INSERT INTO audit_settings (key, value, updated_at)
+          SELECT 'chain_anchors', ${merged}, ${now}
+          WHERE NOT EXISTS (SELECT 1 FROM audit_settings WHERE key = 'chain_anchors')`
+        await sql`UPDATE audit_settings SET value = ${merged}, updated_at = ${now} WHERE key = 'chain_anchors'`
+      }
       await sql`DELETE FROM audit_events WHERE timestamp < ${cutoff}`
-      // Re-anchor: update prev_hash of the new oldest row to '0'
-      // so chain verification doesn't fail on missing ancestors
-      await sql`UPDATE audit_events SET prev_hash = '0'
-        WHERE id = (SELECT id FROM audit_events ORDER BY timestamp ASC LIMIT 1)`
-        .catch(() => {})
       log.info({ service: 'audit', purged, retentionDays, cutoff }, 'Audit log purge complete')
     }
 
@@ -286,6 +382,7 @@ export async function scheduledChainVerify(): Promise<void> {
     await audit(null, { email: 'system', role: 'system' }, AUDIT.CHAIN_VERIFY, 'audit_log:integrity', result.valid ? 'success' : 'failure', {
       totalRows: result.totalRows,
       brokenAt: result.brokenAt || null,
+      historicalForks: result.historicalForks ?? 0,
     })
 
     // Update last_chain_verify_at metadata
@@ -303,6 +400,7 @@ export async function scheduledChainVerify(): Promise<void> {
 }
 
 // ── Get retention settings for display ───────────────────────────────────
+// Values may come back already JSON-decoded by the SQLite layer (chain_anchors); read those with jsonCol.
 export async function getAuditSettings(): Promise<Record<string, string>> {
   const sql = getDb()
   try {

@@ -60,7 +60,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
   const [page,         setPage]         = useState(0)   // 0-based page index
   const [loading,      setLoading]      = useState(true)
   const [actionTypes,  setActionTypes]  = useState<string[]>([])
-  const [chain,        setChain]        = useState<{ valid: boolean; totalRows: number } | null>(null)
+  const [chain,        setChain]        = useState<{ valid: boolean; totalRows: number; historicalForks?: number; brokenAt?: { timestamp: string; reason?: string } } | null>(null)
   const [settings,     setSettings]     = useState<Record<string, string>>({})
   const [retDays,      setRetDays]      = useState('')
   const [savingRet,    setSavingRet]    = useState(false)
@@ -243,6 +243,16 @@ export default function TabAudit({ user }: { user: SessionUser }) {
               {chain.valid ? '✓ Intact' : '⚠ BROKEN'} — {chain.totalRows} events
             </span>
           ) : <span style={{ fontSize: 12, color: 'var(--text3)' }}>Loading…</span>}
+          {chain && !chain.valid && chain.brokenAt && (
+            <div style={{ fontSize: 11, color: 'var(--red-t)', marginTop: 6 }}>
+              {({ modified: 'An event no longer matches its checksum', missing_predecessor: 'An event links to one that is missing', fork: 'Two events link to the same predecessor', extra_root: 'More than one chain start' } as Record<string, string>)[chain.brokenAt.reason || ''] || 'Chain mismatch'} at {fmt(chain.brokenAt.timestamp)}
+            </div>
+          )}
+          {chain && chain.valid && !!chain.historicalForks && (
+            <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6, lineHeight: 1.5 }}>
+              Includes {chain.historicalForks} branch{chain.historicalForks === 1 ? '' : 'es'} from events written at the same moment, before writes were serialised{settings.chain_serialised_since ? ` on ${fmt(settings.chain_serialised_since)}` : ''}. No event was altered or removed.
+            </div>
+          )}
           {settings.last_chain_verify_at && (
             <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 6 }}>
               Last verified: {fmt(settings.last_chain_verify_at)}

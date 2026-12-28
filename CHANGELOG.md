@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.204] - 2026-12-28
+### Fixed
+- Audit trail integrity check no longer reports a break when events are written at the same moment. Cause: events
+  written concurrently (parallel MCP calls; the nightly verify and retention purge) read the same chain tip, so the
+  chain forked; the checker walked events in timestamp order and treated the fork as a break (first on 12 Oct 2026).
+  No event was altered or deleted: on 28 Dec all 22,558 production events matched their own checksum and linked to an
+  existing event. Writes are now serialised through one queue, with the timestamp and the previous checksum taken in
+  order. The checker follows each event's link instead of timestamp order and still fails on a modified event, an
+  event deleted from the middle, a second chain start, or any fork after writes were serialised
+  (`chain_serialised_since`). The 46 earlier same-moment branches are reported as historical in the Audit page.
+- Retention purge no longer rewrites the oldest surviving event's prev_hash (which would have broken that event's
+  checksum at the first purge, due Oct 2027). It records the removed link in `chain_anchors` instead.
+
 ## [1.6.203] - 2026-12-28
 ### Added
 - Auditor role (read-only) for an independent auditor or assessor. An auditor sees the admin settings (users, audit
