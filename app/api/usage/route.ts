@@ -1,5 +1,6 @@
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export async function GET(req: Request) {
@@ -11,7 +12,7 @@ export async function GET(req: Request) {
 
   const days = period === '24h' ? 1 : period === '30d' ? 30 : 7
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
-  const isAdmin = session.role === 'admin'
+  const isAdmin = canViewAdmin(session) // auditors see the org-wide view read-only
 
   // ── Totals ────────────────────────────────────────────────────
   const totalsRows = isAdmin

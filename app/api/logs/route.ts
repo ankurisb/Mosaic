@@ -1,6 +1,7 @@
 import { getSession } from '@/lib/auth'
 import { readFileSync, existsSync } from 'fs'
 import { join } from 'path'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 const LOG_FILE = join(process.cwd(), 'logs', 'server.log')
@@ -28,7 +29,7 @@ const SINCE_MS: Record<string, number> = {
 
 export async function GET(req: Request) {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return Response.json({ error: 'Admin only' }, { status: 403 })
 
   const url     = new URL(req.url)

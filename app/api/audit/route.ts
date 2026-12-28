@@ -1,11 +1,12 @@
 import { getSession } from '@/lib/auth'
 import { getDb, queryRaw } from '@/lib/db'
 import { audit, AUDIT, verifyAuditChain, getAuditSettings } from '@/lib/audit'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export async function GET(req: Request) {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return Response.json({ error: 'Admin only' }, { status: 403 })
 
   const url     = new URL(req.url)

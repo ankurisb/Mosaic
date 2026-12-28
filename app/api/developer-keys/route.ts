@@ -3,11 +3,12 @@ import { getDb } from '@/lib/db'
 import { generateApiKey } from '@/lib/dev-api-auth'
 import { log, newRequestId } from '@/lib/logger'
 import { audit, AUDIT } from '@/lib/audit'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export async function GET(req: Request) {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return Response.json({ error: 'Admin only' }, { status: 403 })
 
   const sql = getDb()

@@ -1,8 +1,16 @@
 import { NextRequest } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
+import { canViewAdmin } from '@/lib/roles'
 
 // CRUD for the metrics & definitions layer. Admin-only (these shape every AI answer).
+async function requireViewer() {
+  const session = await getSession()
+  if (!session) return { error: 'Unauthorized', status: 401 as const }
+  if (!canViewAdmin(session)) return { error: 'Admin only', status: 403 as const }
+  return { session }
+}
+
 async function requireAdmin() {
   const session = await getSession()
   if (!session) return { error: 'Unauthorized', status: 401 as const }
@@ -11,7 +19,7 @@ async function requireAdmin() {
 }
 
 export async function GET() {
-  const auth = await requireAdmin()
+  const auth = await requireViewer()
   if ('error' in auth) return Response.json({ error: auth.error }, { status: auth.status })
   try {
     const sql = getDb()

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs'
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
+import { canViewAdmin } from '@/lib/roles'
 
 export const runtime = 'nodejs'
 
@@ -13,7 +14,7 @@ const BACKUP_DIR   = '/backups'
 // ── GET — status + config + archive list ─────────────────────────────────────
 export async function GET() {
   const user = await getSession()
-  if (!user || user.role !== 'admin')
+  if (!canViewAdmin(user))
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   // Read sidecar status

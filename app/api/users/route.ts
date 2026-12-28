@@ -6,11 +6,12 @@ import { getDb, nowExpr } from '@/lib/db'
 import { setUserSurfaces, isSurface, SURFACES, type Surface } from '@/lib/permissions'
 import { validatePassword } from '@/lib/password-policy'
 import bcrypt from 'bcryptjs'
+import { canViewAdmin, isRole, ROLES } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export async function GET() {
   const session = await getSession()
-  if (!session || session.role !== 'admin') return Response.json({ error: 'Admin only' }, { status: 403 })
+  if (!canViewAdmin(session)) return Response.json({ error: 'Admin only' }, { status: 403 })
   const sql = getDb()
   const rows = await sql`SELECT id,email,name,role,banned,created_at,invite_sent_at,last_login_at,sso_provider FROM users ORDER BY created_at ASC`
   // Attach granted surfaces per user. Admins implicitly hold all surfaces.
@@ -58,6 +59,11 @@ export async function POST(req: Request) {
 
   // Everything past this point is admin-only.
   if (session.role !== 'admin') return Response.json({ error: 'Admin only' }, { status: 403 })
+
+  // Only known roles may be stored (lib/roles.ts). Previously any string was accepted.
+  if ((action === 'invite' && role !== undefined && role !== null && role !== '') || action === 'setRole') {
+    if (!isRole(role)) return Response.json({ error: `Unknown role. Use one of: ${ROLES.join(', ')}` }, { status: 400 })
+  }
 
   if (action === 'invite') {
     if (!email) return Response.json({ error: 'Email required' }, { status: 400 })

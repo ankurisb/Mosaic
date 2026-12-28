@@ -38,5 +38,7 @@ export default async function Home() {
 
   const session = await getSession()
   if (!session) redirect('/login')
+  // Auditors inspect configuration read-only; they do not chat (lib/roles.ts).
+  if (session.role === 'auditor') redirect('/settings')
   return <ChatPage user={session} />
 }

@@ -97,8 +97,20 @@ function TabIcon({ id }: { id: string }) {
   }
 }
 
-export default function SettingsPage({ user }: { user: SessionUser }) {
+// Admin tabs an auditor may open read-only. Remote support is excluded (it
+// grants live access to the box, not something to inspect).
+const AUDITOR_HIDDEN_TABS = new Set(['support'])
+
+export default function SettingsPage({ user: sessionUser }: { user: SessionUser }) {
   const router = useRouter()
+  // Auditor: read-only inspection (lib/roles.ts). The admin tabs render in their
+  // admin view so the configuration is visible; every change they attempt is
+  // refused server-side (middleware.ts), and the banner below says so. Users tab
+  // gets the real role so it hides invite and per-user actions.
+  const isAuditor = sessionUser.role === 'auditor'
+  const user: SessionUser = isAuditor ? { ...sessionUser, role: 'admin' } : sessionUser
+  const canSeeTab = (t: { id: string; adminOnly: boolean }) =>
+    !t.adminOnly || sessionUser.role === 'admin' || (isAuditor && !AUDITOR_HIDDEN_TABS.has(t.id))
   // Edition gates enterprise-only tabs out of Personal (single-user local app):
   // Users/Auth/Audit etc. can't function on a localhost, one-person install.
   const [edition, setEdition] = useState<string>('enterprise')
@@ -107,7 +119,7 @@ export default function SettingsPage({ user }: { user: SessionUser }) {
   const [mobileNav, setMobileNav] = useState(false)
   const [deploy, setDeploy] = useState<{ edition?: string; currentVersion?: string; updateAvailable?: boolean; latestVersion?: string | null; changelog?: { version: string; date: string; sections: Record<string, string[]> }[] }>({})
   const TABS = ALL_TABS.filter(t =>
-    (!t.adminOnly || user.role === 'admin') &&
+    canSeeTab(t) &&
     !(edition === 'personal' && t.enterpriseOnly)
   )
   const validTabIds = TABS.map(t => t.id)
@@ -147,7 +159,7 @@ export default function SettingsPage({ user }: { user: SessionUser }) {
   useEffect(() => {
     function onHashChange() {
       const hash = window.location.hash.replace('#', '')
-      const ids = ALL_TABS.filter(t => !t.adminOnly || user.role === 'admin').map(t => t.id)
+      const ids = ALL_TABS.filter(canSeeTab).map(t => t.id)
       if (ids.includes(hash)) setTab(hash)
     }
     window.addEventListener('hashchange', onHashChange)
@@ -229,6 +241,11 @@ export default function SettingsPage({ user }: { user: SessionUser }) {
           </div>
         )}
         <div style={{ maxWidth: tab === 'analytics' ? 1100 : (tab === 'users' ? 1000 : 820), margin: '0 auto', padding: isMobile ? '18px 16px calc(24px + var(--safe-bottom))' : '40px 40px' }}>
+          {isAuditor && (
+            <div role="status" style={{ marginBottom: 20, padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--amber-bg)', color: 'var(--amber-t)', fontSize: 13, lineHeight: 1.5 }}>
+              <strong>Read-only auditor access.</strong> You can inspect every setting here; changes are refused. Secrets are never shown.
+            </div>
+          )}
           {tab === 'setup'        && <TabSetup user={user} onNavigate={navigateTab} />}
           {tab === 'developer-api'&& <TabDeveloperAPI user={user} />}
           {tab === 'audit'        && <TabAudit user={user} />}
@@ -236,7 +253,7 @@ export default function SettingsPage({ user }: { user: SessionUser }) {
           {tab === 'ai-provider'  && <TabAiProvider user={user} />}
           {tab === 'keys'         && <TabKeys user={user} />}
           {tab === 'auth'      && <TabAuth user={user} />}
-          {tab === 'users'     && <TabUsers user={user} />}
+          {tab === 'users'     && <TabUsers user={sessionUser} />}
           {tab === 'usage'     && <TabUsage user={user} />}
           {tab === 'memory'    && <TabMemory />}
           {tab === 'system-health' && <TabMonitor />}

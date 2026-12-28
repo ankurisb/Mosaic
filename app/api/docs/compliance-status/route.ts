@@ -3,6 +3,7 @@
 // Used by the Audit trail tab to render the inline live compliance panel.
 import { getSession } from '@/lib/auth'
 import { getDb, intervalAgo } from '@/lib/db'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export interface ComplianceCheck {
@@ -21,7 +22,7 @@ export interface ComplianceSection {
 
 export async function GET() {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return Response.json({ error: 'Admin only' }, { status: 403 })
 
   const sql = getDb()

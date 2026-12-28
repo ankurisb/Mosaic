@@ -4,6 +4,7 @@ import type { SessionUser } from '@/lib/auth'
 import { PageTitle, PageSub, INP, Btn, Badge, Alert, Field, Grid, Spinner } from './ui'
 import { safeJson } from '@/lib/fetch'
 import { SURFACES, SURFACE_LABELS } from '@/lib/surfaces'
+import { ROLES, ROLE_LABELS } from '@/lib/roles'
 
 interface User {
   id: string; email: string; name: string; role: string; banned: boolean
@@ -19,8 +20,6 @@ const PAGE_SIZE = 10
 const ico = { width: 15, height: 15, viewBox: '0 0 14 14', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
 const IconAccess   = () => <svg {...ico}><path d="M7 8.5A2.5 2.5 0 107 3.5a2.5 2.5 0 000 5z"/><path d="M2.5 12c.6-2 2.3-3 4.5-3s3.9 1 4.5 3"/></svg>
 const IconResetPw  = () => <svg {...ico}><path d="M11.5 6.5a4.5 4.5 0 10-1.2 3.5"/><path d="M11.5 3v3.5H8"/></svg>
-const IconPromote  = () => <svg {...ico}><path d="M7 11V3M4 6l3-3 3 3"/></svg>
-const IconDemote   = () => <svg {...ico}><path d="M7 3v8M4 8l3 3 3-3"/></svg>
 const IconSuspend  = () => <svg {...ico}><rect x="3" y="2.5" width="2.5" height="9" rx="0.6"/><rect x="8.5" y="2.5" width="2.5" height="9" rx="0.6"/></svg>
 const IconUnban    = () => <svg {...ico}><path d="M3 7.5l2.5 2.5L11 4"/></svg>
 const IconDelete   = () => <svg {...ico}><path d="M3 4h8M5.5 4V2.8h3V4M4 4l.5 7.5h5L10 4"/></svg>
@@ -118,9 +117,11 @@ export default function TabUsers({ user }: { user: SessionUser }) {
   const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '—'
   const fmtDateTime = (d: string | null) => d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
 
-  if (user.role !== 'admin') return (
+  if (user.role !== 'admin' && user.role !== 'auditor') return (
     <div className="fade-in"><PageTitle>Users</PageTitle><Alert variant="warning">Only admins can manage users.</Alert></div>
   )
+  // Auditors see the user list read-only (no invite, no per-user actions).
+  const readOnly = user.role !== 'admin'
 
   const totalActive = users.filter(u => !u.banned).length
   const totalInvited = users.filter(u => u.invite_sent_at).length
@@ -131,7 +132,7 @@ export default function TabUsers({ user }: { user: SessionUser }) {
     <div className="fade-in">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
         <PageTitle>Users</PageTitle>
-        <Btn variant="primary" onClick={() => { setShowInvite(!showInvite); setInvResult(null); setError('') }}>+ Add user</Btn>
+        {!readOnly && <Btn variant="primary" onClick={() => { setShowInvite(!showInvite); setInvResult(null); setError('') }}>+ Add user</Btn>}
       </div>
       <PageSub>{users.length} user{users.length !== 1 ? 's' : ''} · email + password authentication</PageSub>
 
@@ -160,8 +161,7 @@ export default function TabUsers({ user }: { user: SessionUser }) {
             <Field label="Name"><input style={INP} placeholder="Full name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} /></Field>
             <Field label="Role">
               <select style={{ ...INP, cursor: 'pointer' }} value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}>
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
+                {ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
               </select>
             </Field>
             <Field label="Password" hint="Leave blank to auto-generate">
@@ -244,18 +244,20 @@ export default function TabUsers({ user }: { user: SessionUser }) {
                     </div>
                   </div>
                 </td>
-                <td style={{ padding: '12px 12px' }}><Badge label={u.role} color={u.role === 'admin' ? 'purple' : 'gray'} /></td>
+                <td style={{ padding: '12px 12px' }}><Badge label={u.role} color={u.role === 'admin' ? 'purple' : u.role === 'auditor' ? 'amber' : 'gray'} /></td>
                 <td style={{ padding: '12px 12px' }}><Badge label={u.banned ? 'banned' : 'active'} color={u.banned ? 'red' : 'green'} /></td>
                 <td style={{ padding: '12px 12px' }}>
                   {u.sso_provider ? <Badge label={u.sso_provider} color="blue" /> : <Badge label="password" color="gray" />}
                 </td>
                 <td style={{ padding: '12px 12px', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{fmtDateTime(u.last_login_at) || '—'}</td>
                 <td style={{ padding: '12px 12px' }}>
-                  {u.id !== user.id && (
+                  {u.id !== user.id && !readOnly && (
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
                       <Btn size="sm" title={`Access — ${u.role === 'admin' ? 'all surfaces' : `${u.surfaces?.length || 0} granted`}`} onClick={() => openAccess(u)} style={ICON_BTN}><IconAccess /></Btn>
                       <Btn size="sm" title="Reset password" onClick={() => resetPassword(u)} style={ICON_BTN}><IconResetPw /></Btn>
-                      <Btn size="sm" title={u.role === 'admin' ? 'Demote to user' : 'Promote to admin'} onClick={() => act('setRole', u.id, { role: u.role === 'admin' ? 'user' : 'admin' })} style={ICON_BTN}>{u.role === 'admin' ? <IconDemote /> : <IconPromote />}</Btn>
+                      <select aria-label={`Role for ${u.email}`} title="Change role" value={u.role} onChange={e => act('setRole', u.id, { role: e.target.value })} style={{ ...INP, width: 'auto', height: 28, padding: '0 6px', fontSize: 12, cursor: 'pointer' }}>
+                        {ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                      </select>
                       <Btn size="sm" title={u.banned ? 'Unban user' : 'Suspend user'} onClick={() => act(u.banned ? 'unban' : 'ban', u.id)} style={ICON_BTN}>{u.banned ? <IconUnban /> : <IconSuspend />}</Btn>
                       <Btn size="sm" variant="danger" title="Delete user" onClick={() => { if(confirm(`Delete ${u.email}? This cannot be undone.`)) act('delete', u.id) }} style={ICON_BTN}><IconDelete /></Btn>
                     </div>

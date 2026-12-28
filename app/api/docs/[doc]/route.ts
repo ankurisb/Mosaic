@@ -8,6 +8,7 @@
 
 import { getSession } from '@/lib/auth'
 import { getDb, intervalAgo } from '@/lib/db'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export async function GET(
@@ -15,7 +16,7 @@ export async function GET(
   { params }: { params: Promise<{ doc: string }> }
 ) {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return new Response('Admin only', { status: 403 })
 
   const { doc } = await params

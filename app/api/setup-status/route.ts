@@ -2,6 +2,7 @@ import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { getKey } from '@/lib/keys'
 import { isAiConfigured } from '@/lib/models'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export interface SetupStatus {
@@ -17,7 +18,7 @@ export interface SetupStatus {
 
 export async function GET() {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return Response.json({ error: 'Admin only' }, { status: 403 })
 
   const sql = getDb()

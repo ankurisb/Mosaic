@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.203] - 2026-12-28
+### Added
+- Auditor role (read-only) for an independent auditor or assessor. An auditor sees the admin settings (users, audit
+  trail, data sources, guardrails, retention, backups, usage, AI decision log, system health, policy documents) with a
+  "Read-only auditor access" banner, and cannot change anything: middleware.ts refuses every write request
+  (POST/PUT/PATCH/DELETE, API calls and server actions) from an auditor session, except sign-in, sign-out and changing
+  their own password. Auditors do not chat or query source systems; the home page sends them to Settings. Remote
+  support stays admin-only. Secrets stay masked (the read endpoints already mask them for non-admins). Admins set the
+  role from Users (new role selector per user); Keycloak roles `auditor` / `mosaic-auditor` federate to it.
+- A session ends when the user's auditor status changes, so the next sign-in carries the new role.
+### Fixed
+- Only known roles (admin, user, auditor) can be stored; user creation and role change accepted any string.
+### Changed
+- instrumentation.ts now loads its Node-only work from instrumentation-node.ts, so the edge build (needed for
+  middleware) compiles.
+
 ## [1.6.202] - 2026-12-27
 ### Added
 - Template reports detect an incomplete plant day: when a report is built before the plant day ends (the next day's

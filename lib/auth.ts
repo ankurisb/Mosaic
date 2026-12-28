@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import bcrypt from 'bcryptjs'
 import { getDb } from './db'
 import { getSecret } from './secret'
+import { isRole, type Role } from './roles'
 
 export const COOKIE_NAME = 'claude_session'
 
@@ -16,7 +17,7 @@ export interface SessionUser {
   id: string
   email: string
   name: string
-  role: 'admin' | 'user'
+  role: Role
 }
 
 export async function createToken(user: SessionUser) {
@@ -48,8 +49,14 @@ export async function getSession(): Promise<SessionUser | null> {
     if (!rows.length || rows[0].banned) return null
     // Update last login timestamp (fire and forget)
     sql`UPDATE users SET last_login_at=${nowExpr()} WHERE id=${user.id}`.catch(() => {})
+    const dbRole: Role = isRole(rows[0].role) ? rows[0].role : 'user'
+    // The auditor write-block in middleware.ts reads the role from the token (it
+    // cannot reach the database). If auditor status changed since this token was
+    // issued, the token no longer tells the truth: end the session so the next
+    // sign-in issues a token that does.
+    if ((user.role === 'auditor') !== (dbRole === 'auditor')) return null
     // Return fresh data from DB (role may have changed since token was issued)
-    return { id: rows[0].id as string, email: rows[0].email as string, name: rows[0].name as string, role: rows[0].role as "admin" | "user" }
+    return { id: rows[0].id as string, email: rows[0].email as string, name: rows[0].name as string, role: dbRole }
   } catch { return null }
 }
 
@@ -61,7 +68,7 @@ export async function signInUser(email: string, password: string) {
   if (row.banned) return null
   const ok = await bcrypt.compare(password, row.password_hash as string)
   if (!ok) return null
-  const user: SessionUser = { id: row.id as string, email: row.email as string, name: row.name as string, role: row.role as "admin" | "user" }
+  const user: SessionUser = { id: row.id as string, email: row.email as string, name: row.name as string, role: isRole(row.role) ? row.role : 'user' }
   const token = await createToken(user)
   return { token, user }
 }

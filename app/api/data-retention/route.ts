@@ -4,12 +4,13 @@ import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { DATASETS, runDataRetentionPurge, defaultRetentionDays } from '@/lib/data-retention'
 import { audit, AUDIT } from '@/lib/audit'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 // GET — return all dataset settings + row counts
 export async function GET() {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return Response.json({ error: 'Admin only' }, { status: 403 })
 
   const sql = getDb()

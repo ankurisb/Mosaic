@@ -1,11 +1,12 @@
 import { getSession } from '@/lib/auth'
 import { queryRaw, isPostgres } from '@/lib/db'
+import { canViewAdmin } from '@/lib/roles'
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export async function GET(req: Request) {
   const session = await getSession()
-  if (!session || session.role !== 'admin')
+  if (!canViewAdmin(session))
     return Response.json({ error: 'Admin only' }, { status: 403 })
 
   const url     = new URL(req.url)

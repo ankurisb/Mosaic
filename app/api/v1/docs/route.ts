@@ -1,11 +1,12 @@
 import { getSession } from '@/lib/auth'
 import { validateDevApiKey } from '@/lib/dev-api-auth'
+import { canViewAdmin } from '@/lib/roles'
 export const runtime = 'nodejs'
 
 export async function GET(req: Request) {
   // Accept either a Mosaic admin session (browser) or a valid dev API key (programmatic)
   const session = await getSession()
-  const hasSession = session && session.role === 'admin'
+  const hasSession = canViewAdmin(session)
 
   if (!hasSession) {
     const auth = await validateDevApiKey(req, ['read'])
