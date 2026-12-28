@@ -186,6 +186,17 @@ describe('pagination', () => {
     const rows = await loadDataset(MAPPINGS['factoryos-v1'], 'shift_periods', {}, async p => pages[p], new Map())
     expect(rows.map(r => r.period)).toEqual(['A', 'B'])
   })
+  it('follows nested pages: machines on a line come four per page (GPP, 10 machines)', async () => {
+    const base = '/api/monitoring/get-daily-summary/?date=2026-12-27&line_id=L1'
+    const page = (names: string[], next: string | null) => ({ lines: [{ id: 'L1', name: 'Balancer Shaft' }], summaries: { count: 10, next, results: names.map(n => ({ asset_id: `id-${n}`, asset_name: n, line_serial: 1 })) } })
+    const pages: Record<string, unknown> = {
+      [base]: page(['VM-92', 'L1625', 'L1630', 'L1609'], 'https://h/monitoring/get-daily-summary/?date=2026-12-27&line_id=L1&page=2'),
+      [base + '&page=2']: page(['L1631', 'VM-91', 'VM-73', 'CL2554'], 'https://h/monitoring/get-daily-summary/?date=2026-12-27&line_id=L1&page=3'),
+      [base + '&page=3']: page(['CL2559', 'QC-1'], null),
+    }
+    const rows = await loadDataset(MAPPINGS['factoryos-v1'], 'machines', { date: '2026-12-27', line_id: 'L1' }, async p => pages[p], new Map())
+    expect(rows.map(r => r.machine)).toEqual(['VM-92', 'L1625', 'L1630', 'L1609', 'L1631', 'VM-91', 'VM-73', 'CL2554', 'CL2559', 'QC-1'])
+  })
 })
 
 describe('axis ticks', () => {

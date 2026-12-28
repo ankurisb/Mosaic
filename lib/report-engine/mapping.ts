@@ -152,7 +152,15 @@ async function fetchAllPages(path: string, pg: NonNullable<DatasetSpec['paginate
     link = readExpr(page, pg.next)
     cur = nxt
   }
-  return { ...first, [pg.items]: items }
+  return withPath(first, pg.items, items)
+}
+
+/** A copy of obj with the value at a dotted path replaced (e.g. "summaries.results"). */
+function withPath(obj: Record<string, unknown>, dotted: string, value: unknown): Record<string, unknown> {
+  const [head, ...rest] = dotted.split('.')
+  if (!rest.length) return { ...obj, [head]: value }
+  const inner = (obj[head] && typeof obj[head] === 'object') ? obj[head] as Record<string, unknown> : {}
+  return { ...obj, [head]: withPath(inner, rest.join('.'), value) }
 }
 
 /** Every constant the mapping declares, for "$name" references in templates. */

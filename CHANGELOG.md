@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.205] - 2026-12-28
+### Fixed
+- Template reports read every page of a line's machine list. FactoryOS returns a line's machines four per page
+  (`summaries.next`); the report engine read only the first page, so a line with more than four machines (GPP's
+  Balancer Shaft has 10) was reported with four. Paging also now writes merged items back at nested paths
+  (`summaries.results`), not only top-level ones.
+
 ## [1.6.204] - 2026-12-28
 ### Fixed
 - Audit trail integrity check no longer reports a break when events are written at the same moment. Cause: events

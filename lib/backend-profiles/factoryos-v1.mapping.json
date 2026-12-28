@@ -33,6 +33,10 @@
           "line_id": "{line_id}"
         }
       },
+      "paginate": {
+        "next": "summaries.next",
+        "items": "summaries.results"
+      },
       "walk": [
         "path:summaries.results",
         "index:i"
