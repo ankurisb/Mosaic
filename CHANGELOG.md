@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.206] - 2026-12-28
+### Changed
+- Report PDFs are no longer stored. A scheduled digest is generated, emailed to its recipients and discarded; Run now
+  returns the PDF to the browser as a download. Mosaic keeps only the run record (`report_instances`: time, status,
+  size, page count) and the delivery record (`report_deliveries`: recipient, outcome, mail server reply). Previously
+  PDFs were written to `<cwd>/data/reports`, which is not on a persistent volume, so every deploy deleted them and left
+  broken Open/Download links.
+- Runs without a PDF show "PDF not kept" on the Digests page; the viewer explains where the PDF went.
+- A boot data migration deletes PDFs written by earlier versions under `data/reports` and clears their paths.
+  Other stored paths (e.g. chat RCA exports) are untouched.
+
 ## [1.6.205] - 2026-12-28
 ### Fixed
 - Template reports read every page of a line's machine list. FactoryOS returns a line's machines four per page

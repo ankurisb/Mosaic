@@ -13,8 +13,6 @@ import { getDefaultModelId, getAiClient } from './models'
 import { localeSystemDirectives, getLocaleSettings } from './locale'
 import { fmtDate, fmtDateTime } from './format'
 import { getKey } from './keys'
-import { writeFile, mkdir } from 'fs/promises'
-import { join }             from 'path'
 
 export interface ReportSection {
   id: string
@@ -41,7 +39,10 @@ export interface ReportSection {
 
 type Row = Record<string, unknown>
 
-const REPORTS_DIR = join(process.cwd(), 'data', 'reports')
+// Report PDFs are not stored (28 Dec 2026, decision: Mosaic should not fill its disk with
+// reports). A scheduled run emails the PDF and discards it; a manual run returns it to the
+// caller to download. Only the run record (report_instances) and the delivery record
+// (report_deliveries) are kept.
 
 // ── Query executor ────────────────────────────────────────────────────────────
 
@@ -327,7 +328,6 @@ async function renderSectionHtml(
 export interface RunReportResult {
   ok: boolean
   instance_id?: string
-  pdf_path?: string
   pdf_buffer?: Buffer
   pdf_size?: number
   sections_rendered?: number
@@ -399,17 +399,12 @@ export async function runReport(
     const html      = htmlShell(name, body, `${type.charAt(0).toUpperCase() + type.slice(1)} Report · ${fmtDate(now, loc)}`)
     const pdfBuffer = await renderHtmlToPdf(html)
 
-    await mkdir(REPORTS_DIR, { recursive: true })
-    const filename = `report-${instanceId}.pdf`
-    const pdfPath  = join(REPORTS_DIR, filename)
-    await writeFile(pdfPath, pdfBuffer)
-
     await sql`
       UPDATE report_instances
-      SET status = 'completed', pdf_size = ${pdfBuffer.length}, page_count = 1, pdf_path = ${pdfPath}
+      SET status = 'completed', pdf_size = ${pdfBuffer.length}, page_count = 1, pdf_path = NULL
       WHERE id = ${instanceId}`
 
-    return { ok: true, instance_id: instanceId, pdf_path: pdfPath, pdf_buffer: pdfBuffer, pdf_size: pdfBuffer.length, sections_rendered: sections.length }
+    return { ok: true, instance_id: instanceId, pdf_buffer: pdfBuffer, pdf_size: pdfBuffer.length, sections_rendered: sections.length }
   } catch (e) {
     const msg = (e as Error).message
     await sql`UPDATE report_instances SET status = 'failed', error = ${msg} WHERE id = ${instanceId}`

@@ -46,7 +46,9 @@ export default function DigestViewer({ user, instance, id }: { user: SessionUser
           ) : instance.status === 'failed' ? (
             <Center>This run failed{instance.error ? `: ${String(instance.error)}` : '.'}</Center>
           ) : !instance.pdf_path ? (
-            <Center>No output is available for this run yet.</Center>
+            <Center>{instance.status === 'completed'
+              ? 'Mosaic does not keep report PDFs. This run was emailed to its recipients (scheduled) or downloaded when it ran (Run now).'
+              : 'No output is available for this run yet.'}</Center>
           ) : (
             <iframe title={name} src={`/api/reports/download?id=${id}&inline=1`}
               style={{ width: '100%', height: '100%', border: 'none', display: 'block' }} />

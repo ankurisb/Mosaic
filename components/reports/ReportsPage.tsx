@@ -112,8 +112,18 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
     setRunning(id)
     try {
       const res = await fetch('/api/reports/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ template_id: id }) })
-      const d = await res.json()
-      if (!res.ok || d.error) { alert(d.error || 'Failed to generate digest'); return }
+      if (!res.ok || !(res.headers.get('content-type') || '').includes('application/pdf')) {
+        const d = await res.json().catch(() => ({} as { error?: string }))
+        alert(d.error || 'Failed to generate digest'); return
+      }
+      // Mosaic keeps no copy of the PDF: hand it to the browser now.
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${name.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '')}_${new Date().toISOString().slice(0, 10)}.pdf`
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
       setExpanded(s => new Set(s).add(id))
       await load()
     } catch { alert('Failed to generate digest') }
@@ -137,6 +147,7 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
           <StatusBadge status={String(r.status)} />
           {viewable && <button onClick={() => router.push(`/reports/view/${id}`)} style={{ ...btn, color: 'var(--accent)', borderColor: 'var(--accent)' }}>Open</button>}
           {r.pdf_path ? <a href={`/api/reports/download?id=${id}`} download style={{ ...btn, textDecoration: 'none' }}>Download</a> : null}
+          {!r.pdf_path && r.status === 'completed' && <span title="Mosaic does not keep report PDFs. Scheduled digests are emailed; Run now downloads the PDF." style={{ color: 'var(--text4)' }}>PDF not kept</span>}
         </span>
       </div>
     )

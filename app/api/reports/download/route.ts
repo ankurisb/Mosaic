@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (!row) return new Response('Report not found', { status: 404 })
 
   const r = row as Record<string, unknown>
-  if (!r.pdf_path) return new Response('PDF not available', { status: 404 })
+  if (!r.pdf_path) return new Response('Mosaic does not keep report PDFs. Scheduled digests are emailed to their recipients; Run now downloads the PDF.', { status: 410 })
 
   // Defense-in-depth: pdf_path comes from the DB, but ensure it resolves inside the
   // expected reports directory so a poisoned/legacy path can't read arbitrary files.
@@ -46,6 +46,6 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch {
-    return new Response('PDF file not found on disk', { status: 404 })
+    return new Response('Mosaic does not keep report PDFs. Scheduled digests are emailed to their recipients; Run now downloads the PDF.', { status: 410 })
   }
 }

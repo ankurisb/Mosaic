@@ -10,6 +10,7 @@ export async function runDataMigrations(sql: ReturnType<typeof import('./db').ge
   await migrateInlineAlertsToSavedQueries(sql)
   await migrateReportSectionsToSavedQueries(sql)
   await keepChatsForeverByDefault(sql)
+  await dropStoredReportPdfs(sql)
   try { const { ensureChatIndex } = await import('./chat-index'); await ensureChatIndex(sql) }
   catch (e) { log.warn({ service: 'chat-index', err: String(e) }, 'Chat search index setup failed — search falls back to LIKE') }
 }
@@ -104,4 +105,22 @@ async function keepChatsForeverByDefault(sql: ReturnType<typeof import('./db').g
     await sql`INSERT INTO app_flags (key, done_at) VALUES (${flag}, ${new Date().toISOString()})`
     log.info({ service: 'data-retention' }, 'Chat retention default changed to keep forever')
   } catch (e) { log.warn({ service: 'data-retention', err: String(e) }, 'Chat retention default migration failed') }
+}
+
+// Report PDFs are no longer stored (1.6.206): a scheduled digest is emailed and a
+// manual run is downloaded, with no copy kept. Remove PDFs written by earlier
+// versions under <cwd>/data/reports and clear their paths, so the Digests page
+// shows "PDF not kept" instead of a link to a missing file. Idempotent.
+async function dropStoredReportPdfs(sql: ReturnType<typeof import('./db').getDb>): Promise<void> {
+  try {
+    const pattern = '%/data/reports/report-%'
+    const stored = await sql`SELECT id, pdf_path FROM report_instances WHERE pdf_path LIKE ${pattern}` as unknown as { id: string; pdf_path: string }[]
+    if (!stored.length) return
+    const { unlink } = await import('fs/promises')
+    for (const r of stored) await unlink(r.pdf_path).catch(() => {})
+    await sql`UPDATE report_instances SET pdf_path = NULL WHERE pdf_path LIKE ${pattern}`
+    log.info({ service: 'migrate-data', data: { reports: stored.length } }, 'Stored report PDFs removed (no longer kept)')
+  } catch (e) {
+    log.warn({ service: 'migrate-data', err: String(e) }, 'Could not clear stored report PDFs')
+  }
 }
