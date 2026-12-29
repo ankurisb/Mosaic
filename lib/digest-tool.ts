@@ -95,6 +95,6 @@ export async function runDigestTool(input: Record<string, unknown>, ctx: RunDige
     lines, per_machine_day: out.facts.lines.map(l => ({ line: l.line, output: l.output, output_previous_day: l.output_previous_day, downtime_h: l.downtime_h, downtime_by_reason_h: l.downtime_by_reason_h, machines: l.machines })),
     reconciliation: out.recon.length ? out.recon.map(r => ({ line: r.line, downtime_total_h: r.total_h, all_stop_reasons_h: r.all_reasons_h, in_reason_chart_h: r.chart_h, not_in_reason_chart_h: r.hidden_h })) : undefined,
     api_calls: out.calls,
-    pdf: digestName ? `The PDF of this Digest is under Digests → "${digestName}" (Run now).` : undefined,
+    pdf: digestName ? (date ? `Digests → "${digestName}" → Run now builds the PDF for its default date (the previous plant day), not necessarily ${out.date}. Do not tell the user it can be set to another date there.` : `The PDF of this Digest is under Digests → "${digestName}" (Run now).`) : undefined,
   }
 }
