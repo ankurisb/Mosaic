@@ -4,7 +4,7 @@ import path from 'node:path'
 import { classifyTool } from './mcp-policy'
 import {
   opcuaDecision, OPCUA_HIDDEN, OPCUA_READ_TOOLS, withSession, sessionLost, ensureOpcSession, opcuaCfgFromValues,
-  forgetOpcSession, _resetOpcSessions, OPCUA_SESSION, OpcUaSetupError, activeOpcServer,
+  forgetOpcSession, _resetOpcSessions, OPCUA_SESSION, OpcUaSetupError, activeOpcServer, needsReopen,
 } from './mcp-opcua'
 
 // The real tools/list of the OPC Foundation OPC UA MCP Server 2.0.4.3 (profile services,history).
@@ -94,6 +94,19 @@ describe('session handling', () => {
     await expect(ensureOpcSession('fo3', 'k1', bcfg, fakeRpc().rpc, { readThumbprints: async (ep: string) => ep.includes('plc-b') ? ['BBBB'] : ['ZZZZ'] })).rejects.toThrow(/CHANGED/)
     // both down: both reasons reported
     await expect(ensureOpcSession('fo4', 'k1', bcfg, fakeRpc().rpc, { readThumbprints: async () => { throw new Error('ETIMEDOUT') } })).rejects.toThrow(/Primary server opc.tcp:\/\/plc:4840.*Backup server/)
+  })
+  it('decides when to switch servers: the current one stopped answering, or the primary is back after 5 minutes', async () => {
+    const bcfg = { ...cfg, backup: { endpoint: 'opc.tcp://plc-b:4840', thumbprint: 'BBBB' } }
+    await ensureOpcSession('nr1', 'k1', bcfg, fakeRpc().rpc, { readThumbprints: async (ep: string) => ep.includes('plc-b') ? ['BBBB'] : ['AAAA'] })
+    expect(await needsReopen('nr1', bcfg, async () => true)).toBeNull()
+    expect(await needsReopen('nr1', bcfg, async ep => !ep.includes('//plc:'))).toMatch(/primary server .* stopped answering/)
+    expect(await needsReopen('nr1', cfg, async () => false)).toBeNull()                      // no backup: never switch
+    // on the backup: fail back only after 5 minutes, and only when the primary answers
+    await ensureOpcSession('nr2', 'k1', bcfg, fakeRpc().rpc, { readThumbprints: async (ep: string) => { if (ep.includes('plc-b')) return ['BBBB']; throw new Error('ECONNREFUSED') } })
+    expect(await needsReopen('nr2', bcfg, async () => true)).toBeNull()
+    activeOpcServer('nr2')!.at -= 6 * 60_000
+    expect(await needsReopen('nr2', bcfg, async () => true)).toMatch(/answers again/)
+    expect(await needsReopen('nr2', bcfg, async ep => ep.includes('plc-b'))).toBeNull()
   })
   it('reads the backup server settings from the stored values', () => {
     expect(opcuaCfgFromValues({ OPCUA_ENDPOINT: 'opc.tcp://a:1', OPCUA_ENDPOINT_BACKUP: ' opc.tcp://b:1 ', OPCUA_CERT_THUMBPRINT_BACKUP: 'bb:cc' }).backup).toEqual({ endpoint: 'opc.tcp://b:1', thumbprint: 'BBCC' })

@@ -22,7 +22,7 @@ import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
 import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, LITMUS_NATS_TOOLS, litmusPartial, litmusFuzzyWarning, LITMUS_NO_NATS_MSG, litmusHasNats, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
 import { isOpcUaCatalog } from './mcp-kepware'
-import { opcErrorDiagnosis, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, sessionNameFor, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
+import { opcErrorDiagnosis, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, sessionNameFor, withSession, sessionLost, OpcUaSetupError, clientUriFor, needsReopen, type OpcUaSessionCfg } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
   riskyArgsInCall, type McpToolDef, type ToolClass, type ToolDecision,
@@ -513,6 +513,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   // pinned) and supplies the session name; the AI never handles either.
   let callArgs: Record<string, unknown> = args || {}
   let opcKey = ''
+  let opcCfg: OpcUaSessionCfg | null = null
   const opcRpc = async (tool: string, a: Record<string, unknown>, ms: number) => {
     const b = await (await getClient(c)).rpc('tools/call', { name: tool, arguments: a }, false, ms)
     const n = normalizeResult(((b?.result ?? {}) as Record<string, unknown>))
@@ -522,6 +523,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     let vals: Record<string, string> = {}
     try { vals = c.env_enc ? JSON.parse(decrypt(c.env_enc)) : {} } catch { /* corrupt */ }
     const cfg = opcuaCfgFromValues(vals)
+    opcCfg = cfg
     const { createHash } = await import('node:crypto')
     opcKey = `${c.endpoint_url}|${createHash('sha256').update(JSON.stringify(cfg)).digest('hex').slice(0, 16)}`
     const sidecar = (await getDb()`SELECT sidecar_name FROM mcp_connections WHERE id=${id}` as Array<{ sidecar_name?: string | null }>)[0]?.sidecar_name
@@ -530,7 +532,17 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
       recentCodes: sidecar ? async () => (await import('./mcp-manager')).sidecarLastCodes(sidecar, 40) : undefined })
   }
   if (isOpc) {
-    try { await openOpc() }
+    try {
+      await openOpc()
+      // With a backup server: if the server the session is on has stopped answering, fail over before the call
+      // (a dropped network makes OPC calls hang until the timeout, and the server never reports the session lost).
+      const why = opcCfg ? await needsReopen(id, opcCfg) : null
+      if (why) {
+        forgetOpcSession(id, { rotate: true })
+        await openOpc()
+        await auditMcp(ctx, 'MCP_CALL', resource, 'success', { ...base, stage: 'opcua_server_switched', reason: why })
+      }
+    }
     catch (e) {
       slot.release()
       const msg = (e as Error).message
@@ -586,6 +598,18 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
       } catch (e) {
         if (e instanceof OpcUaSetupError) throw e
         closePooled(id)
+        // A read that hung because the OPC UA server went away mid-call: with a backup, switch and repeat once.
+        if (isOpc && isRead && !sessionRetried && opcCfg?.backup && /timed? ?out|TimeoutError|aborted/i.test((e as Error).message)) {
+          const why = await needsReopen(id, opcCfg)
+          if (why) {
+            sessionRetried = true
+            forgetOpcSession(id, { rotate: true })
+            await openOpc()
+            callArgs = withSession(args, inv?.snapshot[toolName]?.input_schema, sessionNameFor(id))
+            await auditMcp(ctx, 'MCP_CALL', resource, 'success', { ...base, stage: 'opcua_server_switched', reason: why })
+            continue
+          }
+        }
         // An expired/refused token means the server rejected the request without running it, so a
         // retry with a fresh token is safe for reads and writes alike.
         if (c.oauth_enc && attempt === 0 && is401(e)) { tokens.delete(id); attempt++; continue }

@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.216] - 2026-12-29
+### Fixed
+- Kepware/OPC UA backup failover now works when the primary drops off the network. Found live on 1.6.215: with the
+  primary's ports blocked, OPC UA calls hung until the 60 s timeout and the MCP server never reported the session as
+  lost, so Mosaic never switched. With a backup configured, Mosaic now checks (TCP, 3 s) that the server the session
+  is on still answers before each call and switches when it does not; a read that hangs mid-call is checked, switched
+  and repeated once; and it returns to the primary once that has answered again for 5 minutes. Each switch is audited
+  (stage opcua_server_switched, with the reason).
+- Setup checks apply the private-network address guard to the backup server addresses too.
+
 ## [1.6.215] - 2026-12-29
 ### Added
 - Kepware: optional backup server on the same connection (OPC UA address and certificate, Configuration API address

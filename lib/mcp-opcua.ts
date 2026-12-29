@@ -11,6 +11,7 @@
 
 import { getServerEndpoints, normThumb, serverThumbprints } from './opcua-endpoints'
 import type { ToolDecision } from './mcp-policy'
+import net from 'node:net'
 
 export const OPCUA_CATALOG_ID = 'opcua'
 /** The one OPC UA session Mosaic opens on the MCP server for a connection. */
@@ -90,8 +91,33 @@ const opening = new Map<string, Promise<void>>()
  *  same name does not replace it. Reopening therefore uses a new name; the old one is disconnected best-effort. */
 const names = new Map<string, { name: string; gen: number; stale: string[] }>()
 export function sessionNameFor(connId: string): string { return names.get(connId)?.name || OPCUA_SESSION }
+/** TCP reachability of an opc.tcp:// address (a few seconds at most). */
+export function tcpReachable(endpoint: string, timeoutMs = 3_000): Promise<boolean> {
+  const m = /^opc\.tcp:\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?/i.exec(endpoint)
+  if (!m) return Promise.resolve(false)
+  return new Promise(resolve => {
+    const sock = net.connect({ host: m[1].replace(/^\[|\]$/g, ''), port: Number(m[2] || 4840) })
+    const done = (ok: boolean) => { sock.destroy(); resolve(ok) }
+    sock.setTimeout(timeoutMs, () => done(false))
+    sock.once('connect', () => done(true))
+    sock.once('error', () => done(false))
+  })
+}
+
+/** For a connection with a backup server: should the session be reopened before the next call?
+ *  Yes when the server it is on no longer answers (fail over now instead of hanging on the call), or when it is on the
+ *  backup and the primary has answered again for at least 5 minutes since the failover (fail back). */
+export async function needsReopen(connId: string, cfg: OpcUaSessionCfg, probe: (ep: string) => Promise<boolean> = ep => tcpReachable(ep)): Promise<string | null> {
+  if (!cfg.backup?.endpoint) return null
+  const a = active.get(connId)
+  if (!a) return null
+  if (!(await probe(a.endpoint))) return `the ${a.role} server ${a.endpoint} stopped answering`
+  if (a.role === 'backup' && Date.now() - a.at > 5 * 60_000 && await probe(cfg.endpoint)) return `the primary server ${cfg.endpoint} answers again`
+  return null
+}
+
 /** Which server the open session is on (primary or backup), for answers and the audit trail. */
-const active = new Map<string, { endpoint: string; role: 'primary' | 'backup'; failedOver: string[] }>()
+const active = new Map<string, { endpoint: string; role: 'primary' | 'backup'; failedOver: string[]; at: number }>()
 export function activeOpcServer(connId: string) { return active.get(connId) }
 export function forgetOpcSession(connId: string, opts: { rotate?: boolean } = {}) {
   live.delete(connId)
@@ -198,7 +224,7 @@ export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSe
       try {
         await connectOne(connId, { ...cfg, endpoint: t.endpoint, thumbprint: t.thumbprint }, rpc, deps)
         live.set(connId, { key, at: Date.now() })
-        active.set(connId, { endpoint: t.endpoint, role: t.role, failedOver: t.role === 'backup' ? failures.slice() : [] })
+        active.set(connId, { endpoint: t.endpoint, role: t.role, failedOver: t.role === 'backup' ? failures.slice() : [], at: Date.now() })
         return
       } catch (e) {
         const m = (e as Error).message
