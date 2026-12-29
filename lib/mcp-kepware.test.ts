@@ -185,7 +185,25 @@ describe('query_kepware tool', () => {
     expect(codes).toContain('modbus_server_mode@Local.Loop')
     expect(codes).toContain('licence_time_limited@Licensing')
     expect(r.summary.devices_with_errors).toBe(1)
+    // ModbusLab.Press01 had no comms errors; LogixLab is failing now, so its event-log errors stay as a warning
+    expect(r.findings.find(f => f.where === 'LogixLab.Line2PLC' && f.code === 'device_comms')!.severity).toBe('warning')
     expect(r.findings[0].severity).toBe('error')
+  })
+  it('event-log errors for a device that communicates now are reported as resolved', async () => {
+    const { queryKepware, _kepInternal } = await import('./kepware-tools')
+    _kepInternal.read = (async (_id: string, _t: string, args: { nodeIds: string[] }) => ({ result: args.nodeIds.map(n => ({ nodeId: n, value: n.endsWith('_Error') ? false : 21.5, statusCode: 'Good' })) })) as never
+    const r = await queryKepware({ connection_id: 'K1', action: 'health' }) as { summary: Record<string, unknown>; findings: Array<{ code: string; where: string; severity: string }> }
+    _kepInternal.read = undefined
+    expect(r.findings.find(f => f.where === 'LogixLab.Line2PLC')).toMatchObject({ code: 'device_comms_resolved', severity: 'info' })
+    expect(r.summary.devices_with_errors).toBe(0)
+  })
+  it('if device status cannot be read, it does not claim zero device errors', async () => {
+    const { queryKepware, _kepInternal } = await import('./kepware-tools')
+    _kepInternal.read = (async () => ({ error: 'BadSecurityChecksFailed' })) as never
+    const r = await queryKepware({ connection_id: 'K1', action: 'health' }) as { summary: Record<string, unknown>; findings: Array<{ code: string }> }
+    _kepInternal.read = undefined
+    expect(r.summary.devices_with_errors).toBeNull()
+    expect(r.findings.some(f => f.code === 'opcua_unreadable')).toBe(true)
   })
   it('without the Configuration API it says what still works', async () => {
     delete vals.KEPWARE_CONFIG_URL

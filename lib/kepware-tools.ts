@@ -98,13 +98,19 @@ export async function queryKepware(input: Record<string, unknown>, ctx?: McpCall
           }
         }
       }
+      // Event-log errors are history: for a device that is communicating now, say so instead of flagging it.
+      if (valuesRead) for (const f of findings) {
+        if (f.code !== 'device_comms') continue
+        const st = devState.find(d => d.device === f.where)
+        if (st && st.error === false && /^good/i.test(String(st.status))) { f.severity = 'info'; f.code = 'device_comms_resolved'; f.message = `Earlier: ${f.message} The device is communicating now (_System._Error = false, Good).`; f.fix = 'Nothing to do unless it recurs.' }
+      }
       const order = { error: 0, warning: 1, info: 2 }
       findings.sort((a, b) => order[a.severity] - order[b.severity])
       out = {
-        summary: { channels: inv.channels.length, devices: devs.length, tags: inv.tags.length, devices_with_errors: devState.filter(d => d.error === true).length, errors: findings.filter(f => f.severity === 'error').length, warnings: findings.filter(f => f.severity === 'warning').length, event_log_entries_scanned: evScanned },
+        summary: { channels: inv.channels.length, devices: devs.length, tags: inv.tags.length, devices_with_errors: valuesRead ? devState.filter(d => d.error === true).length : null, device_status_read: valuesRead, errors: findings.filter(f => f.severity === 'error').length, warnings: findings.filter(f => f.severity === 'warning').length, event_log_entries_scanned: evScanned },
         findings, devices: devState,
         drivers: [...new Set(inv.devices.map(d => d.driver))],
-        note: 'Errors and warnings are about whether Kepware\'s values can be trusted; a device_error means the machine is not being read now.',
+        note: valuesRead ? 'Errors and warnings are about whether Kepware\'s values can be trusted; a device_error means the machine is not being read now. Device IDs such as <10.0.0.5>.1 (Modbus) and <10.0.0.5>,1,0 (ControlLogix) are Kepware\'s normal syntax, not mistakes.' : 'Device status could NOT be read over OPC UA (see opcua_unreadable): no statement can be made about whether devices are communicating. Device IDs in angle brackets are Kepware\'s normal syntax.',
       }
     } else {
       return { error: `Unknown action "${action}". Use inventory, health or events.` }
