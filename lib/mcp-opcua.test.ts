@@ -143,3 +143,24 @@ describe('opcErrorDiagnosis', () => {
     expect(opcErrorDiagnosis(['BadNodeIdUnknown'])).toBe('')
   })
 })
+
+import * as O2 from './mcp-opcua'
+describe('session reopen uses a new session name', () => {
+  it('rotates the name on a lost session and disconnects the old one before connecting', async () => {
+    O2._resetOpcSessions()
+    const calls: Array<[string, Record<string, unknown>]> = []
+    const rpc = async (tool: string, args: Record<string, unknown>) => { calls.push([tool, args]); return { isError: false, text: 'Connected to opc.tcp://x' } }
+    const cfg = { endpoint: 'opc.tcp://k:49320', authType: 'Username', username: 'u', password: 'p', thumbprint: 'AB' } as never
+    const deps = { readThumbprints: async () => ['AB'] }
+    await O2.ensureOpcSession('C1', 'k1', cfg, rpc, deps)
+    expect(O2.sessionNameFor('C1')).toBe('plant')
+    expect(calls.find(c => c[0] === 'Connect')![1].name).toBe('plant')
+    O2.forgetOpcSession('C1', { rotate: true })
+    calls.length = 0
+    await O2.ensureOpcSession('C1', 'k1', cfg, rpc, deps)
+    expect(O2.sessionNameFor('C1')).toBe('plant-1')
+    expect(calls.map(c => `${c[0]}:${c[1].sessionName ?? c[1].name}`)).toEqual(['Disconnect:plant', 'Disconnect:plant-1', 'Connect:plant-1'])
+    O2.forgetOpcSession('C1')   // plain forget keeps the name
+    expect(O2.sessionNameFor('C1')).toBe('plant-1')
+  })
+})

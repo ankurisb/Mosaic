@@ -22,7 +22,7 @@ import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
 import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, LITMUS_NATS_TOOLS, litmusPartial, litmusFuzzyWarning, LITMUS_NO_NATS_MSG, litmusHasNats, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
 import { isOpcUaCatalog } from './mcp-kepware'
-import { opcErrorDiagnosis, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
+import { opcErrorDiagnosis, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, sessionNameFor, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
   riskyArgsInCall, type McpToolDef, type ToolClass, type ToolDecision,
@@ -537,7 +537,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
       await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, stage: 'opcua_session', error: msg.slice(0, 200), ms: Date.now() - started })
       return { error: e instanceof OpcUaSetupError ? msg : `Could not open the OPC UA session: ${msg}`, rule: 'opcua_session' }
     }
-    callArgs = withSession(args, inv?.snapshot[toolName]?.input_schema)
+    callArgs = withSession(args, inv?.snapshot[toolName]?.input_schema, sessionNameFor(id))
   }
   const isLitmus = c.catalog_id === LITMUS_CATALOG_ID
   if (isLitmus) {
@@ -575,8 +575,9 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
           const t0 = n0 ? (typeof n0.value === 'string' ? n0.value : JSON.stringify(n0.value)) : ''
           if (n0?.isError && sessionLost(t0)) {
             sessionRetried = true
-            forgetOpcSession(id)
+            forgetOpcSession(id, { rotate: true })
             await openOpc()
+            callArgs = withSession(args, inv?.snapshot[toolName]?.input_schema, sessionNameFor(id))
             await auditMcp(ctx, 'MCP_CALL', resource, 'success', { ...base, stage: 'opcua_session_reopened' })
             continue
           }

@@ -59,10 +59,10 @@ export function opcuaCfgFromValues(v: Record<string, string>): OpcUaSessionCfg {
 }
 
 /** Arguments with Mosaic's session injected (whatever the AI passed). */
-export function withSession(args: Record<string, unknown> | undefined, schema: unknown): Record<string, unknown> {
+export function withSession(args: Record<string, unknown> | undefined, schema: unknown, sessionName: string = OPCUA_SESSION): Record<string, unknown> {
   const out = { ...(args || {}) }
   const props = (schema && typeof schema === 'object' ? (schema as { properties?: Record<string, unknown> }).properties : undefined) || {}
-  if ('sessionName' in props) out.sessionName = OPCUA_SESSION
+  if ('sessionName' in props) out.sessionName = sessionName
   else delete out.sessionName
   // The server rejects an integer above its declared maximum (history_read_raw maxResults ≤ 500) rather
   // than capping it: clamp to the schema's own limit so a too-large page size still returns a page.
@@ -83,8 +83,20 @@ type Rpc = (tool: string, args: Record<string, unknown>, timeoutMs: number) => P
 /** Connected sessions per connection (keyed by the sidecar endpoint + login fingerprint). */
 const live = new Map<string, { key: string; at: number }>()
 const opening = new Map<string, Promise<void>>()
-export function forgetOpcSession(connId: string) { live.delete(connId) }
-export function _resetOpcSessions() { live.clear(); opening.clear() }
+/** Session name per connection. After a lost session the MCP server can keep the old one in its own reconnect
+ *  loop for minutes (seen with Kepware: 13 attempts over ~7 min after a runtime restart), and a Connect under the
+ *  same name does not replace it. Reopening therefore uses a new name; the old one is disconnected best-effort. */
+const names = new Map<string, { name: string; gen: number; stale: string[] }>()
+export function sessionNameFor(connId: string): string { return names.get(connId)?.name || OPCUA_SESSION }
+export function forgetOpcSession(connId: string, opts: { rotate?: boolean } = {}) {
+  live.delete(connId)
+  if (opts.rotate) {
+    const cur = names.get(connId) || { name: OPCUA_SESSION, gen: 0, stale: [] }
+    const gen = cur.gen + 1
+    names.set(connId, { name: `${OPCUA_SESSION}-${gen}`, gen, stale: [...cur.stale, cur.name].slice(-4) })
+  }
+}
+export function _resetOpcSessions() { live.clear(); opening.clear(); names.clear() }
 
 export class OpcUaSetupError extends Error {}
 
@@ -140,9 +152,12 @@ export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSe
       throw new OpcUaSetupError(`The OPC UA server's certificate has CHANGED (now ${thumbs.join(', ') || 'none'}; confirmed ${cfg.thumbprint}). Mosaic will not connect until an administrator confirms the new certificate in Settings → MCP servers — it may be a legitimate renewal, or a different machine answering at that address.`)
     }
     // Drop any stale session of ours first (ignored if none), then connect with the stored login.
-    await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)
+    const sess = sessionNameFor(connId)
+    for (const old of names.get(connId)?.stale || []) await rpc('Disconnect', { sessionName: old }, 5_000).catch(() => null)
+    if (names.get(connId)) names.get(connId)!.stale = []
+    await rpc('Disconnect', { sessionName: sess }, 10_000).catch(() => null)
     const args: Record<string, unknown> = {
-      endpointUrl: cfg.endpoint, name: OPCUA_SESSION, autoAcceptCerts: true,   // accepted only because the thumbprint was just verified above
+      endpointUrl: cfg.endpoint, name: sess, autoAcceptCerts: true,   // accepted only because the thumbprint was just verified above
       authType: cfg.authType === 'Username' ? 'Username' : 'Anonymous',
       ...(cfg.securityMode ? { securityMode: cfg.securityMode } : {}),
       ...(cfg.authType === 'Username' ? { username: cfg.username || '', password: cfg.password || '' } : {}),
@@ -151,7 +166,7 @@ export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSe
     try { r = await rpc('Connect', args, deps.connectTimeoutMs ?? 25_000) }
     catch (e) {
       // The server keeps retrying a failed connect in the background; stop it.
-      await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)
+      await rpc('Disconnect', { sessionName: sess }, 10_000).catch(() => null)
       const m = (e as Error).message
       if (!/timed? ?out|aborted/i.test(m)) throw new OpcUaSetupError(`Could not open an OPC UA session: ${m.slice(0, 200)}`)
       // The MCP server swallows the reason into its retry loop; its log has the OPC UA status code.
@@ -159,7 +174,7 @@ export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSe
       throw new OpcUaSetupError(connectTimeoutMessage(cfg, deps.connectTimeoutMs ?? 25_000, codes, deps.clientUri))
     }
     if (r.isError || !/connected/i.test(r.text)) {
-      await rpc('Disconnect', { sessionName: OPCUA_SESSION }, 10_000).catch(() => null)
+      await rpc('Disconnect', { sessionName: sess }, 10_000).catch(() => null)
       const t = r.text
       const hint = /BadUserAccessDenied|BadIdentityTokenRejected|BadIdentityTokenInvalid/i.test(t) ? ' The username or password was rejected.'
         : /BadCertificate|untrusted|BadSecurityChecksFailed/i.test(t) ? ` ${CLIENT_CERT_HINT(deps.clientUri)}`

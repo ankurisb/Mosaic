@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.214] - 2026-12-29
+### Fixed
+- OPC UA and Kepware connections recover straight after the server restarts. Found live: after a Kepware runtime
+  restart the official OPC UA MCP server kept the old session in its own reconnect loop (13 attempts, about 7 minutes)
+  and a Connect under the same name did not replace it, so reads failed with BadSecureChannelClosed until that loop
+  gave up. Reopening now uses a new session name and disconnects the old one.
+
 ## [1.6.213] - 2026-12-29
 ### Added
 - Agents: the builder offers `query_kepware` (on by default), `compute_oee` and `screen_fleet_tags`, and MCP
