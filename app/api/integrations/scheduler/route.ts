@@ -809,6 +809,10 @@ export async function POST(req: Request) {
   // ============================================================
   let agentsRun = 0
   const agentErrors: string[] = []
+  // Runs still 'running' after an hour were cut off (a restart, or a hang): close them so they stop counting as busy.
+  const sqlTs = (d: Date) => d.toISOString().replace('T', ' ').slice(0, 19)
+  await sql`UPDATE agent_runs SET status='failed', stop_reason='stale: no end recorded within 60 min (restart or hang)', ended_at=${sqlTs(now)} WHERE status='running' AND started_at < ${sqlTs(new Date(now.getTime() - 60 * 60_000))}`.catch(() => {})
+  const agentBusy = async (agentId: string) => Number(((await sql`SELECT COUNT(*) AS n FROM agent_runs WHERE agent_id = ${agentId} AND status = 'running' AND started_at >= ${sqlTs(new Date(now.getTime() - 60 * 60_000))}`.catch(() => [{ n: 0 }])) as Array<{ n: number | string }>)[0]?.n || 0) > 0
   try {
     const scheduledAgents = await sql`SELECT * FROM agents WHERE status='active' AND trigger_type='schedule' AND schedule IS NOT NULL AND schedule != ''`.catch(() => [])
     if ((scheduledAgents as unknown[]).length) {
@@ -822,6 +826,10 @@ export async function POST(req: Request) {
           const prev = interval.prev().toDate()
           const lastRun = row.last_scheduled_run as string | null
           if (lastRun && new Date(lastRun) >= prev) continue   // not due yet
+          // Claim this slot BEFORE running: a run that is slow or hangs (a data source down) must not be started
+          // again on every tick. And never overlap: skip while the previous run of this agent is still going.
+          await sql`UPDATE agents SET last_scheduled_run = ${now.toISOString()} WHERE id = ${String(row.id)}`.catch(() => {})
+          if (await agentBusy(String(row.id))) { agentErrors.push(`${String(row.id)}: skipped, previous run still in progress`); continue }
           // Run as the agent's CREATOR (identity + role for tool gating, audit and memory),
           // not a synthetic admin. Seeds (created_by NULL) fall back to the system context.
           const runOpts: { triggerSource: string; userId?: string; userEmail?: string; userRole?: string } = { triggerSource: 'schedule' }
@@ -832,7 +840,6 @@ export async function POST(req: Request) {
             if (u) { runOpts.userId = String(u.id); runOpts.userEmail = String(u.email); runOpts.userRole = String(u.role) }
           }
           await runAgent(await attachCustomTools(rowToAgent(row), row.custom_tool_ids), runOpts)
-          await sql`UPDATE agents SET last_scheduled_run = ${now.toISOString()} WHERE id = ${String(row.id)}`.catch(() => {})
           agentsRun++
         } catch (e) {
           agentErrors.push(`${String(row.id)}: ${(e as Error).message}`)
@@ -875,7 +882,11 @@ export async function POST(req: Request) {
           const state = { lastState: Number(row.last_event_state || 0), lastAt: (row.last_event_at as string | null) || null }
           const decision = decideEventFire(ev.met, state, nowMs, Number(cond.cooldown_sec || 0))
 
-          if (decision.fire) {
+          if (decision.fire && await agentBusy(aid)) {
+            eventErrors.push(`${aid}: event met, skipped, previous run still in progress`)
+          } else if (decision.fire) {
+            // Record the edge first, so a slow run cannot be fired again on the next tick.
+            await sql`UPDATE agents SET last_event_state = ${decision.nextState}, last_event_at = ${now.toISOString()} WHERE id = ${aid}`.catch(() => {})
             const runOpts: { triggerSource: string; userId?: string; userEmail?: string; userRole?: string } = { triggerSource: 'event' }
             const createdBy = row.created_by as string | null
             if (createdBy) {
@@ -884,7 +895,6 @@ export async function POST(req: Request) {
               if (u) { runOpts.userId = String(u.id); runOpts.userEmail = String(u.email); runOpts.userRole = String(u.role) }
             }
             await runAgent(await attachCustomTools(rowToAgent(row), row.custom_tool_ids), runOpts)
-            await sql`UPDATE agents SET last_event_state = ${decision.nextState}, last_event_at = ${now.toISOString()} WHERE id = ${aid}`.catch(() => {})
             eventsFired++
           } else {
             // Persist the edge state even when not firing (re-arm on false, consume on cooldown).

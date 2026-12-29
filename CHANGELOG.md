@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.217] - 2026-12-29
+### Fixed
+- Scheduled and event agents no longer pile up when a run is slow or hangs. Found live: with a data source down, a
+  20-minute agent started a new run on every 1-minute scheduler tick, because its last-run time was written only after
+  the run finished (event agents had the same pattern for their edge state). The slot is now claimed before the run,
+  an agent whose previous run is still going is skipped (and the skip is reported), and runs left 'running' for over
+  an hour (a restart or a hang) are closed as failed with the reason.
+
 ## [1.6.216] - 2026-12-29
 ### Fixed
 - Kepware/OPC UA backup failover now works when the primary drops off the network. Found live on 1.6.215: with the
