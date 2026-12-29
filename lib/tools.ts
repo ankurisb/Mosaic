@@ -740,15 +740,15 @@ Use this instead of looping query_mcp over machines 20 tags at a time — that r
   },
   {
     name: 'query_kepware',
-    description: 'Read a PTC Kepware server\'s project through its Configuration API (read-only), for a connection added as PTC Kepware. Kepware covers every machine onboarded in it whatever the protocol (Modbus, Siemens S7, Rockwell, Mitsubishi, BACnet ...). action "inventory": channels, devices and tags with driver, address, data type, scan rate and the OPC UA node_id to read (filter with channel, device, match e.g. "*Temperature"; paged with limit/offset). action "health": each device\'s communication error flag plus set-ups that give WRONG values with GOOD quality (Modbus device in server mode, simulated device, 32-bit word order), demo licences and recent communication errors; call it before trusting values and whenever values look zero, stale or odd. action "events": the Kepware event log, repeated messages folded with counts. Read values themselves with query_mcp ReadValues on the same connection.',
+    description: 'Read a PTC Kepware server\'s project through its Configuration API (read-only), for a connection added as PTC Kepware. Kepware covers every machine onboarded in it whatever the protocol (Modbus, Siemens S7, Rockwell, Mitsubishi, BACnet ...). action "inventory": channels, devices and tags with driver, address, data type, scan rate and the OPC UA node_id to read (filter with channel, device, match e.g. "*Temperature"; paged with limit/offset). action "read": the CURRENT VALUES of every tag matching channel/device/match (up to 5,000 tags, read by Mosaic in batches) with counts by quality and min/max/mean computed in code, all rows saved to a data file; use it for more than about 20 tags instead of paging inventory and calling ReadValues yourself. action "health": each device\'s communication error flag plus set-ups that give WRONG values with GOOD quality (Modbus device in server mode, simulated device, 32-bit word order), demo licences and recent communication errors; call it before trusting values and whenever values look zero, stale or odd. action "events": the Kepware event log, repeated messages folded with counts. Read values themselves with query_mcp ReadValues on the same connection.',
     input_schema: {
       type: 'object',
       properties: {
         connection_id: { type: 'string', description: 'The Kepware MCP connection id' },
-        action: { type: 'string', enum: ['inventory', 'health', 'events'] },
-        channel: { type: 'string', description: 'inventory: only this channel' },
-        device: { type: 'string', description: 'inventory: only this device' },
-        match: { type: 'string', description: 'inventory: text in Channel.Device.Group.Tag or the address, or a * pattern such as "*.Temperature"' },
+        action: { type: 'string', enum: ['inventory', 'read', 'health', 'events'] },
+        channel: { type: 'string', description: 'inventory/read: only this channel' },
+        device: { type: 'string', description: 'inventory/read: only this device' },
+        match: { type: 'string', description: 'inventory/read: text in Channel.Device.Group.Tag or the address, or a * pattern such as "*.Temperature"' },
         limit: { type: 'number', description: 'inventory: tags per page (default 200, max 1000); events: log entries to scan (default 200, max 1000)' },
         offset: { type: 'number', description: 'inventory: paging offset' },
         refresh: { type: 'boolean', description: 'inventory: re-read the project now instead of the 5-minute cache' },

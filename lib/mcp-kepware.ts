@@ -218,14 +218,19 @@ export async function readInventory(cacheKey: string, cfg: KepwareCfg, opts: { f
   return inv
 }
 
-/** Filter + page the tag list (case-insensitive substring or * wildcard on Channel.Device.Group.Tag). */
-export function selectTags(inv: KepInventory, q: { channel?: string; device?: string; match?: string; limit?: number; offset?: number }) {
+/** Tags matching channel/device/match (case-insensitive substring, or a * pattern on Channel.Device.Group.Tag). */
+export function filterTags(inv: KepInventory, q: { channel?: string; device?: string; match?: string }): KepTagRow[] {
   const lc = (s?: string) => String(s || '').toLowerCase()
   const re = q.match && q.match.includes('*') ? new RegExp('^' + q.match.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i') : null
-  const rows = inv.tags.filter(t =>
+  return inv.tags.filter(t =>
     (!q.channel || lc(t.channel) === lc(q.channel)) &&
     (!q.device || lc(t.device) === lc(q.device)) &&
     (!q.match || (re ? re.test([t.channel, t.device, t.group, t.tag].filter(Boolean).join('.')) || re.test(t.tag) : lc([t.channel, t.device, t.group, t.tag, t.address].join(' ')).includes(lc(q.match)))))
+}
+
+/** Filter + page the tag list. */
+export function selectTags(inv: KepInventory, q: { channel?: string; device?: string; match?: string; limit?: number; offset?: number }) {
+  const rows = filterTags(inv, q)
   const limit = Math.min(1000, Math.max(1, Number(q.limit) || 200))
   const offset = Math.max(0, Number(q.offset) || 0)
   return { total: rows.length, offset, limit, rows: rows.slice(offset, offset + limit), complete: offset + limit >= rows.length }
@@ -361,6 +366,6 @@ export function readTlsCert(host: string, port: number, timeoutMs = 8000): Promi
 
 /** Guidance added to the MCP prompt for a Kepware connection (after the OPC UA guidance). */
 export const KEPWARE_PROMPT = 'Kepware: every machine onboarded in Kepware is readable here whatever its protocol (Modbus, Siemens S7, Rockwell, ...). '
-  + 'Tag node ids are ns=2;s=Channel.Device[.Group].Tag. To find tags call query_kepware with action "inventory" (filter by channel, device or match such as "*Temperature"; rows carry node_id, driver, address and data type) instead of browsing thousands of nodes; then read values with ReadValues through query_mcp (many nodeIds in one call). '
+  + 'Tag node ids are ns=2;s=Channel.Device[.Group].Tag. To find tags call query_kepware with action "inventory" (filter by channel, device or match such as "*Temperature"; rows carry node_id, driver, address and data type) instead of browsing thousands of nodes; then read values with ReadValues through query_mcp (many nodeIds in one call). For more than about 20 tags (a whole device, a group, every temperature tag) use query_kepware action "read" with the same filter: Mosaic reads them all and computes counts by quality and min/max. '
   + 'Before trusting values, or when values look odd, stale or zero, call query_kepware action "health": it reads every device\'s error flag and flags set-ups that give WRONG data with GOOD quality (Modbus device in server mode, simulated devices, 32-bit word order), demo licences and communication errors. Report its errors and warnings. '
   + 'For "why did a machine stop reporting" use query_kepware action "events" (event log, repeated messages folded). Mosaic is read-only on Kepware: it never writes tags or changes the project.'

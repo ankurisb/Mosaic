@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.208] - 2026-12-29
+### Added
+- `query_kepware` action `read`: current values of every tag matching a channel/device/pattern (up to 5,000), read
+  by Mosaic in batches of 500, with counts by quality and min/max/mean computed in code and all rows in a data file.
+  Live test: asking for 1,000 Modbus tags previously used up the turn after 300 tags.
+### Fixed
+- Kepware health: event-log communication errors for a device that is communicating now are reported as resolved;
+  when device status cannot be read over OPC UA (e.g. Kepware does not yet trust Mosaic's certificate) the summary
+  no longer reports "0 devices with errors".
+
 ## [1.6.207] - 2026-12-29
 ### Added
 - PTC Kepware connector (Settings → MCP servers → PTC Kepware). Reads every machine onboarded in Kepware, whatever

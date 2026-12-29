@@ -205,6 +205,20 @@ describe('query_kepware tool', () => {
     expect(r.summary.devices_with_errors).toBeNull()
     expect(r.findings.some(f => f.code === 'opcua_unreadable')).toBe(true)
   })
+  it('read: every matching tag in batches of 500, counts and min/max computed in code', async () => {
+    const { queryKepware, _kepInternal } = await import('./kepware-tools')
+    const calls: number[] = []
+    _kepInternal.read = (async (_id: string, _t: string, args: { nodeIds: string[] }) => { calls.push(args.nodeIds.length); return { result: args.nodeIds.map(n => ({ nodeId: n, value: Number(n.slice(-4)), statusCode: n.endsWith('R0500') ? 'BadCommunicationError' : 'Good' })) } }) as never
+    const r = await queryKepware({ connection_id: 'K1', action: 'read', device: 'Press01', match: '*.Bulk.*' }) as Record<string, unknown>
+    _kepInternal.read = undefined
+    expect(calls).toEqual([500, 500])
+    expect(r.tags_read).toBe(1000)
+    expect(r.by_status).toEqual({ Good: 999, BadCommunicationError: 1 })
+    expect(r.numeric_stats_good_only).toMatchObject({ numeric_good: 999, min: 10, max: 1009, max_tag: 'ModbusLab.Press01.Bulk.R1009' })
+    expect((r.rows as unknown[]).length).toBe(1)
+    const unfiltered = await queryKepware({ connection_id: 'K1', action: 'read' }) as { error: string }
+    expect(unfiltered.error).toMatch(/narrow/)
+  })
   it('without the Configuration API it says what still works', async () => {
     delete vals.KEPWARE_CONFIG_URL
     const { queryKepware } = await import('./kepware-tools')
