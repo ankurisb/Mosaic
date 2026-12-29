@@ -77,20 +77,37 @@ export function kepwareBackupCfg(v: Record<string, string>): KepwareCfg | null {
 
 /** A fetcher that uses the backup server when the primary cannot be reached (network errors only: a changed
  *  certificate, a refused login or a 4xx answer never fail over). Reports which server answered. */
-export function failoverFetcher(primary: KepwareCfg, backup: KepwareCfg | null, base: KepwareFetch, onServe: (role: 'primary' | 'backup', why?: string) => void): KepwareFetch {
+export function failoverFetcher(primary: KepwareCfg, backup: KepwareCfg | null, base: KepwareFetch, onServe: (role: 'primary' | 'backup', why?: string) => void,
+  probe: (host: string, port: number) => Promise<boolean> = tcpOpen): KepwareFetch {
+  // Fail over only when the primary cannot be REACHED (no TCP connection within 3 s); a slow answer from a reachable
+  // primary (a large project serialising) is waited for with the normal timeout and never sends Mosaic to the backup.
   return async (_cfg, path, timeoutMs) => {
-    const down = primaryDown.get(primary.url)
-    if (backup && down && Date.now() - down.at < 60_000) { const r = await base(backup, path, timeoutMs); onServe('backup', down.why); return r }
-    try { const r = await base(primary, path, backup ? Math.min(timeoutMs ?? 20_000, 8_000) : timeoutMs); primaryDown.delete(primary.url); onServe('primary'); return r }
-    catch (e) {
-      if (!backup || e instanceof KepwareSetupError) throw e
-      const why = (e as Error).message
-      primaryDown.set(primary.url, { at: Date.now(), why })      // skip the dead primary for a minute instead of waiting on every call
-      const r = await base(backup, path, timeoutMs)
-      onServe('backup', why)
-      return r
+    if (!backup) { const r = await base(primary, path, timeoutMs); onServe('primary'); return r }
+    const known = primaryDown.get(primary.url)
+    let down = known && Date.now() - known.at < 15_000 ? known : null
+    if (!down && !(await probe(primary.host, primary.port))) { down = { at: Date.now(), why: `no connection to ${primary.host}:${primary.port} within 3 s` }; primaryDown.set(primary.url, down) }
+    if (!down) {
+      primaryDown.delete(primary.url)
+      try { const r = await base(primary, path, timeoutMs); onServe('primary'); return r }
+      catch (e) {
+        if (e instanceof KepwareSetupError || await probe(primary.host, primary.port)) throw e   // reachable: a real error, not an outage
+        down = { at: Date.now(), why: (e as Error).message }; primaryDown.set(primary.url, down)
+      }
     }
+    const r = await base(backup, path, timeoutMs)
+    onServe('backup', down.why)
+    return r
   }
+}
+/** Can a TCP connection be opened (3 s)? */
+export function tcpOpen(host: string, port: number, timeoutMs = 3_000): Promise<boolean> {
+  return new Promise(resolve => {
+    const sock = net.connect({ host, port })
+    const done = (ok: boolean) => { sock.destroy(); resolve(ok) }
+    sock.setTimeout(timeoutMs, () => done(false))
+    sock.once('connect', () => done(true))
+    sock.once('error', () => done(false))
+  })
 }
 const primaryDown = new Map<string, { at: number; why: string }>()
 export function _resetKepwareFailover() { primaryDown.clear() }
@@ -193,6 +210,7 @@ export interface KepDevice {
 export interface KepInventory {
   at: number; channels: Array<{ channel: string; driver: string; devices: number }>
   devices: KepDevice[]; tags: KepTagRow[]; project: Obj
+  unreadable_channels?: Array<{ channel: string; error: string }>   // listed, but gone or unreadable when read (left out)
 }
 
 /** Read the whole project (channels → devices → tags, nested groups). Cached per connection. */
@@ -220,14 +238,18 @@ export async function readInventory(cacheKey: string, cfg: KepwareCfg, opts: { f
     const channels = (Array.isArray(chRaw) ? chRaw : []).filter(c => !!nameOf(c))
     const perChannel: Array<{ channel: { channel: string; driver: string; devices: number }; devices: KepDevice[]; tags: KepTagRow[] }> = new Array(channels.length)
     let next = 0
+    const skipped: Array<{ channel: string; error: string }> = []
     const worker = async () => {
       for (;;) {
         const i = next++; if (i >= channels.length) return
-        perChannel[i] = await readChannel(f, cfg, channels[i], ns)
+        // A channel removed between the list and the read (or one the user may not read) is left out and named,
+        // instead of failing the whole inventory.
+        try { perChannel[i] = await readChannel(f, cfg, channels[i], ns) }
+        catch (e) { if (!/^Not found in the Kepware project|\(403\)/.test((e as Error).message)) throw e; skipped.push({ channel: nameOf(channels[i]), error: (e as Error).message.slice(0, 160) }) }
       }
     }
     await Promise.all(Array.from({ length: Math.min(4, channels.length) }, worker))
-    const inv: KepInventory = { at: Date.now(), channels: [], devices: [], tags: [], project }
+    const inv: KepInventory = { at: Date.now(), channels: [], devices: [], tags: [], project, ...(skipped.length ? { unreadable_channels: skipped } : {}) }
     for (const c of perChannel) { if (!c) continue; inv.channels.push(c.channel); inv.devices.push(...c.devices); for (const t of c.tags) inv.tags.push(t) }
     invCache.set(key, { at: Date.now(), inv })
     return inv

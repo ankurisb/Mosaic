@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.218] - 2026-12-29
+### Fixed
+- Kepware backup failover is decided by reachability, not speed. Found live: an 8 s limit on the primary's
+  Configuration API sent a healthy primary to the backup while it serialised a 40,000-tag channel. Mosaic now fails
+  over only when no TCP connection to the primary opens within 3 s (re-checked every 15 s), or when a request fails
+  and the primary has become unreachable; a reachable primary gets the normal timeout.
+- Kepware answers no longer claim a server answered when nothing was asked: an answer served from Mosaic's inventory
+  cache says "not contacted for this answer" instead of "primary" (found live: the model concluded the primary was
+  partly up during an outage).
+- Kepware inventory: a channel listed by Kepware but gone (404) or forbidden (403) when read is left out and named
+  (unreadable_channels) instead of failing the whole inventory, read or health action.
+
 ## [1.6.217] - 2026-12-29
 ### Fixed
 - Scheduled and event agents no longer pile up when a run is slow or hangs. Found live: with a data source down, a

@@ -191,6 +191,18 @@ describe('query_kepware tool', () => {
     expect(r.findings.find(f => f.where === 'LogixLab.Line2PLC' && f.code === 'device_comms')!.severity).toBe('warning')
     expect(r.findings[0].severity).toBe('error')
   })
+  it('with a backup: names the server that answered, and says so when the answer came from cache', async () => {
+    const { queryKepware, _kepInternal } = await import('./kepware-tools')
+    vals = { ...vals, KEPWARE_CONFIG_URL_BACKUP: 'https://10.20.1.65:57512', KEPWARE_CONFIG_CERT_SHA256_BACKUP: 'CD'.repeat(32), OPCUA_ENDPOINT_BACKUP: 'opc.tcp://10.20.1.65:49320', OPCUA_CERT_THUMBPRINT_BACKUP: 'EF' }
+    const { _resetKepwareFailover } = await import('./mcp-kepware'); _resetKepwareFailover()
+    _kepInternal.fetcher = (async (c: KepwareCfg, p: string) => { if (c.host === '10.20.1.104') throw new Error('ETIMEDOUT'); return fake(c, p) }) as KepwareFetch
+    _kepInternal.probe = async (h: string) => h !== '10.20.1.104'
+    const r1 = await queryKepware({ connection_id: 'K1', action: 'inventory', match: '*Temperature' }) as { servers: Record<string, string> }
+    expect(r1.servers.configuration_api).toMatch(/^BACKUP server https:\/\/10.20.1.65:57512 \(primary https:\/\/10.20.1.104:57512 unreachable/)
+    const r2 = await queryKepware({ connection_id: 'K1', action: 'inventory', match: '*Temperature' }) as { servers: Record<string, string> }
+    expect(r2.servers.configuration_api).toMatch(/not contacted for this answer/)
+    _resetKepwareFailover(); _kepInternal.probe = undefined
+  })
   it('event-log errors for a device that communicates now are reported as resolved', async () => {
     const { queryKepware, _kepInternal } = await import('./kepware-tools')
     _kepInternal.read = (async (_id: string, _t: string, args: { nodeIds: string[] }) => ({ result: args.nodeIds.map(n => ({ nodeId: n, value: n.endsWith('_Error') ? false : 21.5, statusCode: 'Good' })) })) as never
@@ -364,20 +376,47 @@ describe('backup Kepware server', () => {
     expect(b).toMatchObject({ host: 'kep-b', port: 57512, certSha256: 'BB' })
     expect(M.kepwareBackupCfg({ KEPWARE_CONFIG_URL: 'https://kep-a:57512' })).toBeNull()
   })
-  it('fails over on a network error only, then skips the dead primary for a minute', async () => {
+  it('fails over only when the primary cannot be reached; a slow or failing but reachable primary is not a failover', async () => {
     M._resetKepwareFailover()
     const prim = M.kepwareCfgFromValues(vals), back = M.kepwareBackupCfg(vals)!
     const hits: string[] = []
     const base: M.KepwareFetch = async (c) => { hits.push(c.host); if (c.host === 'kep-a') throw new Error('connect ETIMEDOUT'); return { status: 200, body: '[]' } }
     const served: string[] = []
-    const f = M.failoverFetcher(prim, back, base, r => served.push(r))
-    await f(prim, '/project/channels')
-    await f(prim, '/project/channels')
-    expect(hits).toEqual(['kep-a', 'kep-b', 'kep-b'])
-    expect(served).toEqual(['backup', 'backup'])
+    // unreachable primary: straight to the backup, and the probe result is remembered briefly
+    let probes = 0
+    const f = M.failoverFetcher(prim, back, base, r => served.push(r), async () => { probes++; return false })
+    await f(prim, '/project/channels'); await f(prim, '/project/channels')
+    expect(hits).toEqual(['kep-b', 'kep-b']); expect(served).toEqual(['backup', 'backup']); expect(probes).toBe(1)
+    // reachable primary that errors: the error is reported, no failover
+    M._resetKepwareFailover()
+    const g = M.failoverFetcher(prim, back, async (c) => { if (c.host === 'kep-a') throw new Error('socket hang up'); return { status: 200, body: '[]' } }, () => {}, async () => true)
+    await expect(g(prim, '/project/channels')).rejects.toThrow(/hang up/)
+    // primary dies mid-request (reachable, then not): fails over
+    M._resetKepwareFailover()
+    let n = 0
+    const h = M.failoverFetcher(prim, back, base, () => {}, async () => n++ === 0)
+    await expect(h(prim, '/project/channels')).resolves.toMatchObject({ status: 200 })
     // a changed certificate never fails over
     M._resetKepwareFailover()
-    const g = M.failoverFetcher(prim, back, async (c) => { if (c.host === 'kep-a') throw new M.KepwareSetupError('certificate has CHANGED'); return { status: 200, body: '[]' } }, () => {})
-    await expect(g(prim, '/project/channels')).rejects.toThrow(/CHANGED/)
+    const k = M.failoverFetcher(prim, back, async (c) => { if (c.host === 'kep-a') throw new M.KepwareSetupError('certificate has CHANGED'); return { status: 200, body: '[]' } }, () => {}, async () => true)
+    await expect(k(prim, '/project/channels')).rejects.toThrow(/CHANGED/)
+  })
+})
+
+describe('inventory resilience', () => {
+  it('a channel that is listed but gone when read is left out and named, not fatal', async () => {
+    _resetKepwareCache()
+    const cfg = kepwareCfgFromValues({ KEPWARE_CONFIG_URL: 'https://a:57512', KEPWARE_CONFIG_CERT_SHA256: 'AA', KEPWARE_USERNAME: 'r', KEPWARE_PASSWORD: 'p' })
+    const N2 = 'common.ALLTYPES_NAME'
+    const f: KepwareFetch = async (_c, p) => {
+      if (p === '/project/channels') return { status: 200, body: JSON.stringify([{ [N2]: 'Good' }, { [N2]: 'Gone' }]) }
+      if (p.startsWith('/project/channels/Gone')) return { status: 404, body: '' }
+      if (p === '/project/channels/Good?content=serialize') return { status: 200, body: JSON.stringify({ channels: { [N2]: 'Good', devices: [{ [N2]: 'D1', tags: [{ [N2]: 'T1', 'servermain.TAG_ADDRESS': '40001', 'servermain.TAG_DATA_TYPE': 3 }] }] } }) }
+      if (p === '/project') return { status: 200, body: '{}' }
+      return { status: 404, body: '' }
+    }
+    const inv = await readInventory('res1', cfg, { fetcher: f, maxAgeMs: 0 })
+    expect(inv.tags.map(t => t.tag)).toEqual(['T1'])
+    expect(inv.unreadable_channels?.map(c => c.channel)).toEqual(['Gone'])
   })
 })
