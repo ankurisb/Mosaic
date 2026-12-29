@@ -61,10 +61,10 @@ import type { Pool as MysqlPool } from 'mysql2/promise'
 import { applyAuth, parseAuthConfig } from '@/lib/api-auth'
 import { runCandidateProbe } from '@/lib/api-probe'
 import { discoverEndpoints, filterCollectionsByBasePath, type DiscoverResult } from '@/lib/api-discover'
-import { blockedGetReason } from '@/lib/backend-profiles'
+import { blockedGetReason, fieldGuide } from '@/lib/backend-profiles'
 import { toPersistedOps, freshestPersisted, backendKey } from '@/lib/api-ops-cache'
 import type { AuthConfig } from '@/lib/api-auth'
-import { mapLimit } from '@/lib/concurrency'
+import { mapLimit, keyedLimiter, API_SOURCE_CONCURRENCY } from '@/lib/concurrency'
 import { diagnoseApiConnection, mergeStoredSecrets, type AgentCandidate } from '@/lib/ai/api-agent'
 import { getServiceConfigById, upsertApiSource, type ApiServiceConfig } from '@/lib/api-source-store'
 import { generateApiCandidate } from '@/lib/ai/api-builder-prompt'
@@ -760,6 +760,21 @@ Use this instead of looping query_mcp over machines 20 tags at a time — that r
     },
   },
   {
+    name: 'run_digest',
+    description: `Run a Digest template (for example the Daily Performance Summary of a FactoryOS plant) for a date, through the same engine and data mapping the scheduled Digest uses, and get its exact figures: line output against the previous day, production by machine and shift period, downtime by reason, the 24-hour split (cycle, downtime, setup hours) and per-machine availability and OEE.
+Use it whenever the user asks for a Digest, a daily summary or performance summary, or the figures such a Digest shows (production by shift, downtime split, line output) for a plant that has one. It is faster, complete and identical to the Digest, unlike assembling the same numbers with many call_api calls. Call it with no arguments to list the Digests that can be run. Quote its figures as they are; use call_api only for follow-up questions the Digest does not cover (one stop, one hour, another endpoint).`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        digest: { type: 'string', description: 'Name or id of a Digest that has a template section (e.g. "Plant A Daily Performance Summary"). Part of the name is enough when it is unique.' },
+        service_id: { type: 'string', description: 'Instead of digest: the API service to run a template on (uses its recognised backend).' },
+        template: { type: 'string', description: 'With service_id: template id (default "daily-performance-summary").' },
+        date: { type: 'string', description: 'Report date YYYY-MM-DD (the plant day). Omitted: the Digest default (yesterday in the plant time zone).' },
+        options: { type: 'object', description: 'Override Digest options, e.g. { "downtime_rule": "all" } to count every stop reason instead of the legacy last-reason-per-shift rule.' },
+      },
+    },
+  },
+  {
     name: 'draft_quality_report',
     description: `Draft a Nonconformance Report (NCR) or an 8D report as a Word document for the quality engineer to review and approve in Mosaic. Use when the user reports bad parts / a failed inspection ("we found bad parts", "raise an NCR", "write the 8D", "customer complaint on part X").
 
@@ -951,7 +966,7 @@ async function runToolCore(
   if (guardrailCtx?.allowedSources && guardrailCtx.allowedSources.length > 0) {
     // MCP connections share the source-id namespace (the picker lists them), so a pinned scope
     // must bound query_mcp / compute_oee too.
-    const SOURCE_TOOLS = new Set(['query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection', 'query_mcp', 'compute_oee', 'screen_fleet_tags', 'query_kepware'])
+    const SOURCE_TOOLS = new Set(['run_digest', 'query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection', 'query_mcp', 'compute_oee', 'screen_fleet_tags', 'query_kepware'])
     if (SOURCE_TOOLS.has(name)) {
       const targetId = String(
         input.connection_id || input.server_id || input.service_id || input.source_id || ''
@@ -1416,6 +1431,10 @@ async function runToolCore(
       } catch { }
       const { queryKepware } = await import('./kepware-tools')
       return queryKepware(input, guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
+    }
+    case 'run_digest': {
+      const { runDigestTool } = await import('./digest-tool')
+      return runDigestTool(input, { allowedSources: guardrailCtx?.allowedSources })
     }
     case 'draft_quality_report': {
       const { draftQualityReport } = await import('./quality-report')
@@ -2761,7 +2780,7 @@ async function callApi(connectionId: string, method: string, path: string, body?
   // Draft sources are not live — refuse even if an id leaks through (defence in depth;
   // the chat tool list already excludes drafts).
   if (conn.service_status === 'draft') throw new Error(`API source for "${connectionId}" is a draft — publish it before using it in chat.`)
-  return callApiWithRow(conn, method, path, body)
+  return callApiWithRow(conn, method, path, body, { annotate: true })
 }
 
 /**
@@ -2783,7 +2802,31 @@ export async function callServiceApi(serviceId: string, method: string, path: st
   return callApiWithRow(conn, method, path, body)
 }
 
-async function callApiWithRow(conn: Record<string, unknown>, method: string, path: string, body?: Record<string, unknown>) {
+/** Calls to one API service are paced (API_SOURCE_CONCURRENCY at a time, shared by chat, agents and
+ *  Digests) and a GET that timed out is tried once more: a slow source then answers late instead of
+ *  losing part of the data. Writes are never repeated. */
+const apiSourceSlots = keyedLimiter(API_SOURCE_CONCURRENCY)
+async function callApiWithRow(conn: Record<string, unknown>, method: string, path: string, body?: Record<string, unknown>, opts: { annotate?: boolean } = {}) {
+  const release = await apiSourceSlots.acquire(String(conn.service_id || conn.base_url || 'api'))
+  try {
+    let r: unknown
+    try { r = await callApiWithRowOnce(conn, method, path, body) }
+    catch (e) {
+      if (method.toUpperCase() !== 'GET' || !/timed out/i.test((e as Error).message)) throw e
+      r = await callApiWithRowOnce(conn, method, path, body)
+      if (opts.annotate && r && typeof r === 'object' && !Array.isArray(r)) (r as Record<string, unknown>)._retried = 'The first request timed out; this is the answer to a second attempt.'
+    }
+    // Unlabelled rows (FactoryOS reporting endpoints): name the positions from the backend mapping Digests use.
+    // Model-facing calls only: Digests walk these objects' keys as periods, so they get the raw response.
+    if (opts.annotate && r && typeof r === 'object' && !Array.isArray(r)) {
+      const g = fieldGuide(`${String(conn.base_path || '').split('?')[0].replace(/\/$/, '')}/${String(path || '').replace(/^\//, '')}`)
+      if (g) (r as Record<string, unknown>)._columns = { meaning_of_row_positions: g.columns, ...(g.note ? { note: g.note } : {}), source: `${g.backend} field map (the same one Digests use)` }
+    }
+    return r
+  } finally { release() }
+}
+
+async function callApiWithRowOnce(conn: Record<string, unknown>, method: string, path: string, body?: Record<string, unknown>) {
   const base = (conn.base_url as string).replace(/\/$/, '')
   const basePath = ((conn.base_path as string) || '').replace(/\/$/, '')
 

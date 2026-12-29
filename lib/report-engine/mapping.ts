@@ -28,6 +28,8 @@ export interface DatasetSpec {
   sort?: string[]
   constants?: Record<string, string>
   paginate?: { next: string; items: string; max_pages?: number }
+  columns?: string[]        // names of the positions in an unlabelled row ([0], [1], …), for chat and agents
+  columns_note?: string
 }
 export interface DataMapping { profile: string; notes?: string; datasets: Record<string, DatasetSpec> }
 

@@ -16,6 +16,7 @@ export const TOOL_RESULT_CAPS: Record<string, number> = {
   compute_oee: 60_000,
   screen_fleet_tags: 60_000,
   query_kepware: 60_000,
+  run_digest: 60_000,
   run_code: 24_000,
   deep_research: 60_000,
   deep_diagnose: 60_000,

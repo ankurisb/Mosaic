@@ -6,6 +6,7 @@
 // backend live beside its profile. A new backend version (e.g. FactoryOS v2) is a
 // new JSON file; no code changes.
 import factoryosV1 from './backend-profiles/factoryos-v1.json'
+import factoryosV1Mapping from './backend-profiles/factoryos-v1.mapping.json'
 
 export interface BlockedGet { path: string; reason: string }
 export interface BackendProfile {
@@ -67,5 +68,26 @@ export function blockedGetReason(path: string): string | null {
     }
   }
   if (looksLikeWriteRoute(p)) return 'The path names a write action (for example update, delete, upload, assign or sync), so Mosaic does not send it as a read.'
+  return null
+}
+
+// Report data mappings that also name the columns of unlabelled rows (see DatasetSpec.columns).
+const MAPPINGS: Array<{ name: string; datasets: Record<string, { request: { path: string }; columns?: string[]; columns_note?: string }> }> = [
+  { name: (factoryosV1 as BackendProfile).name, datasets: (factoryosV1Mapping as { datasets: Record<string, { request: { path: string }; columns?: string[]; columns_note?: string }> }).datasets },
+]
+
+/**
+ * Column names for an endpoint whose rows are unlabelled lists (FactoryOS reporting endpoints), from the same
+ * backend mapping Digests use, so chat and agents read position [15] as setup time exactly as a Digest does.
+ * Null when the path is not one of them.
+ */
+export function fieldGuide(path: string): { backend: string; columns: Record<string, string>; note?: string } | null {
+  const p = '/' + String(path || '').split('?')[0].replace(/^\/+/, '')
+  for (const m of MAPPINGS) {
+    for (const ds of Object.values(m.datasets)) {
+      if (!ds.columns?.length || !templateRegex(ds.request.path).test(p)) continue
+      return { backend: m.name, columns: Object.fromEntries(ds.columns.map((c, i) => [`[${i}]`, c])), ...(ds.columns_note ? { note: ds.columns_note } : {}) }
+    }
+  }
   return null
 }

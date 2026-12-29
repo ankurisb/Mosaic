@@ -38,3 +38,37 @@ export const TOOL_FANOUT_CONCURRENCY: number = (() => {
   const v = parseInt(process.env.TOOL_FANOUT_CONCURRENCY || '', 10)
   return Number.isInteger(v) && v >= 1 && v <= 64 ? v : 6
 })()
+
+/**
+ * Per-key concurrency limiter: at most `limit` holders per key at once, the rest wait in FIFO order.
+ * Used to pace calls to one external API source across chat turns, agents and Digests, so a slow
+ * source (FactoryOS) is not sent a burst it answers with timeouts.
+ */
+export function keyedLimiter(limit: number) {
+  const state = new Map<string, { active: number; queue: Array<() => void> }>()
+  const acquire = async (key: string): Promise<() => void> => {
+    let s = state.get(key)
+    if (!s) { s = { active: 0, queue: [] }; state.set(key, s) }
+    if (s.active >= limit) await new Promise<void>(r => s!.queue.push(r))
+    s.active++
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      s!.active--
+      const next = s!.queue.shift()
+      if (next) next()
+      else if (s!.active === 0) state.delete(key)
+    }
+  }
+  const stats = (key: string) => { const s = state.get(key); return { active: s?.active ?? 0, waiting: s?.queue.length ?? 0 } }
+  return { acquire, stats }
+}
+
+/**
+ * Concurrent calls to ONE external API source (service). Overridable per deployment.
+ */
+export const API_SOURCE_CONCURRENCY: number = (() => {
+  const v = parseInt(process.env.API_SOURCE_CONCURRENCY || '', 10)
+  return Number.isInteger(v) && v >= 1 && v <= 32 ? v : 3
+})()

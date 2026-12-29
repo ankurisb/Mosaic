@@ -77,7 +77,33 @@
       },
       "constants": {
         "whole_day_period": "All"
-      }
+      },
+      "columns": [
+        "Organization",
+        "Company",
+        "Plant",
+        "Division",
+        "Line",
+        "Asset",
+        "Date",
+        "Total Good",
+        "Total NG",
+        "Total Pass",
+        "Total Fail",
+        "Total Quantity",
+        "Total Cycle Time (seconds)",
+        "Total Downtime (seconds)",
+        "Total Productive Downtime (seconds)",
+        "Setup Time (seconds)",
+        "Availability (%)",
+        "Performance (%)",
+        "Quality (%)",
+        "OEE (%)",
+        "Total Energy",
+        "Placeholder",
+        "Total Production"
+      ],
+      "columns_note": "Keys are shift periods; \"All\" is the whole plant day. Column names are FactoryOS's own runtime-report export headers."
     },
     "downtime_events": {
       "scope": [
@@ -94,7 +120,20 @@
       ],
       "fields": {
         "seconds": "[9]"
-      }
+      },
+      "columns": [
+        "Organization",
+        "Company",
+        "Plant",
+        "Division",
+        "Line",
+        "Asset",
+        "Date",
+        "Period",
+        "Reason",
+        "Downtime (seconds)"
+      ],
+      "columns_note": "Keys are shift periods, each a list of {reason: row} entries in the order the stops were logged; a reason can appear more than once."
     },
     "shift_periods": {
       "scope": [],

@@ -70,6 +70,7 @@ const TOOL_SUBJECT: Record<string, string> = {
   compute_oee: 'the OEE engine',
   screen_fleet_tags: 'the fleet tag screen',
   query_kepware: 'the Kepware Configuration API',
+  run_digest: 'the Digest engine',
   run_statistical_analysis: 'the statistics engine',
 }
 

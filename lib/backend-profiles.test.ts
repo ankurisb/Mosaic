@@ -30,3 +30,15 @@ describe('backend profiles', () => {
     expect(looksLikeWriteRoute('/api/update-asset-summary/{id}')).toBe(true)
   })
 })
+
+import { fieldGuide } from './backend-profiles'
+describe('fieldGuide', () => {
+  it('names FactoryOS runtime and downtime report positions, with or without the /api prefix', () => {
+    const g = fieldGuide('/reporting/runtime-report/abc123/date/2030-01-15/')!
+    expect(g.columns['[7]']).toBe('Total Good')
+    expect(g.columns['[15]']).toBe('Setup Time (seconds)')
+    expect(fieldGuide('/api/reporting/runtime-report/abc/date/2030-01-15')!.columns['[13]']).toBe('Total Downtime (seconds)')
+    expect(fieldGuide('/reporting/downtime-report/abc/date/2030-01-15/')!.columns['[9]']).toBe('Downtime (seconds)')
+    expect(fieldGuide('/monitoring/get-daily-summary/')).toBeNull()
+  })
+})

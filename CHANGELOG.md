@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.221] - 2026-12-29
+### Added
+- Chat and agents can run a Digest: new tool `run_digest` runs a Digest template (e.g. the Daily Performance
+  Summary) for a date through the same engine and data mapping as the scheduled Digest, so the figures in chat are
+  the Digest's own (line output vs previous day, production by machine and shift, downtime by reason, 24-hour split,
+  per-machine availability and OEE). Respects the chat's selected sources. In the agent builder too.
+- Chat names the columns of FactoryOS's unlabelled report rows (runtime and downtime reports) from the Digest's field
+  map (FactoryOS's own export headers). Found live: chat could not tell that position 15 is setup time.
+### Fixed
+- Calls to one API source are paced (3 at a time across chat, agents and Digests; `API_SOURCE_CONCURRENCY`) and a
+  read that timed out is tried once more. Found live: a slow source answered a burst of chat requests with timeouts
+  and part of the machines were left out of an answer.
+
 ## [1.6.220] - 2026-12-29
 ### Fixed
 - Scheduled reports and agents run after a restart even when nobody opens Mosaic. Found live: after the 1.6.219
