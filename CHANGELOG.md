@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.213] - 2026-12-29
+### Added
+- Agents: the builder offers `query_kepware` (on by default), `compute_oee` and `screen_fleet_tags`, and MCP
+  connections (Kepware, OPC UA, Ignition, Litmus …) can be chosen as the agent's data-source scope.
+### Fixed
+- MCP connection logins: surrounding whitespace and line breaks are removed from usernames and passwords on save and
+  in the setup checks (copied from a terminal, a password arrived with extra characters and Kepware refused it). The
+  Kepware login check's advice now mentions a stray % or space at the end.
+
 ## [1.6.212] - 2026-12-29
 ### Added
 - Kepware health and setup checks report an EXPIRED time-limited licence as an error, naming the stopped drivers.

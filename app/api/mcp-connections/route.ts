@@ -207,7 +207,7 @@ export async function POST(req: Request) {
     const { catalog_id, label, values } = body as { catalog_id?: string; label?: string; values?: Record<string, string> }
     const entry = catalog_id ? getCatalogEntry(catalog_id) : undefined
     if (!entry) return Response.json({ error: 'Unknown catalog entry' }, { status: 400 })
-    const vals = (values && typeof values === 'object') ? values : {}
+    const vals = trimCredentials((values && typeof values === 'object') ? { ...values } : {})
     // Required-field validation against the descriptor.
     const missing = entry.fields.filter(f => f.required && String(vals[f.key] || '').trim() === '').map(f => f.label)
     if (missing.length) return Response.json({ error: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 })
@@ -251,6 +251,7 @@ export async function POST(req: Request) {
       try { vals = row.env_enc ? JSON.parse(decrypt(row.env_enc)) : {} } catch { /* corrupt */ }
     }
     for (const [k, v] of Object.entries(values || {})) if (v != null && String(v).trim() !== '') vals[k] = String(v)
+    trimCredentials(vals)
     if (values && 'LITMUS_CERT_SHA256' in values && String(values.LITMUS_CERT_SHA256 || '').trim() === '' && !id) delete vals.LITMUS_CERT_SHA256
     try {
       const { parseLitmusUrl } = await import('@/lib/mcp-litmus')
@@ -338,6 +339,7 @@ export async function POST(req: Request) {
       const v = (values || {})[f.key]
       if (v != null && String(v).trim() !== '') next[f.key] = String(v)
     }
+    trimCredentials(next)
     if (entry.id === 'kepware' && String(next.KEPWARE_CONFIG_URL || '').trim() && !String(next.KEPWARE_CONFIG_CERT_SHA256 || '').trim())
       return Response.json({ error: 'Confirm the Configuration API certificate (Read certificate) before saving, or leave the Configuration API address blank.' }, { status: 400 })
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
@@ -458,4 +460,11 @@ export async function POST(req: Request) {
   }
 
   return Response.json({ error: 'Unknown action' }, { status: 400 })
+}
+
+/** Usernames and passwords pasted from a terminal or a document often carry a trailing newline or spaces.
+ *  Surrounding whitespace is removed from login fields (never characters inside the value). */
+function trimCredentials(v: Record<string, string>): Record<string, string> {
+  for (const k of Object.keys(v)) if (/(PASSWORD|USERNAME|_USER|SECRET)$/.test(k) && typeof v[k] === 'string') v[k] = v[k].replace(/^\s+|\s+$/g, '')
+  return v
 }
