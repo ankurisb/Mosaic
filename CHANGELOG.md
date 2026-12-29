@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.219] - 2026-12-29
+### Fixed
+- Agent runs cut off by a restart no longer block the agent for an hour. Found live: a run open when 1.6.217 was
+  deployed stayed 'running', so the scheduler (correctly) skipped the agent's next slots as busy. Runs execute inside
+  the server process, so any run still 'running' that started before the process did is now closed straight away
+  ("interrupted: Mosaic restarted during the run"); hung runs are still closed after an hour.
+
 ## [1.6.218] - 2026-12-29
 ### Fixed
 - Kepware backup failover is decided by reachability, not speed. Found live: an 8 s limit on the primary's

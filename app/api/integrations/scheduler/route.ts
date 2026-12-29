@@ -13,6 +13,10 @@ import { ensureCronSecret } from '@/lib/keys'
 import { sendNotification, sendReportEmail, renderTemplate } from '@/lib/notify'
 import { resolveGroupMembers } from '@/lib/notify-recipients'
 import { runReport }       from '@/lib/report-runner'
+
+/** When this server process started: runs older than this cannot still be executing here. */
+const PROCESS_STARTED = Date.now() - process.uptime() * 1000 - 5_000
+
 export const runtime = 'nodejs'
 
 export async function POST(req: Request) {
@@ -809,10 +813,14 @@ export async function POST(req: Request) {
   // ============================================================
   let agentsRun = 0
   const agentErrors: string[] = []
-  // Runs still 'running' after an hour were cut off (a restart, or a hang): close them so they stop counting as busy.
+  // Agent runs execute inside this server process, so a run still 'running' that started before this process did was
+  // cut off by a restart (a deploy): close it at once. Runs open for over an hour (a hang) are closed too. Either way
+  // they stop counting as busy, so the agent's next slot runs.
   const sqlTs = (d: Date) => d.toISOString().replace('T', ' ').slice(0, 19)
-  await sql`UPDATE agent_runs SET status='failed', stop_reason='stale: no end recorded within 60 min (restart or hang)', ended_at=${sqlTs(now)} WHERE status='running' AND started_at < ${sqlTs(new Date(now.getTime() - 60 * 60_000))}`.catch(() => {})
-  const agentBusy = async (agentId: string) => Number(((await sql`SELECT COUNT(*) AS n FROM agent_runs WHERE agent_id = ${agentId} AND status = 'running' AND started_at >= ${sqlTs(new Date(now.getTime() - 60 * 60_000))}`.catch(() => [{ n: 0 }])) as Array<{ n: number | string }>)[0]?.n || 0) > 0
+  const hourAgo = new Date(now.getTime() - 60 * 60_000)
+  const cutoff = new Date(Math.max(hourAgo.getTime(), PROCESS_STARTED))
+  await sql`UPDATE agent_runs SET status='failed', stop_reason=${'interrupted: Mosaic restarted during the run, or no end recorded within 60 min'}, ended_at=${sqlTs(now)} WHERE status='running' AND started_at < ${sqlTs(cutoff)}`.catch(() => {})
+  const agentBusy = async (agentId: string) => Number(((await sql`SELECT COUNT(*) AS n FROM agent_runs WHERE agent_id = ${agentId} AND status = 'running' AND started_at >= ${sqlTs(cutoff)}`.catch(() => [{ n: 0 }])) as Array<{ n: number | string }>)[0]?.n || 0) > 0
   try {
     const scheduledAgents = await sql`SELECT * FROM agents WHERE status='active' AND trigger_type='schedule' AND schedule IS NOT NULL AND schedule != ''`.catch(() => [])
     if ((scheduledAgents as unknown[]).length) {
