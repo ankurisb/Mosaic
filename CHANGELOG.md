@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.210] - 2026-12-29
+### Fixed
+- Kepware namespace: Kepware's NamespaceArray lists its server URI (which contains "KEPServerEX") before the tag
+  namespace, so 1.6.209 picked ns=1 and every tag read failed. The exact "KEPServerEX" entry is now preferred and the
+  index is confirmed by reading `_System._DateTime` before it is used; otherwise ns=2.
+### Added
+- Kepware health: a Modbus Float reading exactly 0.0 with Good quality is reported as a possible word-order
+  mismatch (Kepware flushes the swapped value to 0, so the magnitude check alone missed it in the lab).
+
 ## [1.6.209] - 2026-12-29
 ### Added
 - Kepware: stale values (Good but older than 3 × scan rate, at least 60 s, on Kepware's own clock) are flagged and

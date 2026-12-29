@@ -390,11 +390,14 @@ export function offsetMinutes(utcIso: string, localIso: string): number | null {
   return Math.round((l - u) / 900_000) * 15
 }
 
-/** Namespace index of Kepware's tags from the server NamespaceArray (i=2255). */
+/** Namespace index of Kepware's tags from the server NamespaceArray (i=2255). Kepware lists its server URI
+ *  (urn:<host>:...KEPServerEX:UA Server) before the tag namespace ("KEPServerEX"), so prefer the exact name. */
 export function kepwareNamespaceIndex(arr: unknown): number | null {
   if (!Array.isArray(arr)) return null
-  const i = arr.findIndex(u => /kepserverex|kepware/i.test(String(u)))
-  return i >= 0 ? i : null
+  const exact = arr.findIndex(u => /^kepserverex$/i.test(String(u).trim()))
+  if (exact >= 0) return exact
+  const cands = arr.map((u, i) => ({ u: String(u), i })).filter(x => x.i > 0 && /kepserverex|kepware/i.test(x.u) && !/^urn:/i.test(x.u))
+  return cands.length ? cands[cands.length - 1].i : null
 }
 
 // ── Certificate read for the form (no trust decision; the administrator confirms) ──

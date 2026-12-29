@@ -264,6 +264,9 @@ describe('hardening helpers', () => {
   })
   it('namespace index from the NamespaceArray', () => {
     expect(kepwareNamespaceIndex(['http://opcfoundation.org/UA/', 'urn:x:server', 'KEPServerEX'])).toBe(2)
+    // Kepware 7.1 live: the server URI also contains KEPServerEX and comes first
+    expect(kepwareNamespaceIndex(['http://opcfoundation.org/UA/', 'urn:EC2AMAZ-LHVAHNI:PTC.KepwareServer:UA%20Server', 'KEPServerEX'])).toBe(2)
+    expect(kepwareNamespaceIndex(['http://opcfoundation.org/UA/', 'urn:host:KEPServerEX:UA Server', 'KEPServerEX'])).toBe(2)
     expect(kepwareNamespaceIndex(['http://opcfoundation.org/UA/', 'KEPServerEX'])).toBe(1)
     expect(kepwareNamespaceIndex('nope')).toBeNull()
   })

@@ -55,7 +55,13 @@ async function serverInfo(id: string, ctx?: McpCallCtx): Promise<ServerInfo> {
       const v = r && !r.error ? parseReadValues(r, ['i=2255']).get('i=2255')?.value : undefined
       const arr = typeof v === 'string' ? (() => { try { return JSON.parse(v) } catch { return null } })() : v
       const i = kepwareNamespaceIndex(arr)
-      if (i != null) { ns = i; nsFromServer = true }
+      if (i != null) {
+        // Confirm with a tag every Kepware server has; otherwise keep the default.
+        const probe = `ns=${i};s=_System._DateTime`
+        const pr = await read(id, 'ReadValues', { nodeIds: [probe] }, ctx, { raw: true }) as Record<string, unknown>
+        const pv = pr && !pr.error ? parseReadValues(pr, [probe]).get(probe) : undefined
+        if (pv && qualityClass(pv.status) === 'good') { ns = i; nsFromServer = true }
+      }
     } catch { /* keep the Kepware default */ }
   }
   // Kepware's clock (UTC and local) for stale checks and event-log time zones; always read fresh.
@@ -256,6 +262,7 @@ export async function queryKepware(input: Record<string, unknown>, ctx?: McpCall
           const { rows } = await readTags(id, sample.slice(0, 200), nowMs, ctx)
           for (const r of rows) {
             if (r.quality === 'good' && suspectFloat(r.value) && /modbus/i.test(inv.devices.find(d => `${d.channel}.${d.device}` === r.device)?.driver || '')) findings.push({ severity: 'warning', code: 'float_word_order', where: r.tag, message: `Float reads ${String(r.value)} with Good quality, a magnitude no real sensor gives: the 32-bit word order probably does not match the PLC.`, fix: 'Toggle "First word low in 32-bit data types" on the device (Data Encoding) and compare with the PLC/HMI.' })
+            if (r.quality === 'good' && r.value === 0 && /^Float/.test(r.data_type) && /modbus/i.test(inv.devices.find(d => `${d.channel}.${d.device}` === r.device)?.driver || '')) findings.push({ severity: 'warning', code: 'float_zero', where: r.tag, message: 'Float reads exactly 0.0 with Good quality. On Modbus this is what a 32-bit word-order mismatch usually looks like (the low word of a typical float is 0); it may also be a real zero.', fix: 'Compare with the PLC/HMI while the machine runs. If the PLC shows a non-zero value, toggle "First word low in 32-bit data types" on the device (Data Encoding).' })
             if (r.stale) findings.push({ severity: 'warning', code: 'stale_value', where: r.tag, message: `Good quality but last updated ${r.ts} (Kepware clock ${si.utc ?? 'unknown'}): older than 3 × the scan rate. Kepware may be serving a cached value (data collection off, demand polling, or the device stopped updating).`, fix: 'Check the device\'s data collection and scan mode in Kepware, and that the value really changes on the machine.' })
             if (r.quality === 'uncertain') findings.push({ severity: 'warning', code: 'uncertain_value', where: r.tag, message: `Quality is ${r.status}: the value may not be current.`, fix: 'Check the device in Kepware.' })
           }
