@@ -13,6 +13,9 @@ The Configuration API is optional but recommended. Without it Mosaic reads value
 
 ## 1. On the Kepware server
 
+Send the site the [Kepware pre-visit pack](KEPWARE_PREVISIT.md) ahead of the visit.
+
+
 1. **Create a read-only user.** Kepware Administration (tray icon) → Settings → User Manager:
    - Add a user group, e.g. *Mosaic Read Only*. Allow: I/O tag read, System tag read, Internal tag read, Browse namespace, View event log. Deny every write and every project-modification permission.
    - Add a user in that group, e.g. `mosaic-reader`, with a long password.

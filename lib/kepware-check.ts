@@ -3,7 +3,7 @@
 // menu names. Nothing here changes Kepware: OPC UA is read with GetEndpoints (discovery, no session) and the
 // Configuration API with GET requests only, sent only to the confirmed certificate.
 import { getServerEndpoints, serverThumbprints, normThumb, type UaServerInfo } from './opcua-endpoints'
-import { kepwareCfgFromValues, hasConfigApi, readTlsCert, kepwareGet, readInventory, configFindings, readEvents, eventFindings, httpError, type KepwareFetch, type KepwareCfg } from './mcp-kepware'
+import { certExpiryFinding, kepwareCfgFromValues, hasConfigApi, readTlsCert, kepwareGet, readInventory, configFindings, readEvents, eventFindings, httpError, type KepwareFetch, type KepwareCfg } from './mcp-kepware'
 
 export type StepStatus = 'pass' | 'warn' | 'fail' | 'skip'
 export interface CheckStep { id: string; title: string; status: StepStatus; detail: string; fix?: string }
@@ -43,6 +43,9 @@ export async function runKepwareChecks(vals: Record<string, string>, deps: KepCh
     const pinned = normThumb(vals.OPCUA_CERT_THUMBPRINT)
     if (!pinned) add({ id: 'opcua_cert', title: 'OPC UA server certificate', status: 'fail', detail: `Not confirmed yet. Kepware presents ${thumbs.map(fmt).join(', ') || 'no certificate'}.`, fix: 'Use "Read server certificate", compare the thumbprint with OPC UA Configuration Manager → Instance Certificates → View, then confirm it.' })
     else add({ id: 'opcua_cert', title: 'OPC UA server certificate', status: thumbs.includes(pinned) ? 'pass' : 'fail', detail: thumbs.includes(pinned) ? 'Kepware presents the confirmed certificate.' : `Kepware now presents ${thumbs.map(fmt).join(', ')}, not the confirmed ${fmt(pinned)}.`, ...(thumbs.includes(pinned) ? {} : { fix: 'If Kepware\'s certificate was renewed, check the new one on the server and confirm it; otherwise another machine is answering at this address.' }) })
+    const opcTo = info.endpoints.map(e => e.certificate?.validTo).find(Boolean)
+    const ex1 = certExpiryFinding(opcTo, 'Kepware OPC UA server')
+    if (ex1) add({ id: 'opcua_cert_expiry', title: 'OPC UA certificate expiry', status: ex1.severity === 'error' ? 'fail' : 'warn', detail: ex1.message, fix: ex1.fix })
     if (String(vals.OPCUA_AUTH || 'Username') !== 'Anonymous' && !String(vals.OPCUA_USERNAME || '').trim()) add({ id: 'opcua_login', title: 'OPC UA login', status: 'fail', detail: 'No Kepware username entered.', fix: 'Create a user in Kepware (Administration → Settings → User Manager) in a group that may read but not write tags, and enter it here.' })
     add({ id: 'client_trust', title: 'Kepware trusts Mosaic', status: 'skip', detail: 'Checked when the connection is tested: Kepware rejects an untrusted client with BadSecurityChecksFailed.', fix: 'After the first test, open OPC UA Configuration Manager → Trusted Clients, select the Mosaic client certificate (urn:mosaic…) and click Trust, then Reinitialize.' })
   }
@@ -63,6 +66,8 @@ export async function runKepwareChecks(vals: Record<string, string>, deps: KepCh
         if (!cfg.certSha256) add({ id: 'config_cert', title: 'Configuration API certificate', status: 'fail', detail: `Not confirmed yet. Kepware presents SHA-256 ${fmt(cert.sha256)} (${cert.subject}; valid to ${cert.validTo}).`, fix: 'Confirm it with "Read certificate" after checking it on the Kepware server (Configuration API Service → View certificate).' })
         else if (cfg.certSha256 !== cert.sha256) add({ id: 'config_cert', title: 'Configuration API certificate', status: 'fail', detail: `Kepware now presents ${fmt(cert.sha256)}, not the confirmed ${fmt(cfg.certSha256)}.`, fix: 'If it was renewed, check and confirm the new certificate.' })
         else {
+          const ex2 = certExpiryFinding(Number.isFinite(Date.parse(cert.validTo)) ? new Date(Date.parse(cert.validTo)).toISOString() : undefined, 'Kepware Configuration API')
+          if (ex2) add({ id: 'config_cert_expiry', title: 'Configuration API certificate expiry', status: ex2.severity === 'error' ? 'fail' : 'warn', detail: ex2.message, fix: ex2.fix })
           add({ id: 'config_cert', title: 'Configuration API certificate', status: 'pass', detail: `Confirmed certificate (${cert.subject}; valid to ${cert.validTo}).` })
           const r = await deps.fetcher(cfg, '/project/channels').catch(e => ({ status: 0, body: String((e as Error).message) }))
           if (r.status !== 200) add({ id: 'config_login', title: 'Configuration API login', status: 'fail', detail: r.status ? httpError(r.status, '/project/channels', r.body) : `Request failed: ${r.body}`, fix: 'Check the user and password. Kepware\'s Administrator account has a blank password after a silent install: never use it; create a read-only user instead.' })
@@ -90,4 +95,22 @@ export async function runKepwareChecks(vals: Record<string, string>, deps: KepCh
   }
   res.ok = !steps.some(s => s.status === 'fail' && !s.id.startsWith('cfg_') && !s.id.startsWith('ev_'))
   return res
+}
+
+/** Commissioning record of a Kepware connection, from the setup checks (markdown, for the site file). */
+export function kepwareReportMarkdown(r: KepwareCheckResult, meta: { site?: string; by?: string; mosaicVersion?: string; opcEndpoint?: string; configUrl?: string } = {}): string {
+  const mark = { pass: 'PASS', warn: 'CHECK', fail: 'FIX', skip: 'LATER' } as const
+  const lines = [
+    `# Kepware connection commissioning record${meta.site ? `: ${meta.site}` : ''}`, '',
+    `| | |`, `|---|---|`,
+    `| Checked | ${r.at} |`, `| By | ${meta.by || ''} |`, `| Mosaic | ${meta.mosaicVersion || ''} |`,
+    `| OPC UA endpoint | ${meta.opcEndpoint || ''} |`, `| Configuration API | ${meta.configUrl || 'not used'} |`,
+    ...(r.inventory ? [`| Project | ${r.inventory.channels} channels, ${r.inventory.devices} devices, ${r.inventory.tags} tags |`, `| Drivers | ${r.inventory.drivers.join(', ')} |`] : []),
+    ...(r.config_cert ? [`| Configuration API certificate | SHA-256 ${r.config_cert.sha256.replace(/(..)(?!$)/g, '$1:')}, valid to ${r.config_cert.valid_to} |`] : []),
+    `| Overall | ${r.ok ? 'Ready to connect' : 'Not ready: items marked FIX'} |`, '',
+    '## Checks', '', '| Result | Check | Detail | What to do |', '|---|---|---|---|',
+    ...r.steps.map(s => `| ${mark[s.status]} | ${s.title} | ${s.detail.replace(/\|/g, '/').replace(/\n/g, ' ')} | ${(s.fix || '').replace(/\|/g, '/').replace(/\n/g, ' ')} |`),
+    '', 'Mosaic reads Kepware only: GET requests on the Configuration API and OPC UA reads. Nothing in Kepware was changed by these checks.',
+  ]
+  return lines.join('\n') + '\n'
 }

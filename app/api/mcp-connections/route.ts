@@ -298,7 +298,10 @@ export async function POST(req: Request) {
     const { runKepwareChecks } = await import('@/lib/kepware-check')
     const result = await runKepwareChecks(vals)
     try { const { audit } = await import('@/lib/audit'); await audit(req, { id: session.id, email: session.email, role: session.role }, 'MCP_SETUP_CHECK', `mcp:${id || 'new-kepware'}`, result.ok ? 'success' : 'failure', { steps: result.steps.map(s => `${s.id}:${s.status}`) }) } catch { /* audit best-effort */ }
-    return Response.json({ ok: true, result })
+    const { kepwareReportMarkdown } = await import('@/lib/kepware-check')
+    let mosaicVersion = ''
+    try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
+    return Response.json({ ok: true, result, report_md: kepwareReportMarkdown(result, { site: (body as { site?: string }).site, by: session.email, mosaicVersion, opcEndpoint: vals.OPCUA_ENDPOINT, configUrl: cfgUrl?.url }) })
   }
 
   // -- MANAGED STATUS -- inspect a managed sidecar (running state + log tail) --

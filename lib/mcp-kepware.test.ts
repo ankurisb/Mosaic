@@ -164,7 +164,9 @@ describe('query_kepware tool', () => {
   beforeEach(async () => {
     vals = { OPCUA_ENDPOINT: 'opc.tcp://10.20.1.104:49320', OPCUA_USERNAME: 'mosaic-reader', OPCUA_PASSWORD: 'x', KEPWARE_CONFIG_URL: 'https://10.20.1.104:57512', KEPWARE_CONFIG_CERT_SHA256: 'AB'.repeat(32) }
     reads.length = 0
-    const { _kepInternal } = await import('./kepware-tools'); _kepInternal.fetcher = fake
+    const { _kepInternal, _resetKepwareServerCache } = await import('./kepware-tools'); _kepInternal.fetcher = fake
+    _kepInternal.sleep = async () => {}; _kepInternal.opcCertValidTo = async () => '2036-12-25T00:00:00.000Z'; _kepInternal.cfgCertValidTo = async () => '2036-12-25T00:00:00.000Z'
+    _resetKepwareServerCache(); _resetKepwareCache()
   })
   it('inventory returns node ids to read and pages large projects', async () => {
     const { queryKepware } = await import('./kepware-tools')
@@ -177,8 +179,8 @@ describe('query_kepware tool', () => {
   it('health: device error flag over OPC UA, word-order float, server mode, licence, comms', async () => {
     const { queryKepware } = await import('./kepware-tools')
     const r = await queryKepware({ connection_id: 'K1', action: 'health' }) as { summary: Record<string, number>; findings: Array<{ code: string; where: string; severity: string }> }
-    expect(reads[0].tool).toBe('ReadValues')
-    expect(reads[0].args.nodeIds).toContain('ns=2;s=LogixLab.Line2PLC._System._Error')
+    expect(reads.every(r => r.tool === 'ReadValues')).toBe(true)
+    expect(reads.some(r => (r.args.nodeIds as string[]).includes('ns=2;s=LogixLab.Line2PLC._System._Error'))).toBe(true)
     const codes = r.findings.map(f => `${f.code}@${f.where}`)
     expect(codes).toContain('device_error@LogixLab.Line2PLC')
     expect(codes).toContain('float_word_order@ModbusLab.Press01.Temperature')
@@ -211,10 +213,10 @@ describe('query_kepware tool', () => {
     _kepInternal.read = (async (_id: string, _t: string, args: { nodeIds: string[] }) => { calls.push(args.nodeIds.length); return { result: args.nodeIds.map(n => ({ nodeId: n, value: Number(n.slice(-4)), statusCode: n.endsWith('R0500') ? 'BadCommunicationError' : 'Good' })) } }) as never
     const r = await queryKepware({ connection_id: 'K1', action: 'read', device: 'Press01', match: '*.Bulk.*' }) as Record<string, unknown>
     _kepInternal.read = undefined
-    expect(calls).toEqual([500, 500])
+    expect(calls.filter(n => n > 3)).toEqual([500, 500])   // after the namespace and clock reads
     expect(r.tags_read).toBe(1000)
     expect(r.by_status).toEqual({ Good: 999, BadCommunicationError: 1 })
-    expect(r.numeric_stats_good_only).toMatchObject({ numeric_good: 999, min: 10, max: 1009, max_tag: 'ModbusLab.Press01.Bulk.R1009' })
+    expect(r.numeric_stats_good_fresh_only).toMatchObject({ numeric_good_fresh: 999, min: 10, max: 1009, max_tag: 'ModbusLab.Press01.Bulk.R1009' })
     expect((r.rows as unknown[]).length).toBe(1)
     const unfiltered = await queryKepware({ connection_id: 'K1', action: 'read' }) as { error: string }
     expect(unfiltered.error).toMatch(/narrow/)
@@ -230,5 +232,79 @@ describe('query_kepware tool', () => {
     const { queryKepware } = await import('./kepware-tools')
     expect(((await queryKepware({ connection_id: 'K1', action: 'inventory' })) as { error: string }).error).toMatch(/not a Kepware connection/)
     conn.catalog_id = 'kepware'
+  })
+})
+
+// ── Hardening (1.6.209) ─────────────────────────────────────────────────────────────────────────────
+import { qualityClass, isStale, certExpiryFinding, eventUtc, offsetMinutes, kepwareNamespaceIndex, normTs } from './mcp-kepware'
+
+describe('hardening helpers', () => {
+  it('quality classes keep Uncertain apart', () => {
+    expect(qualityClass('Good')).toBe('good'); expect(qualityClass('GoodLocalOverride')).toBe('good')
+    expect(qualityClass('UncertainLastUsableValue')).toBe('uncertain'); expect(qualityClass('BadCommunicationError')).toBe('bad'); expect(qualityClass('not returned')).toBe('bad')
+  })
+  it('stale after 3 × scan rate, at least 60 s', () => {
+    const now = Date.parse('2026-12-29T01:00:00Z')
+    expect(isStale('2026-12-29T00:59:30Z', 1000, now)).toBe(false)
+    expect(isStale('2026-12-29T00:58:30Z', 1000, now)).toBe(true)
+    expect(isStale('2026-12-29T00:58:30Z', 60_000, now)).toBe(false)   // 3 min allowed for a 60 s scan
+    expect(isStale(undefined, 1000, now)).toBe(false)
+    expect(normTs('2026-12-29T00:58:30.1234567Z')).toBe('2026-12-29T00:58:30.123Z')
+  })
+  it('certificate expiry: warning within 30 days, error when expired', () => {
+    const now = Date.parse('2026-12-29T00:00:00Z')
+    expect(certExpiryFinding('2027-01-10T00:00:00Z', 'X', now)!.severity).toBe('warning')
+    expect(certExpiryFinding('2026-12-01T00:00:00Z', 'X', now)!.severity).toBe('error')
+    expect(certExpiryFinding('2036-12-25T00:00:00Z', 'X', now)).toBeNull()
+  })
+  it('Kepware local event times to UTC (IST server)', () => {
+    expect(offsetMinutes('2026-12-29T00:00:00.000Z', '2026-12-29T05:30:00.000')).toBe(330)
+    expect(eventUtc('2026-12-29T05:45:10.500', 330)).toBe('2026-12-29T00:15:10.500Z')
+    expect(eventUtc('2026-12-29T05:45:10', null)).toBeUndefined()
+  })
+  it('namespace index from the NamespaceArray', () => {
+    expect(kepwareNamespaceIndex(['http://opcfoundation.org/UA/', 'urn:x:server', 'KEPServerEX'])).toBe(2)
+    expect(kepwareNamespaceIndex(['http://opcfoundation.org/UA/', 'KEPServerEX'])).toBe(1)
+    expect(kepwareNamespaceIndex('nope')).toBeNull()
+  })
+  it('event log reach: a full page covering under an hour is flagged busy', async () => {
+    const flood = Array.from({ length: 1000 }, (_, i) => ({ timestamp: new Date(Date.parse('2026-12-29T00:00:00Z') + i * 1000).toISOString().replace('Z', ''), event: 'Warning', source: 'Modbus TCP/IP Ethernet', message: `ModbusLab.Press01 | Device is not responding. ${i % 3}` }))
+    const f: KepwareFetch = async () => ({ status: 200, body: JSON.stringify(flood) })
+    const ev = await readEvents(cfg, { limit: 1000 }, f)
+    expect(ev.reach_warning).toMatch(/less than an hour/)
+    expect(ev.distinct).toBe(3)
+  })
+})
+
+describe('read: stale and uncertain values', () => {
+  beforeEach(async () => {
+    vals = { OPCUA_ENDPOINT: 'opc.tcp://10.20.1.104:49320', OPCUA_USERNAME: 'mosaic-reader', OPCUA_PASSWORD: 'x', KEPWARE_CONFIG_URL: 'https://10.20.1.104:57512', KEPWARE_CONFIG_CERT_SHA256: 'AB'.repeat(32) }
+    const { _kepInternal, _resetKepwareServerCache } = await import('./kepware-tools'); _kepInternal.fetcher = fake; _kepInternal.sleep = async () => {}
+    _resetKepwareServerCache(); _resetKepwareCache()
+  })
+  it('uses Kepware\'s clock and namespace, flags stale Good values and keeps Uncertain apart', async () => {
+    const { queryKepware, _kepInternal } = await import('./kepware-tools')
+    const NOW = '2026-12-29T01:00:00.0000000Z'
+    _kepInternal.read = (async (_id: string, _t: string, args: { nodeIds: string[] }) => ({ result: args.nodeIds.map(n =>
+      n === 'i=2255' ? { nodeId: n, value: ['http://opcfoundation.org/UA/', 'urn:kep', 'KEPServerEX'], statusCode: 'Good' }
+      : n.endsWith('_System._DateTime') ? { nodeId: n, value: '2026-12-29T01:00:00', statusCode: 'Good' }
+      : n.endsWith('_DateTimeLocal') ? { nodeId: n, value: '2026-12-29T06:30:00', statusCode: 'Good' }
+      : n.endsWith('Pressure') ? { nodeId: n, value: 37.25, statusCode: 'Good', sourceTimestamp: '2026-12-29T00:50:00.0000000Z' }
+      : n.endsWith('Counter') ? { nodeId: n, value: 5, statusCode: 'UncertainLastUsableValue', sourceTimestamp: NOW }
+      : { nodeId: n, value: 1, statusCode: 'Good', sourceTimestamp: NOW }) })) as never
+    const r = await queryKepware({ connection_id: 'K1', action: 'read', device: 'Press02' }) as Record<string, any>
+    const ev = await queryKepware({ connection_id: 'K1', action: 'events' }) as Record<string, any>
+    _kepInternal.read = undefined
+    expect(r.by_quality).toMatchObject({ good: 2, uncertain: 1, stale_good: 1 })
+    expect(r.stale_note).toMatch(/cached/); expect(r.uncertain_note).toMatch(/Uncertain/)
+    expect(r.numeric_stats_good_fresh_only).toMatchObject({ numeric_good_fresh: 1 })   // stale Pressure and Uncertain Counter left out
+    expect(r.kepware_clock_utc).toBe('2026-12-29T01:00:00.000Z')
+    expect(ev.kepware_time_zone).toBe('UTC+05:30')
+    expect(ev.events[0].last_utc).toBeDefined()
+  })
+  it('data-access rules gate query_kepware in the tool dispatcher', async () => {
+    const src = (await import('node:fs')).readFileSync(require('node:path').join(__dirname, 'tools.ts'), 'utf8')
+    const block = src.slice(src.indexOf("case 'query_kepware'"), src.indexOf("case 'query_kepware'") + 600)
+    expect(block).toMatch(/applyDataAccessRules/)
   })
 })

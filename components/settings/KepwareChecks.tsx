@@ -46,19 +46,30 @@ export function KepwareCertButton({ id, values, onUse }: { id?: string; values: 
   )
 }
 
-export default function KepwareChecks({ id, values }: { id?: string; values: Record<string, string> }) {
+export default function KepwareChecks({ id, values, site }: { id?: string; values: Record<string, string>; site?: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
+  const [report, setReport] = useState('')
+  function download() {
+    const blob = new Blob([report], { type: 'text/markdown' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `kepware-commissioning-${(site || 'site').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-')}-${new Date().toISOString().slice(0, 10)}.md`
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
   async function run() {
     setBusy(true); setError('')
-    try { const { ok, d } = await post({ action: 'kepware-check', id: id || undefined, values }); if (ok) setResult(d.result); else { setError(d.error || 'Checks failed to run'); setResult(null) } }
+    try { const { ok, d } = await post({ action: 'kepware-check', id: id || undefined, values, site }); if (ok) { setResult(d.result); setReport(d.report_md || '') } else { setError(d.error || 'Checks failed to run'); setResult(null) } }
     catch (e) { setError((e as Error).message) }
     setBusy(false)
   }
   return (
     <div style={{ marginTop: 4, marginBottom: 12 }}>
-      <Btn onClick={run} disabled={busy}>{busy ? 'Running checks…' : 'Run setup checks'}</Btn>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <Btn onClick={run} disabled={busy}>{busy ? 'Running checks…' : 'Run setup checks'}</Btn>
+        {report && <Btn onClick={download}>Download commissioning record</Btn>}
+      </div>
       {error && <div style={{ marginTop: 10 }}><Alert variant="error">{error}</Alert></div>}
       {result && (
         <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>

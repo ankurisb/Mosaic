@@ -16,6 +16,7 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'opcua':        { file: 'OPCUA.md',         title: 'Connect OPC UA' },
   'litmus':       { file: 'LITMUS.md',        title: 'Connect Litmus Edge' },
   'kepware':      { file: 'KEPWARE.md',       title: 'Connect PTC Kepware' },
+  'kepware-previsit': { file: 'KEPWARE_PREVISIT.md', title: 'Kepware: pre-visit pack' },
   'litmus-previsit': { file: 'LITMUS_PREVISIT.md', title: 'Litmus Edge: pre-visit pack' },
 }
 

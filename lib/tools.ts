@@ -1409,6 +1409,11 @@ async function runToolCore(
         guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
     }
     case 'query_kepware': {
+      // Data-access rules apply as for every other source (same check as query_mcp).
+      try {
+        const accessCheck = await applyDataAccessRules(JSON.stringify(input || {}), String(input.connection_id || ''), 'api', role, auditCtx)
+        if (!accessCheck.allowed) return { error: accessCheck.reason, blocked: true }
+      } catch { }
       const { queryKepware } = await import('./kepware-tools')
       return queryKepware(input, guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
     }

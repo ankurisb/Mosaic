@@ -383,7 +383,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
               </div>
             )}
 
-            {entry.wizard === 'kepware' && <KepwareChecks id={catForm.id} values={catForm.values} />}
+            {entry.wizard === 'kepware' && <KepwareChecks id={catForm.id} values={catForm.values} site={catForm.label} />}
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
               <Btn variant="primary" onClick={saveManaged} disabled={busy || !catForm.label}>{busy ? (catForm.id ? 'Updating…' : 'Provisioning…') : (catForm.id ? 'Update & restart' : 'Provision & connect')}</Btn>
               <Btn onClick={() => { setCatForm(null); setTestResult(null) }}>Cancel</Btn>

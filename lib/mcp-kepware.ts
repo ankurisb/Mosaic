@@ -257,7 +257,11 @@ export async function readEvents(cfg: KepwareCfg, q: { limit?: number; level?: s
     else folded.set(key, { event: e.event, source: e.source, message: e.message, count: 1, first: e.timestamp, last: e.timestamp })
   }
   const items = [...folded.values()].sort((a, b) => b.last.localeCompare(a.last))
-  return { scanned: raw.length, matched: kept.length, distinct: items.length, events: items }
+  const times = raw.map(e => String(e.timestamp)).filter(Boolean).sort()
+  const covers = times.length ? { from: times[0], to: times[times.length - 1] } : null
+  // A full page whose oldest entry is under an hour old: the log is busy and older faults are out of reach.
+  const busy = raw.length >= lim && !!covers && (Date.parse(covers.to + 'Z') - Date.parse(covers.from + 'Z')) < 3_600_000
+  return { scanned: raw.length, matched: kept.length, distinct: items.length, covers, ...(busy ? { reach_warning: `Only the last ${raw.length} log entries were read and they cover less than an hour (${covers!.from} to ${covers!.to}). Anything older is out of reach: say so rather than saying it did not happen.` } : {}), events: items }
 }
 
 // ── Health ───────────────────────────────────────────────────────────────────
@@ -324,9 +328,10 @@ export function suspectFloat(v: unknown): boolean {
   return a !== 0 && (a < 1e-30 || a > 1e30)
 }
 
-/** Parse the official OPC UA MCP server's ReadValues reply into nodeId → { value, status }. */
-export function parseReadValues(v: unknown, asked: string[]): Map<string, { value: unknown; status: string }> {
-  const out = new Map<string, { value: unknown; status: string }>()
+export interface ReadVal { value: unknown; status: string; ts?: string }
+/** Parse the official OPC UA MCP server's ReadValues reply into nodeId → { value, status, source timestamp }. */
+export function parseReadValues(v: unknown, asked: string[]): Map<string, ReadVal> {
+  const out = new Map<string, ReadVal>()
   let res: unknown = (v && typeof v === 'object' && 'result' in (v as Obj)) ? (v as Obj).result : v
   if (typeof res === 'string') { try { res = JSON.parse(res) } catch { /* not JSON */ } }
   const list: unknown[] = Array.isArray(res) ? res
@@ -336,9 +341,60 @@ export function parseReadValues(v: unknown, asked: string[]): Map<string, { valu
     const o = it as Obj
     const id = String(o.nodeId ?? o.NodeId ?? asked[i] ?? '')
     const status = String(o.statusCode ?? o.StatusCode ?? o.status ?? 'Good')
-    out.set(id, { value: o.value ?? o.Value, status })
+    const tsRaw = o.sourceTimestamp ?? o.SourceTimestamp ?? o.serverTimestamp ?? o.ServerTimestamp ?? o.timestamp
+    const ts = tsRaw ? normTs(String(tsRaw)) : undefined
+    out.set(id, { value: o.value ?? o.Value, status, ...(ts ? { ts } : {}) })
   })
   return out
+}
+/** OPC UA timestamps may carry 7 fractional digits; Date.parse wants at most 3. */
+export function normTs(s: string): string | undefined {
+  const t = Date.parse(s.replace(/(\.\d{3})\d+/, '$1'))
+  return Number.isFinite(t) && t > Date.parse('2000-01-01') ? new Date(t).toISOString() : undefined
+}
+
+/** OPC UA status → good | uncertain | bad (Uncertain is never folded into Good). */
+export function qualityClass(status: string): 'good' | 'uncertain' | 'bad' {
+  if (/^good/i.test(status)) return 'good'
+  if (/^uncertain/i.test(status)) return 'uncertain'
+  return 'bad'
+}
+
+/** Stale = Good but not updated for longer than 3 × the scan rate (at least 60 s), measured on Kepware's clock. */
+export function staleAfterMs(scanMs: number | null | undefined): number { return Math.max(60_000, 3 * (Number(scanMs) || 0)) }
+export function isStale(ts: string | undefined, scanMs: number | null | undefined, nowMs: number): boolean {
+  if (!ts) return false
+  return nowMs - Date.parse(ts) > staleAfterMs(scanMs)
+}
+
+/** Certificate expiry finding: error when expired, warning within 30 days. */
+export function certExpiryFinding(validTo: string | undefined, what: string, nowMs = Date.now()): Finding | null {
+  if (!validTo) return null
+  const t = Date.parse(validTo); if (!Number.isFinite(t)) return null
+  const days = Math.floor((t - nowMs) / 86_400_000)
+  if (days < 0) return { severity: 'error', code: 'cert_expired', where: what, message: `${what} certificate expired on ${new Date(t).toISOString().slice(0, 10)}.`, fix: 'Renew the certificate on the Kepware server, then confirm the new one in Mosaic (Settings → MCP servers → Edit).' }
+  if (days <= 30) return { severity: 'warning', code: 'cert_expiring', where: what, message: `${what} certificate expires in ${days} day(s), on ${new Date(t).toISOString().slice(0, 10)}. When it is renewed Mosaic will stop until the new certificate is confirmed.`, fix: 'Plan the renewal with whoever runs Kepware, then confirm the new certificate in Mosaic right after.' }
+  return null
+}
+
+/** Kepware event times are server-local without a zone; offsetMin = server local − UTC. */
+export function eventUtc(localTs: string, offsetMin: number | null): string | undefined {
+  if (offsetMin == null) return undefined
+  const t = Date.parse(localTs.replace(/(\.\d{3})\d+/, '$1') + 'Z')
+  return Number.isFinite(t) ? new Date(t - offsetMin * 60_000).toISOString() : undefined
+}
+/** Offset of the Kepware server's local time from UTC, rounded to 15 min, from two clock readings. */
+export function offsetMinutes(utcIso: string, localIso: string): number | null {
+  const u = Date.parse(utcIso), l = Date.parse(localIso.replace(/Z$|[+-]\d\d:\d\d$/, '') + 'Z')
+  if (!Number.isFinite(u) || !Number.isFinite(l)) return null
+  return Math.round((l - u) / 900_000) * 15
+}
+
+/** Namespace index of Kepware's tags from the server NamespaceArray (i=2255). */
+export function kepwareNamespaceIndex(arr: unknown): number | null {
+  if (!Array.isArray(arr)) return null
+  const i = arr.findIndex(u => /kepserverex|kepware/i.test(String(u)))
+  return i >= 0 ? i : null
 }
 
 // ── Certificate read for the form (no trust decision; the administrator confirms) ──

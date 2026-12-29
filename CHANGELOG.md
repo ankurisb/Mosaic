@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.209] - 2026-12-29
+### Added
+- Kepware: stale values (Good but older than 3 × scan rate, at least 60 s, on Kepware's own clock) are flagged and
+  left out of read statistics; Uncertain quality counted separately; source timestamps returned.
+- Kepware: tag namespace index read from the server's NamespaceArray instead of assuming `ns=2`.
+- Kepware: certificate expiry warnings (30 days) for the OPC UA and Configuration API certificates, in setup checks
+  and health.
+- Kepware: event-log times converted to UTC using the server's clock (`_System._DateTime` / `_DateTimeLocal`); the
+  span of the log that was read is stated, with a warning when a busy log puts older faults out of reach.
+- Kepware: bulk reads batched per device with a pause between batches (Kepware polls every tag that is read).
+- Kepware: commissioning record download from the setup checks; Kepware pre-visit pack (/docs/kepware-previsit).
+### Fixed
+- `query_kepware` now applies data-access rules, like `query_mcp`.
+- A tag or device missing from the cached project triggers one re-read of the project (renamed/added in Kepware).
+
 ## [1.6.208] - 2026-12-29
 ### Added
 - `query_kepware` action `read`: current values of every tag matching a channel/device/pattern (up to 5,000), read

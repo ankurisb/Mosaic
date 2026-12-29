@@ -15,7 +15,7 @@ export interface UaEndpoint {
   securityPolicyUri: string
   securityLevel: number
   userTokenTypes: string[]
-  certificate: { thumbprintSha1: string; sha256: string; bytes: number } | null
+  certificate: { thumbprintSha1: string; sha256: string; bytes: number; validTo?: string } | null
 }
 export interface UaServerInfo { applicationUri: string; productUri: string; applicationName: string; endpoints: UaEndpoint[] }
 
@@ -224,7 +224,7 @@ export async function getServerEndpoints(endpointUrl: string, opts: { timeoutMs?
       const level = r.u8()
       endpoints.push({
         endpointUrl: url, securityMode: MODES[mode] || 'Invalid', securityPolicyUri: policy, securityLevel: level, userTokenTypes: tokens,
-        certificate: cert && cert.length ? { thumbprintSha1: thumbprint(leafDer(cert)), sha256: crypto.createHash('sha256').update(leafDer(cert)).digest('hex').toUpperCase(), bytes: cert.length } : null,
+        certificate: cert && cert.length ? { thumbprintSha1: thumbprint(leafDer(cert)), sha256: crypto.createHash('sha256').update(leafDer(cert)).digest('hex').toUpperCase(), bytes: cert.length, validTo: certValidTo(leafDer(cert)) } : null,
       })
     }
     // Close politely; the server drops the channel either way.
@@ -234,6 +234,11 @@ export async function getServerEndpoints(endpointUrl: string, opts: { timeoutMs?
     clearTimeout(timer)
     socket.end(); setTimeout(() => socket.destroy(), 200).unref()
   }
+}
+
+/** Expiry of a DER certificate (ISO), or undefined if it cannot be parsed. */
+export function certValidTo(der: Buffer): string | undefined {
+  try { return new Date(new crypto.X509Certificate(der).validTo).toISOString() } catch { return undefined }
 }
 
 /** OPC UA application certificate thumbprint convention: SHA-1 of the DER certificate, upper-case hex. */
