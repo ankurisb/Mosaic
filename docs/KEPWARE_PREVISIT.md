@@ -59,7 +59,7 @@ Note the certificate shown there (View certificate) for the same comparison.
 ## 6. On the day
 
 1. The Mosaic engineer adds the connection in Mosaic and runs **Setup checks**. Every item should read Pass, or Check with an agreed reason.
-2. Mosaic's first connection is rejected by Kepware until you trust it: OPC UA Configuration Manager → **Trusted Clients** → select the Mosaic certificate (`urn:mosaic…`) → **Trust** → Reinitialize. This is expected.
+2. Mosaic's first connection is rejected by Kepware until you trust it: OPC UA Configuration Manager → **Trusted Clients** → select the certificate named **OPC UA MCP Server** (`urn:mcp-kepware-…:UA:McpServer`) → **Trust** → Reinitialize. This is expected.
 3. Mosaic reads a few known tags. Compare one value per machine with the HMI or PLC, including at least one 32-bit value (Float/Long) on each Modbus device: a wrong word order gives a wrong number with Good quality.
 4. The engineer downloads the **commissioning record** from the setup checks for the site file.
 

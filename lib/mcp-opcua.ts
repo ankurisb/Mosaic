@@ -109,6 +109,18 @@ export function connectTimeoutMessage(cfg: OpcUaSessionCfg, timeoutMs: number, c
   return `${head}. The usual cause on a first connection: ${CLIENT_CERT_HINT(clientUri)} Otherwise check the security mode and the login.`
 }
 
+/** One sentence on why OPC UA reads fail, from the status codes the MCP server logged recently ('' if none apply). */
+export function opcErrorDiagnosis(codes: string[]): string {
+  const last = (re: RegExp) => [...codes].reverse().find(c => re.test(c))
+  const login = last(/^Bad(UserAccessDenied|IdentityToken(Rejected|Invalid)|UserSignatureInvalid)$/)
+  if (login) return `Diagnosis from the OPC UA server's recent status codes: it is rejecting Mosaic's login (${login}). The account may be disabled, its password changed, or it may have lost permission. Nothing was read; do not present any value as current.`
+  const cert = last(/^Bad(Certificate[A-Za-z]*|SecurityChecksFailed)$/)
+  if (cert) return `Diagnosis from the OPC UA server's recent status codes: ${cert}, the server does not trust Mosaic's client certificate (or the certificate is invalid). Nothing was read.`
+  const net = last(/^Bad(NotConnected|ConnectionRejected|CommunicationError|ServerNotConnected|Tcp[A-Za-z]+|Timeout|ConnectionClosed|HostUnknown|ResourceUnavailable|SecureChannelClosed)$/)
+  if (net) return `Diagnosis from the OPC UA server's recent status codes: the connection to the server is failing (${net}); the server may be down, restarting or unreachable. Nothing was read.`
+  return ''
+}
+
 /** Make sure Mosaic's OPC UA session is open on the MCP server for this connection. */
 export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSessionCfg, rpc: Rpc,
   deps: { readThumbprints?: (endpoint: string) => Promise<string[]>; connectTimeoutMs?: number; clientUri?: string; recentCodes?: () => Promise<string[]> } = {}): Promise<void> {

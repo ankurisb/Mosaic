@@ -22,7 +22,7 @@ import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
 import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, LITMUS_NATS_TOOLS, litmusPartial, litmusFuzzyWarning, LITMUS_NO_NATS_MSG, litmusHasNats, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
 import { isOpcUaCatalog } from './mcp-kepware'
-import { OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
+import { opcErrorDiagnosis, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
   riskyArgsInCall, type McpToolDef, type ToolClass, type ToolDecision,
@@ -625,7 +625,17 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   if (norm.isError) {
     await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, tool_error: true, chars, ms: Date.now() - started })
     const msg = typeof norm.value === 'string' ? norm.value : JSON.stringify(norm.value)
-    return { error: `The MCP tool reported an error: ${sanitizeToolText(msg, 600)}`, tool_error: true, via: 'mcp', connection: c.label }
+    // OPC UA: the MCP server often reports only "not connected" while it retries in the background; the reason
+    // (login rejected, certificate untrusted, network) is in its log as an OPC UA status code. Say which.
+    let diag = ''
+    if (isOpc) {
+      try {
+        const sidecar = (await getDb()`SELECT sidecar_name FROM mcp_connections WHERE id=${id}` as Array<{ sidecar_name?: string | null }>)[0]?.sidecar_name
+        const codes = sidecar ? await (await import('./mcp-manager')).sidecarLastCodes(sidecar, 120) : []
+        diag = opcErrorDiagnosis(codes)
+      } catch { /* diagnosis is best-effort */ }
+    }
+    return { error: `The MCP tool reported an error: ${sanitizeToolText(msg, 600)}${diag ? ` ${diag}` : ''}`, tool_error: true, via: 'mcp', connection: c.label }
   }
   const extra: Record<string, unknown> = {}
   if (c.catalog_id === LITMUS_CATALOG_ID) {

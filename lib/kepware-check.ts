@@ -47,7 +47,7 @@ export async function runKepwareChecks(vals: Record<string, string>, deps: KepCh
     const ex1 = certExpiryFinding(opcTo, 'Kepware OPC UA server')
     if (ex1) add({ id: 'opcua_cert_expiry', title: 'OPC UA certificate expiry', status: ex1.severity === 'error' ? 'fail' : 'warn', detail: ex1.message, fix: ex1.fix })
     if (String(vals.OPCUA_AUTH || 'Username') !== 'Anonymous' && !String(vals.OPCUA_USERNAME || '').trim()) add({ id: 'opcua_login', title: 'OPC UA login', status: 'fail', detail: 'No Kepware username entered.', fix: 'Create a user in Kepware (Administration → Settings → User Manager) in a group that may read but not write tags, and enter it here.' })
-    add({ id: 'client_trust', title: 'Kepware trusts Mosaic', status: 'skip', detail: 'Checked when the connection is tested: Kepware rejects an untrusted client with BadSecurityChecksFailed.', fix: 'After the first test, open OPC UA Configuration Manager → Trusted Clients, select the Mosaic client certificate (urn:mosaic…) and click Trust, then Reinitialize.' })
+    add({ id: 'client_trust', title: 'Kepware trusts Mosaic', status: 'skip', detail: 'Checked when the connection is tested: Kepware rejects an untrusted client with BadSecurityChecksFailed.', fix: 'After the first test, open OPC UA Configuration Manager → Trusted Clients, select the client certificate named "OPC UA MCP Server" (application URI urn:mcp-kepware-…:UA:McpServer) and click Trust, then Reinitialize.' })
   }
 
   // 2. Configuration API

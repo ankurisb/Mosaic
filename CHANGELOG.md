@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.211] - 2026-12-29
+### Changed
+- Kepware inventory: one `content=serialize` request per channel, four channels at a time (falls back to walking the
+  tree); concurrent requests for the same project share one read. A 50,000-tag project took 23 s and two parallel
+  calls each re-read it.
+- Kepware health: the per-device spot-check is one OPC UA request instead of one per device (61 devices took 55–86 s).
+### Added
+- OPC UA errors (OPC UA and Kepware connections) now say why reads fail when the MCP server only reports "not
+  connected": the latest status code it logged (login rejected, certificate not trusted, connection failing).
+### Fixed
+- Kepware guidance named the Mosaic client certificate "urn:mosaic…"; Kepware shows it as "OPC UA MCP Server"
+  (urn:mcp-kepware-…:UA:McpServer).
+
 ## [1.6.210] - 2026-12-29
 ### Fixed
 - Kepware namespace: Kepware's NamespaceArray lists its server URI (which contains "KEPServerEX") before the tag

@@ -91,11 +91,12 @@ const BATCH = 500, MAX_TAGS = 5000, PAUSE_MS = 250
 
 interface ValRow { tag: string; node_id: string; device: string; data_type: string; value: unknown; status: string; quality: 'good' | 'uncertain' | 'bad' | 'not read'; ts?: string; stale?: boolean }
 
-async function readTags(id: string, tags: KepInventory['tags'], nowMs: number, ctx?: McpCallCtx) {
+async function readTags(id: string, tags: KepInventory['tags'], nowMs: number, ctx?: McpCallCtx, opts: { perDevice?: boolean } = {}) {
   const read = _kepInternal.read || callMcpTool
   const sleep = _kepInternal.sleep || ((ms: number) => new Promise<void>(r => setTimeout(r, ms)))
   const byDevice = new Map<string, typeof tags>()
-  for (const t of tags) { const k = `${t.channel}.${t.device}`; (byDevice.get(k) || byDevice.set(k, []).get(k)!).push(t) }
+  if (opts.perDevice === false) byDevice.set('*', tags)   // a few tags spread over many devices: one request
+  else for (const t of tags) { const k = `${t.channel}.${t.device}`; (byDevice.get(k) || byDevice.set(k, []).get(k)!).push(t) }
   const rows: ValRow[] = []
   const errors: string[] = []
   let calls = 0
@@ -108,7 +109,7 @@ async function readTags(id: string, tags: KepInventory['tags'], nowMs: number, c
       const r = await read(id, 'ReadValues', { nodeIds: ids }, ctx, { raw: true }) as Record<string, unknown>
       if (!r || r.error) {
         errors.push(`${device}: ${String(r?.error || 'no result').slice(0, 200)}`)
-        for (const t of chunk) rows.push({ tag: t.node_id.replace(/^ns=\d+;s=/, ''), node_id: t.node_id, device, data_type: t.data_type, value: null, status: 'not read', quality: 'not read' })
+        for (const t of chunk) rows.push({ tag: t.node_id.replace(/^ns=\d+;s=/, ''), node_id: t.node_id, device: `${t.channel}.${t.device}`, data_type: t.data_type, value: null, status: 'not read', quality: 'not read' })
         continue
       }
       const m = parseReadValues(r, ids)
@@ -117,11 +118,11 @@ async function readTags(id: string, tags: KepInventory['tags'], nowMs: number, c
         const status = v?.status ?? 'not returned'
         const quality = v ? qualityClass(status) : 'bad'
         const stale = quality === 'good' && isStale(v?.ts, t.scan_ms, nowMs)
-        rows.push({ tag: t.node_id.replace(/^ns=\d+;s=/, ''), node_id: t.node_id, device, data_type: t.data_type, value: v?.value ?? null, status, quality, ...(v?.ts ? { ts: v.ts } : {}), ...(stale ? { stale: true } : {}) })
+        rows.push({ tag: t.node_id.replace(/^ns=\d+;s=/, ''), node_id: t.node_id, device: `${t.channel}.${t.device}`, data_type: t.data_type, value: v?.value ?? null, status, quality, ...(v?.ts ? { ts: v.ts } : {}), ...(stale ? { stale: true } : {}) })
       }
     }
   }
-  return { rows, errors, calls, devices: byDevice.size }
+  return { rows, errors, calls, devices: new Set(tags.map(t => `${t.channel}.${t.device}`)).size }
 }
 
 export async function queryKepware(input: Record<string, unknown>, ctx?: McpCallCtx): Promise<unknown> {
@@ -259,7 +260,7 @@ export async function queryKepware(input: Record<string, unknown>, ctx?: McpCall
         }
         if (sample.length) {
           const nowMs = si.utc ? Date.parse(si.utc) : Date.now()
-          const { rows } = await readTags(id, sample.slice(0, 200), nowMs, ctx)
+          const { rows } = await readTags(id, sample.slice(0, 500), nowMs, ctx, { perDevice: false })
           for (const r of rows) {
             if (r.quality === 'good' && suspectFloat(r.value) && /modbus/i.test(inv.devices.find(d => `${d.channel}.${d.device}` === r.device)?.driver || '')) findings.push({ severity: 'warning', code: 'float_word_order', where: r.tag, message: `Float reads ${String(r.value)} with Good quality, a magnitude no real sensor gives: the 32-bit word order probably does not match the PLC.`, fix: 'Toggle "First word low in 32-bit data types" on the device (Data Encoding) and compare with the PLC/HMI.' })
             if (r.quality === 'good' && r.value === 0 && /^Float/.test(r.data_type) && /modbus/i.test(inv.devices.find(d => `${d.channel}.${d.device}` === r.device)?.driver || '')) findings.push({ severity: 'warning', code: 'float_zero', where: r.tag, message: 'Float reads exactly 0.0 with Good quality. On Modbus this is what a 32-bit word-order mismatch usually looks like (the low word of a typical float is 0); it may also be a real zero.', fix: 'Compare with the PLC/HMI while the machine runs. If the PLC shows a non-zero value, toggle "First word low in 32-bit data types" on the device (Data Encoding).' })

@@ -33,7 +33,7 @@ Settings → MCP servers → Add from catalogue → **PTC Kepware**.
 2. **Read server certificate** and compare the thumbprint with OPC UA Configuration Manager → Instance Certificates. Use it.
 3. Enter the Configuration API address (`https://<kepware-host>:57512`). **Read certificate**, check it, use it. The same user is used unless you enter a different one.
 4. **Run setup checks.** Each item says Pass, Check or Fix, with the menu to fix it in.
-5. **Provision & connect.** The first connection is rejected by Kepware with *BadSecurityChecksFailed*: Kepware does not yet trust Mosaic's client certificate. On the Kepware server, OPC UA Configuration Manager → **Trusted Clients**, select the `urn:mosaic…` certificate, **Trust**, then Reinitialize the runtime. Test the connection again.
+5. **Provision & connect.** The first connection is rejected by Kepware with *BadSecurityChecksFailed*: Kepware does not yet trust Mosaic's client certificate. On the Kepware server, OPC UA Configuration Manager → **Trusted Clients**, select the certificate named **OPC UA MCP Server** (application URI `urn:mcp-kepware-…:UA:McpServer`), **Trust**, then Reinitialize the runtime. Test the connection again.
 
 ## 3. What Mosaic checks before trusting values
 

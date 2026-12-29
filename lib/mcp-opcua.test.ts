@@ -133,3 +133,13 @@ describe('session handling', () => {
       { readThumbprints: async () => ['AA'], recentCodes: async () => ['BadUserAccessDenied'] })).rejects.toThrow(/rejected the login/)
   })
 })
+
+import { opcErrorDiagnosis } from './mcp-opcua'
+describe('opcErrorDiagnosis', () => {
+  it('names the cause from recent status codes, login first', () => {
+    expect(opcErrorDiagnosis(['BadSecureChannelClosed', 'BadUserAccessDenied', 'BadSessionIdInvalid'])).toMatch(/rejecting Mosaic's login \(BadUserAccessDenied\)/)
+    expect(opcErrorDiagnosis(['BadSecurityChecksFailed'])).toMatch(/does not trust/)
+    expect(opcErrorDiagnosis(['BadSecureChannelClosed'])).toMatch(/connection to the server is failing/)
+    expect(opcErrorDiagnosis(['BadNodeIdUnknown'])).toBe('')
+  })
+})

@@ -311,3 +311,24 @@ describe('read: stale and uncertain values', () => {
     expect(block).toMatch(/applyDataAccessRules/)
   })
 })
+
+describe('inventory via content=serialize', () => {
+  it('reads a channel in one request (nested groups, defaults omitted) and shares concurrent reads', async () => {
+    _resetKepwareCache()
+    let calls = 0
+    const ser: KepwareFetch = async (_c, path) => {
+      calls++
+      if (path === '/project') return { status: 200, body: '{}' }
+      if (path === '/project/channels') return { status: 200, body: JSON.stringify([{ [N]: 'Plant Area 1', 'servermain.MULTIPLE_TYPES_DEVICE_DRIVER': 'Simulator' }]) }
+      if (path === '/project/channels/Plant%20Area%201?content=serialize') return { status: 200, body: JSON.stringify({ channels: { [N]: 'Plant Area 1', devices: [
+        { [N]: 'Line A Robot', 'servermain.DEVICE_ID_STRING': '1', tag_groups: [{ [N]: 'Cell 3', tag_groups: [{ [N]: 'Station 7', tag_groups: [{ [N]: 'Axis Group', tag_groups: [{ [N]: 'Motor Set', tags: [tag('Motor Temp 1', 'RAMP (1000, 20, 80, 1)', 8)] }] }] }] }] },
+      ] } }) }
+      return { status: 404, body: '{}' }
+    }
+    const [a, b] = await Promise.all([readInventory('S1', cfg, { fetcher: ser }), readInventory('S1', cfg, { fetcher: ser })])
+    expect(a).toBe(b)
+    expect(calls).toBe(3)
+    expect(a.tags[0].node_id).toBe('ns=2;s=Plant Area 1.Line A Robot.Cell 3.Station 7.Axis Group.Motor Set.Motor Temp 1')
+    expect(a.devices[0]).toMatchObject({ simulated: false, collecting: true })
+  })
+})

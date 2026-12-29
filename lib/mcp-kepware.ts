@@ -170,52 +170,94 @@ export interface KepInventory {
 /** Read the whole project (channels → devices → tags, nested groups). Cached per connection. */
 const invCache = new Map<string, { at: number; inv: KepInventory }>()
 export function _resetKepwareCache() { invCache.clear() }
-export function forgetKepware(id: string) { invCache.delete(id) }
+export function forgetKepware(id: string) { for (const k of [...invCache.keys()]) if (k.startsWith(`${id}|`)) invCache.delete(k) }
 
+const invFlight = new Map<string, Promise<KepInventory>>()
+
+/** Read the whole project. One "serialize" request per channel (Kepware 6.x/7.x return the channel's devices,
+ *  tag groups and tags in one reply), four channels at a time; falls back to walking the tree. Cached per
+ *  connection + namespace; concurrent callers share one read. */
 export async function readInventory(cacheKey: string, cfg: KepwareCfg, opts: { fetcher?: KepwareFetch; maxAgeMs?: number; namespaceIndex?: number } = {}): Promise<KepInventory> {
-  const hit = invCache.get(cacheKey)
-  if (hit && Date.now() - hit.at < (opts.maxAgeMs ?? 5 * 60_000)) return hit.inv
-  const f = opts.fetcher || kepwareGet
   const ns = opts.namespaceIndex ?? 2
-  let project: Obj = {}
-  try { project = await getJson<Obj>(f, cfg, '/project') } catch { /* a reader without project-level rights still sees channels */ }
-  const channels = await getJson<Obj[]>(f, cfg, '/project/channels')
-  const inv: KepInventory = { at: Date.now(), channels: [], devices: [], tags: [], project }
-  for (const ch of channels) {
-    const chName = nameOf(ch)
-    const driver = String(ch['servermain.MULTIPLE_TYPES_DEVICE_DRIVER'] ?? '')
-    const devices = await getJson<Obj[]>(f, cfg, `/project/channels/${enc(chName)}/devices`)
-    inv.channels.push({ channel: chName, driver, devices: devices.length })
-    for (const dv of devices) {
-      const dvName = nameOf(dv)
-      inv.devices.push({
-        channel: chName, driver, device: dvName, model: dv['servermain.DEVICE_MODEL'],
-        id: String(dv['servermain.DEVICE_ID_STRING'] ?? dv['servermain.DEVICE_ID_DECIMAL'] ?? dv['servermain.DEVICE_ID_HEXADECIMAL'] ?? ''),
-        simulated: dv['servermain.DEVICE_SIMULATED'] === true,
-        collecting: dv['servermain.DEVICE_DATA_COLLECTION'] !== false,
-        settings: dv,
-      })
-      const walk = async (base: string, groupPath: string[]) => {
-        const tags = await getJson<Obj[]>(f, cfg, `${base}/tags`).catch(() => [] as Obj[])
-        for (const t of tags) {
-          const tag = nameOf(t)
-          const path = [chName, dvName, ...groupPath, tag].join('.')
-          inv.tags.push({
-            channel: chName, driver, device: dvName, group: groupPath.join('.'), tag,
-            address: String(t['servermain.TAG_ADDRESS'] ?? ''), data_type: dataTypeName(t['servermain.TAG_DATA_TYPE']),
-            access: ACCESS[Number(t['servermain.TAG_READ_WRITE_ACCESS'])] ?? String(t['servermain.TAG_READ_WRITE_ACCESS'] ?? ''),
-            scan_ms: Number.isFinite(Number(t['servermain.TAG_SCAN_RATE_MILLISECONDS'])) ? Number(t['servermain.TAG_SCAN_RATE_MILLISECONDS']) : null,
-            node_id: `ns=${ns};s=${path}`,
-          })
-        }
-        const groups = await getJson<Obj[]>(f, cfg, `${base}/tag_groups`).catch(() => [] as Obj[])
-        for (const g of groups) { const gn = nameOf(g); await walk(`${base}/tag_groups/${enc(gn)}`, [...groupPath, gn]) }
+  const key = `${cacheKey}|ns${ns}`
+  const hit = invCache.get(key)
+  if (hit && Date.now() - hit.at < (opts.maxAgeMs ?? 5 * 60_000)) return hit.inv
+  const flying = invFlight.get(key)
+  if (flying) return flying
+  const job = (async () => {
+    const f = opts.fetcher || kepwareGet
+    let project: Obj = {}
+    try { project = await getJson<Obj>(f, cfg, '/project') } catch { /* a reader without project-level rights still sees channels */ }
+    const channels = await getJson<Obj[]>(f, cfg, '/project/channels')
+    const perChannel: Array<{ channel: { channel: string; driver: string; devices: number }; devices: KepDevice[]; tags: KepTagRow[] }> = new Array(channels.length)
+    let next = 0
+    const worker = async () => {
+      for (;;) {
+        const i = next++; if (i >= channels.length) return
+        perChannel[i] = await readChannel(f, cfg, channels[i], ns)
       }
-      await walk(`/project/channels/${enc(chName)}/devices/${enc(dvName)}`, [])
     }
+    await Promise.all(Array.from({ length: Math.min(4, channels.length) }, worker))
+    const inv: KepInventory = { at: Date.now(), channels: [], devices: [], tags: [], project }
+    for (const c of perChannel) { if (!c) continue; inv.channels.push(c.channel); inv.devices.push(...c.devices); for (const t of c.tags) inv.tags.push(t) }
+    invCache.set(key, { at: Date.now(), inv })
+    return inv
+  })()
+  invFlight.set(key, job)
+  try { return await job } finally { invFlight.delete(key) }
+}
+
+function tagRow(t: Obj, chName: string, driver: string, dvName: string, groupPath: string[], ns: number): KepTagRow {
+  const tag = nameOf(t)
+  return {
+    channel: chName, driver, device: dvName, group: groupPath.join('.'), tag,
+    address: String(t['servermain.TAG_ADDRESS'] ?? ''), data_type: dataTypeName(t['servermain.TAG_DATA_TYPE'] ?? -1),
+    access: ACCESS[Number(t['servermain.TAG_READ_WRITE_ACCESS'])] ?? String(t['servermain.TAG_READ_WRITE_ACCESS'] ?? ''),
+    scan_ms: Number.isFinite(Number(t['servermain.TAG_SCAN_RATE_MILLISECONDS'])) ? Number(t['servermain.TAG_SCAN_RATE_MILLISECONDS']) : null,
+    node_id: `ns=${ns};s=${[chName, dvName, ...groupPath, tag].join('.')}`,
   }
-  invCache.set(cacheKey, { at: Date.now(), inv })
-  return inv
+}
+function deviceRow(dv: Obj, chName: string, driver: string): KepDevice {
+  return {
+    channel: chName, driver, device: nameOf(dv), model: dv['servermain.DEVICE_MODEL'],
+    id: String(dv['servermain.DEVICE_ID_STRING'] ?? dv['servermain.DEVICE_ID_DECIMAL'] ?? dv['servermain.DEVICE_ID_HEXADECIMAL'] ?? ''),
+    simulated: dv['servermain.DEVICE_SIMULATED'] === true,
+    collecting: dv['servermain.DEVICE_DATA_COLLECTION'] !== false,
+    settings: Object.fromEntries(Object.entries(dv).filter(([k]) => k !== 'tags' && k !== 'tag_groups')),
+  }
+}
+
+async function readChannel(f: KepwareFetch, cfg: KepwareCfg, ch: Obj, ns: number) {
+  const chName = nameOf(ch)
+  const driver = String(ch['servermain.MULTIPLE_TYPES_DEVICE_DRIVER'] ?? '')
+  const devices: KepDevice[] = [], tags: KepTagRow[] = []
+  // Fast path: the whole channel in one reply.
+  try {
+    const r = await getJson<Obj>(f, cfg, `/project/channels/${enc(chName)}?content=serialize`)
+    const body = (r && typeof r === 'object' && 'channels' in r ? r.channels : r) as Obj
+    const devs = Array.isArray(body?.devices) ? body.devices as Obj[] : null
+    if (devs) {
+      const walk = (node: Obj, dv: string, groupPath: string[]) => {
+        for (const t of (Array.isArray(node.tags) ? node.tags as Obj[] : [])) tags.push(tagRow(t, chName, driver, dv, groupPath, ns))
+        for (const g of (Array.isArray(node.tag_groups) ? node.tag_groups as Obj[] : [])) walk(g, dv, [...groupPath, nameOf(g)])
+      }
+      for (const dv of devs) { devices.push(deviceRow(dv, chName, driver)); walk(dv, nameOf(dv), []) }
+      return { channel: { channel: chName, driver, devices: devs.length }, devices, tags }
+    }
+  } catch { /* older servers or no permission for serialize: walk the tree */ }
+  const devs = await getJson<Obj[]>(f, cfg, `/project/channels/${enc(chName)}/devices`)
+  for (const dv of devs) {
+    const dvName = nameOf(dv)
+    devices.push(deviceRow(dv, chName, driver))
+    const walk = async (base: string, groupPath: string[]) => {
+      const ts = await getJson<Obj[]>(f, cfg, `${base}/tags`).catch(() => [] as Obj[])
+      for (const t of ts) tags.push(tagRow(t, chName, driver, dvName, groupPath, ns))
+      const groups = await getJson<Obj[]>(f, cfg, `${base}/tag_groups`).catch(() => [] as Obj[])
+      for (const g of groups) { const gn = nameOf(g); await walk(`${base}/tag_groups/${enc(gn)}`, [...groupPath, gn]) }
+    }
+    await walk(`/project/channels/${enc(chName)}/devices/${enc(dvName)}`, [])
+  }
+  return { channel: { channel: chName, driver, devices: devs.length }, devices, tags }
 }
 
 /** Tags matching channel/device/match (case-insensitive substring, or a * pattern on Channel.Device.Group.Tag). */
