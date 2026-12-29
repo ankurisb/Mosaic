@@ -298,6 +298,19 @@ export async function POST(req: Request) {
     if (!m) return Response.json({ error: 'Enter the Kepware OPC UA address (opc.tcp://<kepware-host>:49320).' }, { status: 400 })
     const safeUa = await assertUrlSafe(`http://${m[1]}:${m[2] || 49320}/`, 'lan')
     if (!safeUa.ok) return Response.json({ error: safeUa.reason || 'address not allowed' }, { status: 400 })
+    // The backup server's addresses get the same guard as the primary's.
+    const mb = /^opc\.tcp:\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?/i.exec(String(vals.OPCUA_ENDPOINT_BACKUP || ''))
+    if (String(vals.OPCUA_ENDPOINT_BACKUP || '').trim()) {
+      if (!mb) return Response.json({ error: 'Enter the backup OPC UA address as opc.tcp://<kepware-host>:49320.' }, { status: 400 })
+      const sb = await assertUrlSafe(`http://${mb[1]}:${mb[2] || 49320}/`, 'lan')
+      if (!sb.ok) return Response.json({ error: sb.reason || 'backup address not allowed' }, { status: 400 })
+    }
+    if (String(vals.KEPWARE_CONFIG_URL_BACKUP || '').trim()) {
+      let bu: { url: string }
+      try { bu = parseKepwareUrl(vals.KEPWARE_CONFIG_URL_BACKUP) } catch (e) { return Response.json({ error: `Backup: ${(e as Error).message}` }, { status: 400 }) }
+      const sb = await assertUrlSafe(`${bu.url}/`, 'lan')
+      if (!sb.ok) return Response.json({ error: sb.reason || 'backup address not allowed' }, { status: 400 })
+    }
     const { runKepwareChecks } = await import('@/lib/kepware-check')
     const result = await runKepwareChecks(vals)
     try { const { audit } = await import('@/lib/audit'); await audit(req, { id: session.id, email: session.email, role: session.role }, 'MCP_SETUP_CHECK', `mcp:${id || 'new-kepware'}`, result.ok ? 'success' : 'failure', { steps: result.steps.map(s => `${s.id}:${s.status}`) }) } catch { /* audit best-effort */ }
