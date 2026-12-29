@@ -43,6 +43,15 @@ export async function registerNode() {
     await runDataMigrations(getDb())
     log.info({ service: 'instrumentation' }, 'Data migrations ensured at startup')
 
+    // Start the built-in scheduler now, not on the first request: after a restart or deploy, scheduled reports and
+    // agents must run even if nobody opens Mosaic. Its first tick is 60 s away, after the server is listening.
+    try {
+      const { startBuiltInScheduler } = await import('@/lib/setup')
+      startBuiltInScheduler()
+    } catch (e) {
+      log.warn({ service: 'instrumentation', err: e }, 'Built-in scheduler failed to start at boot (it will start on the first request)')
+    }
+
     // Start the license checker (phone-home + grace). Never throws — licensing must
     // not prevent the app from booting; the gate itself decides feature access.
     try {

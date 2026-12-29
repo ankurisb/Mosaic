@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.220] - 2026-12-29
+### Fixed
+- Scheduled reports and agents run after a restart even when nobody opens Mosaic. Found live: after the 1.6.219
+  deploy no scheduler tick happened (an agent's 17:00 slot was missed) because the built-in scheduler was started as a
+  side effect of the first page or API request, not at boot. It now starts in the server's boot sequence
+  (instrumentation), so an overnight reboot or a deploy no longer silently skips the morning reports.
+
 ## [1.6.219] - 2026-12-29
 ### Fixed
 - Agent runs cut off by a restart no longer block the agent for an hour. Found live: a run open when 1.6.217 was

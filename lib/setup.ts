@@ -932,49 +932,8 @@ export async function setupDatabase() {
   }
 
   // -- Superset: set Public role permissions for embedded dashboards ----
-  // Built-in scheduler for self-hosted deployments (replaces Vercel Cron)
-  if (typeof process !== 'undefined' && !process.env.VERCEL && !(global as Record<string,unknown>).__mosaicSchedulerStarted) {
-    (global as Record<string, unknown>).__mosaicSchedulerStarted = true
-    // The scheduler triggers itself, so it must NOT go out over the public URL:
-    // routing a self-call through public DNS + TLS + Caddy means any cert, DNS
-    // or proxy hiccup silently stops every scheduled job (the fetch below
-    // swallows errors). Loopback keeps it independent of all of that.
-    // INTERNAL_APP_URL is an escape hatch if the app is ever fronted differently.
-    const internalUrl = process.env.INTERNAL_APP_URL || `http://127.0.0.1:${process.env.PORT || 3001}`
-    setInterval(() => {
-      // Resolve the secret per tick rather than once at boot: it is auto-
-      // generated on first use, so it may not exist yet when this starts, and
-      // resolving here lets the scheduler self-heal. getKey caches in env, so
-      // this is a cheap lookup after the first call.
-      void (async () => {
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-        const { ensureCronSecret } = await import('./keys')
-        const cronSecret = await ensureCronSecret()
-        if (cronSecret) headers['Authorization'] = `Bearer ${cronSecret}`
-        fetch(`${internalUrl}/api/integrations/scheduler`, { method: 'POST', headers })
-          .then(r => {
-            // Don't let a silently-failing self-call stop every scheduled job
-            // with no trace — this used to swallow everything.
-            if (!r.ok) log.warn({ service: 'scheduler-tick', status: r.status, url: internalUrl }, 'Scheduler self-call returned non-OK')
-          })
-          .catch(e => log.warn({ service: 'scheduler-tick', err: e, url: internalUrl }, 'Scheduler self-call failed'))
-      })()
-    }, 60_000)
-
-    // Daily audit tasks: chain verify + retention purge
-    // Run once at startup (after a short delay) then every 24h
-    const runDailyAuditTasks = async () => {
-      try {
-        const { scheduledChainVerify, purgeOldAuditEvents } = await import('./audit')
-        await scheduledChainVerify()
-        await purgeOldAuditEvents()
-      } catch (e) { log.warn({ service: 'audit-scheduler', err: e }, 'Daily audit tasks failed') }
-    }
-    setTimeout(runDailyAuditTasks, 10_000) // 10s after startup
-    setInterval(runDailyAuditTasks, 24 * 60 * 60_000) // then every 24h
-
-    log.info({ service: 'scheduler' }, 'Built-in scheduler started — firing every 60s')
-  }
+  // Built-in scheduler: normally already started at boot (instrumentation-node.ts); idempotent.
+  startBuiltInScheduler()
 
   // Fire-and-forget: never blocks Mosaic startup
   initSupersetPublicRole().catch(() => {})
@@ -1371,4 +1330,52 @@ async function initSupersetPublicRole(): Promise<void> {
     log.warn({ service: 'superset-init', err }, 'Non-fatal error setting Public role')
   }
 
+}
+
+/** Built-in scheduler for self-hosted deployments (replaces Vercel Cron): POSTs the scheduler route every 60 s, plus the
+ *  daily audit tasks. Started at server boot from instrumentation-node.ts, so scheduled reports and agents run after a
+ *  restart even when nobody opens Mosaic (it used to start only on the first page or API request). Idempotent. */
+export function startBuiltInScheduler() {
+  if (typeof process !== 'undefined' && !process.env.VERCEL && !(global as Record<string,unknown>).__mosaicSchedulerStarted) {
+    (global as Record<string, unknown>).__mosaicSchedulerStarted = true
+    // The scheduler triggers itself, so it must NOT go out over the public URL:
+    // routing a self-call through public DNS + TLS + Caddy means any cert, DNS
+    // or proxy hiccup silently stops every scheduled job (the fetch below
+    // swallows errors). Loopback keeps it independent of all of that.
+    // INTERNAL_APP_URL is an escape hatch if the app is ever fronted differently.
+    const internalUrl = process.env.INTERNAL_APP_URL || `http://127.0.0.1:${process.env.PORT || 3001}`
+    setInterval(() => {
+      // Resolve the secret per tick rather than once at boot: it is auto-
+      // generated on first use, so it may not exist yet when this starts, and
+      // resolving here lets the scheduler self-heal. getKey caches in env, so
+      // this is a cheap lookup after the first call.
+      void (async () => {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+        const { ensureCronSecret } = await import('./keys')
+        const cronSecret = await ensureCronSecret()
+        if (cronSecret) headers['Authorization'] = `Bearer ${cronSecret}`
+        fetch(`${internalUrl}/api/integrations/scheduler`, { method: 'POST', headers })
+          .then(r => {
+            // Don't let a silently-failing self-call stop every scheduled job
+            // with no trace — this used to swallow everything.
+            if (!r.ok) log.warn({ service: 'scheduler-tick', status: r.status, url: internalUrl }, 'Scheduler self-call returned non-OK')
+          })
+          .catch(e => log.warn({ service: 'scheduler-tick', err: e, url: internalUrl }, 'Scheduler self-call failed'))
+      })()
+    }, 60_000)
+
+    // Daily audit tasks: chain verify + retention purge
+    // Run once at startup (after a short delay) then every 24h
+    const runDailyAuditTasks = async () => {
+      try {
+        const { scheduledChainVerify, purgeOldAuditEvents } = await import('./audit')
+        await scheduledChainVerify()
+        await purgeOldAuditEvents()
+      } catch (e) { log.warn({ service: 'audit-scheduler', err: e }, 'Daily audit tasks failed') }
+    }
+    setTimeout(runDailyAuditTasks, 10_000) // 10s after startup
+    setInterval(runDailyAuditTasks, 24 * 60 * 60_000) // then every 24h
+
+    log.info({ service: 'scheduler' }, 'Built-in scheduler started — firing every 60s')
+  }
 }
