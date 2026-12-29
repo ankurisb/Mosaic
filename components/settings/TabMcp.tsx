@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import type { SessionUser } from '@/lib/auth'
 import { PageTitle, PageSub, INP, SEL, Btn, Badge, Field, Alert, Spinner, Toggle } from './ui'
 import LitmusWizard from './LitmusWizard'
+import KepwareChecks, { KepwareCertButton } from './KepwareChecks'
 
 interface McpConn {
   id: string
@@ -347,7 +348,10 @@ export default function TabMcp({ user }: { user: SessionUser }) {
                     placeholder={(f.secret || catForm.id) && catForm.id ? 'Leave blank to keep existing' : (f.placeholder || '')} />
                 )}
                 {f.help && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{f.help}</div>}
-                {entry.certPin === 'opcua' && f.key === 'OPCUA_CERT_THUMBPRINT' && (
+                {entry.certPin === 'kepware' && f.key === 'KEPWARE_CONFIG_CERT_SHA256' && (
+                  <KepwareCertButton id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, KEPWARE_CONFIG_CERT_SHA256: t } })} />
+                )}
+                {(entry.certPin === 'opcua' || entry.certPin === 'kepware') && f.key === 'OPCUA_CERT_THUMBPRINT' && (
                   <div style={{ marginTop: 8 }}>
                     <Btn size="sm" disabled={!!certInfo?.busy} onClick={() => readCert(catForm.values.OPCUA_ENDPOINT || '', catForm.id)}>{certInfo?.busy ? 'Reading…' : 'Read server certificate'}</Btn>
                     {certInfo?.error && <div style={{ marginTop: 8 }}><Alert variant="error">{certInfo.error}</Alert></div>}
@@ -379,6 +383,7 @@ export default function TabMcp({ user }: { user: SessionUser }) {
               </div>
             )}
 
+            {entry.wizard === 'kepware' && <KepwareChecks id={catForm.id} values={catForm.values} />}
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
               <Btn variant="primary" onClick={saveManaged} disabled={busy || !catForm.label}>{busy ? (catForm.id ? 'Updating…' : 'Provisioning…') : (catForm.id ? 'Update & restart' : 'Provision & connect')}</Btn>
               <Btn onClick={() => { setCatForm(null); setTestResult(null) }}>Cancel</Btn>

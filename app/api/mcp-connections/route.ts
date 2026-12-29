@@ -129,7 +129,7 @@ export async function POST(req: Request) {
     let ep = String(endpoint || '').trim()
     if (!ep && connId) {
       // Editing: re-read the certificate of the address already stored with the connection.
-      const rows = await sql`SELECT env_enc FROM mcp_connections WHERE id=${connId} AND catalog_id='opcua'`
+      const rows = await sql`SELECT env_enc FROM mcp_connections WHERE id=${connId} AND catalog_id IN ('opcua','kepware')`
       try { ep = String(JSON.parse(decrypt(String((rows[0] as { env_enc?: string })?.env_enc || ''))).OPCUA_ENDPOINT || '') } catch { /* none */ }
     }
     const m = /^opc\.tcp:\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?/i.exec(ep)
@@ -211,6 +211,8 @@ export async function POST(req: Request) {
     // Required-field validation against the descriptor.
     const missing = entry.fields.filter(f => f.required && String(vals[f.key] || '').trim() === '').map(f => f.label)
     if (missing.length) return Response.json({ error: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 })
+    if (entry.id === 'kepware' && String(vals.KEPWARE_CONFIG_URL || '').trim() && !String(vals.KEPWARE_CONFIG_CERT_SHA256 || '').trim())
+      return Response.json({ error: 'Confirm the Configuration API certificate (Read certificate) before saving, or leave the Configuration API address blank.' }, { status: 400 })
 
     // Litmus: the certificate is checked and the sidecar's trust file built BEFORE anything starts.
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
@@ -265,6 +267,40 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, result, report_md: litmusReportMarkdown(result, { site: site || undefined, by: session.email, mosaicVersion }) })
   }
 
+  // -- KEPWARE -- read the Configuration API certificate, and run the setup checks. Changes nothing on Kepware.
+  if (action === 'kepware-cert' || action === 'kepware-check') {
+    const { values, id } = body as { values?: Record<string, string>; id?: string }
+    let vals: Record<string, string> = {}
+    if (id) {   // editing: blank fields (secrets) keep the stored values
+      const rows = await sql`SELECT env_enc, catalog_id FROM mcp_connections WHERE id=${id}`
+      const row = rows[0] as { env_enc: string | null; catalog_id: string | null } | undefined
+      if (!row || row.catalog_id !== 'kepware') return Response.json({ error: 'Not a Kepware connection' }, { status: 400 })
+      try { vals = row.env_enc ? JSON.parse(decrypt(row.env_enc)) : {} } catch { /* corrupt */ }
+    }
+    for (const [k, v] of Object.entries(values || {})) if (v != null && String(v).trim() !== '') vals[k] = String(v)
+    const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+    const { parseKepwareUrl, readTlsCert, hasConfigApi } = await import('@/lib/mcp-kepware')
+    let cfgUrl: { url: string; host: string; port: number } | null = null
+    if (hasConfigApi(vals)) {
+      try { cfgUrl = parseKepwareUrl(vals.KEPWARE_CONFIG_URL) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+      const safe = await assertUrlSafe(`${cfgUrl.url}/`, 'lan')
+      if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+    }
+    if (action === 'kepware-cert') {
+      if (!cfgUrl) return Response.json({ error: 'Enter the Configuration API address (https://<kepware-host>:57512).' }, { status: 400 })
+      try { const c = await readTlsCert(cfgUrl.host, cfgUrl.port); return Response.json({ ok: true, sha256: c.sha256, subject: c.subject, issuer: c.issuer, names: c.names, valid_to: c.validTo, self_signed: c.selfSigned }) }
+      catch (e) { return Response.json({ error: `Could not read the certificate: ${(e as Error).message}` }, { status: 502 }) }
+    }
+    const m = /^opc\.tcp:\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?/i.exec(String(vals.OPCUA_ENDPOINT || ''))
+    if (!m) return Response.json({ error: 'Enter the Kepware OPC UA address (opc.tcp://<kepware-host>:49320).' }, { status: 400 })
+    const safeUa = await assertUrlSafe(`http://${m[1]}:${m[2] || 49320}/`, 'lan')
+    if (!safeUa.ok) return Response.json({ error: safeUa.reason || 'address not allowed' }, { status: 400 })
+    const { runKepwareChecks } = await import('@/lib/kepware-check')
+    const result = await runKepwareChecks(vals)
+    try { const { audit } = await import('@/lib/audit'); await audit(req, { id: session.id, email: session.email, role: session.role }, 'MCP_SETUP_CHECK', `mcp:${id || 'new-kepware'}`, result.ok ? 'success' : 'failure', { steps: result.steps.map(s => `${s.id}:${s.status}`) }) } catch { /* audit best-effort */ }
+    return Response.json({ ok: true, result })
+  }
+
   // -- MANAGED STATUS -- inspect a managed sidecar (running state + log tail) --
   if (action === 'managed-status') {
     const { id } = body as { id?: string }
@@ -299,6 +335,8 @@ export async function POST(req: Request) {
       const v = (values || {})[f.key]
       if (v != null && String(v).trim() !== '') next[f.key] = String(v)
     }
+    if (entry.id === 'kepware' && String(next.KEPWARE_CONFIG_URL || '').trim() && !String(next.KEPWARE_CONFIG_CERT_SHA256 || '').trim())
+      return Response.json({ error: 'Confirm the Configuration API certificate (Read certificate) before saving, or leave the Configuration API address blank.' }, { status: 400 })
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
     if (entry.certPin === 'litmus') {
       const r = await litmusPrepare(next); if ('error' in r) return Response.json({ error: r.error }, { status: 400 }); litmusExtras = r
@@ -324,6 +362,7 @@ export async function POST(req: Request) {
     // New login / certificate / server: drop Mosaic's MCP session and its record of the open OPC UA session.
     try { const { resetMcpSession } = await import('@/lib/mcp-gateway'); resetMcpSession(id) } catch { /* not loaded */ }
     try { const { forgetOpcSession } = await import('@/lib/mcp-opcua'); forgetOpcSession(id) } catch { /* not loaded */ }
+    try { const { forgetKepware } = await import('@/lib/mcp-kepware'); forgetKepware(id) } catch { /* not loaded */ }
     try { const { forgetLitmusPin } = await import('@/lib/mcp-litmus'); forgetLitmusPin(id) } catch { /* not loaded */ }
     return Response.json({ ok: true })
   }

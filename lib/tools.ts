@@ -739,6 +739,27 @@ Use this instead of looping query_mcp over machines 20 tags at a time — that r
     },
   },
   {
+    name: 'query_kepware',
+    description: 'Read a PTC Kepware server\'s project through its Configuration API (read-only), for a connection added as PTC Kepware. Kepware covers every machine onboarded in it whatever the protocol (Modbus, Siemens S7, Rockwell, Mitsubishi, BACnet ...). action "inventory": channels, devices and tags with driver, address, data type, scan rate and the OPC UA node_id to read (filter with channel, device, match e.g. "*Temperature"; paged with limit/offset). action "health": each device\'s communication error flag plus set-ups that give WRONG values with GOOD quality (Modbus device in server mode, simulated device, 32-bit word order), demo licences and recent communication errors; call it before trusting values and whenever values look zero, stale or odd. action "events": the Kepware event log, repeated messages folded with counts. Read values themselves with query_mcp ReadValues on the same connection.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        connection_id: { type: 'string', description: 'The Kepware MCP connection id' },
+        action: { type: 'string', enum: ['inventory', 'health', 'events'] },
+        channel: { type: 'string', description: 'inventory: only this channel' },
+        device: { type: 'string', description: 'inventory: only this device' },
+        match: { type: 'string', description: 'inventory: text in Channel.Device.Group.Tag or the address, or a * pattern such as "*.Temperature"' },
+        limit: { type: 'number', description: 'inventory: tags per page (default 200, max 1000); events: log entries to scan (default 200, max 1000)' },
+        offset: { type: 'number', description: 'inventory: paging offset' },
+        refresh: { type: 'boolean', description: 'inventory: re-read the project now instead of the 5-minute cache' },
+        level: { type: 'string', enum: ['all', 'error', 'warning', 'information', 'security'], description: 'events: warning = warnings and errors' },
+        source: { type: 'string', description: 'events: only entries whose source contains this (e.g. "Modbus")' },
+        since: { type: 'string', description: 'events: ISO-8601 start' },
+      },
+      required: ['connection_id', 'action'],
+    },
+  },
+  {
     name: 'draft_quality_report',
     description: `Draft a Nonconformance Report (NCR) or an 8D report as a Word document for the quality engineer to review and approve in Mosaic. Use when the user reports bad parts / a failed inspection ("we found bad parts", "raise an NCR", "write the 8D", "customer complaint on part X").
 
@@ -930,7 +951,7 @@ async function runToolCore(
   if (guardrailCtx?.allowedSources && guardrailCtx.allowedSources.length > 0) {
     // MCP connections share the source-id namespace (the picker lists them), so a pinned scope
     // must bound query_mcp / compute_oee too.
-    const SOURCE_TOOLS = new Set(['query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection', 'query_mcp', 'compute_oee', 'screen_fleet_tags'])
+    const SOURCE_TOOLS = new Set(['query_database', 'call_api', 'read_file_server', 'query_airbyte', 'query_prism', 'diagnose_api_connection', 'query_mcp', 'compute_oee', 'screen_fleet_tags', 'query_kepware'])
     if (SOURCE_TOOLS.has(name)) {
       const targetId = String(
         input.connection_id || input.server_id || input.service_id || input.source_id || ''
@@ -1386,6 +1407,10 @@ async function runToolCore(
         sort_by: input.sort_by ? String(input.sort_by) : undefined, top: input.top == null ? undefined : Number(input.top), rollup_by: input.rollup_by ? String(input.rollup_by) : undefined, budget_s: input.budget_s == null ? undefined : Number(input.budget_s),
           when: input.when && typeof input.when === 'object' ? input.when as { tag: string; min?: number; max?: number } : undefined },
         guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
+    }
+    case 'query_kepware': {
+      const { queryKepware } = await import('./kepware-tools')
+      return queryKepware(input, guardrailCtx ? { userId: guardrailCtx.userId, userEmail: guardrailCtx.userEmail, userRole: guardrailCtx.userRole, conversationId: guardrailCtx.conversationId } : undefined)
     }
     case 'draft_quality_report': {
       const { draftQualityReport } = await import('./quality-report')

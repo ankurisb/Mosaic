@@ -1,0 +1,93 @@
+// lib/kepware-check.ts — setup checks for a PTC Kepware connection (Settings → MCP servers → PTC Kepware → Run checks).
+// Each step is checked live from the Mosaic server: pass / warn / fail / skip with the exact fix in Kepware's own
+// menu names. Nothing here changes Kepware: OPC UA is read with GetEndpoints (discovery, no session) and the
+// Configuration API with GET requests only, sent only to the confirmed certificate.
+import { getServerEndpoints, serverThumbprints, normThumb, type UaServerInfo } from './opcua-endpoints'
+import { kepwareCfgFromValues, hasConfigApi, readTlsCert, kepwareGet, readInventory, configFindings, readEvents, eventFindings, httpError, type KepwareFetch, type KepwareCfg } from './mcp-kepware'
+
+export type StepStatus = 'pass' | 'warn' | 'fail' | 'skip'
+export interface CheckStep { id: string; title: string; status: StepStatus; detail: string; fix?: string }
+export interface KepwareCheckResult { at: string; ok: boolean; steps: CheckStep[]; config_cert?: { sha256: string; subject: string; names: string[]; valid_to: string; self_signed: boolean }; inventory?: { channels: number; devices: number; tags: number; drivers: string[] } }
+
+export interface KepCheckDeps {
+  endpoints: (ep: string) => Promise<UaServerInfo>
+  tlsCert: (host: string, port: number) => ReturnType<typeof readTlsCert>
+  fetcher: KepwareFetch
+}
+export const realKepDeps: KepCheckDeps = { endpoints: ep => getServerEndpoints(ep, { timeoutMs: 10_000 }), tlsCert: (h, p) => readTlsCert(h, p), fetcher: kepwareGet }
+
+const fmt = (hex: string) => (hex.match(/../g) || []).join(':')
+
+export async function runKepwareChecks(vals: Record<string, string>, deps: KepCheckDeps = realKepDeps): Promise<KepwareCheckResult> {
+  const steps: CheckStep[] = []
+  const add = (s: CheckStep) => { steps.push(s); return s }
+  const res: KepwareCheckResult = { at: new Date().toISOString(), ok: false, steps }
+
+  // 1. OPC UA endpoint
+  const ep = String(vals.OPCUA_ENDPOINT || '').trim()
+  let info: UaServerInfo | null = null
+  try { info = await deps.endpoints(ep) } catch (e) {
+    add({ id: 'opcua', title: 'Kepware OPC UA endpoint', status: 'fail', detail: `No answer from ${ep || '(no address)'}: ${(e as Error).message}.`,
+      fix: 'In the OPC UA Configuration Manager (Kepware tray icon) → Server Endpoints, add an endpoint on the network adapter Mosaic reaches (port 49320), not only localhost; open TCP 49320 in Windows Firewall for the Mosaic server; then Reinitialize the runtime.' })
+  }
+  if (info) {
+    const modes = [...new Set(info.endpoints.map(e => e.securityMode))]
+    const logins = [...new Set(info.endpoints.flatMap(e => e.userTokenTypes))].map(String)
+    const isKep = /kepware|kepserver|ptc/i.test(`${info.productUri} ${info.applicationUri} ${info.applicationName}`)
+    add({ id: 'opcua', title: 'Kepware OPC UA endpoint', status: isKep ? 'pass' : 'warn',
+      detail: `${info.applicationName || 'OPC UA server'} (${info.productUri || info.applicationUri}); security offered: ${modes.join(', ')}; logins: ${logins.join(', ')}.`,
+      ...(isKep ? {} : { fix: 'This does not identify itself as Kepware. Check the address points to the Kepware server (default port 49320).' }) })
+    if (!modes.some(m => /sign/i.test(m))) add({ id: 'opcua_security', title: 'OPC UA security', status: 'warn', detail: 'The endpoint offers no signed or encrypted security policy: values and the login cross the network in clear.', fix: 'OPC UA Configuration Manager → Server Endpoints → edit the endpoint and enable Basic256Sha256 Sign and Encrypt; untick None.' })
+    if (logins.some(l => /anonymous/i.test(l))) add({ id: 'opcua_anonymous', title: 'Anonymous login', status: 'warn', detail: 'Kepware accepts anonymous OPC UA clients. Its built-in "Anonymous Clients" group can write tags by default.', fix: 'Project properties → OPC UA → Allow anonymous login = No, and use a named read-only user.' })
+    const thumbs = serverThumbprints(info)
+    const pinned = normThumb(vals.OPCUA_CERT_THUMBPRINT)
+    if (!pinned) add({ id: 'opcua_cert', title: 'OPC UA server certificate', status: 'fail', detail: `Not confirmed yet. Kepware presents ${thumbs.map(fmt).join(', ') || 'no certificate'}.`, fix: 'Use "Read server certificate", compare the thumbprint with OPC UA Configuration Manager → Instance Certificates → View, then confirm it.' })
+    else add({ id: 'opcua_cert', title: 'OPC UA server certificate', status: thumbs.includes(pinned) ? 'pass' : 'fail', detail: thumbs.includes(pinned) ? 'Kepware presents the confirmed certificate.' : `Kepware now presents ${thumbs.map(fmt).join(', ')}, not the confirmed ${fmt(pinned)}.`, ...(thumbs.includes(pinned) ? {} : { fix: 'If Kepware\'s certificate was renewed, check the new one on the server and confirm it; otherwise another machine is answering at this address.' }) })
+    if (String(vals.OPCUA_AUTH || 'Username') !== 'Anonymous' && !String(vals.OPCUA_USERNAME || '').trim()) add({ id: 'opcua_login', title: 'OPC UA login', status: 'fail', detail: 'No Kepware username entered.', fix: 'Create a user in Kepware (Administration → Settings → User Manager) in a group that may read but not write tags, and enter it here.' })
+    add({ id: 'client_trust', title: 'Kepware trusts Mosaic', status: 'skip', detail: 'Checked when the connection is tested: Kepware rejects an untrusted client with BadSecurityChecksFailed.', fix: 'After the first test, open OPC UA Configuration Manager → Trusted Clients, select the Mosaic client certificate (urn:mosaic…) and click Trust, then Reinitialize.' })
+  }
+
+  // 2. Configuration API
+  if (!hasConfigApi(vals)) {
+    add({ id: 'config_api', title: 'Configuration API', status: 'warn', detail: 'Not set up: Mosaic will read values, but not the tag inventory, device health or the event log.', fix: 'Kepware Administration → Settings → Configuration API Service: Enable = Yes, HTTPS on port 57512, Allow insecure (HTTP) = No. Open TCP 57512 for the Mosaic server and enter https://<kepware-host>:57512 here.' })
+  } else {
+    let cfg: KepwareCfg | null = null
+    try { cfg = kepwareCfgFromValues(vals) } catch (e) { add({ id: 'config_api', title: 'Configuration API', status: 'fail', detail: (e as Error).message }) }
+    if (cfg) {
+      let cert: Awaited<ReturnType<typeof readTlsCert>> | null = null
+      try { cert = await deps.tlsCert(cfg.host, cfg.port) } catch (e) {
+        add({ id: 'config_api', title: 'Configuration API', status: 'fail', detail: `No HTTPS answer from ${cfg.url}: ${(e as Error).message}.`, fix: 'Enable the Configuration API Service with HTTPS (Administration → Settings → Configuration API Service), restart the KEPServerEX/Kepware Server Configuration API service, and open TCP 57512 from the Mosaic server.' })
+      }
+      if (cert) {
+        res.config_cert = { sha256: cert.sha256, subject: cert.subject, names: cert.names, valid_to: cert.validTo, self_signed: cert.selfSigned }
+        if (!cfg.certSha256) add({ id: 'config_cert', title: 'Configuration API certificate', status: 'fail', detail: `Not confirmed yet. Kepware presents SHA-256 ${fmt(cert.sha256)} (${cert.subject}; valid to ${cert.validTo}).`, fix: 'Confirm it with "Read certificate" after checking it on the Kepware server (Configuration API Service → View certificate).' })
+        else if (cfg.certSha256 !== cert.sha256) add({ id: 'config_cert', title: 'Configuration API certificate', status: 'fail', detail: `Kepware now presents ${fmt(cert.sha256)}, not the confirmed ${fmt(cfg.certSha256)}.`, fix: 'If it was renewed, check and confirm the new certificate.' })
+        else {
+          add({ id: 'config_cert', title: 'Configuration API certificate', status: 'pass', detail: `Confirmed certificate (${cert.subject}; valid to ${cert.validTo}).` })
+          const r = await deps.fetcher(cfg, '/project/channels').catch(e => ({ status: 0, body: String((e as Error).message) }))
+          if (r.status !== 200) add({ id: 'config_login', title: 'Configuration API login', status: 'fail', detail: r.status ? httpError(r.status, '/project/channels', r.body) : `Request failed: ${r.body}`, fix: 'Check the user and password. Kepware\'s Administrator account has a blank password after a silent install: never use it; create a read-only user instead.' })
+          else {
+            add({ id: 'config_login', title: 'Configuration API login', status: 'pass', detail: `Logged in as ${cfg.username}; the project can be read.` })
+            if (/^administrator$/i.test(cfg.username)) add({ id: 'config_user', title: 'Read-only user', status: 'warn', detail: 'The Administrator account is used. It can change the project and every tag.', fix: 'Create a user group with only read permissions (I/O tag read, System tag read, Browse, View event log) and a user in it, and use that user here.' })
+            try {
+              const inv = await readInventory(`check:${cfg.url}`, cfg, { fetcher: deps.fetcher, maxAgeMs: 0 })
+              const drivers = [...new Set(inv.devices.map(d => d.driver))]
+              res.inventory = { channels: inv.channels.length, devices: inv.devices.length, tags: inv.tags.length, drivers }
+              add({ id: 'inventory', title: 'Project inventory', status: inv.tags.length ? 'pass' : 'warn', detail: `${inv.channels.length} channel(s), ${inv.devices.length} device(s), ${inv.tags.length} tag(s); drivers: ${drivers.join(', ') || 'none'}.`, ...(inv.tags.length ? {} : { fix: 'The project has no static tags (dynamic addressing only, or the user lacks permission). Mosaic can still read values by node id.' }) })
+              const fs = configFindings(inv, [cfg.host, (/^opc\.tcp:\/\/(\[[^\]]+\]|[^:/]+)/i.exec(ep) || [])[1] || ''].filter(Boolean))
+              for (const f of fs) add({ id: `cfg_${f.code}`, title: `${f.where}`, status: f.severity === 'error' ? 'fail' : f.severity === 'warning' ? 'warn' : 'pass', detail: f.message, fix: f.fix })
+            } catch (e) { add({ id: 'inventory', title: 'Project inventory', status: 'fail', detail: (e as Error).message }) }
+            try {
+              const ev = await readEvents(cfg, { limit: 500, level: 'warning' }, deps.fetcher)
+              const fs = eventFindings(ev.events)
+              add({ id: 'events', title: 'Event log', status: fs.length ? 'warn' : 'pass', detail: fs.length ? `${fs.length} issue(s) in the last ${ev.scanned} entries.` : `Readable; no licence or communication problems in the last ${ev.scanned} entries.` })
+              for (const f of fs) add({ id: `ev_${f.code}`, title: f.where, status: f.severity === 'error' ? 'fail' : 'warn', detail: f.message, fix: f.fix })
+            } catch (e) { add({ id: 'events', title: 'Event log', status: 'warn', detail: (e as Error).message, fix: 'Give the user\'s group "View event log" permission.' }) }
+          }
+        }
+      }
+    }
+  }
+  res.ok = !steps.some(s => s.status === 'fail' && !s.id.startsWith('cfg_') && !s.id.startsWith('ev_'))
+  return res
+}

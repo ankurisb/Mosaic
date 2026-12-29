@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.207] - 2026-12-29
+### Added
+- PTC Kepware connector (Settings → MCP servers → PTC Kepware). Reads every machine onboarded in Kepware, whatever
+  its protocol (Modbus, Siemens S7, Rockwell, Mitsubishi, BACnet ...), through two read-only Kepware interfaces:
+  values over Kepware's OPC UA server (the pinned OPC Foundation MCP server, same session and policy as OPC UA) and
+  the project over the Configuration API (HTTPS, GET only, admin paths refused, certificate pinned by SHA-256 and
+  checked before the login is sent).
+- `query_kepware` tool: `inventory` (channels, devices, tags with driver, address, data type and OPC UA node id;
+  filtered and paged; 10,000+ tag projects), `health` (each device's `_System._Error` flag plus set-ups that give
+  wrong values with Good quality: Modbus device in server mode, simulated devices, 32-bit word order, demo licence,
+  anonymous OPC UA) and `events` (event log, repeats folded).
+- Setup checks in the connection form (endpoint, security, anonymous login, both certificates, login, read-only
+  user, inventory, configuration findings, event log) and the guide /docs/kepware.
+
 ## [1.6.206] - 2026-12-28
 ### Changed
 - Report PDFs are no longer stored. A scheduled digest is generated, emailed to its recipients and discarded; Run now

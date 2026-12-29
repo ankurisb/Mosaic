@@ -15,6 +15,7 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'ignition':     { file: 'IGNITION.md',      title: 'Connect Ignition' },
   'opcua':        { file: 'OPCUA.md',         title: 'Connect OPC UA' },
   'litmus':       { file: 'LITMUS.md',        title: 'Connect Litmus Edge' },
+  'kepware':      { file: 'KEPWARE.md',       title: 'Connect PTC Kepware' },
   'litmus-previsit': { file: 'LITMUS_PREVISIT.md', title: 'Litmus Edge: pre-visit pack' },
 }
 

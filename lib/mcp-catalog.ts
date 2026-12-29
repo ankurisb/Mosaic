@@ -45,8 +45,8 @@ export interface McpCatalogEntry {
   dataDir?: string           // a private persistent volume mounted here (e.g. a certificate store that must survive restarts)
   cmd?: string[]             // arguments appended to the image's entrypoint (plain tokens, no shell)
   // fixedEnv values may use {{SIDECAR_NAME}} (the container's name on the Mosaic network).
-  certPin?: 'opcua' | 'litmus'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
-  wizard?: 'litmus'          // guided setup with live checks (Settings → MCP servers)
+  certPin?: 'opcua' | 'litmus' | 'kepware'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
+  wizard?: 'litmus' | 'kepware'        // guided setup with live checks (Settings → MCP servers)
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -127,6 +127,43 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'OPCUA_USERNAME', label: 'Username', sessionOnly: true, group: 'auth', help: 'Only for Login = Username. Use a read-only account on the OPC UA server.' },
       { key: 'OPCUA_PASSWORD', label: 'Password', secret: true, sessionOnly: true, group: 'auth' },
       { key: 'OPCUA_CERT_THUMBPRINT', label: 'Server certificate thumbprint (SHA-1)', required: true, sessionOnly: true, placeholder: 'read it with the button, then check it', help: 'Mosaic connects only while the server presents this certificate. Compare it with the one shown on the OPC UA server before saving.' },
+    ],
+  },
+  {
+    id: 'kepware',
+    name: 'PTC Kepware (Kepware Server / KEPServerEX)',
+    blurb: 'Every machine onboarded in Kepware, whatever its protocol (Modbus, Siemens S7, Rockwell, Mitsubishi, BACnet, ...): live values and browse over Kepware\'s OPC UA server, plus the project inventory, device health and event log from its Configuration API. Read-only in Mosaic.',
+    // Values travel through the same pinned OPC Foundation MCP server as the OPC UA connector.
+    image: 'ghcr.io/opcfoundation/uanetstandard/mcpserver@sha256:0856d5f7b76cf0e045a63bfb811e0694c29f3bdf99b23d0e8e761f69f5d5d3cc',
+    port: 5100,
+    transport: 'http',
+    path: '/mcp',
+    color: '#0B5394',
+    memoryMb: 512,
+    dataDir: '/home/app',
+    cmd: ['--transport', 'http', '--port', '5100'],
+    fixedEnv: {
+      HOME: '/home/app',
+      Kestrel__Endpoints__Http__Url: 'http://0.0.0.0:5100',
+      McpServer__Http__AllowedHosts__0: '{{SIDECAR_NAME}}',
+      OPCUA_MCP_TOOL_PROFILE: 'services,history',
+    },
+    generatedToken: { env: 'OPCUA_MCP_HTTP_TOKEN' },
+    guide: '/docs/kepware',
+    certPin: 'kepware',
+    wizard: 'kepware',
+    authNote: 'Mosaic opens the OPC UA session and calls the Configuration API itself with the logins below; the AI never sees them. Use a Kepware user in a read-only group. Run the setup checks before saving.',
+    fields: [
+      { key: 'OPCUA_ENDPOINT', label: 'Kepware OPC UA address', required: true, sessionOnly: true, placeholder: 'opc.tcp://kepware01.plant.local:49320', help: 'Kepware\'s OPC UA endpoint (port 49320 by default). Kepware listens on localhost only until an endpoint is added for the network adapter (OPC UA Configuration Manager).' },
+      { key: 'OPCUA_SECURITY_MODE', label: 'Security mode', sessionOnly: true, options: ['', 'SignAndEncrypt', 'Sign', 'None'], placeholder: 'strongest offered', help: 'Leave blank to use the strongest the endpoint offers (Basic256Sha256 Sign & Encrypt on a default Kepware install).' },
+      { key: 'OPCUA_AUTH', label: 'OPC UA login', sessionOnly: true, options: ['Username', 'Anonymous'], default: 'Username', group: 'auth', help: 'Kepware refuses anonymous logins by default; keep it that way.' },
+      { key: 'OPCUA_USERNAME', label: 'Kepware username', sessionOnly: true, group: 'auth', help: 'A Kepware user (Administration → Settings → User Manager) in a group that may read tags but not write them. The same user is used for the Configuration API.' },
+      { key: 'OPCUA_PASSWORD', label: 'Kepware password', secret: true, sessionOnly: true, group: 'auth' },
+      { key: 'OPCUA_CERT_THUMBPRINT', label: 'OPC UA server certificate thumbprint (SHA-1)', required: true, sessionOnly: true, placeholder: 'read it with the button, then check it', help: 'Compare with Kepware\'s certificate in OPC UA Configuration Manager → Instance Certificates.' },
+      { key: 'KEPWARE_CONFIG_URL', label: 'Configuration API address', sessionOnly: true, placeholder: 'https://kepware01.plant.local:57512', help: 'HTTPS, port 57512 by default. Enable it in Administration → Settings → Configuration API Service. Without it Mosaic still reads values, but not the inventory, device health or event log.' },
+      { key: 'KEPWARE_API_USER', label: 'Configuration API user (if different)', sessionOnly: true, help: 'Leave blank to use the Kepware username above.' },
+      { key: 'KEPWARE_API_PASSWORD', label: 'Configuration API password (if different)', secret: true, sessionOnly: true },
+      { key: 'KEPWARE_CONFIG_CERT_SHA256', label: 'Configuration API certificate (SHA-256)', sessionOnly: true, placeholder: 'read it with the button, then check it', help: 'Mosaic sends the login only to this certificate.' },
     ],
   },
   {

@@ -21,7 +21,8 @@ import { log } from './logger'
 import { decrypt, encrypt } from './encrypt'
 import { mcpConnect, type McpClient, type McpTransport } from './mcp-client'
 import { LITMUS_CATALOG_ID, LITMUS_STRIPPED_ARGS, LITMUS_NATS_TOOLS, litmusPartial, litmusFuzzyWarning, LITMUS_NO_NATS_MSG, litmusHasNats, litmusDecision, litmusArgs, litmusCfgFromValues, litmusHeaders, ensureLitmusPin, forgetLitmusPin, tlsWarningIn, LitmusSetupError } from './mcp-litmus'
-import { OPCUA_CATALOG_ID, OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
+import { isOpcUaCatalog } from './mcp-kepware'
+import { OPCUA_HIDDEN, opcuaDecision, opcuaCfgFromValues, ensureOpcSession, forgetOpcSession, withSession, sessionLost, OpcUaSetupError, clientUriFor } from './mcp-opcua'
 import {
   classifyTool, decideCall, diffTools, applyDrift, fingerprintTools, toolHash, redactArgs, sanitizeToolText,
   riskyArgsInCall, type McpToolDef, type ToolClass, type ToolDecision,
@@ -272,7 +273,7 @@ export async function refreshTools(id: string, opts: { force?: boolean; ctx?: Mc
 
   if (!c.tools_fingerprint) {
     // Baseline.
-    if (c.catalog_id === OPCUA_CATALOG_ID) {
+    if (isOpcUaCatalog(c.catalog_id)) {
       // Managed OPC UA (official OPC Foundation server): Mosaic's curated policy — reads allowed,
       // everything that writes / calls methods / changes history, configuration or subscriptions blocked.
       for (const t of tools) policy[t.name] = opcuaDecision(t.name)
@@ -320,7 +321,7 @@ export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ n
   const out: Array<{ name: string; description: string; needs_approval: boolean; args?: string }> = []
   const conn = await loadConn(id)
   const catalogId = conn.catalog_id
-  const isOpc = catalogId === OPCUA_CATALOG_ID
+  const isOpc = isOpcUaCatalog(catalogId)
   const isLitmus = catalogId === LITMUS_CATALOG_ID
   let litmusNats = true
   if (isLitmus) { try { litmusNats = litmusHasNats(conn.env_enc ? JSON.parse(decrypt(conn.env_enc)) : {}) } catch { litmusNats = false } }
@@ -469,7 +470,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: verdict.rule, ms: Date.now() - started })
     return { error: verdict.reason, blocked: true, rule: verdict.rule }
   }
-  const isOpc = c.catalog_id === OPCUA_CATALOG_ID
+  const isOpc = isOpcUaCatalog(c.catalog_id)
   if (isOpc && OPCUA_HIDDEN.has(toolName)) {
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'opcua_managed_tool', ms: Date.now() - started })
     return { error: `"${toolName}" is not available: Mosaic opens and manages the OPC UA session itself (and discovery/configuration tools are disabled). Call the read tools directly; do not pass sessionName.`, blocked: true, rule: 'opcua_managed_tool' }
