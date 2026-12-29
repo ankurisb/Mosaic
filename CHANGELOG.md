@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.215] - 2026-12-29
+### Added
+- Kepware: optional backup server on the same connection (OPC UA address and certificate, Configuration API address
+  and certificate). Mosaic fails over only when the primary cannot be reached, never on a changed certificate or a
+  refused login; answers name the server that answered; a dead primary is skipped for a minute at a time. Setup checks
+  test the backup (certificates, login, same channel count) and flag a backup that shares the primary's certificate.
+### Fixed
+- Kepware inventory: nameless entries in a Configuration API reply are skipped and tag groups are walked at most 8
+  levels deep, so a malformed reply can no longer drive hundreds of requests.
+
 ## [1.6.214] - 2026-12-29
 ### Fixed
 - OPC UA and Kepware connections recover straight after the server restarts. Found live: after a Kepware runtime

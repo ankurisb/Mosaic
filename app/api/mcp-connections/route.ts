@@ -213,6 +213,8 @@ export async function POST(req: Request) {
     if (missing.length) return Response.json({ error: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 })
     if (entry.id === 'kepware' && String(vals.KEPWARE_CONFIG_URL || '').trim() && !String(vals.KEPWARE_CONFIG_CERT_SHA256 || '').trim())
       return Response.json({ error: 'Confirm the Configuration API certificate (Read certificate) before saving, or leave the Configuration API address blank.' }, { status: 400 })
+    if (entry.id === 'kepware' && ((String(vals.OPCUA_ENDPOINT_BACKUP || '').trim() && !String(vals.OPCUA_CERT_THUMBPRINT_BACKUP || '').trim()) || (String(vals.KEPWARE_CONFIG_URL_BACKUP || '').trim() && !String(vals.KEPWARE_CONFIG_CERT_SHA256_BACKUP || '').trim())))
+      return Response.json({ error: 'Confirm the backup server\'s certificates (run the setup checks, compare them on the backup server and paste them) before saving, or leave the backup addresses blank.' }, { status: 400 })
 
     // Litmus: the certificate is checked and the sidecar's trust file built BEFORE anything starts.
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
@@ -342,6 +344,8 @@ export async function POST(req: Request) {
     trimCredentials(next)
     if (entry.id === 'kepware' && String(next.KEPWARE_CONFIG_URL || '').trim() && !String(next.KEPWARE_CONFIG_CERT_SHA256 || '').trim())
       return Response.json({ error: 'Confirm the Configuration API certificate (Read certificate) before saving, or leave the Configuration API address blank.' }, { status: 400 })
+    if (entry.id === 'kepware' && ((String(next.OPCUA_ENDPOINT_BACKUP || '').trim() && !String(next.OPCUA_CERT_THUMBPRINT_BACKUP || '').trim()) || (String(next.KEPWARE_CONFIG_URL_BACKUP || '').trim() && !String(next.KEPWARE_CONFIG_CERT_SHA256_BACKUP || '').trim())))
+      return Response.json({ error: 'Confirm the backup server\'s certificates (run the setup checks, compare them on the backup server and paste them) before saving, or leave the backup addresses blank.' }, { status: 400 })
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
     if (entry.certPin === 'litmus') {
       const r = await litmusPrepare(next); if ('error' in r) return Response.json({ error: r.error }, { status: 400 }); litmusExtras = r

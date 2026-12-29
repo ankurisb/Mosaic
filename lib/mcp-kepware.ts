@@ -67,6 +67,34 @@ export function parseKepwareUrl(raw: string): { url: string; host: string; port:
 
 export const hasConfigApi = (v: Record<string, string>) => !!String(v.KEPWARE_CONFIG_URL || '').trim()
 
+/** The backup server's Configuration API (same login), when a second Kepware server is configured. */
+export function kepwareBackupCfg(v: Record<string, string>): KepwareCfg | null {
+  if (!String(v.KEPWARE_CONFIG_URL_BACKUP || '').trim()) return null
+  const p = parseKepwareUrl(v.KEPWARE_CONFIG_URL_BACKUP)
+  const prim = kepwareCfgFromValues(v)
+  return { ...p, username: prim.username, password: prim.password, certSha256: normSha256(v.KEPWARE_CONFIG_CERT_SHA256_BACKUP) }
+}
+
+/** A fetcher that uses the backup server when the primary cannot be reached (network errors only: a changed
+ *  certificate, a refused login or a 4xx answer never fail over). Reports which server answered. */
+export function failoverFetcher(primary: KepwareCfg, backup: KepwareCfg | null, base: KepwareFetch, onServe: (role: 'primary' | 'backup', why?: string) => void): KepwareFetch {
+  return async (_cfg, path, timeoutMs) => {
+    const down = primaryDown.get(primary.url)
+    if (backup && down && Date.now() - down.at < 60_000) { const r = await base(backup, path, timeoutMs); onServe('backup', down.why); return r }
+    try { const r = await base(primary, path, backup ? Math.min(timeoutMs ?? 20_000, 8_000) : timeoutMs); primaryDown.delete(primary.url); onServe('primary'); return r }
+    catch (e) {
+      if (!backup || e instanceof KepwareSetupError) throw e
+      const why = (e as Error).message
+      primaryDown.set(primary.url, { at: Date.now(), why })      // skip the dead primary for a minute instead of waiting on every call
+      const r = await base(backup, path, timeoutMs)
+      onServe('backup', why)
+      return r
+    }
+  }
+}
+const primaryDown = new Map<string, { at: number; why: string }>()
+export function _resetKepwareFailover() { primaryDown.clear() }
+
 export function kepwareCfgFromValues(v: Record<string, string>): KepwareCfg {
   const p = parseKepwareUrl(v.KEPWARE_CONFIG_URL || '')
   const own = String(v.KEPWARE_API_USER || '').trim()
@@ -188,7 +216,8 @@ export async function readInventory(cacheKey: string, cfg: KepwareCfg, opts: { f
     const f = opts.fetcher || kepwareGet
     let project: Obj = {}
     try { project = await getJson<Obj>(f, cfg, '/project') } catch { /* a reader without project-level rights still sees channels */ }
-    const channels = await getJson<Obj[]>(f, cfg, '/project/channels')
+    const chRaw = await getJson<Obj[]>(f, cfg, '/project/channels')
+    const channels = (Array.isArray(chRaw) ? chRaw : []).filter(c => !!nameOf(c))
     const perChannel: Array<{ channel: { channel: string; driver: string; devices: number }; devices: KepDevice[]; tags: KepTagRow[] }> = new Array(channels.length)
     let next = 0
     const worker = async () => {
@@ -248,12 +277,14 @@ async function readChannel(f: KepwareFetch, cfg: KepwareCfg, ch: Obj, ns: number
   const devs = await getJson<Obj[]>(f, cfg, `/project/channels/${enc(chName)}/devices`)
   for (const dv of devs) {
     const dvName = nameOf(dv)
+    if (!dvName) continue
     devices.push(deviceRow(dv, chName, driver))
     const walk = async (base: string, groupPath: string[]) => {
       const ts = await getJson<Obj[]>(f, cfg, `${base}/tags`).catch(() => [] as Obj[])
       for (const t of ts) tags.push(tagRow(t, chName, driver, dvName, groupPath, ns))
       const groups = await getJson<Obj[]>(f, cfg, `${base}/tag_groups`).catch(() => [] as Obj[])
-      for (const g of groups) { const gn = nameOf(g); await walk(`${base}/tag_groups/${enc(gn)}`, [...groupPath, gn]) }
+      if (groupPath.length >= 8) return                                    // Kepware nests groups a few levels deep at most
+      for (const g of groups) { const gn = nameOf(g); if (!gn) continue; await walk(`${base}/tag_groups/${enc(gn)}`, [...groupPath, gn]) }
     }
     await walk(`/project/channels/${enc(chName)}/devices/${enc(dvName)}`, [])
   }

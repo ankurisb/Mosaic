@@ -46,6 +46,7 @@ export interface OpcUaSessionCfg {
   username?: string
   password?: string
   thumbprint?: string            // confirmed server certificate (SHA-1, hex)
+  backup?: { endpoint: string; thumbprint?: string }   // second server (e.g. a redundant Kepware), tried when the primary is unreachable
 }
 export function opcuaCfgFromValues(v: Record<string, string>): OpcUaSessionCfg {
   return {
@@ -55,6 +56,7 @@ export function opcuaCfgFromValues(v: Record<string, string>): OpcUaSessionCfg {
     username: v.OPCUA_USERNAME || undefined,
     password: v.OPCUA_PASSWORD || undefined,
     thumbprint: normThumb(v.OPCUA_CERT_THUMBPRINT) || undefined,
+    ...(String(v.OPCUA_ENDPOINT_BACKUP || '').trim() ? { backup: { endpoint: String(v.OPCUA_ENDPOINT_BACKUP).trim(), thumbprint: normThumb(v.OPCUA_CERT_THUMBPRINT_BACKUP) || undefined } } : {}),
   }
 }
 
@@ -88,6 +90,9 @@ const opening = new Map<string, Promise<void>>()
  *  same name does not replace it. Reopening therefore uses a new name; the old one is disconnected best-effort. */
 const names = new Map<string, { name: string; gen: number; stale: string[] }>()
 export function sessionNameFor(connId: string): string { return names.get(connId)?.name || OPCUA_SESSION }
+/** Which server the open session is on (primary or backup), for answers and the audit trail. */
+const active = new Map<string, { endpoint: string; role: 'primary' | 'backup'; failedOver: string[] }>()
+export function activeOpcServer(connId: string) { return active.get(connId) }
 export function forgetOpcSession(connId: string, opts: { rotate?: boolean } = {}) {
   live.delete(connId)
   if (opts.rotate) {
@@ -96,7 +101,7 @@ export function forgetOpcSession(connId: string, opts: { rotate?: boolean } = {}
     names.set(connId, { name: `${OPCUA_SESSION}-${gen}`, gen, stale: [...cur.stale, cur.name].slice(-4) })
   }
 }
-export function _resetOpcSessions() { live.clear(); opening.clear(); names.clear() }
+export function _resetOpcSessions() { live.clear(); opening.clear(); names.clear(); active.clear() }
 
 export class OpcUaSetupError extends Error {}
 
@@ -133,16 +138,8 @@ export function opcErrorDiagnosis(codes: string[]): string {
   return ''
 }
 
-/** Make sure Mosaic's OPC UA session is open on the MCP server for this connection. */
-export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSessionCfg, rpc: Rpc,
-  deps: { readThumbprints?: (endpoint: string) => Promise<string[]>; connectTimeoutMs?: number; clientUri?: string; recentCodes?: () => Promise<string[]> } = {}): Promise<void> {
-  const cur = live.get(connId)
-  if (cur && cur.key === key) return
-  const inflight = opening.get(connId)
-  if (inflight) return inflight
-  const job = (async () => {
-    if (!cfg.endpoint) throw new OpcUaSetupError('This OPC UA connection has no server address. Edit it in Settings → MCP servers.')
-    if (!cfg.thumbprint) throw new OpcUaSetupError('The OPC UA server\'s certificate has not been confirmed. Edit the connection in Settings → MCP servers and confirm the certificate thumbprint.')
+async function connectOne(connId: string, cfg: OpcUaSessionCfg, rpc: Rpc, deps: { readThumbprints?: (endpoint: string) => Promise<string[]>; connectTimeoutMs?: number; clientUri?: string; recentCodes?: () => Promise<string[]> }): Promise<void> {
+    if (!cfg.thumbprint) throw new OpcUaSetupError(`The certificate of the OPC UA server at ${cfg.endpoint} has not been confirmed. Edit the connection in Settings → MCP servers and confirm the certificate thumbprint.`)
     // Pin: the server must still present the certificate the administrator confirmed.
     const read = deps.readThumbprints || (async (ep: string) => serverThumbprints(await getServerEndpoints(ep, { timeoutMs: 10_000 })))
     let thumbs: string[]
@@ -181,7 +178,39 @@ export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSe
         : ''
       throw new OpcUaSetupError(`The OPC UA server refused the session.${hint} (${t.replace(/\s+/g, ' ').slice(0, 200)})`)
     }
-    live.set(connId, { key, at: Date.now() })
+}
+
+/** Make sure Mosaic's OPC UA session is open on the MCP server for this connection. */
+export async function ensureOpcSession(connId: string, key: string, cfg: OpcUaSessionCfg, rpc: Rpc,
+  deps: { readThumbprints?: (endpoint: string) => Promise<string[]>; connectTimeoutMs?: number; clientUri?: string; recentCodes?: () => Promise<string[]> } = {}): Promise<void> {
+  const cur = live.get(connId)
+  if (cur && cur.key === key) return
+  const inflight = opening.get(connId)
+  if (inflight) return inflight
+  const job = (async () => {
+    if (!cfg.endpoint) throw new OpcUaSetupError('This OPC UA connection has no server address. Edit it in Settings → MCP servers.')
+    // Primary first, then the backup server (if configured). Fail over only when a server cannot be reached
+    // or does not answer; a changed certificate or a rejected login stops here (those need an administrator).
+    const targets = [{ endpoint: cfg.endpoint, thumbprint: cfg.thumbprint, role: 'primary' as const },
+      ...(cfg.backup?.endpoint ? [{ endpoint: cfg.backup.endpoint, thumbprint: cfg.backup.thumbprint, role: 'backup' as const }] : [])]
+    const failures: string[] = []
+    for (const t of targets) {
+      try {
+        await connectOne(connId, { ...cfg, endpoint: t.endpoint, thumbprint: t.thumbprint }, rpc, deps)
+        live.set(connId, { key, at: Date.now() })
+        active.set(connId, { endpoint: t.endpoint, role: t.role, failedOver: t.role === 'backup' ? failures.slice() : [] })
+        return
+      } catch (e) {
+        const m = (e as Error).message
+        const unreachable = /^Could not reach|the connection failed/i.test(m) || (/did not accept a session within/i.test(m) && !/certificate|password|username|login|trust/i.test(m))
+        const reachable = !unreachable
+        if (reachable || targets.length === 1 || t.role === 'backup') {
+          if (failures.length) throw new OpcUaSetupError(`${failures.join(' ')} Backup server: ${m}`)
+          throw e
+        }
+        failures.push(`Primary server ${t.endpoint}: ${m}`)
+      }
+    }
   })()
   opening.set(connId, job)
   try { await job } finally { opening.delete(connId) }

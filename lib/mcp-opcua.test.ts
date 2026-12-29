@@ -4,7 +4,7 @@ import path from 'node:path'
 import { classifyTool } from './mcp-policy'
 import {
   opcuaDecision, OPCUA_HIDDEN, OPCUA_READ_TOOLS, withSession, sessionLost, ensureOpcSession, opcuaCfgFromValues,
-  forgetOpcSession, _resetOpcSessions, OPCUA_SESSION, OpcUaSetupError,
+  forgetOpcSession, _resetOpcSessions, OPCUA_SESSION, OpcUaSetupError, activeOpcServer,
 } from './mcp-opcua'
 
 // The real tools/list of the OPC Foundation OPC UA MCP Server 2.0.4.3 (profile services,history).
@@ -76,6 +76,28 @@ describe('session handling', () => {
     // a changed login (new key) reconnects
     await ensureOpcSession('c1', 'k2', cfg, f.rpc, { readThumbprints: async () => ['AAAA'] })
     expect(f.calls.filter(c => c.tool === 'Connect')).toHaveLength(2)
+  })
+  it('fails over to the backup server only when the primary cannot be reached, and reports it', async () => {
+    const bcfg = { ...cfg, backup: { endpoint: 'opc.tcp://plc-b:4840', thumbprint: 'BBBB' } }
+    const f = fakeRpc()
+    const read = async (ep: string) => { if (ep.includes('plc-b')) return ['BBBB']; throw new Error('connect ECONNREFUSED') }
+    await ensureOpcSession('fo1', 'k1', bcfg, f.rpc, { readThumbprints: read })
+    const connect = f.calls.filter(c => c.tool === 'Connect')
+    expect(connect).toHaveLength(1)
+    expect(connect[0].args.endpointUrl).toBe('opc.tcp://plc-b:4840')
+    expect(activeOpcServer('fo1')).toMatchObject({ role: 'backup', endpoint: 'opc.tcp://plc-b:4840' })
+    // primary reachable: primary is used
+    const g = fakeRpc()
+    await ensureOpcSession('fo2', 'k1', bcfg, g.rpc, { readThumbprints: async (ep: string) => ep.includes('plc-b') ? ['BBBB'] : ['AAAA'] })
+    expect(activeOpcServer('fo2')).toMatchObject({ role: 'primary', endpoint: 'opc.tcp://plc:4840' })
+    // a CHANGED certificate on the primary never fails over (that needs an administrator)
+    await expect(ensureOpcSession('fo3', 'k1', bcfg, fakeRpc().rpc, { readThumbprints: async (ep: string) => ep.includes('plc-b') ? ['BBBB'] : ['ZZZZ'] })).rejects.toThrow(/CHANGED/)
+    // both down: both reasons reported
+    await expect(ensureOpcSession('fo4', 'k1', bcfg, fakeRpc().rpc, { readThumbprints: async () => { throw new Error('ETIMEDOUT') } })).rejects.toThrow(/Primary server opc.tcp:\/\/plc:4840.*Backup server/)
+  })
+  it('reads the backup server settings from the stored values', () => {
+    expect(opcuaCfgFromValues({ OPCUA_ENDPOINT: 'opc.tcp://a:1', OPCUA_ENDPOINT_BACKUP: ' opc.tcp://b:1 ', OPCUA_CERT_THUMBPRINT_BACKUP: 'bb:cc' }).backup).toEqual({ endpoint: 'opc.tcp://b:1', thumbprint: 'BBCC' })
+    expect(opcuaCfgFromValues({ OPCUA_ENDPOINT: 'opc.tcp://a:1' }).backup).toBeUndefined()
   })
   it('refuses to connect when the server presents a different certificate', async () => {
     const f = fakeRpc()

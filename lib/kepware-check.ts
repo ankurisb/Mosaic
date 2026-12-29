@@ -3,11 +3,11 @@
 // menu names. Nothing here changes Kepware: OPC UA is read with GetEndpoints (discovery, no session) and the
 // Configuration API with GET requests only, sent only to the confirmed certificate.
 import { getServerEndpoints, serverThumbprints, normThumb, type UaServerInfo } from './opcua-endpoints'
-import { certExpiryFinding, kepwareCfgFromValues, hasConfigApi, readTlsCert, kepwareGet, readInventory, configFindings, readEvents, eventFindings, httpError, type KepwareFetch, type KepwareCfg } from './mcp-kepware'
+import { certExpiryFinding, kepwareCfgFromValues, kepwareBackupCfg, hasConfigApi, readTlsCert, kepwareGet, readInventory, configFindings, readEvents, eventFindings, httpError, type KepwareFetch, type KepwareCfg } from './mcp-kepware'
 
 export type StepStatus = 'pass' | 'warn' | 'fail' | 'skip'
 export interface CheckStep { id: string; title: string; status: StepStatus; detail: string; fix?: string }
-export interface KepwareCheckResult { at: string; ok: boolean; steps: CheckStep[]; config_cert?: { sha256: string; subject: string; names: string[]; valid_to: string; self_signed: boolean }; inventory?: { channels: number; devices: number; tags: number; drivers: string[] } }
+export interface KepwareCheckResult { at: string; ok: boolean; steps: CheckStep[]; config_cert?: { sha256: string; subject: string; names: string[]; valid_to: string; self_signed: boolean }; inventory?: { channels: number; devices: number; tags: number; drivers: string[] }; backup_opc_thumbprints?: string[]; backup_config_cert?: { sha256: string; subject: string; valid_to: string } }
 
 export interface KepCheckDeps {
   endpoints: (ep: string) => Promise<UaServerInfo>
@@ -93,6 +93,44 @@ export async function runKepwareChecks(vals: Record<string, string>, deps: KepCh
       }
     }
   }
+  // 3. Backup server (optional): reachable, certificates confirmed, login works, same project.
+  const bep = String(vals.OPCUA_ENDPOINT_BACKUP || '').trim()
+  if (bep) {
+    try {
+      const bi = await deps.endpoints(bep)
+      const bt = serverThumbprints(bi)
+      const bp = normThumb(vals.OPCUA_CERT_THUMBPRINT_BACKUP)
+      res.backup_opc_thumbprints = bt.map(fmt)
+      if (!bp) add({ id: 'backup_opcua_cert', title: 'Backup server: OPC UA certificate', status: 'fail', detail: `Not confirmed yet. The backup server presents ${bt.map(fmt).join(', ') || 'no certificate'}.`, fix: 'Compare it with OPC UA Configuration Manager → Instance Certificates on the backup server, then paste it in the backup thumbprint field.' })
+      else add({ id: 'backup_opcua_cert', title: 'Backup server: OPC UA certificate', status: bt.includes(bp) ? 'pass' : 'fail', detail: bt.includes(bp) ? `${bi.applicationName || 'OPC UA server'} at ${bep} presents the confirmed certificate.` : `It now presents ${bt.map(fmt).join(', ')}, not the confirmed ${fmt(bp)}.` })
+      if (bp && normThumb(vals.OPCUA_CERT_THUMBPRINT) === bp) add({ id: 'backup_same_cert', title: 'Backup server: own certificate', status: 'warn', detail: 'The backup server presents the same OPC UA certificate as the primary (a cloned machine). Mosaic cannot tell the two apart by certificate.', fix: 'Give each Kepware server its own instance certificate (OPC UA Configuration Manager → Instance Certificates → Reissue Certificate).' })
+      add({ id: 'backup_trust', title: 'Backup server trusts Mosaic', status: 'skip', detail: 'Checked when Mosaic first fails over. Trust the "OPC UA MCP Server" client certificate on the backup server too.', fix: 'On the backup server: OPC UA Configuration Manager → Trusted Clients → Trust the same "OPC UA MCP Server" certificate, then Reinitialize.' })
+    } catch (e) {
+      add({ id: 'backup_opcua', title: 'Backup server: OPC UA endpoint', status: 'warn', detail: `No answer from ${bep}: ${(e as Error).message}. Mosaic will keep using the primary; failover will not work while the backup is down.` })
+    }
+    const bcfg = kepwareBackupCfg(vals)
+    if (bcfg) {
+      try {
+        const c = await deps.tlsCert(bcfg.host, bcfg.port)
+        res.backup_config_cert = { sha256: c.sha256, subject: c.subject, valid_to: c.validTo }
+        if (!bcfg.certSha256 || bcfg.certSha256 !== c.sha256) add({ id: 'backup_config_cert', title: 'Backup server: Configuration API certificate', status: 'fail', detail: `${bcfg.certSha256 ? 'Changed' : 'Not confirmed yet'}: it presents SHA-256 ${fmt(c.sha256)} (${c.subject}).`, fix: 'Check it on the backup server and paste it in the backup certificate field.' })
+        else {
+          const r = await deps.fetcher(bcfg, '/project/channels').catch(e => ({ status: 0, body: String((e as Error).message) }))
+          if (r.status !== 200) add({ id: 'backup_config_login', title: 'Backup server: Configuration API login', status: 'fail', detail: r.status ? httpError(r.status, '/project/channels', r.body) : `Request failed: ${r.body}`, fix: 'Create the same read-only user on the backup server.' })
+          else {
+            const n = (x: unknown) => Array.isArray(x) ? x.length : 0
+            let prim = -1
+            if (hasConfigApi(vals)) { try { const pr = await deps.fetcher(kepwareCfgFromValues(vals), '/project/channels'); if (pr.status === 200) prim = n(JSON.parse(pr.body)) } catch { /* primary down */ } }
+            const bn = n((() => { try { return JSON.parse(r.body) } catch { return [] } })())
+            add({ id: 'backup_config_login', title: 'Backup server: Configuration API login', status: prim >= 0 && prim !== bn ? 'warn' : 'pass',
+              detail: prim >= 0 && prim !== bn ? `Logged in, but the backup project has ${bn} channel(s) and the primary ${prim}: the projects differ, so answers would change after a failover.` : `Logged in as ${bcfg.username}; ${bn} channel(s)${prim >= 0 ? ', same as the primary' : ''}.`,
+              ...(prim >= 0 && prim !== bn ? { fix: 'Copy the primary project to the backup server (File → Save As, then open it on the backup), or use Kepware Media Level Redundancy to keep them in step.' } : {}) })
+          }
+        }
+      } catch (e) { add({ id: 'backup_config_api', title: 'Backup server: Configuration API', status: 'warn', detail: `No HTTPS answer from ${bcfg.url}: ${(e as Error).message}.` }) }
+    }
+  }
+
   res.ok = !steps.some(s => s.status === 'fail' && !s.id.startsWith('cfg_') && !s.id.startsWith('ev_'))
   return res
 }

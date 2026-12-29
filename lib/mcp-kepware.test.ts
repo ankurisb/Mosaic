@@ -237,6 +237,7 @@ describe('query_kepware tool', () => {
 
 // ── Hardening (1.6.209) ─────────────────────────────────────────────────────────────────────────────
 import { qualityClass, isStale, certExpiryFinding, eventUtc, offsetMinutes, kepwareNamespaceIndex, normTs } from './mcp-kepware'
+import * as M from './mcp-kepware'
 
 describe('hardening helpers', () => {
   it('quality classes keep Uncertain apart', () => {
@@ -352,5 +353,31 @@ describe('licence expiry from the event log', () => {
       ev('2026-12-29T03:55:13', 'Time limited usage period on feature Modbus TCP/IP Ethernet has expired.'),
     ])
     expect(f.some(x => x.code === 'licence_expired')).toBe(false)
+  })
+})
+
+describe('backup Kepware server', () => {
+  const vals = { KEPWARE_CONFIG_URL: 'https://kep-a:57512', KEPWARE_CONFIG_CERT_SHA256: 'aa', KEPWARE_USERNAME: 'reader', KEPWARE_PASSWORD: 'pw',
+    KEPWARE_CONFIG_URL_BACKUP: 'https://kep-b:57512', KEPWARE_CONFIG_CERT_SHA256_BACKUP: 'bb' }
+  it('takes the login from the primary and its own pinned certificate', () => {
+    const b = M.kepwareBackupCfg(vals)!
+    expect(b).toMatchObject({ host: 'kep-b', port: 57512, certSha256: 'BB' })
+    expect(M.kepwareBackupCfg({ KEPWARE_CONFIG_URL: 'https://kep-a:57512' })).toBeNull()
+  })
+  it('fails over on a network error only, then skips the dead primary for a minute', async () => {
+    M._resetKepwareFailover()
+    const prim = M.kepwareCfgFromValues(vals), back = M.kepwareBackupCfg(vals)!
+    const hits: string[] = []
+    const base: M.KepwareFetch = async (c) => { hits.push(c.host); if (c.host === 'kep-a') throw new Error('connect ETIMEDOUT'); return { status: 200, body: '[]' } }
+    const served: string[] = []
+    const f = M.failoverFetcher(prim, back, base, r => served.push(r))
+    await f(prim, '/project/channels')
+    await f(prim, '/project/channels')
+    expect(hits).toEqual(['kep-a', 'kep-b', 'kep-b'])
+    expect(served).toEqual(['backup', 'backup'])
+    // a changed certificate never fails over
+    M._resetKepwareFailover()
+    const g = M.failoverFetcher(prim, back, async (c) => { if (c.host === 'kep-a') throw new M.KepwareSetupError('certificate has CHANGED'); return { status: 200, body: '[]' } }, () => {})
+    await expect(g(prim, '/project/channels')).rejects.toThrow(/CHANGED/)
   })
 })

@@ -164,6 +164,10 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'KEPWARE_API_USER', label: 'Configuration API user (if different)', sessionOnly: true, help: 'Leave blank to use the Kepware username above.' },
       { key: 'KEPWARE_API_PASSWORD', label: 'Configuration API password (if different)', secret: true, sessionOnly: true },
       { key: 'KEPWARE_CONFIG_CERT_SHA256', label: 'Configuration API certificate (SHA-256)', sessionOnly: true, placeholder: 'read it with the button, then check it', help: 'Mosaic sends the login only to this certificate.' },
+      { key: 'OPCUA_ENDPOINT_BACKUP', label: 'Backup Kepware server: OPC UA address (optional)', sessionOnly: true, placeholder: 'opc.tcp://kepware02.plant.local:49320', help: 'A second Kepware server with the same project (e.g. a redundant pair). Mosaic uses it only when the primary cannot be reached, and says so in its answers. Same login as above.' },
+      { key: 'OPCUA_CERT_THUMBPRINT_BACKUP', label: 'Backup server: OPC UA certificate thumbprint (SHA-1)', sessionOnly: true, placeholder: 'shown by the setup checks; compare on the backup server', help: 'Run the setup checks: they show the backup server\'s thumbprint to compare and paste here.' },
+      { key: 'KEPWARE_CONFIG_URL_BACKUP', label: 'Backup server: Configuration API address (optional)', sessionOnly: true, placeholder: 'https://kepware02.plant.local:57512' },
+      { key: 'KEPWARE_CONFIG_CERT_SHA256_BACKUP', label: 'Backup server: Configuration API certificate (SHA-256)', sessionOnly: true, placeholder: 'shown by the setup checks', help: 'Mosaic sends the login to the backup server only with this certificate.' },
     ],
   },
   {

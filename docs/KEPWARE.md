@@ -64,6 +64,15 @@ Tag node ids follow Kepware's naming: `ns=2;s=<Channel>.<Device>[.<Group>].<Tag>
 | Siemens TCP/IP Ethernet | `192.168.1.30` (bare IP). Set the model (S7-300/400/1200/1500); S7-200 does not accept DB addresses. |
 | Allen-Bradley ControlLogix | `<192.168.1.40>,1,0` (IP, backplane, slot). Prefer Symbolic protocol mode. |
 
+## 6. A second (backup) Kepware server
+
+If the site runs two Kepware servers with the same project (for example a Media Level Redundancy pair, or a standby PC), enter the backup server in the same connection: **Backup Kepware server: OPC UA address**, its OPC UA certificate thumbprint, and optionally its Configuration API address and certificate. The login is the same as the primary's, so create the same read-only user on both servers and trust Mosaic's "OPC UA MCP Server" client certificate on both.
+
+- Mosaic always tries the primary first. It switches to the backup only when the primary **cannot be reached** (no answer, connection refused, timeout). A changed certificate or a refused login on the primary never fails over: those need an administrator.
+- While on the backup, answers say so ("BACKUP server …, primary unreachable"), and Mosaic skips the dead primary for a minute at a time instead of waiting on every call. It returns to the primary once the session is reopened (after a restart of the session or of Mosaic).
+- The setup checks test the backup too: it answers, its certificates are the confirmed ones, the login works, and its project has the same number of channels as the primary's. A backup that presents the **same** certificate as the primary (a cloned PC) is flagged: give each server its own instance certificate.
+- Two **separate** Kepware servers with different projects are two connections, not a primary and a backup.
+
 ## Security summary
 
 - Mosaic never writes tags or changes the Kepware project. OPC UA write, method and configuration tools are blocked; the Configuration API client sends GET requests only and refuses user and licence administration paths.
