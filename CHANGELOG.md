@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.212] - 2026-12-29
+### Added
+- Kepware health and setup checks report an EXPIRED time-limited licence as an error, naming the stopped drivers.
+  Live test: when the demo licence expired, Kepware stopped the drivers, tags read as unknown node ids and every
+  device error flag stayed false, so only the event log showed it. Health now reads all event levels (it needs the
+  "Starting … device driver" entries to tell whether the driver came back).
+
 ## [1.6.211] - 2026-12-29
 ### Changed
 - Kepware inventory: one `content=serialize` request per channel, four channels at a time (falls back to walking the

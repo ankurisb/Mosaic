@@ -332,3 +332,25 @@ describe('inventory via content=serialize', () => {
     expect(a.devices[0]).toMatchObject({ simulated: false, collecting: true })
   })
 })
+
+describe('licence expiry from the event log', () => {
+  const ev = (last: string, message: string) => ({ event: 'Warning', source: 'Licensing', message, count: 1, last })
+  it('expired and not restarted → error naming the drivers', () => {
+    const f = eventFindings([
+      ev('2026-12-29T03:55:24', 'Stopping Modbus TCP/IP Ethernet device driver.'),
+      ev('2026-12-29T03:55:13', 'Time limited usage period on feature Modbus TCP/IP Ethernet has expired.'),
+      ev('2026-12-29T01:54:30', 'Starting Modbus TCP/IP Ethernet device driver.'),
+      ev('2026-12-29T01:54:30', 'Feature Modbus TCP/IP Ethernet is time limited and will expire on 12/29/2026 at  3:55 AM.'),
+    ])
+    expect(f.find(x => x.code === 'licence_expired')).toMatchObject({ severity: 'error' })
+    expect(f.find(x => x.code === 'licence_expired')!.message).toMatch(/Modbus TCP\/IP Ethernet/)
+    expect(f.some(x => x.code === 'licence_time_limited')).toBe(false)
+  })
+  it('driver started again after the expiry → no expiry error', () => {
+    const f = eventFindings([
+      ev('2026-12-29T04:05:00', 'Starting Modbus TCP/IP Ethernet device driver.'),
+      ev('2026-12-29T03:55:13', 'Time limited usage period on feature Modbus TCP/IP Ethernet has expired.'),
+    ])
+    expect(f.some(x => x.code === 'licence_expired')).toBe(false)
+  })
+})

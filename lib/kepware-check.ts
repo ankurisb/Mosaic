@@ -83,7 +83,7 @@ export async function runKepwareChecks(vals: Record<string, string>, deps: KepCh
               for (const f of fs) add({ id: `cfg_${f.code}`, title: `${f.where}`, status: f.severity === 'error' ? 'fail' : f.severity === 'warning' ? 'warn' : 'pass', detail: f.message, fix: f.fix })
             } catch (e) { add({ id: 'inventory', title: 'Project inventory', status: 'fail', detail: (e as Error).message }) }
             try {
-              const ev = await readEvents(cfg, { limit: 500, level: 'warning' }, deps.fetcher)
+              const ev = await readEvents(cfg, { limit: 1000, level: 'all' }, deps.fetcher)
               const fs = eventFindings(ev.events)
               add({ id: 'events', title: 'Event log', status: fs.length ? 'warn' : 'pass', detail: fs.length ? `${fs.length} issue(s) in the last ${ev.scanned} entries.` : `Readable; no licence or communication problems in the last ${ev.scanned} entries.` })
               for (const f of fs) add({ id: `ev_${f.code}`, title: f.where, status: f.severity === 'error' ? 'fail' : 'warn', detail: f.message, fix: f.fix })

@@ -214,7 +214,7 @@ export async function queryKepware(input: Record<string, unknown>, ctx?: McpCall
       const findings: Finding[] = [...configFindings(inv, [cfg.host, opcHost(vals)].filter(Boolean))]
       let evInfo: { scanned: number; covers: unknown; reach_warning?: string } = { scanned: 0, covers: null }
       try {
-        const ev = await readEvents(cfg, { limit: 1000, level: 'warning' }, fetcher)
+        const ev = await readEvents(cfg, { limit: 1000, level: 'all' }, fetcher)
         evInfo = { scanned: ev.scanned, covers: ev.covers, ...(ev.reach_warning ? { reach_warning: ev.reach_warning } : {}) }
         findings.push(...eventFindings(ev.events))
         if (ev.reach_warning) findings.push({ severity: 'info', code: 'event_log_busy', where: 'Event log', message: ev.reach_warning, fix: 'For older faults, read the log on the Kepware server or export it.' })

@@ -347,8 +347,20 @@ export function configFindings(inv: KepInventory, serverHosts: string[]): Findin
 /** Event-log checks: licence limits and devices that stopped answering. */
 export function eventFindings(events: Array<{ event: string; source: string; message: string; count: number; last: string }>): Finding[] {
   const out: Finding[] = []
-  const lic = events.filter(e => /time limited and will expire|demo|license.*(expired|limited)/i.test(e.message))
-  if (lic.length) {
+  // Expired demo/time-limited licence: Kepware stops the driver ("Time limited usage period on feature X has expired",
+  // "Stopping X device driver"). Its tags then read as unknown node ids while the device error flag stays false, so
+  // the event log is the only place this shows. Still in force unless the driver was started again afterwards.
+  const expired: string[] = []
+  for (const e of events) {
+    const m = /Time limited usage period on feature (.+?) has expired/i.exec(e.message)
+    if (!m) continue
+    const feat = m[1].trim()
+    const restarted = events.some(x => new RegExp(`Starting ${feat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} device driver`, 'i').test(x.message) && x.last > e.last)
+    if (!restarted && !expired.includes(feat)) expired.push(feat)
+  }
+  if (expired.length) out.push({ severity: 'error', code: 'licence_expired', where: 'Licensing', message: `The time-limited (demo) licence has EXPIRED for ${expired.join(', ')}: Kepware has stopped these drivers, so every device on them is not being read (tags read as unknown or Bad, and the device error flag stays false). This is a Kepware licensing outage, not a machine stop.`, fix: 'Activate the Kepware licence for these drivers, or restart the Kepware runtime for another demo period (lab only).' })
+  const lic = events.filter(e => !/has expired/i.test(e.message) && /time limited and will expire|demo|license.*(expired|limited)/i.test(e.message))
+  if (lic.length && !expired.length) {
     const feats = [...new Set(lic.map(e => (/Feature (.+?) is time limited/i.exec(e.message) || [])[1]).filter(Boolean))]
     out.push({ severity: 'warning', code: 'licence_time_limited', where: 'Licensing', message: `Time-limited (demo) licence${feats.length ? ` for ${feats.join(', ')}` : ''}: Kepware stops these drivers when it runs out (the free demo runs 2 hours per start). Values then go Bad: an outage of Kepware, not of the machines.${lic[0]?.message ? ` Latest: "${lic[0].message.slice(0, 140)}"` : ''}`, fix: 'Activate the Kepware licence for every driver in use.' })
   }
