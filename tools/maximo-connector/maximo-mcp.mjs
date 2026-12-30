@@ -33,7 +33,7 @@ const PIN = take('MAXIMO_CERT_SHA256').replace(/[^0-9a-f]/gi, '').toUpperCase()
 const ROOT = new URL((process.env.MAXIMO_URL || '').replace(/\/+$/, '') || 'https://maximo.invalid/maximo')
 const API = '/' + (process.env.MAXIMO_API_PATH || '/api').replace(/^\/+|\/+$/g, '')
 const PLAIN = ROOT.protocol === 'http:'
-const TIMEOUT_MS = parseInt(process.env.MAXIMO_TIMEOUT_MS || '60000', 10)
+const TIMEOUT_MS = Math.min(Math.max(parseInt(process.env.MAXIMO_TIMEOUT_MS || '', 10) || 60000, 1000), 600000)   // 1 s – 10 min
 const CONC = Math.max(1, Math.min(16, parseInt(process.env.MAXIMO_CONCURRENCY || '4', 10)))
 const SITES = String(process.env.MAXIMO_SITES || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
 if (MCP_TOKEN.length < 16) { console.error('maximo-mcp: MCP token missing or too short'); process.exit(1) }

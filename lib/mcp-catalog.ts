@@ -119,6 +119,7 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'MAXIMO_SITES', label: 'Sites this connection may read', placeholder: 'BEDFORD,NASHUA (blank = all the user may read)', help: 'Optional. Mosaic adds these sites to every query and refuses others, on top of the Maximo user\'s own site access.' },
       { key: 'MAXIMO_API_PATH', label: 'API route', default: '/api', placeholder: '/api', help: 'Leave /api (MAS and Maximo 7.6.1.2+). Only very old 7.6 systems need /oslc.' },
       { key: 'MAXIMO_CA_PEM', label: 'Company CA certificate (PEM, optional)', secret: true, group: 'auth', placeholder: '-----BEGIN CERTIFICATE----- …', help: 'Only if you prefer to trust your company CA instead of pinning one certificate. Pasted as text.' },
+      { key: 'MAXIMO_TIMEOUT_MS', label: 'Request timeout (ms, optional)', placeholder: '60000', help: 'How long one Maximo request may take before Mosaic gives up. Raise it (e.g. 120000) only for a slow Maximo; most requests take well under a second.' },
       { key: 'MAXIMO_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated network: with http:// the API key crosses the network unencrypted.' },
     ],
   },

@@ -4,6 +4,9 @@ All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+### Added
+- Maximo connection form: optional request timeout (`MAXIMO_TIMEOUT_MS`, default 60 s, clamped 1 s–10 min), so the
+  "raise the timeout" advice chat gives for a slow Maximo is something an admin can actually do.
 
 ## [1.6.223] - 2026-12-30
 ### Fixed
