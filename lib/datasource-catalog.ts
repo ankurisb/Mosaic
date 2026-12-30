@@ -10,6 +10,7 @@ export interface DsEntry {
   name: string
   category: DsCategory
   dialect?: string          // for category 'database' — pre-selects the dialect in the form
+  dbDefaults?: Record<string, string | boolean>  // non-secret form defaults for this entry (auth mode, read-only, port …)
   apiPreset?: string        // for category 'api' — pre-selects this built-in API template (PRESETS label)
   fileTransport?: string    // for category 'file' — pre-selects the file-server transport (smb/sftp/s3/sharepoint/local)
   icon?: string             // key into BRAND_ICONS; omit for a monogram fallback
@@ -25,11 +26,11 @@ export const DS_GROUPS = ['Data warehouses', 'Databases', 'Search & time-series'
 
 export const DATA_SOURCES: DsEntry[] = [
   // ---- Data warehouses ----
-  { id: 'snowflake', name: 'Snowflake', category: 'database', dialect: 'snowflake', icon: 'snowflake', color: '#29B5E8', group: 'Data warehouses', keywords: ['warehouse', 'cloud'], blurb: 'Cloud data warehouse' },
-  { id: 'databricks', name: 'Databricks', category: 'database', dialect: 'databricks', icon: 'databricks', color: '#FF3621', group: 'Data warehouses', keywords: ['lakehouse', 'spark', 'unity catalog'], blurb: 'Lakehouse / SQL warehouse' },
-  { id: 'bigquery', name: 'Google BigQuery', category: 'database', dialect: 'bigquery', icon: 'bigquery', color: '#669DF6', group: 'Data warehouses', keywords: ['gcp', 'google', 'warehouse'], blurb: 'Serverless warehouse on GCP' },
-  { id: 'redshift', name: 'Amazon Redshift', category: 'database', dialect: 'redshift', icon: 'redshift', color: '#8C4FFF', group: 'Data warehouses', keywords: ['aws', 'warehouse'], blurb: 'AWS data warehouse' },
-  { id: 'fabric', name: 'Microsoft Fabric / Synapse', category: 'database', dialect: 'mssql', color: '#0A7BC0', group: 'Data warehouses', keywords: ['azure', 'synapse', 'fabric', 'sql'], blurb: 'Azure SQL / Synapse / Fabric (TDS)' },
+  { id: 'snowflake', dbDefaults: { read_only: true }, name: 'Snowflake', category: 'database', dialect: 'snowflake', icon: 'snowflake', color: '#29B5E8', group: 'Data warehouses', keywords: ['warehouse', 'cloud'], blurb: 'Cloud data warehouse' },
+  { id: 'databricks', dbDefaults: { read_only: true }, name: 'Databricks', category: 'database', dialect: 'databricks', icon: 'databricks', color: '#FF3621', group: 'Data warehouses', keywords: ['lakehouse', 'spark', 'unity catalog'], blurb: 'Lakehouse / SQL warehouse' },
+  { id: 'bigquery', dbDefaults: { read_only: true }, name: 'Google BigQuery', category: 'database', dialect: 'bigquery', icon: 'bigquery', color: '#669DF6', group: 'Data warehouses', keywords: ['gcp', 'google', 'warehouse'], blurb: 'Serverless warehouse on GCP' },
+  { id: 'redshift', dbDefaults: { read_only: true }, name: 'Amazon Redshift', category: 'database', dialect: 'redshift', icon: 'redshift', color: '#8C4FFF', group: 'Data warehouses', keywords: ['aws', 'warehouse'], blurb: 'AWS data warehouse' },
+  { id: 'fabric', name: 'Microsoft Fabric / Synapse', category: 'database', dialect: 'mssql', dbDefaults: { auth_mode: 'entra_sp', read_only: true, port: '1433' }, color: '#0A7BC0', group: 'Data warehouses', keywords: ['azure', 'synapse', 'fabric', 'sql'], blurb: 'Azure SQL / Synapse / Fabric (TDS)' },
 
   // ---- Databases ----
   { id: 'postgres', name: 'PostgreSQL', category: 'database', dialect: 'postgres', icon: 'postgresql', color: '#4169E1', group: 'Databases', keywords: ['postgres', 'pg'], blurb: 'Relational database' },

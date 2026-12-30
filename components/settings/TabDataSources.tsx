@@ -82,7 +82,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   const onPick = (entry: DsEntry) => {
     const tab = (CATEGORY_TAB[entry.category] || 'databases') as SubTab
     if (entry.category === 'database' && entry.dialect) {
-      setDbPreset({ dialect: entry.dialect, nonce: Date.now() })
+      setDbPreset({ dialect: entry.dialect, values: entry.dbDefaults, nonce: Date.now() })
     } else if (entry.category === 'api') {
       setApiPreset({ label: entry.apiPreset || 'Custom', nonce: Date.now() })
     } else if (entry.category === 'file' && entry.fileTransport) {

@@ -4,6 +4,17 @@ All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+
+## [1.6.224] - 2026-12-30
+### Fixed
+- **Microsoft Fabric / Azure SQL with Entra sign-in never connected** ("Connection lost - socket hang up" in ~100 ms).
+  `mssql` 10 bundled its own tedious 16.7.1, which Fabric's SQL endpoint drops during the handshake; the
+  top-level tedious was newer but unused. Found on the first real Fabric workspace (the 1.6.28 test used a
+  fake host, which fails the same way). Upgraded to `mssql` 12.8.4 with tedious pinned to 20.4.4 (override);
+  verified the new driver reaches Microsoft sign-in on the real endpoint. All SQL Server paths use it.
+### Changed
+- Catalog: **Microsoft Fabric / Synapse** now opens the connection form with Entra service-principal sign-in,
+  port 1433 and **read-only on**; Snowflake, Databricks, BigQuery and Redshift also open with read-only on.
 ### Added
 - Maximo connection form: optional request timeout (`MAXIMO_TIMEOUT_MS`, default 60 s, clamped 1 s–10 min), so the
   "raise the timeout" advice chat gives for a slow Maximo is something an admin can actually do.

@@ -1,6 +1,6 @@
 {
   "name": "mosaic",
-  "version": "1.6.223",
+  "version": "1.6.224",
   "private": true,
   "scripts": {
     "dev": "concurrently \"next dev\" \"cd services/stats-sidecar && python3 main.py\"",
@@ -77,8 +77,11 @@
     "vitest": "^4.1.7"
   },
   "optionalDependencies": {
-    "mssql": "^10.0.4",
+    "mssql": "12.8.4",
     "ssh2": "^1.16.0"
   },
-  "description": "Mosaic — industrial AI platform by UGX Systems"
+  "description": "Mosaic — industrial AI platform by UGX Systems",
+  "overrides": {
+    "tedious": "20.4.4"
+  }
 }

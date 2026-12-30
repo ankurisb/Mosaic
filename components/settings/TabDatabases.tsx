@@ -153,7 +153,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
       // (password, connection_string, key_passphrase, mcp_token) stay blank.
       const v = preset.values
       if (v) {
-        const allow = ['label', 'dialect', 'environment', 'host', 'port', 'database_name', 'username', 'schema_name', 'ssl_mode', 'read_only']
+        const allow = ['label', 'dialect', 'environment', 'host', 'port', 'database_name', 'username', 'schema_name', 'ssl_mode', 'read_only', 'auth_mode', 'tenant_id']
         for (const k of allow) {
           if (v[k] === undefined || v[k] === null) continue
           base[k] = k === 'read_only' ? Boolean(v[k]) : String(v[k])
