@@ -81,3 +81,16 @@ export function buildMssqlConfig(conn: MssqlConnRow): MssqlConfig {
 
   return cfg
 }
+
+/** Cap a T-SQL query at n rows the way SQL Server accepts it: TOP goes after SELECT [ALL|DISTINCT], and a query
+ *  that already has its own TOP keeps it (min of the two would change its meaning less than doubling TOP breaks
+ *  it). Anything that is not a plain SELECT (CTE, set operations through WITH, etc.) is returned unchanged; the
+ *  caller's row cap still applies when reading the result. */
+export function mssqlTop(query: string, n: number): string {
+  const q = query.replace(/^\s+/, '')
+  const m = q.match(/^SELECT(\s+(?:ALL|DISTINCT))?\s+/i)
+  if (!m) return q
+  const rest = q.slice(m[0].length)
+  if (/^TOP\b/i.test(rest)) return q
+  return `${q.slice(0, 6)}${m[1] || ''} TOP ${Math.max(1, Math.floor(n))} ${rest}`
+}

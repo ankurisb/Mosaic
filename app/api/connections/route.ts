@@ -27,6 +27,35 @@ export async function POST(req: Request) {
   const body = await req.json()
   const { action } = body
 
+  // -- FABRIC / AZURE SQL (Entra service principal) setup checks (lib/fabric-check). Read-only: a token request,
+  // metadata/permission queries and one Fabric REST list. Works on form values before saving, or on a saved
+  // connection (blank fields keep the stored values; the secret never leaves the server).
+  if (action === 'fabric-check') {
+    const { id, values } = body as { id?: string; values?: Record<string, unknown> }
+    const v: Record<string, string> = {}
+    if (id) {
+      const rows = await sql`SELECT host, port, database_name, username, password_enc, tenant_id, auth_mode, label FROM db_connections WHERE id=${id}`
+      const row = rows[0] as Record<string, unknown> | undefined
+      if (!row) return Response.json({ error: 'Connection not found' }, { status: 404 })
+      if (row.auth_mode !== 'entra_sp') return Response.json({ error: 'Not an Entra service-principal connection' }, { status: 400 })
+      Object.assign(v, { host: String(row.host || ''), port: String(row.port || ''), database_name: String(row.database_name || ''), username: String(row.username || ''), tenant_id: String(row.tenant_id || ''), label: String(row.label || '') })
+      try { v.password = row.password_enc ? decrypt(String(row.password_enc)) : '' } catch { v.password = '' }
+    }
+    for (const k of ['host', 'port', 'database_name', 'username', 'password', 'tenant_id', 'label']) {
+      const x = values?.[k]; if (x != null && String(x).trim() !== '') v[k] = String(x).trim()
+    }
+    const host = (v.host || '').replace(/^tcp:/i, '').replace(/,\d+$/, '')
+    if (host) {
+      const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+      const safe = await assertUrlSafe(`https://${host}/`, 'lan')
+      if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+    }
+    const { runFabricChecks, defaultFabricDeps, fabricReportMarkdown } = await import('@/lib/fabric-check')
+    const result = await runFabricChecks({ host, port: Number(v.port) || 1433, database: v.database_name || '', tenantId: v.tenant_id || '', clientId: v.username || '', clientSecret: v.password || '' }, await defaultFabricDeps())
+    audit(req, { id: session.id, email: session.email, role: session.role }, 'DB_SETUP_CHECK', `connection:${id || 'new-fabric'}`, result.ok ? 'success' : 'failure', { kind: result.kind, steps: result.steps.map(s => `${s.id}:${s.status}`) })
+    return Response.json({ ok: true, result, report_md: fabricReportMarkdown(result, v.label || host) })
+  }
+
   if (action === 'create' || action === 'update') {
     const { id, label, dialect, environment, host, port, database_name, username, password, connection_string, schema_name, ssl_mode, ssl_ca, pool_min, pool_max, connect_timeout_ms, query_timeout_ms, read_only, mcp_endpoint, mcp_token, auth_mode, tenant_id, warehouse, role, http_path, key_passphrase } = body
     const passwordEnc = password ? encrypt(password) : null
@@ -147,11 +176,10 @@ export async function POST(req: Request) {
 
       if (dialect === 'mssql') {
         const mssql = await import('mssql')
-        const pool = conn.connection_string
-          ? await mssql.connect(decrypt(conn.connection_string as string))
-          : await mssql.connect(buildMssqlConfig(conn) as any)
-        const result = await pool.request().query('SELECT @@VERSION as v')
-        await pool.close()
+        // Own pool per test (mssql.connect() hands back the shared global pool, whatever config is passed).
+        const pool = await new mssql.ConnectionPool(conn.connection_string ? decrypt(conn.connection_string as string) : buildMssqlConfig(conn) as any).connect()
+        let result
+        try { result = await pool.request().query('SELECT @@VERSION as v') } finally { await pool.close().catch(() => {}) }
         const ver = ((result.recordset[0] as {v:string})?.v || 'SQL Server').split('\n')[0].slice(0,40)
         return Response.json({ ok: true, latencyMs: Date.now()-start, detail: ver })
       }

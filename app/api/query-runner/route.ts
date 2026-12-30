@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { decrypt } from '@/lib/encrypt'
-import { buildMssqlConfig } from '@/lib/mssql-config'
+import { buildMssqlConfig, mssqlTop } from '@/lib/mssql-config'
 import { parseAuthConfig, applyAuth } from '@/lib/api-auth'
 import * as aws4 from 'aws4'
 
@@ -64,8 +64,8 @@ export async function POST(req: NextRequest) {
 function injectLimit(q: string, limit: number, dialect = 'ansi'): string {
   const t = q.trim().replace(/;$/, ''), u = t.toUpperCase()
   if (!u.startsWith('SELECT') && !u.startsWith('SHOW') && !u.startsWith('WITH')) return t
+  if (dialect === 'mssql') return mssqlTop(t, limit)
   if (u.includes('LIMIT ') || u.includes(' TOP ')) return t
-  if (dialect === 'mssql') return t.replace(/^SELECT /i, `SELECT TOP ${limit} `)
   return `${t} LIMIT ${limit}`
 }
 
@@ -145,8 +145,9 @@ async function runDbQuery(db: any, connectionId: string, query: string, limit: n
   }
   else if (conn.dialect === 'mssql') {
     const sql = await import('mssql')
-    const pool = await sql.connect(cs ?? buildMssqlConfig(conn) as any)
-    try { const r = await pool.request().query(injectLimit(query, limit, 'mssql')); rows = r.recordset; columns = Object.keys(rows[0] ?? {}) } finally { await pool.close() }
+    // Own pool per run: mssql.connect() returns the shared global pool regardless of the config passed.
+    const pool = await new sql.ConnectionPool(cs ?? buildMssqlConfig(conn) as any).connect()
+    try { const r = await pool.request().query(injectLimit(query, limit, 'mssql')); rows = r.recordset; columns = Object.keys(rows[0] ?? {}) } finally { await pool.close().catch(() => {}) }
   }
   else if (conn.dialect === 'sqlite') {
     const Database = (await import('better-sqlite3')).default

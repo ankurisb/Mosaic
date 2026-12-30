@@ -5,7 +5,8 @@ import { spillLargeResult, loadDataFileRows } from './data-spill'
 import { log } from './logger'
 import { getDb } from './db'
 import { assertNoDangerousSql } from './sql-guard'
-import { buildMssqlConfig } from './mssql-config'
+import { buildMssqlConfig, mssqlTop } from './mssql-config'
+import { explainSqlError, fabricKind } from './fabric-check'
 import { getKey } from './keys'
 import { emitToolCall, type MeteringEventData } from './metering'
 import {
@@ -2384,22 +2385,31 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
   if (dialect === 'mssql') {
     const mssql = await import('mssql')
     const config = buildMssqlConfig(conn)
-    // Fix #1: wrap in TOP N for MSSQL (no LIMIT support)
-    const mssqlQuery = trimmed.replace(/^(SELECT)/i, `SELECT TOP ${fetchN}`)
+    // Row cap as T-SQL TOP (no LIMIT): placed after SELECT [DISTINCT], and a query's own TOP is kept.
+    const mssqlQuery = mssqlTop(trimmed, fetchN)
     const key = poolKey(connectionId, conn)
-    const pool = await cachedPool(mssqlPools, key, async () => {
-      const p = decryptConnStr(conn) ? new mssql.ConnectionPool(decryptConnStr(conn)!) : new mssql.ConnectionPool(config as any)
-      await p.connect()
-      return { client: p, lastUsed: Date.now(), close: () => p.close() }
-    })
+    const entra = conn.auth_mode === 'entra_sp'
+    // Per-connection concurrency: Fabric / Azure capacities throttle bursts, and one SQL Server should not get
+    // a dozen parallel scans from one chat. Same limit as API sources.
+    const release = await dbSourceSlots.acquire(`db:${String(connectionId)}`)
     try {
-      const result = await pool.request().query(mssqlQuery)
-      return capResult(result.recordset as Record<string, unknown>[], Object.keys((result.recordset[0] as object) || {}))
-    } catch (e) {
-      // A broken pool (server restarted, network blip) is dropped so the next call reconnects.
-      if (!pool.connected) await dropPool(mssqlPools, key)
-      throw e
-    }
+      let pool
+      try {
+        pool = await cachedPool(mssqlPools, key, async () => {
+          const p = decryptConnStr(conn) ? new mssql.ConnectionPool(decryptConnStr(conn)!) : new mssql.ConnectionPool(config as any)
+          await p.connect()
+          return { client: p, lastUsed: Date.now(), close: () => p.close() }
+        })
+      } catch (e) { throw entra ? explainEntraSqlError(e, conn) : e }
+      try {
+        const result = await pool.request().query(mssqlQuery)
+        return capResult(result.recordset as Record<string, unknown>[], Object.keys((result.recordset[0] as object) || {}))
+      } catch (e) {
+        // A broken pool (server restarted, network blip) is dropped so the next call reconnects.
+        if (!pool.connected) await dropPool(mssqlPools, key)
+        throw entra ? explainEntraSqlError(e, conn) : e
+      }
+    } finally { release() }
   }
 
   // -- SQLite ---------------------------------------------------
@@ -2806,6 +2816,17 @@ export async function callServiceApi(serviceId: string, method: string, path: st
  *  Digests) and a GET that timed out is tried once more: a slow source then answers late instead of
  *  losing part of the data. Writes are never repeated. */
 const apiSourceSlots = keyedLimiter(API_SOURCE_CONCURRENCY)
+const dbSourceSlots = keyedLimiter(API_SOURCE_CONCURRENCY)
+/** Entra-signed SQL (Fabric / Azure SQL / Synapse) errors with the cause and fix attached, so chat can tell the
+ *  user "capacity paused" or "app not added to the workspace" instead of a bare driver message. */
+function explainEntraSqlError(e: unknown, conn: Record<string, unknown>): Error {
+  const kind = fabricKind(String(conn.host || ''))
+  const x = explainSqlError(e, { database: String(conn.database_name || '') }, kind)
+  const raw = (e as Error)?.message || String(e)
+  const err = new Error(`${raw} | ${x.cause} What to do: ${x.fix}`)
+  ;(err as { code?: string }).code = (e as { code?: string })?.code
+  return err
+}
 async function callApiWithRow(conn: Record<string, unknown>, method: string, path: string, body?: Record<string, unknown>, opts: { annotate?: boolean } = {}) {
   const release = await apiSourceSlots.acquire(String(conn.service_id || conn.base_url || 'api'))
   try {

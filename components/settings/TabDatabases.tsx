@@ -1,6 +1,7 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react'
 import type { SessionUser } from '@/lib/auth'
+import FabricChecks from './FabricChecks'
 import { PageTitle, PageSub, INP, SEL, Btn, Badge, StatusDot, Field, Grid, Alert, Spinner } from './ui'
 import { safeJson } from '@/lib/fetch'
 import SemanticDescriptionsModal from './SemanticDescriptionsModal'
@@ -661,6 +662,8 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
             )}
           </Grid>
           )}
+
+          {form.dialect === 'mssql' && form.auth_mode === 'entra_sp' && <FabricChecks id={editing} values={form} />}
 
           <Field label="Description" hint="Optional — tell Mosaic what this connection contains and how it relates to other sources. Improves query routing and cross-source analysis.">
             <textarea

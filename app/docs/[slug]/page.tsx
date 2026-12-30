@@ -20,6 +20,7 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'litmus-previsit': { file: 'LITMUS_PREVISIT.md', title: 'Litmus Edge: pre-visit pack' },
   'maximo':       { file: 'MAXIMO.md',        title: 'Connect IBM Maximo' },
   'maximo-previsit': { file: 'MAXIMO_PREVISIT.md', title: 'Maximo: pre-visit pack' },
+  'fabric':       { file: 'FABRIC.md',        title: 'Connect Microsoft Fabric' },
 }
 
 export async function generateStaticParams() {

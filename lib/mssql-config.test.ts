@@ -40,3 +40,18 @@ describe('buildMssqlConfig: Entra service principal (Azure SQL / Synapse / Fabri
     expect(c.database).toBe('WH')
   })
 })
+
+import { mssqlTop } from './mssql-config'
+describe('mssqlTop', () => {
+  it('puts TOP where T-SQL accepts it', () => {
+    expect(mssqlTop('SELECT a FROM t', 500)).toBe('SELECT TOP 500 a FROM t')
+    expect(mssqlTop('select distinct a from t', 500)).toBe('select distinct TOP 500 a from t')
+    expect(mssqlTop('SELECT ALL a FROM t', 10)).toBe('SELECT ALL TOP 10 a FROM t')
+    expect(mssqlTop('  SELECT\n  a FROM t', 5)).toBe('SELECT TOP 5 a FROM t')
+  })
+  it('keeps a query\'s own TOP and leaves non-SELECT statements alone', () => {
+    expect(mssqlTop('SELECT TOP 5 a FROM t ORDER BY a DESC', 500)).toBe('SELECT TOP 5 a FROM t ORDER BY a DESC')
+    expect(mssqlTop('SELECT DISTINCT TOP (3) a FROM t', 500)).toBe('SELECT DISTINCT TOP (3) a FROM t')
+    expect(mssqlTop('WITH x AS (SELECT 1 a) SELECT a FROM x', 500)).toBe('WITH x AS (SELECT 1 a) SELECT a FROM x')
+  })
+})

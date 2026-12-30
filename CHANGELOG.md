@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.226] - 2026-12-30
+### Added
+- **Microsoft Fabric setup checks** (Settings → Data sources → Microsoft Fabric / Synapse → *Run setup checks*,
+  `lib/fabric-check.ts`, also for Azure SQL / Synapse with Entra sign-in): address, network (DNS + TCP 1433),
+  Entra sign-in with AADSTS codes turned into causes (wrong/expired secret, wrong tenant, app not in tenant,
+  Conditional Access), access to the lakehouse/warehouse (workspace access, tenant setting, wrong item name,
+  paused capacity, throttling), tables visible (0 → SQL endpoint not synced), read-only (the app's database
+  permissions; warns on Contributor+), workspaces the app can see (Fabric REST), response time. Downloadable
+  check record without credentials; audited as `DB_SETUP_CHECK`. Works on unsaved form values or a saved
+  connection (the stored secret stays on the server).
+- In-app guide **Connect Microsoft Fabric** (`/docs/fabric`).
+### Fixed
+- **T-SQL row cap broke `SELECT DISTINCT` and `SELECT TOP n` questions** on every SQL Server / Azure SQL /
+  Fabric source (chat and Query Builder): the cap was inserted as `SELECT TOP 500 DISTINCT …` /
+  `SELECT TOP 500 TOP 5 …`. Now placed after `DISTINCT`, and a query's own `TOP` is kept (`mssqlTop`).
+- Query Builder, connection test and health monitor used `mssql.connect()`, which returns the driver's single
+  global pool whatever config is passed: two SQL Server connections used close together could run against the
+  wrong server. Each now opens its own pool.
+- Health monitor ignored Entra sign-in for SQL Server-family connections, so Fabric / Azure SQL connections
+  showed as unhealthy.
+### Changed
+- SQL Server-family queries (chat) run at most 3 at a time per connection (Fabric capacities throttle bursts);
+  Entra-signed errors reach chat with the cause and fix attached (e.g. capacity paused, app not added to the
+  workspace).
+
 ## [1.6.225] - 2026-12-30
 ### Fixed
 - **1.6.224 shipped without the SQL Server driver** ("Cannot find module 'mssql'" for every SQL Server, Azure

@@ -100,16 +100,10 @@ export async function GET() {
         return { id: conn.id, label: conn.label, category: 'database', status: 'healthy', latencyMs: Date.now() - start }
       } else if (dialect === 'mssql') {
         const mssql = await import('mssql')
-        const cfg: any = {
-          user: conn.username as string, password: decrypt(conn.password_enc as string||''),
-          server: conn.host as string, port: (conn.port as number)||1433,
-          database: conn.database_name as string,
-          options: { encrypt: conn.ssl_mode !== 'disable', trustServerCertificate: true },
-          connectionTimeout: 4000,
-        }
-        const pool = conn.connection_string ? await mssql.connect(decrypt(conn.connection_string as string)) : await mssql.connect(cfg as any)
-        await pool.request().query('SELECT 1')
-        await pool.close()
+        // Same config as queries (Entra sign-in for Fabric / Azure SQL), own pool per probe.
+        const { buildMssqlConfig } = await import('@/lib/mssql-config')
+        const pool = await new mssql.ConnectionPool(conn.connection_string ? decrypt(conn.connection_string as string) : { ...buildMssqlConfig(conn), connectionTimeout: conn.auth_mode === 'entra_sp' ? 15000 : 4000 } as any).connect()
+        try { await pool.request().query('SELECT 1') } finally { await pool.close().catch(() => {}) }
         return { id: conn.id, label: conn.label, category: 'database', status: 'healthy', latencyMs: Date.now() - start }
       } else if (dialect === 'mongodb') {
         const { MongoClient } = await import('mongodb')
