@@ -1,0 +1,201 @@
+// lib/maximo-check.ts — setup checks for an IBM Maximo connection (Settings → MCP servers → IBM Maximo).
+// Run inside Mosaic with the values typed in the form, before anything is saved or started. Read-only:
+// every request is a GET; the checks never create, change or delete anything in Maximo.
+//
+//   address            https, ends with /maximo, plain http only when explicitly allowed
+//   certificate        publicly trusted, or pinned (SHA-256) — the API key is sent only after the pin matches;
+//                      expiry within 30 days is flagged
+//   api_key            /api/whoami answers for the key: user, default site, language, time zone
+//   object_access      a count on each object the connector reads (work orders, assets, …): readable or not
+//   least_privilege    whether the key's user can read user/security records or is in an administrator group
+//   sites              each site in "Sites this connection may read" exists
+//   response_time      how long Maximo takes to answer a count on work orders
+import tls from 'node:tls'
+import net from 'node:net'
+import http from 'node:http'
+import https from 'node:https'
+import crypto from 'node:crypto'
+import { readTlsCert, certExpiryFinding } from './mcp-kepware'
+
+export interface MaximoStep { id: string; title: string; status: 'pass' | 'warn' | 'fail' | 'skip'; detail: string; fix?: string }
+export interface MaximoCheckResult { ok: boolean; at: string; steps: MaximoStep[]; cert?: { sha256: string; subject: string; issuer: string; valid_to: string; trusted: boolean }; user?: Record<string, unknown>; counts?: Record<string, number | string> }
+export interface MaximoTarget { root: URL; apiPath: string; pin: string; caPem: string; apikey: string; allowHttp: boolean }
+export type MaximoGet = (t: MaximoTarget, rel: string, params?: Record<string, string>, timeoutMs?: number) => Promise<{ status: number; body: string; ms: number }>
+
+const OBJECTS: Array<[string, string]> = [['workorders', 'mxapiwodetail'], ['assets', 'mxapiasset'], ['locations', 'mxapioperloc'], ['pms', 'mxapipm'], ['srs', 'mxapisr'], ['inventory', 'mxapiinventory'], ['sites', 'mxapisite']]
+const fmt = (h: string) => (h.match(/.{2}/g) || []).join(':')
+const normPin = (v?: string) => String(v || '').replace(/[^0-9a-f]/gi, '').toUpperCase()
+const pemFix = (t: string) => t.replace(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/g, (_m, kind, body) => `-----BEGIN ${kind}-----\n${(body.replace(/\s+/g, '').match(/.{1,64}/g) || []).join('\n')}\n-----END ${kind}-----\n`)
+
+export function maximoTarget(v: Record<string, string>): MaximoTarget {
+  const raw = String(v.MAXIMO_URL || '').trim().replace(/\/+$/, '')
+  if (!raw) throw new Error('Enter the Maximo address (https://<manage-host>/maximo).')
+  let root: URL
+  try { root = new URL(raw) } catch { throw new Error(`Not a web address: ${raw}`) }
+  if (root.protocol !== 'https:' && root.protocol !== 'http:') throw new Error('The Maximo address must start with https://')
+  return { root, apiPath: '/' + String(v.MAXIMO_API_PATH || '/api').replace(/^\/+|\/+$/g, ''), pin: normPin(v.MAXIMO_CERT_SHA256), caPem: String(v.MAXIMO_CA_PEM || '').trim(), apikey: String(v.MAXIMO_APIKEY || '').trim(), allowHttp: String(v.MAXIMO_ALLOW_HTTP || '').trim() === '1' }
+}
+
+/** One GET to Maximo's REST API, with the same trust rules as the connector: pinned (TLS first, compare, then
+ *  the request on that socket), or verified against the public CAs / the given CA PEM. */
+export const maximoGet: MaximoGet = (t, rel, params = {}, timeoutMs = 20_000) => new Promise((resolve, reject) => {
+  const u = new URL(`${t.root.pathname.replace(/\/+$/, '')}${t.apiPath}/${rel.replace(/^\/+/, '')}`, t.root.origin)
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v)
+  const t0 = Date.now()
+  let done = false
+  const finish = (fn: () => void) => { if (!done) { done = true; clearTimeout(timer); fn() } }
+  const timer = setTimeout(() => finish(() => reject(new Error(`no answer within ${Math.round(timeoutMs / 1000)} s`))), timeoutMs)
+  const headers = { apikey: t.apikey, Accept: 'application/json', Host: t.root.host, Connection: 'close' }
+  const onRes = (res: http.IncomingMessage) => {
+    const chunks: Buffer[] = []
+    res.on('data', c => chunks.push(c as Buffer))
+    res.on('end', () => finish(() => resolve({ status: res.statusCode || 0, body: Buffer.concat(chunks).toString('utf8'), ms: Date.now() - t0 })))
+    res.on('error', e => finish(() => reject(e)))
+  }
+  if (t.root.protocol === 'http:') {
+    if (!t.allowHttp) return finish(() => reject(new Error('plain http is not allowed (set "Allow plain HTTP" only on an isolated network)')))
+    const req = http.request(u, { method: 'GET', headers }, onRes); req.on('error', e => finish(() => reject(e))); req.end(); return
+  }
+  if (!t.pin) {
+    const req = https.request(u, { method: 'GET', headers, ...(t.caPem ? { ca: pemFix(t.caPem) } : {}) }, onRes); req.on('error', e => finish(() => reject(e))); req.end(); return
+  }
+  const host = t.root.hostname, port = Number(t.root.port || 443)
+  const sock = tls.connect({ host, port, servername: net.isIP(host) ? undefined : host, rejectUnauthorized: false, ...(t.caPem ? { ca: pemFix(t.caPem) } : {}) })
+  sock.once('error', e => finish(() => reject(e)))
+  sock.once('secureConnect', () => {
+    const raw = sock.getPeerCertificate()?.raw
+    const fp = raw ? crypto.createHash('sha256').update(raw).digest('hex').toUpperCase() : ''
+    if (fp !== t.pin) { sock.destroy(); return finish(() => reject(new Error(`CERT_CHANGED:${fp}`))) }
+    if (t.caPem && !sock.authorized) { sock.destroy(); return finish(() => reject(new Error(`certificate not signed by the given CA: ${sock.authorizationError}`))) }
+    const req = http.request({ method: 'GET', host, port, path: u.pathname + u.search, headers, createConnection: () => sock as unknown as net.Socket }, onRes)
+    req.on('error', e => finish(() => reject(e))); req.end()
+  })
+})
+
+/** Is the certificate trusted by the public CAs (Node's bundle) for this host name? */
+export function publiclyTrusted(host: string, port: number, timeoutMs = 8000): Promise<{ trusted: boolean; reason?: string }> {
+  return new Promise(resolve => {
+    const s = tls.connect({ host, port, servername: net.isIP(host) ? undefined : host, rejectUnauthorized: false, timeout: timeoutMs })
+    s.once('secureConnect', () => { const ok = s.authorized; const why = s.authorizationError ? String(s.authorizationError) : undefined; s.destroy(); resolve({ trusted: ok, reason: why }) })
+    s.once('error', e => resolve({ trusted: false, reason: e.message }))
+    s.once('timeout', () => { s.destroy(); resolve({ trusted: false, reason: 'timeout' }) })
+  })
+}
+
+const errText = (body: string) => { try { const j = JSON.parse(body); const e = j?.Error || j; return [e?.reasonCode, e?.message].filter(Boolean).join(' ').slice(0, 300) } catch { return body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) } }
+
+export interface MaximoCheckDeps { get?: MaximoGet; cert?: typeof readTlsCert; trusted?: typeof publiclyTrusted; now?: () => number }
+
+export async function runMaximoChecks(vals: Record<string, string>, deps: MaximoCheckDeps = {}): Promise<MaximoCheckResult> {
+  const get = deps.get || maximoGet, certOf = deps.cert || readTlsCert, trustOf = deps.trusted || publiclyTrusted, now = deps.now || Date.now
+  const res: MaximoCheckResult = { ok: false, at: new Date(now()).toISOString(), steps: [] }
+  const add = (s: MaximoStep) => { res.steps.push(s); return s }
+  let t: MaximoTarget
+  try { t = maximoTarget(vals) } catch (e) { add({ id: 'address', title: 'Maximo address', status: 'fail', detail: (e as Error).message }); return res }
+
+  // 1. Address
+  const path = t.root.pathname.replace(/\/+$/, '')
+  if (t.root.protocol === 'http:' && !t.allowHttp) { add({ id: 'address', title: 'Maximo address', status: 'fail', detail: 'The address uses plain http://, so the API key would cross the network unencrypted.', fix: 'Use the https:// address. Only on an isolated network, set "Allow plain HTTP" to 1.' }); return res }
+  add({ id: 'address', title: 'Maximo address', status: /\/maximo$/i.test(path) ? 'pass' : 'warn', detail: `${t.root.origin}${path}${t.apiPath}`, ...(/\/maximo$/i.test(path) ? {} : { fix: 'The address normally ends with /maximo (the Manage application root). Open Manage in a browser and copy the address up to and including /maximo.' }) })
+
+  // 2. Certificate
+  if (t.root.protocol === 'https:') {
+    const port = Number(t.root.port || 443)
+    try {
+      const [c, tr] = await Promise.all([certOf(t.root.hostname, port), trustOf(t.root.hostname, port)])
+      res.cert = { sha256: c.sha256, subject: c.subject, issuer: c.issuer, valid_to: c.validTo, trusted: tr.trusted }
+      if (t.pin && t.pin !== c.sha256) add({ id: 'certificate', title: 'Certificate', status: 'fail', detail: `Maximo presents SHA-256 ${fmt(c.sha256)} (${c.subject}), not the confirmed ${fmt(t.pin)}. The API key was not sent.`, fix: 'If the certificate was renewed on purpose, check the new fingerprint with whoever runs Maximo and confirm it here. Otherwise something else answers at this address.' })
+      else if (t.pin) add({ id: 'certificate', title: 'Certificate', status: 'pass', detail: `Pinned: ${c.subject}, SHA-256 ${fmt(c.sha256)}${tr.trusted ? ', also publicly trusted' : ''}; valid to ${c.validTo}.` })
+      else if (tr.trusted) add({ id: 'certificate', title: 'Certificate', status: 'pass', detail: `Publicly trusted: ${c.subject}, issued by ${c.issuer}; valid to ${c.validTo}. Pinning it is optional (it also blocks a swapped certificate).` })
+      else add({ id: 'certificate', title: 'Certificate', status: 'fail', detail: `Not publicly trusted (${tr.reason || 'unknown issuer'}): ${c.subject}${c.selfSigned ? ' (self-signed)' : ''}, SHA-256 ${fmt(c.sha256)}.`, fix: 'Compare this fingerprint with Maximo\'s certificate (ask whoever runs Maximo, or view it in a browser on a trusted network), then press "Use this certificate" to pin it.' })
+      const exp = certExpiryFinding(c.validTo, 'Maximo', now())
+      if (exp) add({ id: 'cert_expiry', title: 'Certificate expiry', status: exp.severity === 'error' ? 'fail' : 'warn', detail: exp.message.replace('Kepware', 'Maximo'), fix: 'Plan the renewal with whoever runs Maximo; Mosaic stops until a renewed pinned certificate is confirmed.' })
+    } catch (e) {
+      add({ id: 'certificate', title: 'Maximo reachable', status: 'fail', detail: `No TLS answer from ${t.root.host}: ${(e as Error).message}.`, fix: 'Check the address, DNS, and that the firewall allows HTTPS from the Mosaic server to Maximo.' })
+      return res
+    }
+    if (res.steps.some(s => s.id === 'certificate' && s.status === 'fail')) return res
+  }
+
+  // 3. API key
+  if (!t.apikey) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: 'No API key entered.', fix: 'Create an API key for the read-only Maximo user and paste it.' }); return res }
+  let me: Record<string, unknown> = {}
+  try {
+    const r = await get(t, 'whoami')
+    if (r.status === 200) {
+      try { me = JSON.parse(r.body) } catch { add({ id: 'api_key', title: 'API key', status: 'fail', detail: 'Maximo answered with a page that is not JSON (a login page or a proxy in between).', fix: 'Use the Manage address itself (…/maximo), not a portal or SSO page, and make sure nothing between Mosaic and Maximo rewrites requests.' }); return res }
+      res.user = { userid: me.userId ?? me.userid ?? me.loginID, name: me.displayName ?? me.displayname, default_site: me.insertSite ?? me.defaultSite, default_org: me.insertOrg, language: me.langcode, time_zone: me.timezone }
+      add({ id: 'api_key', title: 'API key', status: 'pass', detail: `Accepted. Signed in as ${res.user.userid}${res.user.name ? ` (${res.user.name})` : ''}; default site ${res.user.default_site || 'none'}, language ${res.user.language || '?'}, time zone ${res.user.time_zone || '?'}. (${r.ms} ms)` })
+    } else if (r.status === 401 || r.status === 403) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `Refused (HTTP ${r.status}): ${errText(r.body)}`, fix: 'The key is wrong, revoked or expired. Create a new API key for the read-only user (Manage: user menu → Profile → API keys) and paste it.' }); return res }
+    else if (r.status === 404) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `${t.apiPath}/whoami was not found (HTTP 404).`, fix: t.apiPath === '/api' ? 'Check the address ends with /maximo. Very old Maximo 7.6 systems need the API route /oslc instead of /api.' : 'Try the API route /api.' }); return res }
+    else { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `HTTP ${r.status}: ${errText(r.body)}` }); return res }
+  } catch (e) {
+    const m = (e as Error).message
+    add({ id: 'api_key', title: 'API key', status: 'fail', detail: m.startsWith('CERT_CHANGED') ? 'The certificate changed between checks; the key was not sent.' : `Request failed: ${m}` }); return res
+  }
+
+  // 4. Object access (counts only — no records read)
+  res.counts = {}
+  let readable = 0
+  const forbidden: string[] = []
+  let woMs = 0
+  await Promise.all(OBJECTS.map(async ([name, os]) => {
+    try {
+      const r = await get(t, `os/${os}`, { lean: '1', count: '1' })
+      if (r.status === 200) { const n = JSON.parse(r.body)?.totalCount; res.counts![name] = typeof n === 'number' ? n : '?'; readable++; if (name === 'workorders') woMs = r.ms }
+      else { res.counts![name] = `HTTP ${r.status}`; if (r.status === 403) forbidden.push(name); else if (r.status !== 404) forbidden.push(`${name} (HTTP ${r.status})`) }
+    } catch (e) { res.counts![name] = `error: ${(e as Error).message}` }
+  }))
+  const list = OBJECTS.map(([n]) => `${n} ${typeof res.counts![n] === 'number' ? (res.counts![n] as number).toLocaleString('en-GB') : res.counts![n]}`).join(', ')
+  add({ id: 'object_access', title: 'What the key can read', status: readable === 0 ? 'fail' : forbidden.length || readable < OBJECTS.length ? 'warn' : 'pass', detail: list,
+    ...(readable === 0 ? { fix: 'The user cannot read any of these. Give its security group read access to Work Order Tracking, Assets, Locations, Preventive Maintenance, Service Requests and Inventory.' } : forbidden.length || readable < OBJECTS.length ? { fix: `Not readable: ${OBJECTS.filter(([n]) => typeof res.counts![n] !== 'number').map(([n]) => n).join(', ')}. Mosaic answers without them; to include them, give the user's security group read access to those applications (or enable the object structure for the REST API).` } : {}) })
+
+  // 5. Least privilege: reading user/security records is more than the connector needs.
+  try {
+    const uid = String(res.user?.userid || '')
+    const r = await get(t, 'os/mxapiuser', { lean: '1', 'oslc.select': 'userid,groupuser{groupname}', 'oslc.where': `userid="${uid.replace(/"/g, '')}"` })
+    if (r.status === 200) {
+      let groups: string[] = []
+      try { groups = (JSON.parse(r.body)?.member?.[0]?.groupuser || []).map((g: { groupname?: string }) => String(g.groupname || '')) } catch { /* */ }
+      const admin = groups.filter(g => /ADMIN|MAXEVERYONE?ADMIN|^MAXADMIN$/i.test(g))
+      add({ id: 'least_privilege', title: 'Least privilege', status: 'warn', detail: admin.length ? `The key's user is in administrator group(s) ${admin.join(', ')} and can read user and security records.` : `The key's user can read user records${groups.length ? ` (groups: ${groups.join(', ')})` : ''}, which the connector does not need.`,
+        fix: 'Use a dedicated user in a group that can only read the maintenance applications (no Save, Delete, Change Status, and no user or security applications). Mosaic never writes to Maximo, but a narrower key limits what a leaked key could do.' })
+    } else add({ id: 'least_privilege', title: 'Least privilege', status: 'pass', detail: `The key's user cannot read user or security records (HTTP ${r.status}), as it should. Mosaic only sends GET requests; whether the user may save records in Maximo cannot be checked without trying, so keep its group read-only.` })
+  } catch (e) { add({ id: 'least_privilege', title: 'Least privilege', status: 'skip', detail: `Not checked: ${(e as Error).message}` }) }
+
+  // 6. Sites
+  const sites = String(vals.MAXIMO_SITES || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+  if (sites.length) {
+    try {
+      const r = await get(t, 'os/mxapisite', { lean: '1', 'oslc.select': 'siteid', 'oslc.pageSize': '500' })
+      const have = new Set<string>(r.status === 200 ? (JSON.parse(r.body)?.member || []).map((m: { siteid?: string }) => String(m.siteid || '').toUpperCase()) : [])
+      const missing = sites.filter(s => !have.has(s))
+      add({ id: 'sites', title: 'Sites', status: r.status !== 200 ? 'warn' : missing.length ? 'fail' : 'pass', detail: r.status !== 200 ? `Could not list sites (HTTP ${r.status}); the restriction ${sites.join(', ')} will still be applied to every query.` : missing.length ? `Not found in Maximo: ${missing.join(', ')}. Sites here: ${[...have].join(', ')}.` : `Restricted to ${sites.join(', ')}.`,
+        ...(missing.length ? { fix: 'Correct the site IDs (as Maximo shows them, e.g. BEDFORD).' } : {}) })
+    } catch (e) { add({ id: 'sites', title: 'Sites', status: 'warn', detail: `Could not list sites: ${(e as Error).message}` }) }
+  }
+
+  // 7. Response time
+  if (woMs) add({ id: 'response_time', title: 'Response time', status: woMs > 8000 ? 'warn' : 'pass', detail: `Counting work orders took ${(woMs / 1000).toFixed(1)} s.`, ...(woMs > 8000 ? { fix: 'Maximo is slow to answer; big questions will take longer. The connector waits up to 60 s per request and paces its requests (4 at a time).' } : {}) })
+
+  res.ok = !res.steps.some(s => s.status === 'fail')
+  return res
+}
+
+export function maximoReportMarkdown(r: MaximoCheckResult, meta: { site?: string; by?: string; mosaicVersion?: string; url?: string; sites?: string } = {}): string {
+  const mark = { pass: 'PASS', warn: 'CHECK', fail: 'FIX', skip: 'LATER' } as const
+  const lines = [
+    `# Maximo connection commissioning record${meta.site ? `: ${meta.site}` : ''}`, '',
+    '| | |', '|---|---|',
+    `| Checked | ${r.at} |`, `| By | ${meta.by || ''} |`, `| Mosaic | ${meta.mosaicVersion || ''} |`, `| Maximo | ${meta.url || ''} |`,
+    ...(r.user ? [`| Maximo user | ${r.user.userid} (default site ${r.user.default_site || 'none'}, time zone ${r.user.time_zone || '?'}) |`] : []),
+    `| Sites | ${meta.sites || 'all the user may read'} |`,
+    ...(r.cert ? [`| Certificate | ${r.cert.subject}; SHA-256 ${fmt(r.cert.sha256)}; ${r.cert.trusted ? 'publicly trusted' : 'pinned'}; valid to ${r.cert.valid_to} |`] : []),
+    ...(r.counts ? [`| Records | ${Object.entries(r.counts).map(([k, v]) => `${k} ${v}`).join(', ')} |`] : []),
+    `| Overall | ${r.ok ? 'Ready to connect' : 'Not ready: items marked FIX'} |`, '',
+    '## Checks', '', '| Result | Check | Detail | What to do |', '|---|---|---|---|',
+    ...r.steps.map(s => `| ${mark[s.status]} | ${s.title} | ${s.detail.replace(/\|/g, '/').replace(/\n/g, ' ')} | ${(s.fix || '').replace(/\|/g, '/').replace(/\n/g, ' ')} |`),
+    '', 'Mosaic reads Maximo only: GET requests on its REST API. Nothing in Maximo was changed by these checks. This record contains no credentials.',
+  ]
+  return lines.join('\n') + '\n'
+}

@@ -216,6 +216,20 @@ export async function POST(req: Request) {
     if (entry.id === 'kepware' && ((String(vals.OPCUA_ENDPOINT_BACKUP || '').trim() && !String(vals.OPCUA_CERT_THUMBPRINT_BACKUP || '').trim()) || (String(vals.KEPWARE_CONFIG_URL_BACKUP || '').trim() && !String(vals.KEPWARE_CONFIG_CERT_SHA256_BACKUP || '').trim())))
       return Response.json({ error: 'Confirm the backup server\'s certificates (run the setup checks, compare them on the backup server and paste them) before saving, or leave the backup addresses blank.' }, { status: 400 })
 
+    // Maximo: a certificate that is not publicly trusted must be pinned (or a CA given) before the bridge starts.
+    if (entry.id === 'maximo') {
+      const { maximoTarget, publiclyTrusted } = await import('@/lib/maximo-check')
+      let t
+      try { t = maximoTarget(vals) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+      const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+      const safe = await assertUrlSafe(t.root.origin + '/', 'lan')
+      if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+      if (t.root.protocol === 'http:' && !t.allowHttp) return Response.json({ error: 'The Maximo address is http://. Use https://, or set "Allow plain HTTP" on an isolated network only.' }, { status: 400 })
+      if (t.root.protocol === 'https:' && !t.pin && !t.caPem) {
+        const tr = await publiclyTrusted(t.root.hostname, Number(t.root.port || 443))
+        if (!tr.trusted) return Response.json({ error: `Maximo's certificate is not publicly trusted (${tr.reason || 'unknown issuer'}). Read the certificate, compare it, and pin it before saving.` }, { status: 400 })
+      }
+    }
     // Litmus: the certificate is checked and the sidecar's trust file built BEFORE anything starts.
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
     if (entry.certPin === 'litmus') {
@@ -318,6 +332,39 @@ export async function POST(req: Request) {
     let mosaicVersion = ''
     try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
     return Response.json({ ok: true, result, report_md: kepwareReportMarkdown(result, { site: (body as { site?: string }).site, by: session.email, mosaicVersion, opcEndpoint: vals.OPCUA_ENDPOINT, configUrl: cfgUrl?.url }) })
+  }
+
+  // -- MAXIMO -- read the certificate to pin, and the setup checks (lib/maximo-check). GET requests only.
+  if (action === 'maximo-cert' || action === 'maximo-check') {
+    const { values, id } = body as { values?: Record<string, string>; id?: string }
+    let vals: Record<string, string> = {}
+    if (id) {   // editing: blank fields (secrets) keep the stored values
+      const rows = await sql`SELECT env_enc, catalog_id FROM mcp_connections WHERE id=${id}`
+      const row = rows[0] as { env_enc: string | null; catalog_id: string | null } | undefined
+      if (!row || row.catalog_id !== 'maximo') return Response.json({ error: 'Not a Maximo connection' }, { status: 400 })
+      try { vals = row.env_enc ? JSON.parse(decrypt(row.env_enc)) : {} } catch { /* corrupt */ }
+    }
+    for (const [k, v] of Object.entries(trimCredentials(values || {}))) if (v != null && String(v).trim() !== '') vals[k] = String(v)
+    const { maximoTarget, runMaximoChecks, maximoReportMarkdown, publiclyTrusted } = await import('@/lib/maximo-check')
+    let target
+    try { target = maximoTarget(vals) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+    const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+    const safe = await assertUrlSafe(target.root.origin + '/', 'lan')
+    if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+    if (action === 'maximo-cert') {
+      if (target.root.protocol !== 'https:') return Response.json({ error: 'Plain http has no certificate.' }, { status: 400 })
+      const { readTlsCert } = await import('@/lib/mcp-kepware')
+      try {
+        const port = Number(target.root.port || 443)
+        const [c, tr] = await Promise.all([readTlsCert(target.root.hostname, port), publiclyTrusted(target.root.hostname, port)])
+        return Response.json({ ok: true, sha256: c.sha256, subject: c.subject, issuer: c.issuer, names: c.names, valid_to: c.validTo, self_signed: c.selfSigned, trusted: tr.trusted })
+      } catch (e) { return Response.json({ error: `Could not read the certificate: ${(e as Error).message}` }, { status: 502 }) }
+    }
+    const result = await runMaximoChecks(vals)
+    try { const { audit } = await import('@/lib/audit'); await audit(req, { id: session.id, email: session.email, role: session.role }, 'MCP_SETUP_CHECK', `mcp:${id || 'new-maximo'}`, result.ok ? 'success' : 'failure', { steps: result.steps.map(s => `${s.id}:${s.status}`) }) } catch { /* audit best-effort */ }
+    let mosaicVersion = ''
+    try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
+    return Response.json({ ok: true, result, report_md: maximoReportMarkdown(result, { site: (body as { site?: string }).site, by: session.email, mosaicVersion, url: `${target.root.origin}${target.root.pathname}`, sites: vals.MAXIMO_SITES }) })
   }
 
   // -- MANAGED STATUS -- inspect a managed sidecar (running state + log tail) --
@@ -482,6 +529,6 @@ export async function POST(req: Request) {
 /** Usernames and passwords pasted from a terminal or a document often carry a trailing newline or spaces.
  *  Surrounding whitespace is removed from login fields (never characters inside the value). */
 function trimCredentials(v: Record<string, string>): Record<string, string> {
-  for (const k of Object.keys(v)) if (/(PASSWORD|USERNAME|_USER|SECRET)$/.test(k) && typeof v[k] === 'string') v[k] = v[k].replace(/^\s+|\s+$/g, '')
+  for (const k of Object.keys(v)) if (/(PASSWORD|USERNAME|_USER|SECRET|APIKEY|_KEY|_URL)$/.test(k) && typeof v[k] === 'string') v[k] = v[k].replace(/^\s+|\s+$/g, '')
   return v
 }

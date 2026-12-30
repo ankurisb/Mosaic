@@ -704,7 +704,7 @@ services:
     command: ["node", "/app/mcp-manager/server.mjs"]
     environment:
       - MCP_MANAGER_TOKEN=${MCP_MANAGER_TOKEN:-}
-      - MCP_ALLOWED_IMAGES=${MCP_ALLOWED_IMAGES:-thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp,ghcr.io/opcfoundation/uanetstandard/mcpserver,ghcr.io/litmusautomation/litmus-mcp-server}
+      - MCP_ALLOWED_IMAGES=${MCP_ALLOWED_IMAGES:-thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp,ghcr.io/ankurisb/mosaic-maximo-mcp,ghcr.io/opcfoundation/uanetstandard/mcpserver,ghcr.io/litmusautomation/litmus-mcp-server}
       - MCP_NETWORK=mosaic_mosaic-net
       # base64 of {"username","password","serveraddress"} so the manager can pull private images
       - MCP_REGISTRY_AUTH=${MCP_REGISTRY_AUTH:-}
@@ -718,6 +718,13 @@ services:
   # connector image with the installer's registry login, ready for the manager to start it.
   mosaic-ignition-mcp:
     image: ghcr.io/ankurisb/mosaic-ignition-mcp:${MOSAIC_VERSION:-latest}
+    deploy:
+      replicas: 0
+    profiles: ["managed-mcp"]
+
+  # Same for the Maximo connector image.
+  mosaic-maximo-mcp:
+    image: ghcr.io/ankurisb/mosaic-maximo-mcp:${MOSAIC_VERSION:-latest}
     deploy:
       replicas: 0
     profiles: ["managed-mcp"]

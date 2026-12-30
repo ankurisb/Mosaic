@@ -18,6 +18,8 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'kepware':      { file: 'KEPWARE.md',       title: 'Connect PTC Kepware' },
   'kepware-previsit': { file: 'KEPWARE_PREVISIT.md', title: 'Kepware: pre-visit pack' },
   'litmus-previsit': { file: 'LITMUS_PREVISIT.md', title: 'Litmus Edge: pre-visit pack' },
+  'maximo':       { file: 'MAXIMO.md',        title: 'Connect IBM Maximo' },
+  'maximo-previsit': { file: 'MAXIMO_PREVISIT.md', title: 'Maximo: pre-visit pack' },
 }
 
 export async function generateStaticParams() {

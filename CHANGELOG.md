@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.222] - 2026-12-30
+### Added
+- IBM Maximo as a first-class connector (Settings → MCP servers → IBM Maximo). Mosaic's own read-only MCP bridge
+  (`ghcr.io/ankurisb/mosaic-maximo-mcp`, built with each release, run by the MCP manager) reads Maximo's REST API
+  (MAS Manage 8.x/9.x, Maximo 7.6.1.2+) with an API key: work orders, assets, locations, PMs, service requests,
+  inventory, plus allow-listed job plans, failure codes, meters and classifications. Never users, keys or security.
+  Tools: maximo_overview, search_records, get_record, count_records (exact counts, group-by, time series by
+  per-period Maximo counts, sums), reliability_summary (failures, MTTR, MTBF with definitions), pm_compliance,
+  inventory_status, query_records. GET only; validated query values (no oslc.where injection); optional site
+  restriction applied to every query; certificate pinning with the request written only after the pin matches;
+  4 requests at a time, 60 s each, transient 5xx/resets retried twice; unsorted paging avoided (key order) and
+  duplicates detected. Answers that cannot be exact say complete:false and how to narrow.
+- Maximo setup checks (address, certificate trust/pin and expiry, API key via whoami, read access per object,
+  least privilege, sites, response time) and a commissioning record; Connect IBM Maximo guide and pre-visit pack.
+- Maximo REST simulator (tools/maximo-connector/sim) with 250,000 work orders and fault switches; 24 tests;
+  scripts/test/maximo-stress.mjs scale run (all answers checked against the data).
+
 ## [1.6.221] - 2026-12-29
 ### Added
 - Chat and agents can run a Digest: new tool `run_digest` runs a Digest template (e.g. the Daily Performance

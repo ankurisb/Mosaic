@@ -45,8 +45,8 @@ export interface McpCatalogEntry {
   dataDir?: string           // a private persistent volume mounted here (e.g. a certificate store that must survive restarts)
   cmd?: string[]             // arguments appended to the image's entrypoint (plain tokens, no shell)
   // fixedEnv values may use {{SIDECAR_NAME}} (the container's name on the Mosaic network).
-  certPin?: 'opcua' | 'litmus' | 'kepware'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
-  wizard?: 'litmus' | 'kepware'        // guided setup with live checks (Settings → MCP servers)
+  certPin?: 'opcua' | 'litmus' | 'kepware' | 'maximo'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
+  wizard?: 'litmus' | 'kepware' | 'maximo'        // guided setup with live checks (Settings → MCP servers)
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -94,6 +94,32 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'IGNITION_BASE_PATH', label: 'Connector path', default: '/data/mosaic-connector', placeholder: '/data/mosaic-connector', help: 'Leave blank for the signed module. For the WebDev project (Ignition Edge) enter /system/webdev/<project>, e.g. /system/webdev/Edge.' },
       { key: 'IGNITION_CA_PEM', label: 'Gateway certificate (PEM)', secret: true, group: 'auth', placeholder: '-----BEGIN CERTIFICATE----- …', help: 'HTTPS only: the gateway\'s certificate or its CA, pasted as text. The connection is pinned to it.' },
       { key: 'IGNITION_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated plant network: with http:// the token crosses the network unencrypted.' },
+    ],
+  },
+  {
+    id: 'maximo',
+    name: 'IBM Maximo (Maximo Application Suite Manage)',
+    blurb: 'Work orders, assets, locations, preventive maintenance, failures, service requests and inventory from IBM Maximo (MAS Manage 8.x / 9.x, or 7.6.1.x), through Mosaic\'s own read-only Maximo connector: exact counts and trends, reliability (MTBF, MTTR), PM compliance and stock positions. It only reads; nothing is ever written to Maximo.',
+    image: `ghcr.io/ankurisb/mosaic-maximo-mcp:${process.env.MOSAIC_VERSION || 'latest'}`,   // same release as Mosaic
+    port: 8812,
+    transport: 'http',
+    path: '/mcp',
+    color: '#0F62FE',
+    memoryMb: 256,            // small Node bridge; read-only filesystem
+    fixedEnv: {},
+    generatedToken: { env: 'MCP_TOKEN' },
+    guide: '/docs/maximo',
+    certPin: 'maximo',
+    wizard: 'maximo',
+    authNote: 'Use an API key of a Maximo user that may only read (no Save, Delete or status-change rights). The key stays encrypted in Mosaic and inside the connector container; the AI never sees it. Run the setup checks before saving.',
+    fields: [
+      { key: 'MAXIMO_URL', label: 'Maximo address', required: true, placeholder: 'https://main.manage.example.com/maximo', help: 'The Manage application root ending in /maximo: open Manage in a browser and copy the address up to and including /maximo.' },
+      { key: 'MAXIMO_APIKEY', label: 'API key', secret: true, required: true, group: 'auth', help: 'Created in Manage\'s API Keys application (search "API Keys" in the Manage menu) for the read-only user. Paste it here; it is stored encrypted and never shown to the AI.' },
+      { key: 'MAXIMO_CERT_SHA256', label: 'Certificate fingerprint (SHA-256)', placeholder: 'read it with the button; needed for private certificates', help: 'Required when Maximo uses a self-signed or company-CA certificate (most on-premises MAS installs). Optional for a publicly trusted certificate (IBM SaaS): pinning it still blocks a swapped certificate.' },
+      { key: 'MAXIMO_SITES', label: 'Sites this connection may read', placeholder: 'BEDFORD,NASHUA (blank = all the user may read)', help: 'Optional. Mosaic adds these sites to every query and refuses others, on top of the Maximo user\'s own site access.' },
+      { key: 'MAXIMO_API_PATH', label: 'API route', default: '/api', placeholder: '/api', help: 'Leave /api (MAS and Maximo 7.6.1.2+). Only very old 7.6 systems need /oslc.' },
+      { key: 'MAXIMO_CA_PEM', label: 'Company CA certificate (PEM, optional)', secret: true, group: 'auth', placeholder: '-----BEGIN CERTIFICATE----- …', help: 'Only if you prefer to trust your company CA instead of pinning one certificate. Pasted as text.' },
+      { key: 'MAXIMO_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated network: with http:// the API key crosses the network unencrypted.' },
     ],
   },
   {

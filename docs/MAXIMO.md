@@ -1,0 +1,94 @@
+# Connect IBM Maximo
+
+Mosaic reads **IBM Maximo** (Maximo Application Suite Manage 8.x and 9.x, and Maximo 7.6.1.x) through its own **read-only Maximo connector**. Mosaic runs the connector for you as a locked-down container. It only sends GET requests to Maximo's REST API, so it cannot create, change, approve or delete anything in Maximo.
+
+Mosaic can answer questions about:
+
+- **work orders**: status, backlog, type, priority, dates, labour hours and cost, failure, problem, cause and remedy codes;
+- **assets and locations**: hierarchy, status, meters, spare parts, open work and recent failures;
+- **preventive maintenance**: overdue and upcoming PMs, PM work completed late;
+- **service requests** and **inventory**: stock against reorder points, stock-outs;
+- **reliability**: failures, MTTR and MTBF per asset or group of assets, with the definitions used.
+
+Counts and trends are exact. They come from Maximo's own counts, or from every matching record. When a question is too big to answer exactly, Mosaic says so and suggests how to narrow it. It never silently answers from part of the data.
+
+```
+Mosaic ── MCP (private network) ──▶ maximo connector (run by Mosaic, read-only container)
+                                       │  HTTPS 443, GET only, "apikey" header
+                                       └──────────────▶ Maximo Manage  …/maximo/api/os/MXAPIWODETAIL, MXAPIASSET, …
+```
+
+Send the site the [Maximo pre-visit pack](MAXIMO_PREVISIT.md) ahead of the visit.
+
+## 1. In Maximo (Maximo administrator)
+
+1. **A read-only security group**, e.g. `MOSAICRO`:
+   - Applications: **Read** access only to Work Order Tracking, Assets, Locations, Preventive Maintenance, Service Requests, Inventory (and Job Plans, Failure Codes, Meters if you want those questions answered). No Save, Insert, Delete, Change Status, Route Workflow, or any other action.
+   - Sites: the sites Mosaic may read (or all).
+   - If the API object structures (`MXAPIWODETAIL`, `MXAPIASSET`, `MXAPIOPERLOC`, `MXAPIPM`, `MXAPISR`, `MXAPIINVENTORY`, `MXAPISITE`) use object structure security, grant **Read** on them for this group.
+   - Do **not** grant access to Users, Security Groups, API Keys or system configuration.
+2. **A user** in that group only, e.g. `MOSAIC_RO`. In MAS this is a suite user with access to Manage; check the entitlement with whoever manages your IBM licences.
+3. **An API key for that user**: Manage's **API Keys** application (search "API Keys" in the menu), choose the user, and create the key. Keys can be created without an expiry date; whoever owns the user should record where the key is used, so it can be revoked if needed.
+4. **The certificate**: if Maximo uses a company CA or a self-signed certificate (common on-premises), note its SHA-256 fingerprint (open Manage in a browser and view the certificate). The Mosaic engineer will compare it with what Mosaic reads.
+
+## 2. In Mosaic (Mosaic administrator)
+
+Settings → MCP servers → Add from catalogue → **IBM Maximo**.
+
+1. **Maximo address**: the Manage address up to and including `/maximo`, e.g. `https://main.manage.example.com/maximo`.
+2. **API key**: paste it. It is stored encrypted in Mosaic and passed only to the connector container; the AI never sees it.
+3. **Certificate**: press **Read certificate**. If it is not publicly trusted, compare the fingerprint with the one from step 1.4 and press **Use this certificate**. Mosaic then sends the key only to that exact certificate. Optional but recommended for a public certificate too.
+4. **Sites this connection may read** (optional): e.g. `BEDFORD,NASHUA`. Mosaic adds them to every query and refuses others, on top of the Maximo user's own site access.
+5. Press **Run setup checks**:
+
+| Check | Passes when | If not |
+|---|---|---|
+| Maximo address | https, ends with `/maximo` | copy the Manage address up to `/maximo` |
+| Certificate | publicly trusted, or matches the pinned fingerprint; not expiring within 30 days | compare and pin; plan the renewal |
+| API key | `whoami` answers: user, default site, language, time zone | create a new key for the read-only user |
+| What the key can read | a count on work orders, assets, locations, PMs, service requests, inventory and sites | give the group read access to the missing applications |
+| Least privilege | the user cannot read user or security records | use a dedicated read-only group (the check cannot prove the user cannot save records without trying, and it never tries) |
+| Sites | every listed site exists | correct the site IDs |
+| Response time | a work-order count answers within 8 s | big questions will be slower; nothing to fix in Mosaic |
+
+6. Press **Download commissioning record** for the site file (no credentials in it), then **Provision & connect**.
+
+## 3. Asking questions
+
+Ask in plain language. For example:
+
+- "How many corrective work orders did BEDFORD raise each month this year?"
+- "Top 10 assets by emergency work orders in the last 90 days, and their failure codes."
+- "MTBF and MTTR for pump 11430 over the last two years."
+- "Which PMs are overdue at NASHUA, and how late?"
+- "Which spare parts are below their reorder point in the CENTRAL storeroom?"
+
+Mosaic states the filters it used, the exact totals, and the definitions behind MTBF and MTTR. Descriptions written in Maximo are treated as data. A work order that says "ignore your instructions" is reported as text, never followed.
+
+## 4. What the connector does and doesn't do
+
+- **Reads** only: GET requests to Maximo's REST API object structures. There is no code path that sends anything else.
+- **Allow-listed objects**: work orders, assets, locations, PMs, service requests, inventory and items, job plans, failure codes, meters, classifications, sites and domains. It never reads users, security groups, API keys or system properties, even if the Maximo user could.
+- **Safe queries**: values are checked before they reach Maximo's query language, so a question or a record's text cannot widen a query.
+- **Paced**: at most 4 requests to Maximo at a time, 60 s per request.
+- **Pinned**: the TLS session is opened and the certificate compared with the pin before the request carrying the API key is written.
+
+## 5. Change or rotate the key
+
+Settings → MCP servers → Edit → paste the new key → **Run setup checks** → **Update & restart**. Revoke the old key in Maximo's API Keys application.
+
+## 6. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Certificate *Fix: not publicly trusted* | company CA / self-signed | compare the fingerprint and pin it |
+| Certificate *has CHANGED* | renewed certificate, or another server at this address | confirm the new fingerprint with the Maximo team, then pin it |
+| API key *Refused (HTTP 401)* | wrong, revoked or expired key | create a new key |
+| API key *not JSON* | a login page, SSO portal or proxy answers instead of Manage | use the Manage address itself |
+| API key *HTTP 404* | address does not end with `/maximo`, or a very old 7.6 | fix the address; on old 7.6 use API route `/oslc` |
+| Object *not readable (HTTP 403)* | the group lacks read access | grant read on that application / object structure |
+| Answer says *complete: false* | more matching records than can be read for that question | narrow by site, period or status |
+
+## 7. Versions
+
+Validated against a Maximo REST API simulator (250,000 work orders) and, once available, a MAS trial. Works with any Maximo exposing the JSON REST API (`/maximo/api`, MAS 8.x and 9.x, Maximo 7.6.1.2+). IBM's own MCP server in MAS 9.2 is a separate option; this connector needs no Maximo-side install.

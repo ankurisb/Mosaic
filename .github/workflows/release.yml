@@ -65,6 +65,10 @@ jobs:
           - service: mosaic-ignition-mcp
             context: ./tools/ignition-connector
             dockerfile: Dockerfile
+          # Maximo connector (MCP server) — run by Mosaic's mcp-manager as a managed sidecar.
+          - service: mosaic-maximo-mcp
+            context: ./tools/maximo-connector
+            dockerfile: Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v4
