@@ -1,6 +1,6 @@
 {
   "name": "mosaic",
-  "version": "1.6.224",
+  "version": "1.6.225",
   "private": true,
   "scripts": {
     "dev": "concurrently \"next dev\" \"cd services/stats-sidecar && python3 main.py\"",
@@ -43,6 +43,7 @@
     "js-yaml": "^4.3.2",
     "leaflet": "^1.9.4",
     "mongodb": "^6.12.0",
+    "mssql": "12.8.4",
     "mysql2": "^3.11.3",
     "next": "^15.5.28",
     "nodemailer": "^6.10.1",
@@ -77,11 +78,30 @@
     "vitest": "^4.1.7"
   },
   "optionalDependencies": {
-    "mssql": "12.8.4",
     "ssh2": "^1.16.0"
   },
-  "description": "Mosaic — industrial AI platform by UGX Systems",
+  "description": "Mosaic \u2014 industrial AI platform by UGX Systems",
   "overrides": {
-    "tedious": "20.4.4"
+    "@azure-rest/core-client": "2.6.0",
+    "@azure/abort-controller": "2.1.2",
+    "@azure/core-auth": "1.10.1",
+    "@azure/core-client": "1.10.1",
+    "@azure/core-http": "3.0.5",
+    "@azure/core-http-compat": "2.4.0",
+    "@azure/core-lro": "2.7.2",
+    "@azure/core-paging": "1.6.2",
+    "@azure/core-rest-pipeline": "1.23.0",
+    "@azure/core-tracing": "1.3.1",
+    "@azure/core-util": "1.13.1",
+    "@azure/identity": "4.13.1",
+    "@azure/keyvault-common": "2.1.0",
+    "@azure/keyvault-keys": "4.10.0",
+    "@azure/logger": "1.3.0",
+    "@azure/msal-browser": "5.6.3",
+    "@azure/msal-common": "16.4.1",
+    "@azure/msal-node": "5.1.2",
+    "@azure/storage-blob": "12.18.0",
+    "@typespec/ts-http-runtime": "0.3.5",
+    "tedious": "19.2.2"
   }
 }

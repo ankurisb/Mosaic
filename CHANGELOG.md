@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.225] - 2026-12-30
+### Fixed
+- **1.6.224 shipped without the SQL Server driver** ("Cannot find module 'mssql'" for every SQL Server, Azure
+  SQL and Fabric connection; production was rolled back to 1.6.223 within minutes). Cause: tedious 20 and the
+  newest @azure packages require Node 22; the image runs Node 20, and because `mssql` was an *optional*
+  dependency npm dropped it silently. Now: `mssql` 12.8.4 is a required dependency, tedious is pinned to 19.2.2
+  (Node 18.17+), and the @azure packages are pinned to the Node 20-compatible set 1.6.223 shipped.
+- New test `lib/runtime-engines.test.ts` fails the build when any production package needs a newer Node than the
+  Dockerfile's, and when `mssql` is optional again.
+
 ## [1.6.224] - 2026-12-30
 ### Fixed
 - **Microsoft Fabric / Azure SQL with Entra sign-in never connected** ("Connection lost - socket hang up" in ~100 ms).
