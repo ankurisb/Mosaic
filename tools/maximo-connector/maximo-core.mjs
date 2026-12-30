@@ -27,7 +27,7 @@ export const OS = {
   srs: { os: 'mxapisr', key: 'ticketid', date: 'reportdate', text: ['description'],
     fields: 'ticketid,description,status,reportdate,assetnum,location,siteid,reportedpriority,internalpriority,reportedby' },
   inventory: { os: 'mxapiinventory', key: 'itemnum', date: 'lastissuedate', text: ['itemnum'],
-    fields: 'itemnum,location,siteid,status,curbal,avblbalance,minlevel,maxlevel,orderqty,issueytd,lastissuedate,binnum' },
+    fields: 'itemnum,location,siteid,status,curbaltotal,avblbalance,minlevel,maxlevel,orderqty,issueytd,lastissuedate,binnum' },
 }
 // Further object structures the generic query may read (maintenance data only). Never users, API keys,
 // security groups, e-signatures or system properties. A site can add more with MAXIMO_EXTRA_OS.
@@ -48,9 +48,15 @@ export function allowedOs(extra = '') {
   for (const s of String(extra || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) if (!DENY.test(s)) set.add(s)
   return set
 }
+// Plain names a model or person reaches for first ("workorder", "work orders", "asset") map to the object structure.
+const OS_ALIAS = { workorder: 'mxapiwodetail', wo: 'mxapiwodetail', wos: 'mxapiwodetail', asset: 'mxapiasset', location: 'mxapioperloc',
+  pm: 'mxapipm', preventivemaintenance: 'mxapipm', sr: 'mxapisr', servicerequest: 'mxapisr', servicerequests: 'mxapisr', ticket: 'mxapisr',
+  item: 'mxapiitem', items: 'mxapiitem', jobplan: 'mxapijobplan', jobplans: 'mxapijobplan', meter: 'mxapimeter', meters: 'mxapimeter',
+  failurecode: 'mxapifailurelist', failurecodes: 'mxapifailurelist', site: 'mxapisite', sites: 'mxapisite', inventorybalance: 'mxapiinvbal' }
 export function osFor(name, allow) {
-  const n = String(name || '').toLowerCase()
-  const known = OS[n]?.os || n
+  const n = String(name || '').toLowerCase().trim()
+  const flat = n.replace(/[^a-z0-9]/g, '')
+  const known = OS[n]?.os || OS[flat]?.os || OS_ALIAS[flat] || n
   if (DENY.test(known) || !allow.has(known)) throw new Error(`object structure "${name}" is not readable through this connector (allowed: ${[...allow].join(', ')})`)
   return known
 }
@@ -97,8 +103,12 @@ export function buildWhere(filters = {}, now = Date.now()) {
     if (Array.isArray(raw)) { parts.push(`${attr} in ${listLit(raw, attr)}`); continue }
     if (typeof raw === 'object') {
       const ops = { eq: '=', ne: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=' }
+      // Symbol and long-form spellings of the same operators.
+      const alias = { '=': 'eq', '==': 'eq', '!=': 'ne', '<>': 'ne', '>': 'gt', '>=': 'gte', '<': 'lt', '<=': 'lte', neq: 'ne', ge: 'gte', le: 'lte',
+        after: 'gt', before: 'lt', from: 'gte', since: 'gte', to: 'lte', until: 'lte', contains: 'like' }
       let any = false
-      for (const [op, v] of Object.entries(raw)) {
+      for (const [op0, v] of Object.entries(raw)) {
+        const op = alias[String(op0).trim().toLowerCase()] || String(op0).trim().toLowerCase()
         if (v == null || v === '') continue
         any = true
         if (ops[op]) parts.push(`${attr}${ops[op]}${val(v)}`)
@@ -206,7 +216,7 @@ const FILTER_DOC = 'Filters: an object of attribute → value. A value is an exa
 const OBJ_DOC = `One of ${Object.keys(OS).join(', ')} (or, for query_records, an allowed Maximo object structure name such as mxapijobplan).`
 
 export const TOOLS = [
-  { name: 'maximo_overview', description: 'Who Mosaic is connected as and what it can read: the Maximo user, default site, language and time zone, the sites, and how many records each object (work orders, assets, locations, PMs, service requests, inventory) holds. Call first to orient.',
+  { name: 'maximo_overview', description: 'Who Mosaic is connected as and what it can read: the Maximo user, default site, language and time zone, the sites, and how many records each object (work orders, assets, locations, PMs, service requests, inventory) holds. Call first to orient. Every tool covers all sites this connection can read unless a siteid filter is given, so when the user names no site, answer for all sites (and break down by site if useful) rather than asking which site.',
     inputSchema: { type: 'object', properties: {} } },
   { name: 'search_records', description: `Find records of one object with filters, sorted, with the fields you choose. Returns rows plus the exact total that match. ${FILTER_DOC}`,
     inputSchema: { type: 'object', properties: {
@@ -422,12 +432,14 @@ export function makeTools(ctx) {
   async function inventory(a) {
     const limit = Math.min(Math.max(1, Number(a.limit) || 100), 1000)
     const { rows, complete } = await R.readAll('mxapiinventory', { filters: a.filters || {}, select: OS.inventory.fields, cap: ROW_CAP })
-    const below = rows.filter(r => Number.isFinite(Number(r.minlevel)) && Number(r.minlevel) > 0 && Number(r.curbal) <= Number(r.minlevel))
-    const out = rows.filter(r => Number(r.curbal) <= 0)
+    // Inventory's total on-hand is curbaltotal (curbal belongs to the per-bin invbalances child); accept either.
+    const bal = r => Number(r.curbaltotal ?? r.curbal)
+    const below = rows.filter(r => Number.isFinite(Number(r.minlevel)) && Number(r.minlevel) > 0 && bal(r) <= Number(r.minlevel))
+    const out = rows.filter(r => Number.isFinite(bal(r)) && bal(r) <= 0)
     const list = (a.below_reorder_only ? below : rows).slice(0, limit)
     return { note: NOTE, complete, items: rows.length, at_or_below_reorder_point: below.length, stock_outs: out.length,
       rows: list.map(r => ({ ...clean(r), below_reorder: below.includes(r) })), more: (a.below_reorder_only ? below : rows).length > list.length ? 'raise limit or narrow filters' : undefined,
-      definitions: { reorder_point: 'minlevel (Maximo reorder point)', stock_out: 'current balance 0 or less' } }
+      definitions: { current_balance: 'curbaltotal (total on hand across bins)', reorder_point: 'minlevel (Maximo reorder point)', stock_out: 'current balance 0 or less' } }
   }
 
   async function call(name, a = {}) {

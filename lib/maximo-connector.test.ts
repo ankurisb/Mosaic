@@ -35,6 +35,13 @@ describe('query building is safe', () => {
     expect(w).toBe(`status in ["APPR","INPRG"] and worktype="CM" and wopriority<=2 and reportdate>="${new Date(NOW - 30 * 8.64e7).toISOString()}" and failurecode="*" and description="%pump%" and asset.assettype="PUMP"`)
     expect(buildWhere({ failurecode: { exists: false } })).toBe('failurecode!="*"')
   })
+  it('accepts symbol operators and plain object names the model reaches for first', () => {
+    expect(buildWhere({ wopriority: { '>=': 2, '<': 4 }, status: { '!=': 'CAN' } })).toBe('wopriority>=2 and wopriority<4 and status!="CAN"')
+    const allow = allowedOs('')
+    for (const n of ['workorder', 'Work Orders', 'work_orders', 'WO', 'mxapiwodetail']) expect(osFor(n, allow)).toBe('mxapiwodetail')
+    expect(osFor('asset', allow)).toBe('mxapiasset'); expect(osFor('service request', allow)).toBe('mxapisr')
+    expect(() => osFor('maxuser', allow)).toThrow(/not readable/)
+  })
   it('refuses values and names that could change the query', () => {
     expect(() => buildWhere({ description: 'x" or 1=1 or "' })).toThrow(/cannot carry safely/)
     expect(() => buildWhere({ description: 'line\nbreak' })).toThrow(/cannot carry safely/)
@@ -143,7 +150,7 @@ describe('numbers match the data exactly', () => {
     expect(r.active_pms_overdue).toBe(pms.length)
     expect(r.overdue[0].days_overdue).toBeGreaterThanOrEqual(0)
     const inv = DATA.mxapiinventory.filter((i: Row) => i.siteid === 'BEDFORD')
-    const below = inv.filter((i: Row) => i.minlevel > 0 && i.curbal <= i.minlevel)
+    const below = inv.filter((i: Row) => i.minlevel > 0 && i.curbaltotal <= i.minlevel)
     const s = await tools().call('inventory_status', { filters: { siteid: 'BEDFORD' }, below_reorder_only: true, limit: 5 })
     expect(s.items).toBe(inv.length); expect(s.at_or_below_reorder_point).toBe(below.length); expect(s.rows).toHaveLength(5)
   })

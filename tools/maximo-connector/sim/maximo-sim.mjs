@@ -16,7 +16,7 @@
 //
 // Faults (POST /__sim {fault:{...}}): delay_ms, error_rate (500s), auth_fail, forbid ["mxapisr"],
 // loop (same page for every pageno), html (login page with 200), drop (reset connections), slow_count_ms.
-// Usage: node maximo-sim.mjs [--port 9443] [--wo 250000] [--key KEY] [--tls cert.pem,key.pem]
+// Usage: node maximo-sim.mjs [--port 9443] [--host 127.0.0.1] [--wo 250000] [--key KEY] [--tls cert.pem,key.pem]
 
 import http from 'node:http'
 import https from 'node:https'
@@ -70,7 +70,7 @@ export function makeData({ wo = 250000, assets = 20000, locations = 3000, pms = 
   const S = []
   for (let i = 0; i < srs; i++) { const a = A[Math.floor(rnd() * A.length)]; S.push({ ticketid: String(5000 + i), description: `Reported issue ${i}`, status: pick(['NEW', 'QUEUED', 'INPROG', 'RESOLVED', 'CLOSED']), reportdate: iso(now - rnd() * span), assetnum: a.assetnum, location: a.location, siteid: a.siteid, reportedpriority: 1 + Math.floor(rnd() * 4), internalpriority: null, reportedby: pick(['JONES', 'LEE']) }) }
   const I = []
-  for (let i = 0; i < items; i++) { const min = Math.floor(rnd() * 20); I.push({ itemnum: `IT${100 + i}`, location: pick(['CENTRAL', 'EAST', 'WEST']), siteid: SITES[i % 3], status: 'ACTIVE', curbal: Math.max(0, Math.floor(rnd() * 60) - 10), avblbalance: Math.floor(rnd() * 50), minlevel: min, maxlevel: min + 40, orderqty: 20, issueytd: Math.floor(rnd() * 100), lastissuedate: iso(now - rnd() * 1e10), binnum: `B${i % 99}` }) }
+  for (let i = 0; i < items; i++) { const min = Math.floor(rnd() * 20); I.push({ itemnum: `IT${100 + i}`, location: pick(['CENTRAL', 'EAST', 'WEST']), siteid: SITES[i % 3], status: 'ACTIVE', curbaltotal: 0, avblbalance: 0, minlevel: min, maxlevel: min + 40, orderqty: 20, issueytd: Math.floor(rnd() * 100), lastissuedate: iso(now - rnd() * 1e10), binnum: `B${i % 99}` }); const it = I[I.length - 1]; it.curbaltotal = Math.max(0, Math.floor(rnd() * 60) - 10); it.avblbalance = Math.max(0, it.curbaltotal - Math.floor(rnd() * 6)) }
   const SITE = SITES.map(x => ({ siteid: x, description: `${x} site`, orgid: 'EAGLENA', active: true }))
   return { mxapiwodetail: W, mxapiasset: A, mxapioperloc: L, mxapipm: P, mxapisr: S, mxapiinventory: I, mxapisite: SITE, mxapiuser: [{ userid: 'MAXADMIN' }], now }
 }
@@ -123,7 +123,7 @@ function project(r, sel) {
   return o
 }
 
-export function startSim({ port = 0, key = 'simkey-0123456789abcdef', data = makeData(), tls = null } = {}) {
+export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-0123456789abcdef', data = makeData(), tls = null } = {}) {
   const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0 }
   const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0 }
   const handler = async (req, res) => {
@@ -146,7 +146,7 @@ export function startSim({ port = 0, key = 'simkey-0123456789abcdef', data = mak
     if (m[1] === 'whoami') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ userId: 'MOSAIC_RO', loginID: 'mosaic_ro', personid: 'MOSAIC_RO', displayName: 'Mosaic read-only', insertSite: 'BEDFORD', insertOrg: 'EAGLENA', langcode: 'EN', timezone: 'America/New_York' })); return }
     const os = m[2].toLowerCase()
     stats.by_os[os] = (stats.by_os[os] || 0) + 1
-    if (fault.forbid.includes(os)) return err(res, 403, 'BMXAA9051E', `You are not authorized to view the object structure ${os.toUpperCase()}.`)
+    if (fault.forbid === true || (Array.isArray(fault.forbid) && fault.forbid.includes(os))) return err(res, 403, 'BMXAA9051E', `You are not authorized to view the object structure ${os.toUpperCase()}.`)
     const rows = data[os]
     if (!rows) return err(res, 404, 'BMXAA8727E', `The object structure ${os.toUpperCase()} was not found.`)
     let terms
@@ -172,13 +172,15 @@ export function startSim({ port = 0, key = 'simkey-0123456789abcdef', data = mak
     if (u.searchParams.get('collectioncount') === '1') { info.totalCount = hits.length; info.totalPages = Math.ceil(hits.length / size) }
     send({ member: slice.map(r => project(r, sel)), responseInfo: info })
   }
-  const server = tls ? https.createServer({ cert: tls.cert, key: tls.key }, handler) : http.createServer(handler)
-  return new Promise(resolve => server.listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port, key, data, fault, stats, close: () => new Promise(r => server.close(r)) })))
+  // A bad control request or handler bug answers 500 instead of taking the simulator down.
+  const safe = (req, res) => handler(req, res).catch(e => { try { if (!res.headersSent) err(res, 500, 'BMXAA0000E', String(e.message || e)); else res.destroy() } catch { } })
+  const server = tls ? https.createServer({ cert: tls.cert, key: tls.key }, safe) : http.createServer(safe)
+  return new Promise(resolve => server.listen(port, host, () => resolve({ server, port: server.address().port, key, data, fault, stats, close: () => new Promise(r => server.close(r)) })))
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined }
   const t = arg('tls')?.split(',')
-  const sim = await startSim({ port: Number(arg('port') || 9443), key: arg('key') || 'simkey-0123456789abcdef', data: makeData({ wo: Number(arg('wo') || 250000) }), tls: t ? { cert: fs.readFileSync(t[0]), key: fs.readFileSync(t[1]) } : null })
+  const sim = await startSim({ port: Number(arg('port') || 9443), host: arg('host') || '127.0.0.1', key: arg('key') || 'simkey-0123456789abcdef', data: makeData({ wo: Number(arg('wo') || 250000) }), tls: t ? { cert: fs.readFileSync(t[0]), key: fs.readFileSync(t[1]) } : null })
   console.log(`maximo-sim on ${t ? 'https' : 'http'}://127.0.0.1:${sim.port}/maximo (work orders: ${sim.data.mxapiwodetail.length})`)
 }

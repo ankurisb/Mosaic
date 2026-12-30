@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.223] - 2026-12-30
+### Fixed
+- Maximo connector: inventory reads the item's total on-hand balance from `curbaltotal` (what Maximo's inventory
+  object holds; `curbal` is the per-bin balance), so reorder-point and stock-out answers work on a real Maximo.
+  `curbal` is still accepted if present.
+### Changed
+- Maximo connector accepts the names people and models reach for first: object `workorder` / `work orders` / `WO` /
+  `asset` / `service request` …, and symbol operators (`>=`, `<`, `!=`, …) alongside `gte`, `lt`, `ne`. Found in
+  live chat tests, where the first call of a question failed on these.
+- Maximo tools now say that with no site filter they cover every site, so chat answers for all sites instead of asking.
+- Maximo simulator: available balance never exceeds current balance; a bad control request no longer stops it.
+
 ## [1.6.222] - 2026-12-30
 ### Added
 - IBM Maximo as a first-class connector (Settings → MCP servers → IBM Maximo). Mosaic's own read-only MCP bridge
