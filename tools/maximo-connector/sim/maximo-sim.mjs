@@ -117,7 +117,11 @@ export function makeData({ wo = 250000, assets = 20000, locations = 3000, pms = 
     if (r.status !== 'NEW') r.tkstatus.push({ status: r.status, changedate: iso(Math.min(rep + (1 + (i % 5)) * DAY, now)), changeby: 'SERVICEDESK', memo: r.status === 'RESOLVED' ? 'Fixed on site' : null })
     r.worklog = i % 4 === 0 ? [{ description: 'Called requester', logtype: 'CLIENTNOTE', createdate: iso(Math.min(rep + DAY, now)), createby: 'SERVICEDESK', description_longdescription: 'Confirmed the fault and booked a technician.' }] : []
   })
-  return { mxapiwodetail: W, mxapiasset: A, mxapioperloc: L, mxapipm: P, mxapisr: S, mxapiinventory: I, mxapisite: SITE, mxapiuser: [{ userid: 'MAXADMIN' }], now }
+  // Job plans (MXAPIJOBPLAN) for the plans PMs and work orders name, with their tasks.
+  const JP = [...new Set([...P.map(p => p.jpnum), ...P.flatMap(p => (p.pmsequence || []).map(x => x.jpnum))].filter(Boolean))].sort()
+    .map((jpnum, i) => ({ jpnum, description: `${['Lubricate and inspect', 'Replace filters', 'Calibrate sensors', 'Full overhaul'][i % 4]} (${jpnum})`, status: 'ACTIVE', siteid: null, orgid: 'EAGLENA', jpduration: 1 + (i % 8),
+      jobtask: [{ jptask: 10, description: 'Isolate and lock out' }, { jptask: 20, description: ['Lubricate bearings', 'Replace filter elements', 'Check sensor readings against reference', 'Strip down and rebuild'][i % 4] }, { jptask: 30, description: 'Test run and sign off' }] }))
+  return { mxapiwodetail: W, mxapijobplan: JP, mxapiasset: A, mxapioperloc: L, mxapipm: P, mxapisr: S, mxapiinventory: I, mxapisite: SITE, mxapiuser: [{ userid: 'MAXADMIN' }], now }
 }
 
 // --- query engine -------------------------------------------------------------------------------------------
@@ -168,7 +172,7 @@ function project(r, sel) {
   return o
 }
 
-const KEY = { mxapiwodetail: 'wonum', mxapisr: 'ticketid', mxapiasset: 'assetnum', mxapioperloc: 'location', mxapipm: 'pmnum', mxapiinventory: 'itemnum' }
+const KEY = { mxapijobplan: 'jpnum', mxapiwodetail: 'wonum', mxapisr: 'ticketid', mxapiasset: 'assetnum', mxapioperloc: 'location', mxapipm: 'pmnum', mxapiinventory: 'itemnum' }
 const recId = (os, r) => Buffer.from(`${r.siteid || ''}/${r[KEY[os]]}`).toString('base64url')
 const WO_NEXT = { WAPPR: ['APPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], APPR: ['WAPPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], WSCH: ['APPR', 'WMATL', 'INPRG', 'COMP', 'CAN'], WMATL: ['APPR', 'WSCH', 'INPRG', 'COMP', 'CAN'], INPRG: ['WMATL', 'COMP'], COMP: ['CLOSE'], CLOSE: [], CAN: [] }
 const SR_NEXT = { NEW: ['QUEUED', 'INPROG', 'RESOLVED', 'CLOSED'], QUEUED: ['INPROG', 'RESOLVED', 'CLOSED'], INPROG: ['RESOLVED', 'CLOSED'], RESOLVED: ['CLOSED', 'INPROG'], CLOSED: [] }

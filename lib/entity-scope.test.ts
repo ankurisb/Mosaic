@@ -43,3 +43,18 @@ describe('scope check', () => {
     expect(isDataQuestion('latest tenant added')).toBe(false)
   })
 })
+
+describe('scope check: the question already says where to look (gate run 31 Dec)', () => {
+  const ask = (q: string) => scopeNote(q, resolveEntities(q, nodes), empty, plantScopes(nodes))
+  it('does not ask when the question names a system, a source, or everything', () => {
+    expect(ask('Using Maximo, how many work orders are there in total?')).toBe('')
+    expect(ask('How many work orders are cancelled across all sites?')).toBe('')
+    expect(ask('What is the total downtime for every machine last week?')).toBe('')
+    expect(ask('Average OEE in Dev FactoryOS last week?')).toBe('')
+    expect(ask('What is the overall scrap rate this month?')).toBe('')
+  })
+  it('still asks for a plain unscoped number question', () => {
+    expect(ask('What was the average downtime per machine yesterday?')).toContain('ask_user')
+    expect(ask('How many breakdowns last month?')).toContain('ask_user')
+  })
+})

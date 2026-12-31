@@ -13,7 +13,7 @@ export const MAX_USAGE_FAILS = 6
 
 // "The request was wrong" rather than "the source is failing". Matched on the tool's own error text.
 export function isUsageError(text: string): boolean {
-  return /^(provide|specify|pass) |-32602|invalid (argument|params|parameter)|unknown (attribute|field|argument|object|tool)|BMXAA8781E|is required|required argument|works on [a-z]|use [a-z_]+ for other|not (a|an) (valid|known) (object|field|attribute)|must be one of/i.test(text)
+  return /^(provide|specify|pass) |-32602|invalid (argument|params|parameter)|unknown (attribute|field|argument|object|tool)|BMXAA8781E|BMXAA8727E|object structure [A-Z0-9_]+ was not found|is required|required argument|works on [a-z]|use [a-z_]+ for other|not (a|an) (valid|known) (object|field|attribute)|must be one of/i.test(text)
 }
 
 type Input = Record<string, unknown> | undefined

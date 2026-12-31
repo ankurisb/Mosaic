@@ -242,6 +242,18 @@ export function plantScopes(nodes: GraphNode[], sourceLabels: Map<string, string
   return out.sort((a, b) => demo(a) - demo(b) || b.assets - a.assets)
 }
 
+// The question already says where to look: it names a system ("Using Maximo, …"), one of the sources by its
+// label, or plainly asks about everything ("in total", "across all sites"). Gate run 31 Dec 2026: "Using Maximo,
+// how many work orders are there in total?" was answered with "Which plant should I look at?".
+const NAMES_SYSTEM = /\b(maximo|fabric|kepware|litmus|ignition|opc ?ua|factoryos|machineiq|snowflake|databricks|bigquery|redshift|sql server|thingsboard|uniqgrid|prism|historian|cmms|erp|mes|scada)\b/i
+const ALL_SCOPE = /\b(in total|overall|altogether|company[- ]wide|fleet[- ]wide)\b|\b(all|every|each|across|whole|entire)\b(?:\s+\w+){0,2}\s+(sites?|plants?|factories|locations?|lines?|machines?|assets?|sources?)\b/i
+export function namesScope(text: string, scopes: PlantScope[] = []): boolean {
+  const t = String(text || '')
+  if (NAMES_SYSTEM.test(t) || ALL_SCOPE.test(t)) return true
+  const low = t.toLowerCase()
+  return scopes.some(s => [s.source_label, s.label.split(' · ')[0]].some(n => n && n.length > 3 && !/sandbox|demo/i.test(n) && low.includes(n.toLowerCase())))
+}
+
 /**
  * System note forcing ONE scoping question, or '' when not needed: the message is
  * a data question, nothing in it (or earlier in the conversation) names a catalog
@@ -251,6 +263,7 @@ export function scopeNote(text: string, current: Resolution, prior: Resolution, 
   if (current.matches.length || current.ambiguous.length) return ''
   if (prior.matches.length || prior.ambiguous.length) return ''
   if (!isDataQuestion(text) || scopes.length < 2) return ''
+  if (namesScope(text, scopes)) return ''
   const opts = scopes.slice(0, 4).map(s => s.label)
   return '\n\n## Scope check for this message (authoritative)\n'
     + `- This asks for data but names no plant, machine or tenant, and ${scopes.length} different plants have data. `

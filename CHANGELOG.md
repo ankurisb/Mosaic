@@ -5,6 +5,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.231] - 2026-12-31
+Answer reliability, after the 31 Dec Maximo chat that could not say why work orders were cancelled.
+### Added
+- **Forgiving tool arguments for every tool** (lib/arg-coerce.ts). Built-in tools and every MCP server's tools
+  (Maximo, Kepware, Litmus, OPC UA, Ignition, customer servers) have near-miss arguments repaired against the
+  tool's own schema when exactly one repair fits: singular/plural and letter case in allowed values, "5" for 5,
+  a single value for a list, siteId for siteid, Read_History for read_history. Nothing is invented or dropped.
+  The model is told what was reinterpreted; the audit records it.
+- **Wrong-request errors are marked** (`error_kind: "usage"`) with how to fix the call ("must be one of …, did you
+  mean …", missing required arguments), and the per-turn stop uses the mark instead of matching text.
+- **Tool contract tests** generated from every tool schema (built-in, Maximo, recorded official OPC UA and Litmus
+  tool lists): sound schemas, unambiguous allowed values, near-misses repaired, correct calls untouched, and every
+  Maximo object name variant reaching the right object. They found two connector gaps, fixed here.
+- **Simulator fidelity check**: the Maximo simulator must have every field and child list the connector reads
+  (tasks, materials, long descriptions, PM sequences, SR status history and work log, job plans added).
+  `shape-capture.mjs` records a real Maximo's field names (no values) for comparison.
+- **Chat release gate** (evals/chat): questions asked through the real chat, right answers read straight from the
+  simulator, deterministic scoring (right facts, no invented ones, no internals, honest about gaps, source errors,
+  time), smoke and full sets, regression against a baseline.
+- **Settings → Answer reliability**: daily share of answers that could not get everything, wrong requests vs source
+  errors, repeat-failure stops, an alert when the rate jumps, and export of failed answers as draft gate cases.
+- **Honest answers on failure**: the prompt keeps "the source has no such data" apart from "I couldn't retrieve it"
+  and bans describing internals; when a lookup failed and was never fixed and the answer is silent about it, a
+  plain "not everything could be retrieved" line is added.
+### Fixed
+- Questions that already say where to look ("Using Maximo, … in total", "across all sites") no longer get a forced
+  "Which plant should I look at?".
+- Maximo connector: argument errors say what was wrong and which object names exist (not internal mxapi names).
+- A Maximo object structure that does not exist on a server counts as a wrong request, not a failing source.
+
 ## [1.6.230] - 2026-12-31
 ### Fixed
 - **Maximo: opening a record by a singular name failed.** get_record (and search/count defaults) only knew the exact
