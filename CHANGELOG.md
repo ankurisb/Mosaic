@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.234] - 2026-12-31
+Fixes from the first release-gate run over the new Maximo areas (22/33 on 1.6.233).
+### Fixed
+- No forced "Which plant should I look at?" for subjects only a maintenance system holds (purchase orders and
+  requisitions, incidents, known errors, contracts, vendors, invoices, hazards, tag-outs, crafts, labour hours or
+  cost, GL, job plans, inspection results, risk and health scores). Six gate questions were answered with it.
+- A name not in Mosaic's plant catalogue (e.g. Maximo site BEDFORD) is no longer "unknown": the lookup names the
+  connected systems that keep their own sites, assets and tags, and the model queries them.
+- Asked for a person's phone or e-mail or a vendor's bank details, answers now say Mosaic withholds them by design
+  (they never leaked; answers had suggested they might be blank or switchable by an administrator).
+
 ## [1.6.233] - 2026-12-31
 Maximo: from 22 object structures to everything the server offers, checked against a real IBM MAS 9.
 ### Added

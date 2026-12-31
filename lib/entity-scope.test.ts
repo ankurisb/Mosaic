@@ -52,6 +52,10 @@ describe('scope check: the question already says where to look (gate run 31 Dec)
     expect(ask('What is the total downtime for every machine last week?')).toBe('')
     expect(ask('Average OEE in Dev FactoryOS last week?')).toBe('')
     expect(ask('What is the overall scrap rate this month?')).toBe('')
+    // Maximo-only subjects (gate run 31 Dec, 1.6.233)
+    for (const q of ['How many incidents are open (new, queued or in progress)?', 'How many purchase requisitions are waiting for approval?', 'How many open purchase orders are late, past their required date and not fully received?',
+      'How many problems are flagged as known errors?', 'How many assets have a predicted risk score of 80 or more?', 'How many inspection results are still pending or in progress?', 'What was the total labour cost posted to the GL for BEDFORD last month?'])
+      expect(ask(q), q).toBe('')
   })
   it('still asks for a plain unscoped number question', () => {
     expect(ask('What was the average downtime per machine yesterday?')).toContain('ask_user')

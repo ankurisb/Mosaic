@@ -247,9 +247,13 @@ export function plantScopes(nodes: GraphNode[], sourceLabels: Map<string, string
 // how many work orders are there in total?" was answered with "Which plant should I look at?".
 const NAMES_SYSTEM = /\b(maximo|fabric|kepware|litmus|ignition|opc ?ua|factoryos|machineiq|snowflake|databricks|bigquery|redshift|sql server|thingsboard|uniqgrid|prism|historian|cmms|erp|mes|scada)\b/i
 const ALL_SCOPE = /\b(in total|overall|altogether|company[- ]wide|fleet[- ]wide)\b|\b(all|every|each|across|whole|entire)\b(?:\s+\w+){0,2}\s+(sites?|plants?|factories|locations?|lines?|machines?|assets?|sources?)\b/i
+// Subjects only a maintenance / asset management system holds (Maximo and the like), never a plant's production
+// data: no plant to choose. Gate run 31 Dec 2026: "How many incidents are open?", "How many purchase requisitions
+// are waiting for approval?" and four more were answered with "Which plant should I look at?".
+const CMMS_SUBJECT = /\b(purchase (orders?|requisitions?)|requisitions?|\bPOs?\b|PRs\b|incidents?|known errors?|service requests?|contracts?|vendors?|suppliers?|invoices?|hazards?|precautions?|lock[- ]?out|tag[- ]?outs?|crafts?|labou?r (hours|codes?|cost)|general ledger|\bGL\b|financial period|job plans?|inspection results?|risk scores?|health scores?|asset status history|storerooms?)\b/i
 export function namesScope(text: string, scopes: PlantScope[] = []): boolean {
   const t = String(text || '')
-  if (NAMES_SYSTEM.test(t) || ALL_SCOPE.test(t)) return true
+  if (NAMES_SYSTEM.test(t) || ALL_SCOPE.test(t) || CMMS_SUBJECT.test(t)) return true
   const low = t.toLowerCase()
   return scopes.some(s => [s.source_label, s.label.split(' · ')[0]].some(n => n && n.length > 3 && !/sandbox|demo/i.test(n) && low.includes(n.toLowerCase())))
 }

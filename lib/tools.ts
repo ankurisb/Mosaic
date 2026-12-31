@@ -1420,10 +1420,20 @@ async function runToolInner(
             : 'Query the matched home source for this entity; do not use other systems for it.',
         }
       }
+      // Systems that keep their own sites, assets and locations outside Mosaic's catalogue (gate run 31 Dec 2026:
+      // "BEDFORD" is a Maximo site; the answer was "I don't know a plant or site called BEDFORD").
+      let ownNames: string[] = []
+      try {
+        const rows = await getDb()`SELECT label, catalog_id FROM mcp_connections WHERE enabled=1` as Array<{ label: string; catalog_id?: string | null }>
+        ownNames = rows.filter(c => ['maximo', 'ignition', 'kepware', 'litmus', 'litmus-official', 'opcua', 'opcua-official'].includes(String(c.catalog_id || ''))).map(c => c.label)
+      } catch { /* no MCP table: catalogue only */ }
       return {
         found: false,
         suggestions: suggestEntities(nm, nodes, labels),
-        note: `Mosaic doesn't know anything called "${nm}". Tell the user so plainly and offer the closest names above (if any). Do NOT guess a system to query. If they believe it exists, they can name the system or ask you to list its entities (e.g. "list tenants in FactoryOS").`,
+        ...(ownNames.length ? { systems_with_own_sites: ownNames } : {}),
+        note: ownNames.length
+          ? `"${nm}" is not in Mosaic's plant catalogue. These connected systems keep their own sites, assets, locations and tags, which the catalogue does not list: ${ownNames.join(', ')}. If the question is about that kind of data (work orders, purchasing, labour, safety, downtime, meters, tags …) or names a site or asset from one of them, query that system with "${nm}" as the site, asset or location; if it is not found there either, say so plainly. Otherwise tell the user Mosaic does not know "${nm}" and offer the closest names above.`
+          : `Mosaic doesn't know anything called "${nm}". Tell the user so plainly and offer the closest names above (if any). Do NOT guess a system to query. If they believe it exists, they can name the system or ask you to list its entities (e.g. "list tenants in FactoryOS").`,
       }
     }
     case 'ask_user':
