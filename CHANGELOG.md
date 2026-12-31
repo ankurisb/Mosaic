@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Wrong-argument errors no longer block the source.** The per-turn stop counted a refused argument the same as a
   failing server, so the corrected fifth call was never run. Argument errors now have their own cap (6) and do not
   count toward the 3-failures stop.
+- MCP audit rows now say where slow calls waited (`list_ms`, `queue_ms`, when over 1 s).
 - **Chat end no longer waits on metering.** The usage event to an unreachable OpenMeter was awaited (3 s timeout).
 - **Audit shows which record a read touched.** An argument named `key` holding a short record id (wonum, assetnum)
   is kept; secret-shaped values are still redacted.

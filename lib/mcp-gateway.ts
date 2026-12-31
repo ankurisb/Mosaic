@@ -441,13 +441,15 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   const started = Date.now()
   const c = await loadConn(id)
   const resource = `mcp:${id}:${toolName}`
-  const base = { label: c.label, tool: toolName, args: redactArgs(args) }
+  // Where the time went (before the server was asked): tool list, then the queue for a call slot. Kept in the audit.
+  const base: Record<string, unknown> = { label: c.label, tool: toolName, args: redactArgs(args) }
 
   const mcpDisabled = await settingOn('mcp_disabled')
   const globalReadOnly = await settingOn('global_read_only')
   let inv: ToolInventory | null = null
   if (!mcpDisabled && c.enabled) {
-    try { inv = await refreshTools(id, { ctx }) }
+    const tl = Date.now()
+    try { inv = await refreshTools(id, { ctx }); if (Date.now() - tl > 1000) base.list_ms = Date.now() - tl }
     catch (e) {
       await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, error: (e as Error).message.slice(0, 200), stage: 'tools/list', ms: Date.now() - started })
       return { error: `Could not reach MCP server "${c.label}": ${(e as Error).message}` }
@@ -499,7 +501,9 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   const perMin = Math.max(1, Number(c.max_calls_per_min) || DEFAULTS.callsPerMin)
   const conc = Math.max(1, Number(c.max_concurrency) || DEFAULTS.concurrency)
   const timeoutMs = Math.min(300_000, Math.max(5_000, Number(c.call_timeout_ms) || DEFAULTS.timeoutMs))
+  const tq = Date.now()
   const slot = await acquire(id, perMin, conc, _internal.rateWaitMs)
+  if (Date.now() - tq > 1000) base.queue_ms = Date.now() - tq
   if (slot.ok === false) {
     await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'rate_limit', ms: Date.now() - started })
     return { error: slot.reason, blocked: true, rule: 'rate_limit' }
