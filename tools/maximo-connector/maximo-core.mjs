@@ -327,9 +327,17 @@ export function makeTools(ctx) {
     if (a.sum_field && !NAME.test(a.sum_field)) throw new Error(`not an attribute: ${a.sum_field}`)
     const base = { object: o.name, where: R.where(filters, o.os) || '(none)', total, group_by: a.time_bucket ? `${a.time_bucket} of ${groupAttr}` : groupAttr, sum_field: a.sum_field }
     // 1) Small enough: read every matching row (only the needed attributes) and aggregate exactly.
+    //    Some Maximo users may count but not read records (BMXAA0024E "The action READ is not allowed", seen on a
+    //    MAS 9 trial user): then fall through to the count-only methods below, which never read rows.
+    let countOnly = false
+    let read = null
     if (total <= ROW_CAP) {
       const sel = [groupAttr, a.sum_field].filter(Boolean).join(',') || o.key || 'href'
-      const { rows, complete, duplicates } = await R.readAll(o.os, { filters, select: sel, total })
+      try { read = await R.readAll(o.os, { filters, select: sel, total }) }
+      catch (e) { if (!/BMXAA0024E/.test(String(e?.message))) throw e; countOnly = true }
+    }
+    if (read) {
+      const { rows, complete, duplicates } = read
       const g = new Map()
       for (const r of rows) {
         const raw = groupAttr ? dig(r, groupAttr) : 'all'
@@ -347,7 +355,8 @@ export function makeTools(ctx) {
         groups: shown.map(x => ({ group: x.group, count: x.count, ...(a.sum_field ? { sum: r2(x.sum), with_value: x.sum_n } : {}), share_pct: total ? r2(100 * x.count / total) : 0 })),
         groups_total: groups.length, ...(groups.length > shown.length ? { other_groups: groups.length - shown.length, other_count: groups.slice(top).reduce((s, x) => s + x.count, 0) } : {}) }
     }
-    // 2) Too many rows: per-value counts from Maximo when the attribute has few distinct values.
+    if (countOnly && a.sum_field) return { ...base, complete: false, reason: `the Maximo user may count ${o.name} but not read them (BMXAA0024E), so ${a.sum_field} cannot be summed. Give the user's security group read access, or ask for counts instead.` }
+    // 2) Too many rows (or rows not readable): per-value counts from Maximo when the attribute has few distinct values.
     if (groupAttr && !a.time_bucket && !a.sum_field) {
       const dj = await ctx.get(`os/${o.os}`, checkParams(strip({ lean: 1, distinct: groupAttr, 'oslc.where': R.where(filters, o.os) })))
       const vals = Array.isArray(dj) ? dj : Array.isArray(dj?.member) ? dj.member.map(m => (m && typeof m === 'object') ? m[groupAttr] : m) : null
@@ -360,7 +369,7 @@ export function makeTools(ctx) {
         } }))
         out.sort((x, y) => y.count - x.count)
         const summed = out.reduce((s, x) => s + x.count, 0)
-        return { ...base, method: 'Maximo count per value', complete: summed === total, ...(summed === total ? {} : { reason: `groups add up to ${summed} of ${total} (records changed while counting, or blank values)` }),
+        return { ...base, method: countOnly ? 'Maximo count per value (the user may count but not read these records)' : 'Maximo count per value', complete: summed === total, ...(summed === total ? {} : { reason: `groups add up to ${summed} of ${total} (records changed while counting, or blank values)` }),
           groups: out.slice(0, top).map(x => ({ ...x, share_pct: r2(100 * x.count / total) })), groups_total: out.length }
       }
       return { ...base, complete: false, reason: `${total} matching records and ${vals ? vals.length : 'many'} distinct ${groupAttr} values: too many to count exactly in one call. Narrow the filters (a site, a date range, a status) and ask again.` }
@@ -372,8 +381,18 @@ export function makeTools(ctx) {
       let lo = f.gte || f.gt ? Date.parse(isoTime(f.gte || f.gt, nowMs)) : null
       let hi = f.lte || f.lt ? Date.parse(isoTime(f.lte || f.lt, nowMs)) : nowMs
       if (lo == null) {   // earliest matching record
-        const { rows } = await R.page(o.os, { filters: { ...filters, [groupAttr]: { ...f, exists: true } }, select: groupAttr, order: `+${groupAttr}`, limit: 1 })
-        lo = rows[0] ? Date.parse(dig(rows[0], groupAttr)) : hi
+        try {
+          const { rows } = await R.page(o.os, { filters: { ...filters, [groupAttr]: { ...f, exists: true } }, select: groupAttr, order: `+${groupAttr}`, limit: 1 })
+          lo = rows[0] ? Date.parse(dig(rows[0], groupAttr)) : hi
+        } catch (e) {
+          if (!/BMXAA0024E/.test(String(e?.message))) throw e
+          // Rows not readable: find the earliest date with counts only (binary search to one day; ~20 counts).
+          const before = async t => R.count(o.os, { ...filters, [groupAttr]: { ...f, lt: new Date(t).toISOString() } })
+          let a0 = hi - 50 * 3.1536e10, b0 = hi + 1
+          if (await before(a0) > 0) a0 = Date.parse('1900-01-01T00:00:00Z')
+          if (await before(b0) === 0) lo = hi
+          else { while (b0 - a0 > 8.64e7) { const mid = Math.floor((a0 + b0) / 2); if (await before(mid) > 0) b0 = mid; else a0 = mid } lo = a0 }
+        }
       }
       const edges = bucketEdges(lo, hi, a.time_bucket)
       if (edges.length - 1 > 400) return { ...base, complete: false, reason: `${edges.length - 1} ${a.time_bucket}s in the range: use a larger time bucket or a shorter period` }
@@ -466,6 +485,8 @@ export function maximoError(status, body, what) {
   const hint = status === 401 ? ' — the API key was rejected (wrong, revoked or expired). Create a new one for the Maximo user and update the connection.'
     : status === 403 ? ' — the Maximo user may not read this. Give its security group read access to the application behind this object structure.'
     : status === 404 ? ' — this object structure or record does not exist in this Maximo (check the version and that the object structure is enabled for the REST API).'
+    : status === 400 && /BMXAA0024E/.test(msg) ? ' — the Maximo user may count these records but not read them (READ is not allowed by the object\'s security or business rules). Counts and breakdowns still work; listing records needs read access for the user\'s security group.'
+    : status === 400 && /BMXAA8781E/.test(msg) ? ' — an attribute in the query does not exist on this object structure. Check the field names (get_record shows a record\'s fields) and ask again.'
     : status === 400 && /BMXAA9886E/.test(msg) ? ' — the Maximo user has no access to any site, so this object is hidden. In Security Groups, authorise the user\'s group for the sites it should read.'
     : status === 400 ? ' — Maximo rejected the query (often an unknown attribute or value); correct it and try again.'
     : status >= 500 ? ' — Maximo had an internal error; try again, and if it repeats, ask the Maximo administrator to check the server log.' : ''

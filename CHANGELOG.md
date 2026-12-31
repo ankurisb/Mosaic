@@ -13,6 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Least-privilege check: MAS 9 has no `MXAPIUSER` (404 BMXAA4216E, previously read as "cannot read users");
   now also warns when the key's user can see API key records (`MXAPIAPIKEY`).
 - Simulator answers `whoami` in the MAS 9 shape and models the no-site user (`no_site` fault).
+- **Users who may count but not read** (Maximo `BMXAA0024E` "The action READ is not allowed", seen on the trial):
+  `count_records` falls back to Maximo counts per value / per period (the earliest date found by binary search
+  on counts), so breakdowns and trends stay exact; listing records and sums say why they cannot be done.
+- **Unknown attribute** in a filter: real Maximo answers 400 `BMXAA8781E`; the simulator returned 0 rows, which
+  hid the mistake. The simulator now errors like Maximo and the message tells the model to check field names.
+- Verified on the real MAS 9 trial (read-only, via the user's own session): `count=1`, `distinct`, `in [...]`,
+  `"%x%"`, ISO dates and `="*"` / `!="*"` all accepted, with consistent totals (151 + 324 = 475).
 
 ## [1.6.227] - 2026-12-31
 ### Added

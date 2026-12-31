@@ -185,7 +185,25 @@ describe('Maximo failures are explained, never hidden', () => {
     expect(loop.complete).toBe(false)
     expect(loop.reason).toMatch(/repeated records while paging/)
     await reset()
-    await expect(tools().call('search_records', { object: 'workorders', filters: { nosuchfield: 'x' } })).resolves.toMatchObject({ total: 0 })
+    // Real MAS 9: an unknown attribute is an error (BMXAA8781E), never "0 records".
+    await expect(tools().call('search_records', { object: 'workorders', filters: { nosuchfield: 'x' } })).rejects.toThrow(/BMXAA8781E[\s\S]*does not exist on this object structure/)
+  })
+  it('user who may count but not read (BMXAA0024E, seen on a real MAS 9 trial): breakdowns by counts, listing explained', async () => {
+    await fault({ count_only: ['mxapisr'] })
+    try {
+      const S: Row[] = DATA.mxapisr
+      const byStatus = await tools().call('count_records', { object: 'srs', group_by: 'status' })
+      expect(byStatus.complete).toBe(true)
+      expect(byStatus.method).toMatch(/count per value \(the user may count but not read/)
+      const truth: Record<string, number> = {}; for (const r of S) truth[r.status] = (truth[r.status] || 0) + 1
+      for (const g of byStatus.groups) expect(g.count).toBe(truth[g.group])
+      await expect(tools().call('search_records', { object: 'srs' })).rejects.toThrow(/BMXAA0024E[\s\S]*may count these records but not read them/)
+      const trend = await tools().call('count_records', { object: 'srs', time_bucket: 'year', time_field: 'reportdate' })
+      expect(trend.complete).toBe(true)
+      expect(trend.groups.reduce((n: number, g: Row) => n + g.count, 0)).toBe(S.length)
+      const sum = await tools().call('count_records', { object: 'srs', group_by: 'status', sum_field: 'reportedpriority' })
+      expect(sum.complete).toBe(false); expect(sum.reason).toMatch(/cannot be summed/)
+    } finally { await reset() }
   })
   it('MAS user without site access (BMXAA9886E, seen on a real MAS 9 trial): explained, not reported as zero', async () => {
     await fault({ no_site: true })
