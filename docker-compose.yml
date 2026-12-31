@@ -202,8 +202,10 @@ services:
       - CISO_API_URL=${CISO_API_URL:-http://ciso-backend:8000}
       - CISO_SUPERUSER_EMAIL=${CISO_SUPERUSER_EMAIL:-admin@mosaic.local}
       - CISO_SUPERUSER_PASSWORD=${CISO_SUPERUSER_PASSWORD:-}
-      # OpenMeter metering (internal Docker network URL)
-      - OPENMETER_URL=http://openmeter:8888
+      # OpenMeter metering. Empty unless the "metering" profile is running: set OPENMETER_URL=http://openmeter:8888
+      # in .env together with COMPOSE_PROFILES=metering. Pointing at a service that is not running made every tool
+      # call wait on a failing DNS lookup (production, 31 Dec 2026).
+      - OPENMETER_URL=${OPENMETER_URL:-}
       # SSO / Keycloak (optional — set SSO_ENABLED=true to use)
       - SSO_ENABLED=${SSO_ENABLED:-false}
       - KEYCLOAK_URL=${KEYCLOAK_URL:-http://keycloak:8080}
