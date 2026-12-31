@@ -1,4 +1,5 @@
 'use client'
+import { parseFollowups, visibleText } from '@/lib/followups'
 import TrendHero from '@/components/TrendHero'
 import { useNavMore, NavMoreToggle, SECONDARY_NAV_PATHS } from '@/components/NavMore'
 import React from 'react'
@@ -118,7 +119,7 @@ const SOURCE_CATEGORIES: { key: DataSource['type']; label: string }[] = [
 
 interface ToolCall { id?: string; name: string; input: unknown; result?: unknown }
 interface MsgAttachment { name: string; type: string; preview?: string }
-interface Message { role: 'user' | 'assistant'; content: string; tools?: ToolCall[]; rca?: RcaBlock; actions?: RcaAction[]; suggestedViews?: import('@/lib/rca').SuggestedView[]; narration?: string; startedAt?: number; dashboardProposal?: DashboardProposal; dashboardSaved?: { id: string; title: string }; attachments?: MsgAttachment[]; failed?: string; clarify?: { question: string; options: string[]; allow_best_guess: boolean } }
+interface Message { role: 'user' | 'assistant'; content: string; tools?: ToolCall[]; rca?: RcaBlock; actions?: RcaAction[]; followups?: string[]; suggestedViews?: import('@/lib/rca').SuggestedView[]; narration?: string; startedAt?: number; dashboardProposal?: DashboardProposal; dashboardSaved?: { id: string; title: string }; attachments?: MsgAttachment[]; failed?: string; clarify?: { question: string; options: string[]; allow_best_guess: boolean } }
 
 // Shown when a chat turn dies mid-stream (dropped connection, server error) —
 // never the raw transport error ("terminated", "Load failed").
@@ -1592,7 +1593,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
       .then(data => {
         if (data.messages) {
           setConvs(prev => prev.map(c => c.id === activeId
-            ? { ...c, messages: data.messages.map((m: { role: string; content: string; tool_calls?: unknown[]; rca_block?: unknown }) => {
+            ? { ...c, messages: data.messages.map((m: { role: string; content: string; tool_calls?: unknown[]; rca_block?: unknown; followups?: unknown }) => {
                 const tools = (Array.isArray(m.tool_calls) ? m.tool_calls : (m.tool_calls ? JSON.parse(String(m.tool_calls)) : [])) as ToolCall[]
                 // Re-hydrate a scoping question's chips from its persisted ask_user call.
                 const ask = tools.find(t => t && t.name === 'ask_user' && (t.result as { asked?: boolean } | undefined)?.asked) as { result?: { question?: string; options?: unknown[] }; input?: { allow_best_guess?: boolean } } | undefined
@@ -1601,6 +1602,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                 content: m.content,
                 tools,
                 ...(ask ? { clarify: { question: String(ask.result?.question || ''), options: Array.isArray(ask.result?.options) ? ask.result!.options!.map(String) : [], allow_best_guess: ask.input?.allow_best_guess !== false } } : {}),
+                ...(() => { try { const f = typeof m.followups === 'string' ? JSON.parse(m.followups) : m.followups; return Array.isArray(f) && f.length ? { followups: f.map(String).slice(0, 3) } : {} } catch { return {} } })(),
                 ...(m.rca_block ? { rca: m.rca_block as import('@/lib/rca').RcaBlock, actions: (m.rca_block as import('@/lib/rca').RcaBlock).actions, suggestedViews: (m.rca_block as import('@/lib/rca').RcaBlock).suggested_views } : {}),
               } }) }
             : c
@@ -1775,6 +1777,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
           // server restricts tool calls to them (not just the prompt hint above).
           allowed_sources: pinnedSources.map(s => s.id),
           mode: turnMode,
+          // Answer-specific follow-up buttons (lib/followups); other /api/chat callers leave this off.
+          followups: true,
           // Uploaded files for this turn: images (native vision, already
           // downscaled/transcoded client-side) + documents (extracted to text
           // server-side). Only ready files are sent; errored/pending chips are
@@ -1839,6 +1843,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             else if (e.type === 'subagent_result') setResearch(r => r ? ({ ...r, subtasks: r.subtasks.map(s => s.id === e.id ? { ...s, status: 'done', tool: undefined, summary: e.summary as string, headline: typeof e.headline === 'string' ? e.headline : undefined, bullets: Array.isArray(e.bullets) ? (e.bullets as string[]) : undefined, links: Array.isArray(e.links) ? (e.links as Array<{ title: string; url: string }>) : undefined, sources: Number(e.sources) || 0, toolCalls: Number(e.toolCalls) || 0, error: e.error as string | undefined, verdict: e.verdict as ResearchSubtask['verdict'], confidence: typeof e.confidence === 'number' ? e.confidence : undefined } : s) }) : r)
             else if (e.type === 'research_synthesizing') setResearch(r => r ? ({ ...r, phase: 'synthesizing' }) : r)
             else if (e.type === 'research_done') setResearch(r => r ? ({ ...r, phase: 'done', sourceCount: Number(e.sourceCount) || 0, subagentCount: Number(e.subagentCount) || r.subtasks.length, ms: Number(e.ms) || undefined, causes: Array.isArray(e.causes) ? e.causes as DiagCause[] : r.causes, checks: Array.isArray(e.checks) ? (e.checks as string[]) : r.checks }) : r)
+            else if (e.type === 'followups' && Array.isArray(e.items)) updateLast(cid, m => ({ ...m, followups: (e.items as unknown[]).map(String).slice(0, 3) }))
             else if (e.type === 'done') gotDone = true
             else if (e.type === 'clarify') { if (turnMode === 'deep_research') setChatMode('deep_research') /* the answer to the question continues the research */; updateLast(cid, m => ({ ...m, clarify: { question: String(e.question || ''), options: Array.isArray(e.options) ? (e.options as unknown[]).map(String) : [], allow_best_guess: e.allow_best_guess !== false } })) }
             else if (e.type === 'turn_failed') updateLast(cid, m => ({ ...m, failed: String(e.message || STREAM_LOST_MSG) }))
@@ -1862,8 +1867,9 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         const msgs = [...c.messages]
         const last = msgs[msgs.length - 1]
         if (last?.role === 'assistant' && last.content) {
-          const { text, rca } = parseRcaOutput(last.content)
-          msgs[msgs.length - 1] = { ...last, content: text, ...(rca ? { rca, actions: rca.actions, suggestedViews: rca.suggested_views } : {}) }
+          const fu = parseFollowups(last.content)
+          const { text, rca } = parseRcaOutput(fu.text)
+          msgs[msgs.length - 1] = { ...last, content: text, ...(rca ? { rca, actions: rca.actions, suggestedViews: rca.suggested_views } : {}), ...(!last.followups?.length && fu.followups.length ? { followups: fu.followups } : {}) }
         }
         return { ...c, messages: msgs }
       }))
@@ -2343,7 +2349,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                               if (line === '' || (line.length < 60 && !/[.!?:]$/.test(line) && !/^[A-Z].*[a-z]{3,}.*[.!?]/.test(line))) { end-- } else break
                             }
                             return lines.slice(0, end).join('\n').trim()
-                          })() : msg.content}
+                          })() : visibleText(msg.content)}
                         </ReactMarkdown>
                         {isLastStreaming(i) && (
                           <span style={{ display: 'inline-block', width: 2, height: 16, background: 'var(--text)', marginLeft: 2, verticalAlign: 'middle', animation: 'blink 1s step-end infinite', borderRadius: 1 }} />
@@ -2404,7 +2410,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   {/* Follow-up suggestions + RCA action buttons */}
                   {msg.role === 'assistant' && i === active.messages.length - 1 && !streaming && msg.content && !msg.failed && !msg.clarify && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
-                      {(msg.actions && msg.actions.length > 0 ? msg.actions : [
+                      {(msg.actions && msg.actions.length > 0 ? msg.actions : msg.followups && msg.followups.length > 0 ? msg.followups.map((f, k) => ({ id: `followup_${k}`, label: f })) : [
                           {id:'go_deeper',label:'Go deeper'},
                           {id:'simplify',label:'Simplify this'},
                           {id:'examples',label:'Give examples'},

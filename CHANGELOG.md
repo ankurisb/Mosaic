@@ -4,6 +4,17 @@ All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+
+## [1.6.229] - 2026-12-31
+### Added
+- **Follow-up buttons that fit the answer.** Every main-chat answer now ends with 2-3 next questions specific to
+  it (the record, machine, period or check it discussed) instead of the fixed Go deeper / Simplify / Examples /
+  What next. The model appends a hidden `<followups>` list (stripped live while streaming and from what is stored);
+  if it gives none, a small fast-model call proposes them (8 s cap); if that fails, the generic buttons remain.
+  None on clarifying questions or failed turns; RCA actions still take precedence. A button only sends its text:
+  anything that would change data still goes through the approval card. Opt-in per request (`followups: true`),
+  so the panel builder, dashboard dock and Copilot are unaffected. Stored in `messages.followups`
+  (migration 035) so they come back when a chat is reopened. `lib/followups.ts`, 8 tests.
 ### Fixed (from the live write test on production, 31 Dec)
 - Audit trail: a write held for approval is logged as `MCP_APPROVAL_REQUESTED` (was `MCP_BLOCKED` / failure) and
   the person's decision as `MCP_APPROVAL_DECISION` with the arguments approved (was `MCP_POLICY_UPDATE`).

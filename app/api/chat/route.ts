@@ -24,6 +24,7 @@ import { catalogNote, loadResolvableNodes, resolveEntities, scopeNote, plantScop
 import { learnFromToolResult, countDataRows } from '@/lib/graph-learn'
 import { toolFailureContent, isTransientError, modelFailureNotice, friendlyRequestError, modelIdleTimeoutMs } from '@/lib/chat-resilience'
 import { resolveModelId, getModelPricing, getFastModelId, pickAutoModel, getAiClient, isAiConfigured, getProvider } from '@/lib/models'
+import { FOLLOWUPS_PROMPT, parseFollowups, generateFollowups } from '@/lib/followups'
 import { buildApiCatalog, type ApiConnRow } from '@/lib/chat-catalog'
 import { isRcaQuery, RCA_SYSTEM_PROMPT, RCA_CATALOG } from '@/lib/rca'
 import { emitEvent } from '@/lib/metering'
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
 
   const reqLog = log.child({ requestId, userId: session.id, userEmail: session.email, service: 'chat' })
   reqLog.info('Chat request received')
-  const { messages, system, conversation_id, title, model: requestedModel, allowed_sources, attachments, dashboard_id, panel_id, ui_driving, mode: chatMode } = await req.json()
+  const { messages, system, conversation_id, title, model: requestedModel, allowed_sources, attachments, dashboard_id, panel_id, ui_driving, mode: chatMode, followups: wantFollowups } = await req.json()
   // Copilot panel: when the request comes from the docked panel AND the flag is
   // on, the agent is additionally given the read-only navigation tools so it can
   // drive the main view. Off by default; no effect on the normal chat page.
@@ -593,7 +594,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
     + '- Dates: when a daily/period metric is asked without a date or window, use the most recent COMPLETE day or period (never today, which may be partial or all zeros) — or the last 30 days for averages — and state the window you used in one line.'
   // Same rule Deep Research / Diagnose / agents get (lib/source-directory.ts): partial results and data files.
   const completenessBlock = hasSources || fileServers.length ? '\n\n## ' + (await import('@/lib/source-directory')).COMPLETENESS_RULE : ''
-  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + completenessBlock + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + localeDir
+  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + completenessBlock + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + (wantFollowups === true ? FOLLOWUPS_PROMPT : '') + localeDir
   // Resolve-before-route pre-pass: pin named entities in the user's message to the
   // source that actually holds them (per-message → sent as an UNCACHED system block).
   let catalogHint = ''
@@ -1402,6 +1403,24 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
           }
         }
 
+        // Follow-up buttons (lib/followups): take the model's <followups> block off the answer; if it gave none,
+        // ask the fast model (bounded, never blocks the answer on failure). None on a clarifying question.
+        let followups: string[] = []
+        // Only the main chat screen asks for buttons (the panel builder reads the streamed text as a query).
+        if (finalText && wantFollowups === true) {
+          const fu = parseFollowups(finalText)
+          finalText = fu.text
+          followups = fu.followups
+          if (!followups.length && !clarify && finalText.length >= 40) {
+            try {
+              followups = await generateFollowups(anthropic, await getFastModelId(), lastUserContent, finalText.replace(/<rca_output>[\s\S]*?<\/rca_output>/, ''), finalToolCalls.map(t => String((t.input as Record<string, unknown>)?.tool_name || t.name)))
+              if (followups.length) reqLog.info({ n: followups.length }, 'follow-ups from fallback call')
+            } catch { /* buttons are optional */ }
+          }
+          if (followups.length && !clarify) send({ type: 'followups', items: followups })
+          else followups = []
+        }
+
         let rcaBlock: unknown = null
         let persistedMessageId: string | null = null
         try {
@@ -1414,8 +1433,8 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
         if (rcaBlock) audit(req, { id: session.id, email: session.email, role: session.role }, AUDIT.RCA_TRIGGER, `conversation:${convId}`, 'success', { problem: lastUserContent.slice(0, 100), workflow_id: matchedWorkflow ? (matchedWorkflow as Record<string,unknown>).id : null })
             const cleanText = finalText.replace(/<rca_output>[\s\S]*?<\/rca_output>/, '').trim()
             const msgRows = await persistSql`
-              INSERT INTO messages (conversation_id, role, content, tool_calls, rca_block)
-              VALUES (${convId}, 'assistant', ${cleanText}, ${finalToolCalls.length ? JSON.stringify(finalToolCalls) : null}, ${rcaBlock ? JSON.stringify(rcaBlock) : null})
+              INSERT INTO messages (conversation_id, role, content, tool_calls, rca_block, followups)
+              VALUES (${convId}, 'assistant', ${cleanText}, ${finalToolCalls.length ? JSON.stringify(finalToolCalls) : null}, ${rcaBlock ? JSON.stringify(rcaBlock) : null}, ${followups.length ? JSON.stringify(followups) : null})
               RETURNING id`
             persistedMessageId = (msgRows[0] as { id: string } | undefined)?.id ?? null
             await persistSql`UPDATE conversations SET updated_at = ${nowExpr()} WHERE id = ${convId}`

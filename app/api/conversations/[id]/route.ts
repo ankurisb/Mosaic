@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const conv = await sql`SELECT id, title FROM conversations WHERE id = ${id} AND user_id = ${session.id}`
   if (!conv.length) return Response.json({ error: 'Not found' }, { status: 404 })
   const messages = await sql`
-    SELECT id, role, content, tool_calls, rca_block, created_at
+    SELECT id, role, content, tool_calls, rca_block, followups, created_at
     FROM messages WHERE conversation_id = ${id}
     ORDER BY created_at ASC`
   return Response.json({ conversation: conv[0], messages })
