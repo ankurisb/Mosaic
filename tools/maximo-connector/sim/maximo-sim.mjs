@@ -20,7 +20,8 @@
 //
 // Faults (POST /__sim {fault:{...}}): delay_ms, error_rate (500s), auth_fail, forbid ["mxapisr"],
 // loop (same page for every pageno), html (login page with 200), drop (reset connections), slow_count_ms,
-// readonly_user (reads work, every write answers 403 BMXAA9051E).
+// readonly_user (reads work, every write answers 403 BMXAA9051E), no_site (MAS user without site authorisation:
+// work orders, assets, locations, PMs, inventory answer 400 BMXAA9886E; SRs and sites still answer).
 // Usage: node maximo-sim.mjs [--port 9443] [--host 127.0.0.1] [--wo 250000] [--key KEY] [--tls cert.pem,key.pem]
 
 import http from 'node:http'
@@ -134,7 +135,7 @@ const WO_NEXT = { WAPPR: ['APPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], APPR
 const SR_NEXT = { NEW: ['QUEUED', 'INPROG', 'RESOLVED', 'CLOSED'], QUEUED: ['INPROG', 'RESOLVED', 'CLOSED'], INPROG: ['RESOLVED', 'CLOSED'], RESOLVED: ['CLOSED', 'INPROG'], CLOSED: [] }
 
 export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-0123456789abcdef', data = makeData(), tls = null } = {}) {
-  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false }
+  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false }
   const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0, writes: [], deletes: 0 }
   const index = {}
   const byId = (os, id) => { if (!index[os]) { index[os] = new Map(); for (const r of data[os] || []) index[os].set(recId(os, r), r) } return index[os].get(id) }
@@ -142,7 +143,7 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
   const handler = async (req, res) => {
     const u = new URL(req.url, 'http://x')
     if (u.pathname === '/__sim') {
-      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0, writes: [], deletes: 0 }) } }
+      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0, writes: [], deletes: 0 }) } }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ fault, stats })); return
     }
     stats.requests++; stats.concurrent++; stats.max_concurrent = Math.max(stats.max_concurrent, stats.concurrent)
@@ -161,10 +162,11 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
     const origin = `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`
     const hrefOf = (os, r) => `${origin}/maximo/api/os/${os}/_${recId(os, r)}`
     if (req.method === 'POST' || m[3]) return writeOrOne(req, res, u, m[2]?.toLowerCase(), m[3], origin, hrefOf)
-    if (m[1] === 'whoami') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ userId: 'MOSAIC_RO', loginID: 'mosaic_ro', personid: 'MOSAIC_RO', displayName: 'Mosaic read-only', insertSite: 'BEDFORD', insertOrg: 'EAGLENA', langcode: 'EN', timezone: 'America/New_York' })); return }
+    if (m[1] === 'whoami') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ loginID: 'mosaic.ro@example.com', loginUserName: 'MOSAIC_RO', personId: 'MOSAIC_RO', displayName: 'Mosaic read-only', insertSite: 'BEDFORD', insertOrg: 'EAGLENA', defaultOrg: 'EAGLENA', langcode: 'EN', timezone: 'America/New_York', adminmode: 0 })); return }
     const os = m[2].toLowerCase()
     stats.by_os[os] = (stats.by_os[os] || 0) + 1
     if (fault.forbid === true || (Array.isArray(fault.forbid) && fault.forbid.includes(os))) return err(res, 403, 'BMXAA9051E', `You are not authorized to view the object structure ${os.toUpperCase()}.`)
+    if (fault.no_site && ['mxapiwodetail', 'mxapiasset', 'mxapioperloc', 'mxapipm', 'mxapiinventory'].includes(os)) return err(res, 400, 'BMXAA9886E', `This user doesn't have access to any site. Site access is required to access ${({ mxapiwodetail: 'WORKORDER', mxapiasset: 'ASSET', mxapioperloc: 'LOCATIONS', mxapipm: 'PM', mxapiinventory: 'INVENTORY' })[os]} object`)
     const rows = data[os]
     if (!rows) return err(res, 404, 'BMXAA8727E', `The object structure ${os.toUpperCase()} was not found.`)
     let terms

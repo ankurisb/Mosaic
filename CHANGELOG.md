@@ -4,6 +4,15 @@ All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+### Fixed (found on a real IBM MAS 9 SaaS trial, 31 Dec)
+- Maximo user identity read from MAS 9's `whoami` (`loginUserName`, `loginID`, `personId`, `defaultOrg`); the
+  overview and setup checks showed an empty user id on MAS.
+- A user with no site authorisation (Maximo `BMXAA9886E`: work orders, assets, locations, PMs, inventory hidden;
+  SRs and sites still visible) is named as such in answers and in the setup checks, with the Security Groups fix,
+  instead of a generic "rejected the query".
+- Least-privilege check: MAS 9 has no `MXAPIUSER` (404 BMXAA4216E, previously read as "cannot read users");
+  now also warns when the key's user can see API key records (`MXAPIAPIKEY`).
+- Simulator answers `whoami` in the MAS 9 shape and models the no-site user (`no_site` fault).
 
 ## [1.6.227] - 2026-12-31
 ### Added

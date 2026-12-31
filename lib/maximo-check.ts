@@ -124,7 +124,8 @@ export async function runMaximoChecks(vals: Record<string, string>, deps: Maximo
     const r = await get(t, 'whoami')
     if (r.status === 200) {
       try { me = JSON.parse(r.body) } catch { add({ id: 'api_key', title: 'API key', status: 'fail', detail: 'Maximo answered with a page that is not JSON (a login page or a proxy in between).', fix: 'Use the Manage address itself (…/maximo), not a portal or SSO page, and make sure nothing between Mosaic and Maximo rewrites requests.' }); return res }
-      res.user = { userid: me.userId ?? me.userid ?? me.loginID, name: me.displayName ?? me.displayname, default_site: me.insertSite ?? me.defaultSite, default_org: me.insertOrg, language: me.langcode, time_zone: me.timezone }
+      // MAS 8/9 whoami: loginID is the sign-in name (often an email), loginUserName the Maximo user id, personId the person.
+      res.user = { userid: me.loginUserName ?? me.userId ?? me.userid ?? me.loginID, login: me.loginID, personid: me.personId ?? me.personid, name: me.displayName ?? me.displayname, default_site: me.insertSite ?? me.defaultSite, default_org: me.insertOrg ?? me.defaultOrg, language: me.langcode, time_zone: me.timezone }
       add({ id: 'api_key', title: 'API key', status: 'pass', detail: `Accepted. Signed in as ${res.user.userid}${res.user.name ? ` (${res.user.name})` : ''}; default site ${res.user.default_site || 'none'}, language ${res.user.language || '?'}, time zone ${res.user.time_zone || '?'}. (${r.ms} ms)` })
     } else if (r.status === 401 || r.status === 403) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `Refused (HTTP ${r.status}): ${errText(r.body)}`, fix: 'The key is wrong, revoked or expired. Create a new API key for the read-only user (Manage: user menu → Profile → API keys) and paste it.' }); return res }
     else if (r.status === 404) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `${t.apiPath}/whoami was not found (HTTP 404).`, fix: t.apiPath === '/api' ? 'Check the address ends with /maximo. Very old Maximo 7.6 systems need the API route /oslc instead of /api.' : 'Try the API route /api.' }); return res }
@@ -139,28 +140,34 @@ export async function runMaximoChecks(vals: Record<string, string>, deps: Maximo
   let readable = 0
   const forbidden: string[] = []
   let woMs = 0
+  let noSite = false
   await Promise.all(OBJECTS.map(async ([name, os]) => {
     try {
       const r = await get(t, `os/${os}`, { lean: '1', count: '1' })
       if (r.status === 200) { const n = JSON.parse(r.body)?.totalCount; res.counts![name] = typeof n === 'number' ? n : '?'; readable++; if (name === 'workorders') woMs = r.ms }
-      else { res.counts![name] = `HTTP ${r.status}`; if (r.status === 403) forbidden.push(name); else if (r.status !== 404) forbidden.push(`${name} (HTTP ${r.status})`) }
+      else { const nosite = /BMXAA9886E/.test(r.body); if (nosite) noSite = true; res.counts![name] = nosite ? 'no site access' : `HTTP ${r.status}`; if (r.status === 403) forbidden.push(name); else if (r.status !== 404) forbidden.push(`${name} (HTTP ${r.status})`) }
     } catch (e) { res.counts![name] = `error: ${(e as Error).message}` }
   }))
   const list = OBJECTS.map(([n]) => `${n} ${typeof res.counts![n] === 'number' ? (res.counts![n] as number).toLocaleString('en-GB') : res.counts![n]}`).join(', ')
   add({ id: 'object_access', title: 'What the key can read', status: readable === 0 ? 'fail' : forbidden.length || readable < OBJECTS.length ? 'warn' : 'pass', detail: list,
-    ...(readable === 0 ? { fix: 'The user cannot read any of these. Give its security group read access to Work Order Tracking, Assets, Locations, Preventive Maintenance, Service Requests and Inventory.' } : forbidden.length || readable < OBJECTS.length ? { fix: `Not readable: ${OBJECTS.filter(([n]) => typeof res.counts![n] !== 'number').map(([n]) => n).join(', ')}. Mosaic answers without them; to include them, give the user's security group read access to those applications (or enable the object structure for the REST API).` } : {}) })
+    ...(noSite ? { fix: 'Maximo says the key\'s user has no access to any site (BMXAA9886E), so work orders, assets, locations, PMs and inventory are hidden. In Security Groups, give the user\'s group the sites it should read (Sites tab, or "Authorize Group for All Sites"), then run the checks again.' } : readable === 0 ? { fix: 'The user cannot read any of these. Give its security group read access to Work Order Tracking, Assets, Locations, Preventive Maintenance, Service Requests and Inventory.' } : forbidden.length || readable < OBJECTS.length ? { fix: `Not readable: ${OBJECTS.filter(([n]) => typeof res.counts![n] !== 'number').map(([n]) => n).join(', ')}. Mosaic answers without them; to include them, give the user's security group read access to those applications (or enable the object structure for the REST API).` } : {}) })
 
   // 5. Least privilege: reading user/security records is more than the connector needs.
   try {
     const uid = String(res.user?.userid || '')
     const r = await get(t, 'os/mxapiuser', { lean: '1', 'oslc.select': 'userid,groupuser{groupname}', 'oslc.where': `userid="${uid.replace(/"/g, '')}"` })
-    if (r.status === 200) {
+    // API key records: readable by the key's user is more than Mosaic needs (seen on a MAS 9 trial user).
+    const ak = await get(t, 'os/mxapiapikey', { lean: '1', count: '1' }).catch(() => null)
+    const akN = ak && ak.status === 200 ? (() => { try { return JSON.parse(ak.body)?.totalCount } catch { return null } })() : null
+    if (r.status !== 200 && typeof akN === 'number') {
+      add({ id: 'least_privilege', title: 'Least privilege', status: 'warn', detail: `The key's user can see ${akN} API key record(s) in Maximo, which the connector never needs (Mosaic does not read them).`, fix: 'Use a dedicated user whose security group has no access to the API Keys / user and security applications.' })
+    } else if (r.status === 200) {
       let groups: string[] = []
       try { groups = (JSON.parse(r.body)?.member?.[0]?.groupuser || []).map((g: { groupname?: string }) => String(g.groupname || '')) } catch { /* */ }
       const admin = groups.filter(g => /ADMIN|MAXEVERYONE?ADMIN|^MAXADMIN$/i.test(g))
       add({ id: 'least_privilege', title: 'Least privilege', status: 'warn', detail: admin.length ? `The key's user is in administrator group(s) ${admin.join(', ')} and can read user and security records.` : `The key's user can read user records${groups.length ? ` (groups: ${groups.join(', ')})` : ''}, which the connector does not need.`,
         fix: 'Use a dedicated user in a group that can only read the maintenance applications (no Save, Delete, Change Status, and no user or security applications). Mosaic never writes to Maximo, but a narrower key limits what a leaked key could do.' })
-    } else add({ id: 'least_privilege', title: 'Least privilege', status: 'pass', detail: `The key's user cannot read user or security records (HTTP ${r.status}), as it should. Mosaic only sends GET requests; whether the user may save records in Maximo cannot be checked without trying, so keep its group read-only.` })
+    } else add({ id: 'least_privilege', title: 'Least privilege', status: 'pass', detail: `The key's user cannot read user, security or API key records (HTTP ${r.status}${/BMXAA4216E/.test(r.body) ? ': MXAPIUSER does not exist on this version' : ''}), as it should. Mosaic only sends GET requests; whether the user may save records in Maximo cannot be checked without trying, so keep its group read-only.` })
   } catch (e) { add({ id: 'least_privilege', title: 'Least privilege', status: 'skip', detail: `Not checked: ${(e as Error).message}` }) }
 
   // 6. Sites

@@ -187,6 +187,16 @@ describe('Maximo failures are explained, never hidden', () => {
     await reset()
     await expect(tools().call('search_records', { object: 'workorders', filters: { nosuchfield: 'x' } })).resolves.toMatchObject({ total: 0 })
   })
+  it('MAS user without site access (BMXAA9886E, seen on a real MAS 9 trial): explained, not reported as zero', async () => {
+    await fault({ no_site: true })
+    try {
+      await expect(tools().call('count_records', { object: 'workorders' })).rejects.toThrow(/BMXAA9886E[\s\S]*no access to any site[\s\S]*authorise the user's group/)
+      const ov = await tools().call('maximo_overview', {})
+      expect(ov.record_counts.workorders).toMatch(/not readable: .*BMXAA9886E/)
+      expect(typeof ov.record_counts.srs).toBe('number')
+      expect(ov.user).toMatchObject({ userid: 'MOSAIC_RO', login: 'mosaic.ro@example.com', personid: 'MOSAIC_RO', default_org: 'EAGLENA' })
+    } finally { await reset() }
+  })
 })
 
 // ── The bridge process: MCP over HTTP, Maximo over pinned TLS ─────────────────────────────────────────────
@@ -295,6 +305,15 @@ describe('Maximo setup checks', () => {
     expect(r.user).toMatchObject({ userid: 'MOSAIC_RO', default_site: 'BEDFORD', time_zone: 'America/New_York' })
     const md = maximoReportMarkdown(r, { site: 'Lab', url: 'x' })
     expect(md).toContain('| PASS | API key |'); expect(md).not.toContain(s.key)
+  })
+  it('user without site access: object_access says so and names the fix', async () => {
+    await ctl({ fault: { no_site: true } })
+    try {
+      const r = await runMaximoChecks(vals({ MAXIMO_CERT_SHA256: fp }))
+      const oa = r.steps.find(x => x.id === 'object_access')!
+      expect(oa.detail).toMatch(/workorders no site access/)
+      expect(oa.fix).toMatch(/no access to any site \(BMXAA9886E\)[\s\S]*Authorize Group for All Sites/)
+    } finally { await ctl({ reset: true }) }
   })
   it('wrong key, forbidden objects, cannot-read-users, unknown site, changed pin', async () => {
     const bad = await runMaximoChecks(vals({ MAXIMO_CERT_SHA256: fp, MAXIMO_APIKEY: 'wrong' }))

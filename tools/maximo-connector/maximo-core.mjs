@@ -284,7 +284,7 @@ export function makeTools(ctx) {
     await Promise.all(Object.entries(OS).map(async ([n, o]) => { try { counts[n] = await R.count(o.os, {}) } catch (e) { counts[n] = `not readable: ${String(e.message).slice(0, 160)}` } }))
     let sites = []
     try { sites = (await R.page('mxapisite', { select: 'siteid,description,orgid,active', limit: 200 })).rows.map(clean) } catch (e) { sites = `not readable: ${String(e.message).slice(0, 120)}` }
-    return { note: NOTE, user: me && !me.error ? { userid: me.userId || me.loginid || me.userid, personid: me.personid, name: me.displayName || me.displayname, default_site: me.insertSite || me.defaultSite, default_org: me.insertOrg || me.defaultOrg, language: me.langcode, time_zone: me.timezone || me.tz } : me,
+    return { note: NOTE, user: me && !me.error ? { userid: me.loginUserName || me.userId || me.loginid || me.userid || me.loginID, login: me.loginID, personid: me.personId || me.personid, name: me.displayName || me.displayname, default_site: me.insertSite || me.defaultSite, default_org: me.insertOrg || me.defaultOrg, language: me.langcode, time_zone: me.timezone || me.tz || me.defaultTimeZone } : me,
       connection_sites: ctx.sites?.length ? ctx.sites : 'all sites the user may read', sites, record_counts: counts, read_only: true }
   }
 
@@ -466,6 +466,7 @@ export function maximoError(status, body, what) {
   const hint = status === 401 ? ' — the API key was rejected (wrong, revoked or expired). Create a new one for the Maximo user and update the connection.'
     : status === 403 ? ' — the Maximo user may not read this. Give its security group read access to the application behind this object structure.'
     : status === 404 ? ' — this object structure or record does not exist in this Maximo (check the version and that the object structure is enabled for the REST API).'
+    : status === 400 && /BMXAA9886E/.test(msg) ? ' — the Maximo user has no access to any site, so this object is hidden. In Security Groups, authorise the user\'s group for the sites it should read.'
     : status === 400 ? ' — Maximo rejected the query (often an unknown attribute or value); correct it and try again.'
     : status >= 500 ? ' — Maximo had an internal error; try again, and if it repeats, ask the Maximo administrator to check the server log.' : ''
   return `Maximo ${what}: HTTP ${status}${msg ? ` ${msg.slice(0, 500)}` : ''}${hint}`
