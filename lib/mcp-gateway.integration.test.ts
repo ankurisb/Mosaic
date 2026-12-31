@@ -411,3 +411,26 @@ describe('MCP gateway — managed Litmus Edge', () => {
     } finally { await lit.close() }
   })
 })
+
+describe('MCP gateway — forgiving arguments (any MCP server)', () => {
+  it('repairs near-miss arguments against the tool schema, tells the model, and marks refusals as usage errors', async () => {
+    const seen: Array<Record<string, unknown>> = []
+    const s2 = await startFakeMcp({
+      tools: [{ name: 'read_history', description: 'Read tag history', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', required: ['tag', 'aggregate'], properties: {
+        tag: { type: 'string' }, aggregate: { type: 'string', enum: ['Average', 'Maximum', 'Minimum'] }, limit: { type: 'integer' }, tags: { type: 'array', items: { type: 'string' } } } } }],
+      handlers: { read_history: (a) => { seen.push(a); return a.aggregate === 'Average' ? text({ ok: true }) : { isError: true, content: [{ type: 'text', text: 'aggregate must be one of Average, Maximum, Minimum' }] } } },
+    })
+    try {
+      addConn('FX1', s2.url)
+      const r = await gw.callMcpTool('FX1', 'Read_History', { Tag: 'P1.Temp', aggregate: 'average', limit: '50', tags: 'P1.Temp' }, ctx) as Record<string, unknown>
+      expect(seen[0]).toEqual({ tag: 'P1.Temp', aggregate: 'Average', limit: 50, tags: ['P1.Temp'] })
+      expect(String(r.argument_note)).toMatch(/aggregate "average" → "Average"/)
+      const bad = await gw.callMcpTool('FX1', 'read_history', { tag: 'P1.Temp', aggregate: 'mean' }, ctx) as Record<string, unknown>
+      expect(bad.error_kind).toBe('usage')
+      expect(String(bad.error)).toMatch(/aggregate must be one of: Average, Maximum, Minimum/)
+      const ev = audits.filter(a => a.resource.startsWith('mcp:FX1')).map(a => a.detail)
+      expect(ev.some(d => Array.isArray(d.arg_corrections) && d.tool_corrected === 'Read_History → read_history')).toBe(true)
+    } finally { await s2.close() }
+  })
+})
+

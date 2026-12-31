@@ -53,11 +53,20 @@ const OS_ALIAS = { workorder: 'mxapiwodetail', wo: 'mxapiwodetail', wos: 'mxapiw
   pm: 'mxapipm', preventivemaintenance: 'mxapipm', sr: 'mxapisr', servicerequest: 'mxapisr', servicerequests: 'mxapisr', ticket: 'mxapisr',
   item: 'mxapiitem', items: 'mxapiitem', jobplan: 'mxapijobplan', jobplans: 'mxapijobplan', meter: 'mxapimeter', meters: 'mxapimeter',
   failurecode: 'mxapifailurelist', failurecodes: 'mxapifailurelist', site: 'mxapisite', sites: 'mxapisite', inventorybalance: 'mxapiinvbal' }
+// An error in how a tool was asked (not a Maximo failure): marked so Mosaic tells the model how to fix the call
+// and does not count it as the source failing.
+export const usage = m => Object.assign(new Error(`Invalid argument: ${m}`), { usage: true })
+
 export function osFor(name, allow) {
   const n = String(name || '').toLowerCase().trim()
   const flat = n.replace(/[^a-z0-9]/g, '')
   const known = OS[n]?.os || OS[flat]?.os || OS_ALIAS[flat] || n
-  if (DENY.test(known) || !allow.has(known)) throw new Error(`object structure "${name}" is not readable through this connector (allowed: ${[...allow].join(', ')})`)
+  if (DENY.test(known) || !allow.has(known)) {
+    const friendly = Object.keys(OS).filter(k => allow.has(OS[k].os))
+    const extra = [...allow].filter(o => !Object.values(OS).some(x => x.os === o))
+    const near = friendly.find(k => flat.length > 2 && (k.startsWith(flat.slice(0, 3)) || flat.startsWith(k.slice(0, 3))))
+    throw usage(`object "${name}" is not readable through this connector. Use one of: ${friendly.join(', ')}${extra.length ? ` (or for query_records: ${extra.join(', ')})` : ''}${near ? `. Did you mean "${near}"?` : ''}`)
+  }
   return known
 }
 
@@ -65,28 +74,28 @@ export function osFor(name, allow) {
 const UNIT = { m: 6e4, h: 3.6e6, d: 8.64e7, w: 6.048e8, M: 2.592e9, y: 3.1536e10 }
 /** ISO time with offset from ISO / epoch ms / relative ("now", "now-30d", "-7d", "-6M", "-1y"). */
 export function isoTime(v, now = Date.now()) {
-  if (v == null || v === '') throw new Error('empty time')
+  if (v == null || v === '') throw usage('empty time')
   if (typeof v === 'number') return new Date(v).toISOString()
   const s = String(v).trim()
   const rel = /^(now)?\s*(?:([+-])\s*(\d+(?:\.\d+)?)\s*([mhdwMy]))?$/.exec(s)
   if (rel && (rel[1] || rel[2])) return new Date(now + (rel[2] ? (rel[2] === '-' ? -1 : 1) * Number(rel[3]) * UNIT[rel[4]] : 0)).toISOString()
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(`${s}T00:00:00Z`).toISOString()
   const t = Date.parse(s)
-  if (!Number.isFinite(t)) throw new Error(`not a time: ${v} (use ISO 8601, YYYY-MM-DD, or now-30d / -6M)`)
+  if (!Number.isFinite(t)) throw usage(`not a time: ${v} (use ISO 8601, YYYY-MM-DD, or now-30d / -6M)`)
   return new Date(t).toISOString()
 }
 function lit(v, attr) {
   if (typeof v === 'number' && Number.isFinite(v)) return String(v)
   if (typeof v === 'boolean') return v ? '1' : '0'
   const s = String(v)
-  if (/["\\\r\n]/.test(s)) throw new Error(`value for ${attr} contains a character Maximo queries cannot carry safely (" \\ or a line break): ${s.slice(0, 60)}`)
-  if (s.length > 200) throw new Error(`value for ${attr} is too long`)
+  if (/["\\\r\n]/.test(s)) throw usage(`value for ${attr} contains a character Maximo queries cannot carry safely (" \\ or a line break): ${s.slice(0, 60)}`)
+  if (s.length > 200) throw usage(`value for ${attr} is too long`)
   return `"${s}"`
 }
 function listLit(vals, attr) {
-  if (!vals.length) throw new Error(`empty list for ${attr}`)
-  if (vals.length > 100) throw new Error(`at most 100 values in a list for ${attr}`)
-  return `[${vals.map(v => { const s = lit(v, attr); if (/[,\[\]]/.test(s.slice(1, -1))) throw new Error(`list value for ${attr} contains , [ or ]`); return s }).join(',')}]`
+  if (!vals.length) throw usage(`empty list for ${attr}`)
+  if (vals.length > 100) throw usage(`at most 100 values in a list for ${attr}`)
+  return `[${vals.map(v => { const s = lit(v, attr); if (/[,\[\]]/.test(s.slice(1, -1))) throw usage(`list value for ${attr} contains , [ or ]`); return s }).join(',')}]`
 }
 const DATEISH = /date|start|finish|time$/i
 /**
@@ -98,7 +107,7 @@ export function buildWhere(filters = {}, now = Date.now()) {
   const parts = []
   for (const [attr, raw] of Object.entries(filters || {})) {
     if (raw == null || raw === '') continue
-    if (!NAME.test(attr)) throw new Error(`not an attribute name: ${attr}`)
+    if (!NAME.test(attr)) throw usage(`not an attribute name: ${attr}`)
     const val = v => (DATEISH.test(attr) && typeof v === 'string' && /^(now|[+-]\d|\d{4}-)/.test(v.trim())) ? lit(isoTime(v, now), attr) : lit(v, attr)
     if (Array.isArray(raw)) { parts.push(`${attr} in ${listLit(raw, attr)}`); continue }
     if (typeof raw === 'object') {
@@ -115,7 +124,7 @@ export function buildWhere(filters = {}, now = Date.now()) {
         else if (op === 'in') parts.push(`${attr} in ${listLit(Array.isArray(v) ? v : [v], attr)}`)
         else if (op === 'like') { const s = String(v); parts.push(`${attr}=${lit(s.includes('%') ? s : `%${s}%`, attr)}`) }
         else if (op === 'exists') parts.push(v ? `${attr}="*"` : `${attr}!="*"`)
-        else throw new Error(`unknown operator ${op} for ${attr} (use eq, ne, in, gt, gte, lt, lte, like, exists)`)
+        else throw usage(`unknown operator ${op} for ${attr} (use eq, ne, in, gt, gte, lt, lte, like, exists)`)
       }
       if (!any) continue
       continue
@@ -127,18 +136,18 @@ export function buildWhere(filters = {}, now = Date.now()) {
 export function selectList(fields, fallback) {
   const f = fields == null || fields === '' ? fallback : Array.isArray(fields) ? fields.join(',') : String(fields)
   if (f === '*') return '*'
-  for (const p of f.split(',').map(s => s.trim()).filter(Boolean)) if (!/^[A-Za-z][A-Za-z0-9_.]*(\{[A-Za-z0-9_.,*]+\})?$/.test(p) && p !== '*') throw new Error(`not a field: ${p}`)
+  for (const p of f.split(',').map(s => s.trim()).filter(Boolean)) if (!/^[A-Za-z][A-Za-z0-9_.]*(\{[A-Za-z0-9_.,*]+\})?$/.test(p) && p !== '*') throw usage(`not a field: ${p}`)
   return f
 }
 function orderBy(o) {
   if (!o) return undefined
   const parts = String(o).split(',').map(s => s.trim()).filter(Boolean).map(s => /^[+-]/.test(s) ? s : `+${s}`)
-  for (const p of parts) if (!/^[+-][A-Za-z][A-Za-z0-9_]*$/.test(p)) throw new Error(`not a sort field: ${p}`)
+  for (const p of parts) if (!/^[+-][A-Za-z][A-Za-z0-9_]*$/.test(p)) throw usage(`not a sort field: ${p}`)
   return parts.join(',')
 }
 export function checkParams(params) {
-  for (const k of Object.keys(params)) if (!PARAM_OK.has(k) && !k.startsWith('oslc.')) throw new Error(`query parameter ${k} is not allowed`)
-  for (const k of Object.keys(params)) if (k.startsWith('oslc.') && !PARAM_OK.has(k)) throw new Error(`query parameter ${k} is not allowed`)
+  for (const k of Object.keys(params)) if (!PARAM_OK.has(k) && !k.startsWith('oslc.')) throw usage(`query parameter ${k} is not allowed`)
+  for (const k of Object.keys(params)) if (k.startsWith('oslc.') && !PARAM_OK.has(k)) throw usage(`query parameter ${k} is not allowed`)
   return params
 }
 
@@ -152,7 +161,7 @@ export function makeReader({ get, sites = [], extraOs = '', now = () => Date.now
     if (!sites.length) return filters
     const f = { ...filters }
     const want = f.siteid == null ? null : (Array.isArray(f.siteid) ? f.siteid : typeof f.siteid === 'object' ? (f.siteid.in || [f.siteid.eq]).filter(Boolean) : [f.siteid])
-    if (want) { const bad = want.filter(s => !sites.includes(String(s).toUpperCase())); if (bad.length) throw new Error(`site(s) ${bad.join(', ')} are outside this connection's sites (${sites.join(', ')})`); return f }
+    if (want) { const bad = want.filter(s => !sites.includes(String(s).toUpperCase())); if (bad.length) throw usage(`site(s) ${bad.join(', ')} are outside this connection's sites (${sites.join(', ')})`); return f }
     f.siteid = sites.length === 1 ? sites[0] : sites
     return f
   }
@@ -308,7 +317,7 @@ export function makeTools(ctx) {
 
   async function getRecord(a) {
     const o = objOf(a.object)
-    if (!o.key) throw new Error('get_record works on workorders, assets, locations, pms, srs, inventory; use query_records for other objects')
+    if (!o.key) throw usage('get_record works on workorders, assets, locations, pms, srs, inventory; use query_records for other objects')
     const child = { workorders: ',woactivity{wonum,description,status,actstart,actfinish},failurereport{failurecode,type,linenum},labtrans{laborcode,regularhrs,startdate,finishdate},matusetrans{itemnum,quantity,linecost},wolongdesc{ldtext},wostatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}',
       assets: ',assetmeter{metername,lastreading,lastreadingdate,measureunitid},sparepart{itemnum,quantity}', pms: ',pmsequence{jpnum,interval}', locations: '', srs: ',tkstatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}', inventory: '' }[o.name] || ''
     const filters = { [o.key]: String(a.key), ...(a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}) }
@@ -334,8 +343,8 @@ export function makeTools(ctx) {
     const total = await R.count(o.os, filters)
     const groupAttr = a.time_bucket ? (a.time_field || o.date) : a.group_by
     if (!groupAttr && !a.sum_field) return { object: o.name, where: R.where(filters, o.os) || '(none)', total, complete: true }
-    if (groupAttr && !NAME.test(groupAttr)) throw new Error(`not an attribute: ${groupAttr}`)
-    if (a.sum_field && !NAME.test(a.sum_field)) throw new Error(`not an attribute: ${a.sum_field}`)
+    if (groupAttr && !NAME.test(groupAttr)) throw usage(`not an attribute: ${groupAttr}`)
+    if (a.sum_field && !NAME.test(a.sum_field)) throw usage(`not an attribute: ${a.sum_field}`)
     const base = { object: o.name, where: R.where(filters, o.os) || '(none)', total, group_by: a.time_bucket ? `${a.time_bucket} of ${groupAttr}` : groupAttr, sum_field: a.sum_field }
     // 1) Small enough: read every matching row (only the needed attributes) and aggregate exactly.
     //    Some Maximo users may count but not read records (BMXAA0024E "The action READ is not allowed", seen on a
@@ -425,7 +434,7 @@ export function makeTools(ctx) {
     const wt = Array.isArray(a.worktypes) && a.worktypes.length ? a.worktypes : ['CM', 'EM']
     const filters = { ...(a.filters || {}), ...(a.assetnum ? { assetnum: String(a.assetnum) } : {}), ...(a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}),
       worktype: wt, reportdate: { gte: start, lte: end } }
-    if (!a.assetnum && !a.filters && !a.siteid) throw new Error('give an assetnum, a siteid or filters')
+    if (!a.assetnum && !a.filters && !a.siteid) throw usage('give an assetnum, a siteid or filters')
     const { rows, complete } = await R.readAll('mxapiwodetail', { filters, select: 'wonum,assetnum,siteid,status,reportdate,actstart,actfinish,failurecode,problemcode,description', cap: ROW_CAP })
     const done = rows.filter(r => r.actstart && r.actfinish)
     const repair = done.map(r => hours(r.actstart, r.actfinish)).filter(x => x != null)
