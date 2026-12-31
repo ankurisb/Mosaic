@@ -29,11 +29,11 @@ export const WRITE_TOOLS = [
   { name: 'create_service_request', description: 'Create a Maximo service request (ticket, status NEW). Needs siteid and a description of at most 100 characters; details in long_description. Optional assetnum, location, reportedpriority (1 highest). Mosaic asks a person to approve every call.',
     inputSchema: { type: 'object', properties: { siteid: { type: 'string' }, description: { type: 'string' }, long_description: { type: 'string' }, assetnum: { type: 'string' }, location: { type: 'string' }, reportedpriority: { type: 'integer' } }, required: ['siteid', 'description'] } },
   { name: 'add_worklog', description: 'Add a work log entry (note) to a work order (wonum) or service request (ticketid): a summary of at most 100 characters and optional details, e.g. findings from an analysis. Existing log entries are kept. Mosaic asks a person to approve every call.',
-    inputSchema: { type: 'object', properties: { object: { type: 'string', enum: ['workorder', 'service_request'] }, key: { type: 'string', description: 'wonum or ticketid' }, siteid: { type: 'string' }, summary: { type: 'string' }, details: { type: 'string' }, logtype: { type: 'string', description: 'Maximo log type, default CLIENTNOTE' } }, required: ['object', 'key', 'siteid', 'summary'] } },
+    inputSchema: { type: 'object', properties: { object: { type: 'string', enum: ['workorder', 'service_request'] }, record: { type: 'string', description: 'wonum or ticketid' }, siteid: { type: 'string' }, summary: { type: 'string' }, details: { type: 'string' }, logtype: { type: 'string', description: 'Maximo log type, default CLIENTNOTE' } }, required: ['object', 'record', 'siteid', 'summary'] } },
   { name: 'change_status', description: 'Change the status of a work order (wonum) or service request (ticketid) through Maximo\'s own status change, so Maximo\'s rules apply (e.g. a closed or cancelled work order cannot be reopened). Optional memo is kept with the status history. Mosaic asks a person to approve every call.',
-    inputSchema: { type: 'object', properties: { object: { type: 'string', enum: ['workorder', 'service_request'] }, key: { type: 'string' }, siteid: { type: 'string' }, status: { type: 'string', description: 'e.g. APPR, INPRG, WMATL, COMP, CLOSE, CAN for work orders' }, memo: { type: 'string' } }, required: ['object', 'key', 'siteid', 'status'] } },
-  { name: 'update_record', description: 'Change plain fields of one record (work order, service request, asset, location, PM, item, job plan…) by its key and site. Key fields, site, organisation and status cannot be changed here (use change_status). Text fields of at most 100 characters for description. Mosaic asks a person to approve every call. Returns each changed field before and after.',
-    inputSchema: { type: 'object', properties: { object: { type: 'string' }, key: { type: 'string' }, siteid: { type: 'string' }, changes: { type: 'object', description: 'attribute → new value (strings, numbers, booleans; no lists)' } }, required: ['object', 'key', 'siteid', 'changes'] } },
+    inputSchema: { type: 'object', properties: { object: { type: 'string', enum: ['workorder', 'service_request'] }, record: { type: 'string', description: 'wonum or ticketid' }, siteid: { type: 'string' }, status: { type: 'string', description: 'e.g. APPR, INPRG, WMATL, COMP, CLOSE, CAN for work orders' }, memo: { type: 'string' } }, required: ['object', 'record', 'siteid', 'status'] } },
+  { name: 'update_record', description: 'Change plain fields of one record (work order, service request, asset, location, PM, item, job plan…) by its key (record) and site. Key fields, site, organisation and status cannot be changed here (use change_status). Text fields of at most 100 characters for description. Mosaic asks a person to approve every call. Returns each changed field before and after.',
+    inputSchema: { type: 'object', properties: { object: { type: 'string' }, record: { type: 'string', description: 'the record\'s key: wonum, ticketid, assetnum, location, pmnum, itemnum…' }, siteid: { type: 'string' }, changes: { type: 'object', description: 'attribute → new value (strings, numbers, booleans; no lists)' } }, required: ['object', 'record', 'siteid', 'changes'] } },
 ]
 export const WRITE_TOOL_NAMES = new Set(WRITE_TOOLS.map(t => t.name))
 
@@ -95,24 +95,24 @@ export function makeWriter({ send, get, sites = [], extraOs = '', now = () => Da
   async function worklog(a) {
     const os = osOf(a.object); if (os !== 'mxapiwodetail' && os !== 'mxapisr') throw bad('work logs go on a workorder or service_request')
     const siteid = siteOk(a.siteid)
-    const rec = await find(os, a.key, siteid)
+    const rec = await find(os, recOf(a), siteid)
     const entry = { description: str(a.summary, TEXT_MAX, 'summary'), description_longdescription: `${a.details ? str(a.details, LONG_MAX, 'details') + '\n\n' : ''}${WHO}`, logtype: String(a.logtype || 'CLIENTNOTE').toUpperCase() }
     if (!NAME.test(entry.logtype)) throw bad('logtype must be a Maximo log type such as CLIENTNOTE')
     await post(relOf(rec.href), { worklog: [entry] }, { 'x-method-override': 'PATCH', patchtype: 'MERGE' })
     const after = await get(relOf(rec.href), { lean: '1', 'oslc.select': `${KEYS[os]},siteid,status,worklog{description,logtype,createdate,createby}` })
     const logs = after.worklog || []
-    return { added: 'work log', object: os === 'mxapisr' ? 'service request' : 'work order', key: a.key, siteid, entry: { summary: entry.description, logtype: entry.logtype }, log_entries_now: logs.length, latest: logs.slice(-1).map(strip)[0], link: rec.href }
+    return { added: 'work log', object: os === 'mxapisr' ? 'service request' : 'work order', key: recOf(a), siteid, entry: { summary: entry.description, logtype: entry.logtype }, log_entries_now: logs.length, latest: logs.slice(-1).map(strip)[0], link: rec.href }
   }
   async function changeStatus(a) {
     const os = osOf(a.object); if (os !== 'mxapiwodetail' && os !== 'mxapisr') throw bad('status changes are for a workorder or service_request')
     const siteid = siteOk(a.siteid)
     const to = String(a.status || '').trim().toUpperCase(); if (!NAME.test(to)) throw bad('status must be a Maximo status such as APPR or COMP')
-    const before = await find(os, a.key, siteid, `${KEYS[os]},siteid,status,statusdate`)
-    if (String(before.status).toUpperCase() === to) return { unchanged: true, key: a.key, siteid, status: to, note: 'already in that status; nothing written' }
+    const before = await find(os, recOf(a), siteid, `${KEYS[os]},siteid,status,statusdate`)
+    if (String(before.status).toUpperCase() === to) return { unchanged: true, key: recOf(a), siteid, status: to, note: 'already in that status; nothing written' }
     const body = { status: to }; if (a.memo) body.memo = str(a.memo, 2000, 'memo')
     await post(relOf(before.href), body, { 'x-method-override': 'PATCH' }, { action: 'wsmethod:changeStatus' })
     const after = await get(relOf(before.href), { lean: '1', 'oslc.select': `${KEYS[os]},siteid,status,statusdate` })
-    return { changed: 'status', object: os === 'mxapisr' ? 'service request' : 'work order', key: a.key, siteid, from: before.status, to: after.status, statusdate: after.statusdate, confirmed: String(after.status).toUpperCase() === to, link: before.href }
+    return { changed: 'status', object: os === 'mxapisr' ? 'service request' : 'work order', key: recOf(a), siteid, from: before.status, to: after.status, statusdate: after.statusdate, confirmed: String(after.status).toUpperCase() === to, link: before.href }
   }
   async function update(a) {
     const os = osOf(a.object); const siteid = siteOk(a.siteid)
@@ -127,11 +127,11 @@ export function makeWriter({ send, get, sites = [], extraOs = '', now = () => Da
       body[k] = k === 'description' ? str(v, TEXT_MAX, 'description') : typeof v === 'string' ? str(v, LONG_MAX, k) : v
     }
     const fields = Object.keys(body).join(',')
-    const before = await find(os, a.key, siteid, `${KEYS[os]},siteid,${fields}`)
+    const before = await find(os, recOf(a), siteid, `${KEYS[os]},siteid,${fields}`)
     await post(relOf(before.href), body, { 'x-method-override': 'PATCH' })
     const after = await get(relOf(before.href), { lean: '1', 'oslc.select': `${KEYS[os]},siteid,${fields}` })
     const diff = Object.fromEntries(Object.keys(body).map(k => [k, { before: before[k] ?? null, after: after[k] ?? null, as_requested: String(after[k] ?? '') === String(body[k] ?? '') }]))
-    return { updated: os, key: a.key, siteid, fields: diff, link: before.href }
+    return { updated: os, key: recOf(a), siteid, fields: diff, link: before.href }
   }
 
   async function call(name, args = {}) {
@@ -141,4 +141,6 @@ export function makeWriter({ send, get, sites = [], extraOs = '', now = () => Da
   }
   return { call }
 }
+// The record id is called "record" (an argument named "key" is masked as a secret in Mosaic's audit log); "key" still accepted.
+const recOf = a => { const v = a.record ?? a.key; if (v == null || String(v).trim() === '') throw Object.assign(new Error('record (wonum / ticketid / key) is required'), { code: -32602 }); return String(v).trim() }
 const strip = r => { const o = {}; for (const [k, v] of Object.entries(r || {})) if (!k.startsWith('_') && k !== 'href' && !k.endsWith('_collectionref')) o[k] = v; return o }

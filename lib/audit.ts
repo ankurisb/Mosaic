@@ -46,6 +46,9 @@ export const AUDIT = {
   MCP_BLOCKED:         'MCP_BLOCKED',
   MCP_TOOLS_DRIFT:     'MCP_TOOLS_DRIFT',
   MCP_POLICY_UPDATE:   'MCP_POLICY_UPDATE',
+  // A write held for a person's approval, and that person's decision (kept apart from blocks and policy edits).
+  MCP_APPROVAL_REQUESTED: 'MCP_APPROVAL_REQUESTED',
+  MCP_APPROVAL_DECISION:  'MCP_APPROVAL_DECISION',
   RCA_TRIGGER:         'RCA_TRIGGER',
   // Copilot panel — agent-driven UI navigation (read-only intents, logged so the
   // "drive" trail is fully reconstructable alongside write actions).

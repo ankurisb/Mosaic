@@ -4,6 +4,11 @@ All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+### Fixed (from the live write test on production, 31 Dec)
+- Audit trail: a write held for approval is logged as `MCP_APPROVAL_REQUESTED` (was `MCP_BLOCKED` / failure) and
+  the person's decision as `MCP_APPROVAL_DECISION` with the arguments approved (was `MCP_POLICY_UPDATE`).
+- Maximo write tools name the record `record` (wonum / ticketid / key): an argument called `key` was masked as a
+  secret in the audit log, so the trail showed the work order as `[REDACTED]`. `key` is still accepted.
 
 ## [1.6.228] - 2026-12-31
 ### Changed

@@ -488,7 +488,7 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
           `MCP "${toolName}" on ${c.label}`)
       } catch { /* table may be absent on very old installs */ }
     }
-    await auditMcp(ctx, 'MCP_BLOCKED', resource, 'failure', { ...base, rule: 'needs_approval', pending_id: pendingId, ms: Date.now() - started })
+    await auditMcp(ctx, 'MCP_APPROVAL_REQUESTED', resource, 'success', { ...base, rule: 'needs_approval', pending_id: pendingId, ms: Date.now() - started })
     return {
       error: `"${toolName}" can change data on ${c.label}, so it needs an administrator's approval and has NOT run. ${pendingId ? 'An approval card is shown to the user; it runs only if an administrator approves it there (valid 30 minutes).' : 'It could not be recorded for approval.'} Tell the user plainly that nothing has changed yet.`,
       blocked: true, rule: 'needs_approval',
@@ -796,7 +796,7 @@ export async function resolvePendingMcp(pendingId: string, approve: boolean, app
   const claim = approve ? 'executing' : 'rejected'
   const upd = await getDb()`UPDATE guardrail_pending_actions SET status=${claim}, resolved_at=${new Date().toISOString()} WHERE id=${pendingId} AND status='pending' RETURNING id` as unknown[]
   if (!upd.length) return { ok: false, status: 'taken', error: 'Someone else already resolved this request.' }
-  await auditMcp(approver, 'MCP_POLICY_UPDATE', `mcp_pending:${pendingId}`, 'success', { decision: approve ? 'approved' : 'rejected', tool: p.tool, connection: p.connection, requested_by: p.requested_by })
+  await auditMcp(approver, 'MCP_APPROVAL_DECISION', `mcp_pending:${pendingId}`, 'success', { decision: approve ? 'approved' : 'rejected', tool: p.tool, connection: p.connection, requested_by: p.requested_by, arguments: p.arguments_preview })
   if (!approve) return { ok: true, status: 'rejected' }
   const rows = await getDb()`SELECT tool_input FROM guardrail_pending_actions WHERE id=${pendingId}` as Array<{ tool_input: unknown }>
   const ti = jparse<Record<string, unknown>>(rows[0]?.tool_input, {})

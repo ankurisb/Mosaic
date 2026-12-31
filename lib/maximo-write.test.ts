@@ -69,7 +69,7 @@ describe('maximo writes', () => {
   it('adds a work log and keeps the existing ones', async () => {
     const wo = DATA.mxapiwodetail.find((x: Row) => x.status === 'INPRG')
     wo.worklog = [{ description: 'earlier note', logtype: 'CLIENTNOTE' }]
-    const r = await W().call('add_worklog', { object: 'workorder', key: wo.wonum, siteid: wo.siteid, summary: 'Mosaic finding', details: 'Vibration up 40% since 12 Dec.' })
+    const r = await W().call('add_worklog', { object: 'workorder', record: wo.wonum, siteid: wo.siteid, summary: 'Mosaic finding', details: 'Vibration up 40% since 12 Dec.' })
     expect(r.log_entries_now).toBe(2)
     expect(wo.worklog.map((l: Row) => l.description)).toEqual(['earlier note', 'Mosaic finding'])
     const last = sent[sent.length - 1]
@@ -77,35 +77,35 @@ describe('maximo writes', () => {
   })
   it('changes status through Maximo\'s changeStatus and confirms it; Maximo\'s rules decide', async () => {
     const wo = DATA.mxapiwodetail.find((x: Row) => x.status === 'WAPPR')
-    const r = await W().call('change_status', { object: 'workorder', key: wo.wonum, siteid: wo.siteid, status: 'appr', memo: 'Approved after review in Mosaic' })
+    const r = await W().call('change_status', { object: 'workorder', record: wo.wonum, siteid: wo.siteid, status: 'appr', memo: 'Approved after review in Mosaic' })
     expect(r).toMatchObject({ from: 'WAPPR', to: 'APPR', confirmed: true })
     expect(sent[sent.length - 1].params.action).toBe('wsmethod:changeStatus')
     const closed = DATA.mxapiwodetail.find((x: Row) => x.status === 'CLOSE')
-    await expect(W().call('change_status', { object: 'workorder', key: closed.wonum, siteid: closed.siteid, status: 'INPRG' })).rejects.toThrow(/BMXAA4590E[\s\S]*cannot be changed from CLOSE to INPRG/)
-    const same = await W().call('change_status', { object: 'workorder', key: wo.wonum, siteid: wo.siteid, status: 'APPR' })
+    await expect(W().call('change_status', { object: 'workorder', record: closed.wonum, siteid: closed.siteid, status: 'INPRG' })).rejects.toThrow(/BMXAA4590E[\s\S]*cannot be changed from CLOSE to INPRG/)
+    const same = await W().call('change_status', { object: 'workorder', record: wo.wonum, siteid: wo.siteid, status: 'APPR' })
     expect(same.unchanged).toBe(true)
   })
   it('closes and cancels when asked (allowed scope), never deletes', async () => {
     const comp = DATA.mxapiwodetail.find((x: Row) => x.status === 'COMP')
-    expect((await W().call('change_status', { object: 'workorder', key: comp.wonum, siteid: comp.siteid, status: 'CLOSE' })).to).toBe('CLOSE')
+    expect((await W().call('change_status', { object: 'workorder', record: comp.wonum, siteid: comp.siteid, status: 'CLOSE' })).to).toBe('CLOSE')
     const wappr = DATA.mxapiwodetail.find((x: Row) => x.status === 'WAPPR')
-    expect((await W().call('change_status', { object: 'workorder', key: wappr.wonum, siteid: wappr.siteid, status: 'CAN' })).to).toBe('CAN')
+    expect((await W().call('change_status', { object: 'workorder', record: wappr.wonum, siteid: wappr.siteid, status: 'CAN' })).to).toBe('CAN')
     expect((await ctl({})).stats.deletes).toBe(0)
     expect(sent.every(s => s.method === 'POST' && (!s.headers?.['x-method-override'] || s.headers['x-method-override'] === 'PATCH'))).toBe(true)
   })
   it('updates plain fields with before/after, and refuses keys, site, status, lists and denied objects', async () => {
     const wo = DATA.mxapiwodetail.find((x: Row) => x.status === 'APPR')
-    const r = await W().call('update_record', { object: 'workorder', key: wo.wonum, siteid: wo.siteid, changes: { wopriority: 1, description: 'Raised by Mosaic' } })
+    const r = await W().call('update_record', { object: 'workorder', record: wo.wonum, siteid: wo.siteid, changes: { wopriority: 1, description: 'Raised by Mosaic' } })
     expect(r.fields.wopriority).toMatchObject({ after: 1, as_requested: true })
     expect(r.fields.description.after).toBe('Raised by Mosaic')
     for (const ch of [{ wonum: '1' }, { siteid: 'X' }, { status: 'COMP' }, { orgid: 'X' }, { worklog: [{ description: 'x' }] }, { 'bad name': 1 }])
-      await expect(W().call('update_record', { object: 'workorder', key: wo.wonum, siteid: wo.siteid, changes: ch })).rejects.toThrow(/cannot be changed|only plain values|not a valid Maximo attribute/)
-    await expect(W().call('update_record', { object: 'mxapiuser', key: 'MAXADMIN', siteid: site, changes: { status: 'x' } })).rejects.toThrow(/not readable|cannot be changed/)
+      await expect(W().call('update_record', { object: 'workorder', record: wo.wonum, siteid: wo.siteid, changes: ch })).rejects.toThrow(/cannot be changed|only plain values|not a valid Maximo attribute/)
+    await expect(W().call('update_record', { object: 'mxapiuser', record: 'MAXADMIN', siteid: site, changes: { status: 'x' } })).rejects.toThrow(/not readable|cannot be changed/)
     await expect(W().call('update_record', { object: 'workorder', key: 'NOPE', siteid: site, changes: { wopriority: 1 } })).rejects.toThrow(/work order NOPE not found/)
   })
   it('keeps writes inside the connection\'s sites', async () => {
     const other = DATA.mxapiwodetail.find((x: Row) => x.siteid !== site)
-    await expect(W({ sites: [site] }).call('change_status', { object: 'workorder', key: other.wonum, siteid: other.siteid, status: 'APPR' })).rejects.toThrow(/outside this connection's sites/)
+    await expect(W({ sites: [site] }).call('change_status', { object: 'workorder', record: other.wonum, siteid: other.siteid, status: 'APPR' })).rejects.toThrow(/outside this connection's sites/)
     await expect(W({ sites: [site] }).call('create_workorder', { siteid: other.siteid, description: 'x' })).rejects.toThrow(/outside this connection's sites/)
   })
   it('explains a user that may read but not write', async () => {
