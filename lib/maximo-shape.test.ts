@@ -22,7 +22,7 @@ beforeAll(async () => {
     u.searchParams.set('oslc.select', `*${(CHILD_SELECT as Record<string, string>)[name] || ''}`)
     u.searchParams.set('oslc.pageSize', '200'); u.searchParams.set('lean', '1')
     const j = await (await fetch(u, { headers: { apikey: sim.key } })).json()
-    shapes[name] = shapeOf(j.member)
+    shapes[name] = shapeOf(j.member) as Shape
   }
 })
 afterAll(async () => { await sim?.close() })

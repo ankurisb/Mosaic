@@ -23,6 +23,7 @@ import TabAudit from './TabAudit'
 import TabDataRetention from './TabDataRetention'
 import TabSupport from './TabSupport'
 import TabTransparency from './TabTransparency'
+import TabReliability from './TabReliability'
 import TabBackup from './TabBackup'
 import TabInterfaces from './TabInterfaces'
 import TabAccount from './TabAccount'
@@ -57,6 +58,7 @@ const ALL_TABS = [
   { id: 'developer-api', label: 'Developer API',        adminOnly: true, enterpriseOnly: true  },
   { id: 'audit',         label: 'Audit trail',          adminOnly: true, enterpriseOnly: true  },
   { id: 'transparency',  label: 'AI Decision Log',      adminOnly: true, enterpriseOnly: true  },
+  { id: 'reliability',   label: 'Answer reliability',   adminOnly: true  },
   { id: 'data-retention',label: 'Data retention',       adminOnly: true, enterpriseOnly: true  },
   { id: 'backup',        label: 'Backup & restore',     adminOnly: true, enterpriseOnly: true  },
   { id: 'support',       label: 'Remote support',       adminOnly: true, enterpriseOnly: true  },
@@ -70,6 +72,7 @@ function TabIcon({ id }: { id: string }) {
     case 'account':      return <svg {...p}><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.2a2.5 2.5 0 015 0V6"/><circle cx="7" cy="9" r="1"/><path d="M7 9.8v1.4"/></svg>
     case 'developer-api':return <svg {...p}><path d="M4 5l-3 2 3 2M10 5l3 2-3 2M7 3l-1 8"/></svg>
     case 'audit':        return <svg {...p}><path d="M2 4h10M2 7h7M2 10h5"/><path d="M11 8l1.5 1.5L15 7"/></svg>
+    case 'reliability':  return <svg {...p}><path d="M2 11l3-4 2.5 2L12 3"/><path d="M9.5 3H12v2.5"/></svg>
     case 'transparency': return <svg {...p}><circle cx="7" cy="7" r="5.5"/><path d="M7 4v3l2 1.5"/><path d="M4.5 10.5l-2 2"/></svg>
     case 'ai-provider':  return <svg {...p}><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><path d="M5.5 1.5v2M8.5 1.5v2M5.5 10.5v2M8.5 10.5v2M1.5 5.5h2M1.5 8.5h2M10.5 5.5h2M10.5 8.5h2"/></svg>
     case 'keys':         return <svg {...p}><circle cx="5.5" cy="5.5" r="2.5"/><path d="M7.5 7.5l4 4M9.5 9.5l1.5-1.5"/></svg>
@@ -250,6 +253,7 @@ export default function SettingsPage({ user: sessionUser }: { user: SessionUser 
           {tab === 'developer-api'&& <TabDeveloperAPI user={user} />}
           {tab === 'audit'        && <TabAudit user={user} />}
           {tab === 'transparency' && <TabTransparency />}
+          {tab === 'reliability' && <TabReliability />}
           {tab === 'ai-provider'  && <TabAiProvider user={user} />}
           {tab === 'keys'         && <TabKeys user={user} />}
           {tab === 'auth'      && <TabAuth user={user} />}
