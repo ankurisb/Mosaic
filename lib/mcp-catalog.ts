@@ -99,7 +99,7 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
   {
     id: 'maximo',
     name: 'IBM Maximo (Maximo Application Suite Manage)',
-    blurb: 'Work orders, assets, locations, preventive maintenance, failures, service requests and inventory from IBM Maximo (MAS Manage 8.x / 9.x, or 7.6.1.x), through Mosaic\'s own read-only Maximo connector: exact counts and trends, reliability (MTBF, MTTR), PM compliance and stock positions. Read-only unless you set Allow writes; writes (create work orders and service requests, work logs, status, field updates, never deletes) each need a person's approval in chat.',
+    blurb: 'Work orders, assets, locations, preventive maintenance, failures, service requests and inventory from IBM Maximo (MAS Manage 8.x / 9.x, or 7.6.1.x), through Mosaic\'s own Maximo connector: exact counts and trends, reliability (MTBF, MTTR), PM compliance and stock positions. Read-only unless you set Allow writes; writes (create work orders and service requests, work logs, status, field updates, never deletes) each need a person\'s approval in chat.',
     image: `ghcr.io/ankurisb/mosaic-maximo-mcp:${process.env.MOSAIC_VERSION || 'latest'}`,   // same release as Mosaic
     port: 8812,
     transport: 'http',
