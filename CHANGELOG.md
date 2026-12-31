@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.230] - 2026-12-31
+### Fixed
+- **Maximo: opening a record by a singular name failed.** get_record (and search/count defaults) only knew the exact
+  names "workorders", "assets", …; "workorder", "WO", "work order" now resolve to the same object with its key and
+  fields. Real chat: four get_record calls for "workorder" were refused and the answer could not say why work
+  orders were cancelled.
+- **Wrong-argument errors no longer block the source.** The per-turn stop counted a refused argument the same as a
+  failing server, so the corrected fifth call was never run. Argument errors now have their own cap (6) and do not
+  count toward the 3-failures stop.
+- **Chat end no longer waits on metering.** The usage event to an unreachable OpenMeter was awaited (3 s timeout).
+- **Audit shows which record a read touched.** An argument named `key` holding a short record id (wonum, assetnum)
+  is kept; secret-shaped values are still redacted.
+### Added
+- **Maximo get_record returns status history and work log** for work orders and service requests, including the
+  memo typed at each status change, which is where Maximo keeps cancellation and hold reasons. Falls back to the
+  base record if the object structure has no such child.
+- Maximo simulator: status history with cancellation and waiting-for-material memos, and cancellation notes.
+
 ## [1.6.229] - 2026-12-31
 ### Added
 - **Follow-up buttons that fit the answer.** Every main-chat answer now ends with 2-3 next questions specific to

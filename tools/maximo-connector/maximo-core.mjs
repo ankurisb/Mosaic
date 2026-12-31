@@ -226,7 +226,7 @@ export const TOOLS = [
       order: { type: 'string', description: 'e.g. "-reportdate" (newest first), "+assetnum".' },
       limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Rows to return (default 50, max 1000). The total is always exact.' },
       page: { type: 'integer', minimum: 1 } }, required: ['object'] } },
-  { name: 'get_record', description: 'One record in full by its key (wonum, assetnum, location, pmnum, ticketid, itemnum) and site, with its child records: work order tasks, failure report (problem, cause, remedy), labour and materials; asset meters, spare parts and open work orders; PM schedule.',
+  { name: 'get_record', description: 'One record in full by its key (wonum, assetnum, location, pmnum, ticketid, itemnum) and site, with its child records: work order tasks, failure report (problem, cause, remedy), labour and materials, status history with memos (where cancellation and hold reasons are kept) and work log; asset meters, spare parts and open work orders; PM schedule.',
     inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJ_DOC }, key: { type: 'string' }, siteid: { type: 'string' } }, required: ['object', 'key'] } },
   { name: 'count_records', description: `Exact number of records matching filters, optionally grouped by an attribute (status, worktype, assetnum, failurecode, siteid, location, …) or by time (day, week, month, year of a date attribute). Counts come from Maximo or from every matching row; the answer says complete:false and why if it could not be exact. Use this, not search_records, for "how many", "top N", trends and Pareto. ${FILTER_DOC}`,
     inputSchema: { type: 'object', properties: {
@@ -275,7 +275,14 @@ const r2 = n => Math.round(n * 100) / 100
 
 export function makeTools(ctx) {
   const R = makeReader(ctx)
-  const objOf = name => { const n = String(name || '').toLowerCase(); return OS[n] ? { ...OS[n], name: n } : { os: osFor(n, R.allow), key: null, date: null, fields: '*', name: n } }
+  // "workorder", "work orders", "WO", "mxapiwodetail" … all resolve to the same catalog entry (key, date, fields).
+  const objOf = name => {
+    const n = String(name || '').toLowerCase().trim()
+    if (OS[n]) return { ...OS[n], name: n }
+    const os = osFor(n, R.allow)
+    const hit = Object.entries(OS).find(([, o]) => o.os === os)
+    return hit ? { ...hit[1], name: hit[0] } : { os, key: null, date: null, fields: '*', name: n }
+  }
   const withText = (o, filters, text) => { if (!text) return filters || {}; return { ...(filters || {}), [o.text?.[0] || 'description']: { like: String(text) } } }
 
   async function overview() {
@@ -302,10 +309,14 @@ export function makeTools(ctx) {
   async function getRecord(a) {
     const o = objOf(a.object)
     if (!o.key) throw new Error('get_record works on workorders, assets, locations, pms, srs, inventory; use query_records for other objects')
-    const child = { workorders: ',woactivity{wonum,description,status,actstart,actfinish},failurereport{failurecode,type,linenum},labtrans{laborcode,regularhrs,startdate,finishdate},matusetrans{itemnum,quantity,linecost},wolongdesc{ldtext}',
-      assets: ',assetmeter{metername,lastreading,lastreadingdate,measureunitid},sparepart{itemnum,quantity}', pms: ',pmsequence{jpnum,interval}', locations: '', srs: '', inventory: '' }[o.name] || ''
+    const child = { workorders: ',woactivity{wonum,description,status,actstart,actfinish},failurereport{failurecode,type,linenum},labtrans{laborcode,regularhrs,startdate,finishdate},matusetrans{itemnum,quantity,linecost},wolongdesc{ldtext},wostatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}',
+      assets: ',assetmeter{metername,lastreading,lastreadingdate,measureunitid},sparepart{itemnum,quantity}', pms: ',pmsequence{jpnum,interval}', locations: '', srs: ',tkstatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}', inventory: '' }[o.name] || ''
     const filters = { [o.key]: String(a.key), ...(a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}) }
-    const { rows } = await R.page(o.os, { filters, select: `*${child}`, limit: 5 })
+    // Status history (where a cancellation or hold reason is kept as the status memo) and work log are asked for;
+    // an object structure without one of those children answers BMXAA8781E, so retry with the base record only.
+    let rows
+    try { rows = (await R.page(o.os, { filters, select: `*${child}`, limit: 5 })).rows }
+    catch (e) { if (!child || !/BMXAA8781E|BMXAA4216E/.test(String(e?.message))) throw e; rows = (await R.page(o.os, { filters, select: '*', limit: 5 })).rows }
     if (!rows.length) return { note: NOTE, found: false, object: o.name, where: R.where(filters, o.os) }
     const out = { note: NOTE, found: true, object: o.name, record: clean(rows[0]), ...(rows.length > 1 ? { other_sites: rows.slice(1).map(r => r.siteid), warning: `${o.key} ${a.key} exists in ${rows.length} sites; pass siteid to choose` } : {}) }
     if (o.name === 'assets') {

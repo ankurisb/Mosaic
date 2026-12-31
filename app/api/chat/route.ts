@@ -1498,7 +1498,8 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
                ${sourceTypes.length ? JSON.stringify(sourceTypes) : null})`
 
           // Emit to OpenMeter — awaited with 3s timeout, never blocks chat
-          await emitEvent(session.id, 'chat_completion', {
+          // Fire and forget: an unreachable metering endpoint must not hold up the end of the answer.
+          void emitEvent(session.id, 'chat_completion', {
             model,
             input_tokens: totalInput,
             output_tokens: totalOutput,

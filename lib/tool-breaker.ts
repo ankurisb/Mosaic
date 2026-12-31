@@ -6,6 +6,15 @@
 // the model to answer from what it has and say which source failed. A success resets the count.
 
 export const MAX_FAILS = 3
+// Calls the tool refused because of how it was asked (wrong object name, unknown field, missing argument)
+// say nothing about the source's health, and the model can correct them, so they don't trip the stop above.
+// They have their own, looser cap so a model stuck on the wrong arguments still stops.
+export const MAX_USAGE_FAILS = 6
+
+// "The request was wrong" rather than "the source is failing". Matched on the tool's own error text.
+export function isUsageError(text: string): boolean {
+  return /-32602|invalid (argument|params|parameter)|unknown (attribute|field|argument|object|tool)|BMXAA8781E|is required|required argument|works on [a-z]|use [a-z_]+ for other|not (a|an) (valid|known) (object|field|attribute)|must be one of/i.test(text)
+}
 
 type Input = Record<string, unknown> | undefined
 
@@ -24,9 +33,13 @@ export function failureText(result: unknown): string | null {
 
 export class ToolBreaker {
   private fails = new Map<string, { n: number; last: string; tool: string }>()
+  private usage = new Map<string, { n: number; last: string }>()
 
   // A refusal message when the source has failed MAX_FAILS times in a row this turn, else null.
   check(tool: string, input: Input): string | null {
+    const u = this.usage.get(sourceKey(tool, input))
+    if (u && u.n >= MAX_USAGE_FAILS) return `Not run: ${u.n} calls to this source in this turn were refused because of how they were asked (last: ${u.last.slice(0, 240)}). ` +
+      'Do not call it again in this answer. Answer from what you already have and say what you could not look up.'
     const f = this.fails.get(sourceKey(tool, input))
     if (!f || f.n < MAX_FAILS) return null
     return `Not run: this source has failed ${f.n} times in a row in this turn (last error: ${f.last.slice(0, 240)}). ` +
@@ -37,7 +50,13 @@ export class ToolBreaker {
   record(tool: string, input: Input, result: unknown): void {
     const k = sourceKey(tool, input)
     const err = failureText(result)
-    if (!err) { this.fails.delete(k); return }
+    if (!err) { this.fails.delete(k); this.usage.delete(k); return }
+    if (isUsageError(err)) {
+      const u = this.usage.get(k) ?? { n: 0, last: '' }
+      u.n += 1; u.last = err
+      this.usage.set(k, u)
+      return
+    }
     const f = this.fails.get(k) ?? { n: 0, last: '', tool }
     f.n += 1; f.last = err; f.tool = tool
     this.fails.set(k, f)

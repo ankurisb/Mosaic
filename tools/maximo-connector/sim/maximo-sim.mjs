@@ -80,6 +80,30 @@ export function makeData({ wo = 250000, assets = 20000, locations = 3000, pms = 
   const I = []
   for (let i = 0; i < items; i++) { const min = Math.floor(rnd() * 20); I.push({ itemnum: `IT${100 + i}`, location: pick(['CENTRAL', 'EAST', 'WEST']), siteid: SITES[i % 3], status: 'ACTIVE', curbaltotal: 0, avblbalance: 0, minlevel: min, maxlevel: min + 40, orderqty: 20, issueytd: Math.floor(rnd() * 100), lastissuedate: iso(now - rnd() * 1e10), binnum: `B${i % 99}` }); const it = I[I.length - 1]; it.curbaltotal = Math.max(0, Math.floor(rnd() * 60) - 10); it.avblbalance = Math.max(0, it.curbaltotal - Math.floor(rnd() * 6)) }
   const SITE = SITES.map(x => ({ siteid: x, description: `${x} site`, orgid: 'EAGLENA', active: true }))
+  // Status history (WOSTATUS) with the memos people type, and a few work log notes. Deterministic from the
+  // index (no rnd() calls), so every other generated value stays as it was.
+  const CAN_WHY = ['Duplicate of an existing work order for the same fault', 'Raised in error: wrong asset selected', 'Fault cleared on inspection, no work needed', 'Covered by vendor warranty repair', 'Superseded by PM due the same week', 'Asset decommissioned']
+  const HOLD_WHY = ['Waiting for seal kit from stores', 'Spare on order, ETA next week', 'Awaiting vendor technician']
+  const DAY = 864e5
+  W.forEach((w, i) => {
+    const rep = Date.parse(w.reportdate)
+    const h = [{ status: 'WAPPR', changedate: iso(rep), changeby: 'PLANNER1', memo: null }]
+    if (w.status === 'CAN') {
+      const at = Math.min(rep + (1 + (i % 9)) * DAY, now)
+      h.push({ status: 'CAN', changedate: iso(at), changeby: 'SUPERVISOR1', memo: CAN_WHY[i % CAN_WHY.length] })
+      w.statusdate = iso(at)
+      if (i % 3 === 0) w.worklog = [{ description: 'Cancelled', logtype: 'CLIENTNOTE', createdate: iso(at), createby: 'SUPERVISOR1', description_longdescription: CAN_WHY[i % CAN_WHY.length] }]
+    } else if (w.status !== 'WAPPR') {
+      h.push({ status: 'APPR', changedate: iso(Math.min(rep + DAY, now)), changeby: 'SUPERVISOR1', memo: null })
+      if (w.status === 'WMATL') h.push({ status: 'WMATL', changedate: iso(Math.min(rep + 2 * DAY, now)), changeby: 'PLANNER1', memo: HOLD_WHY[i % HOLD_WHY.length] })
+      if (['INPRG', 'COMP', 'CLOSE'].includes(w.status)) h.push({ status: 'INPRG', changedate: iso(Math.min(rep + 2 * DAY, now)), changeby: 'TECH1', memo: null })
+      if (['COMP', 'CLOSE'].includes(w.status)) h.push({ status: 'COMP', changedate: w.statusdate, changeby: 'TECH1', memo: null })
+      if (w.status === 'CLOSE') h.push({ status: 'CLOSE', changedate: w.statusdate, changeby: 'SUPERVISOR1', memo: null })
+      if (['WSCH'].includes(w.status)) h.push({ status: 'WSCH', changedate: iso(Math.min(rep + 2 * DAY, now)), changeby: 'PLANNER1', memo: null })
+    }
+    w.wostatus = h
+    if (!w.worklog) w.worklog = []
+  })
   return { mxapiwodetail: W, mxapiasset: A, mxapioperloc: L, mxapipm: P, mxapisr: S, mxapiinventory: I, mxapisite: SITE, mxapiuser: [{ userid: 'MAXADMIN' }], now }
 }
 
@@ -237,6 +261,7 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
       if (r.status === to) return err(res, 400, 'BMXAA4589E', `The record is already in status ${to}.`)
       if (!(graph[r.status] || []).includes(to)) return err(res, 400, 'BMXAA4590E', `${os === 'mxapisr' ? 'Ticket' : 'Work order'} ${r[KEY[os]]} cannot be changed from ${r.status} to ${to}.`)
       const from = r.status; r.status = to; r.statusdate = nowIso()
+      ;(r[os === 'mxapisr' ? 'tkstatus' : 'wostatus'] = r[os === 'mxapisr' ? 'tkstatus' : 'wostatus'] || []).push({ status: to, changedate: r.statusdate, changeby: 'MOSAIC_RW', memo: j.memo ? String(j.memo) : null })
       if (j.memo) (r.worklog = r.worklog || []).push({ description: `Status ${from} → ${to}`, description_longdescription: String(j.memo), logtype: 'CLIENTNOTE', createdate: nowIso(), createby: 'MOSAIC_RW' })
       stats.writes.push({ op: 'status', os, key: r[KEY[os]], from, to })
       return reply(200, r)

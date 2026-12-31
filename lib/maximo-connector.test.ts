@@ -133,6 +133,21 @@ describe('numbers match the data exactly', () => {
     const none = await tools().call('get_record', { object: 'workorders', key: 'NOPE' })
     expect(none.found).toBe(false)
   })
+  it('get_record and search accept singular names, and a cancelled work order carries its reason (real chat, 31 Dec)', async () => {
+    const w = W.find(x => x.status === 'CAN')!
+    const r = await tools().call('get_record', { object: 'workorder', key: w.wonum, siteid: w.siteid })
+    expect(r.found).toBe(true)
+    const can = r.record.wostatus.find((h: Row) => h.status === 'CAN')
+    expect(can.memo).toBeTruthy()
+    expect(can.memo).toBe(w.wostatus.find((h: Row) => h.status === 'CAN').memo)
+    expect(Array.isArray(r.record.worklog)).toBe(true)
+    for (const name of ['WO', 'work order', 'mxapiwodetail']) {
+      const s = await tools().call('search_records', { object: name, filters: { wonum: w.wonum, siteid: w.siteid } })
+      expect(s.rows[0].wonum).toBe(w.wonum)
+    }
+    const a = await tools().call('get_record', { object: 'asset', key: w.assetnum, siteid: w.siteid })
+    expect(a.found).toBe(true)
+  })
   it('reliability: failures, MTTR and MTBF from completed corrective work orders, with definitions', async () => {
     const a = DATA.mxapiasset.find((x: Row) => x.assetnum === '10003' && x.siteid === 'BEDFORD')
     const start = NOW - 5 * 3.1536e10

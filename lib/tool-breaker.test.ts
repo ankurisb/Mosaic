@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ToolBreaker, MAX_FAILS, sourceKey } from './tool-breaker'
+import { ToolBreaker, MAX_FAILS, MAX_USAGE_FAILS, isUsageError, sourceKey } from './tool-breaker'
 
 describe('ToolBreaker', () => {
   const q = { connection_id: 'DB1', sql: 'SELECT 1' }
@@ -35,5 +35,35 @@ describe('ToolBreaker', () => {
     for (let i = 0; i < MAX_FAILS; i++) b.record('web_search', { query: String(i) }, { error: 'blocked' })
     expect(b.check('web_search', { query: 'z' })).toMatch(/Not run/)
     expect(b.check('run_code', { code: '1' })).toBeNull()
+  })
+})
+
+describe('ToolBreaker: usage errors', () => {
+  const USAGE = 'The MCP tool reported an error: get_record works on workorders, assets, locations, pms, srs, inventory; use query_records for other objects'
+  it('recognises argument errors and not source failures', () => {
+    expect(isUsageError(USAGE)).toBe(true)
+    expect(isUsageError('400 BMXAA8781E: unknown attribute foo')).toBe(true)
+    expect(isUsageError('MCP error -32602: invalid params')).toBe(true)
+    expect(isUsageError('MCP server "Maximo" did not answer within 60 s.')).toBe(false)
+    expect(isUsageError('MCP call failed: connect ECONNREFUSED')).toBe(false)
+    expect(isUsageError('401 Unauthorized')).toBe(false)
+  })
+  it('four wrong-argument calls do not block the corrected fifth (real Maximo chat, 31 Dec)', () => {
+    const b = new ToolBreaker(), inp = { connection_id: 'mx' }
+    for (let i = 0; i < 4; i++) b.record('mcp_call', inp, { error: USAGE })
+    expect(b.check('mcp_call', inp)).toBeNull()
+  })
+  it('still stops a model stuck on wrong arguments', () => {
+    const b = new ToolBreaker(), inp = { connection_id: 'mx' }
+    for (let i = 0; i < MAX_USAGE_FAILS; i++) b.record('mcp_call', inp, { error: USAGE })
+    expect(b.check('mcp_call', inp)).toMatch(/because of how they were asked/)
+  })
+  it('usage errors do not reset or add to the source-failure count', () => {
+    const b = new ToolBreaker(), inp = { connection_id: 'mx' }
+    for (let i = 0; i < MAX_FAILS - 1; i++) b.record('mcp_call', inp, { error: 'timed out' })
+    b.record('mcp_call', inp, { error: USAGE })
+    expect(b.check('mcp_call', inp)).toBeNull()
+    b.record('mcp_call', inp, { error: 'timed out' })
+    expect(b.check('mcp_call', inp)).toMatch(/failed 3 times/)
   })
 })

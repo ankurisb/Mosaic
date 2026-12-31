@@ -302,10 +302,23 @@ export async function verifyAuditChain(): Promise<ChainVerifyResult> {
 // Strip fields that should never appear in audit logs
 const SENSITIVE_KEYS = new Set(['password', 'password_hash', 'token', 'secret', 'key', 'api_key', 'access_token', 'refresh_token', 'client_secret', 'password_enc', 'secret_key_enc', 'ssh_key_enc'])
 
+// A field named "key" is often a record identifier in tool arguments (Maximo wonum, asset number): keep a short
+// value with no secret-like shape so the trail shows WHICH record was touched; anything long or random-looking
+// (API keys, tokens) is still redacted.
+export function looksLikeRecordId(v: unknown): boolean {
+  if (typeof v === 'number') return true
+  if (typeof v !== 'string') return false
+  const s = v.trim()
+  if (!s || s.length > 20) return false
+  if (/^(sk|pk|ak|ghp|gho|xox[a-z]?|AKIA|eyJ)[-_A-Za-z0-9]/.test(s)) return false
+  const classes = [/[a-z]/, /[A-Z]/, /\d/].filter(r => r.test(s)).length
+  return !(s.length >= 12 && classes === 3)
+}
+
 function sanitiseDetail(obj: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(obj)) {
-    if (SENSITIVE_KEYS.has(k.toLowerCase())) {
+    if (SENSITIVE_KEYS.has(k.toLowerCase()) && !(k.toLowerCase() === 'key' && looksLikeRecordId(v))) {
       out[k] = '[REDACTED]'
     } else if (v && typeof v === 'object' && !Array.isArray(v)) {
       out[k] = sanitiseDetail(v as Record<string, unknown>)
