@@ -43,4 +43,8 @@ describe('chat release gate scoring', () => {
   it('a slow answer fails its time limit', () => {
     expect(scoreCase({ id: 's', kind: 'count', max_seconds: 10, expect: { all: ['1'] } }, run('1')).reasons).toEqual(['took 20 s (limit 10 s)'])
   })
+  it('near: counts that move with the clock pass within tolerance', () => {
+    expect(scoreCase({ id: 'p', kind: 'count', expect: { all: [{ near: 250, tol: 3 }] } }, run('251 active PMs are overdue')).pass).toBe(true)
+    expect(scoreCase({ id: 'p', kind: 'count', expect: { all: [{ near: 250, tol: 3 }] } }, run('260 active PMs')).reasons).toEqual(['missing 250±3'])
+  })
 })

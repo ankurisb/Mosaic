@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.232] - 2026-12-31
+### Fixed
+- **Every outgoing connection could wait about 10 s.** OPENMETER_URL named a host that does not resolve; each tool
+  call started a metering lookup that held one of Node's 4 shared DNS threads for 5 s, and lookups for MCP
+  servers, databases, APIs and the AI model queued behind them (measured on production: a 2 ms lookup took 10 s
+  with 5 metering lookups in flight). Metering now pauses for 10 minutes after a failure, and the container runs
+  with 16 such threads (UV_THREADPOOL_SIZE).
+- Answer reliability: the five summary cards fit on one row.
+- Chat release gate: counts that move with the clock (overdue PMs) are checked within a small tolerance.
+
 ## [1.6.231] - 2026-12-31
 Answer reliability, after the 31 Dec Maximo chat that could not say why work orders were cancelled.
 ### Added

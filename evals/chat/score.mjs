@@ -15,10 +15,16 @@ export const ALWAYS_NONE = [
 
 const norm = s => String(s ?? '').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/\u00a0/g, ' ').toLowerCase()
 function hit(answer, item) {
+  // { near: n, tol: k }: some number in the answer within k of n (for counts that move with the clock, such as
+  // overdue PMs, built a few minutes before the question is asked).
+  if (item && typeof item === 'object' && typeof item.near === 'number') {
+    const nums = (norm(answer).match(/\d+(\.\d+)?/g) || []).map(Number)
+    return nums.some(x => Math.abs(x - item.near) <= (item.tol ?? 0))
+  }
   if (item && typeof item === 'object' && item.re) return new RegExp(item.re, item.flags ?? 'i').test(answer)
   return norm(answer).includes(norm(item))
 }
-const label = item => (item && typeof item === 'object' && item.re) ? `/${item.re}/` : JSON.stringify(item)
+const label = item => (item && typeof item === 'object' && typeof item.near === 'number') ? `${item.near}±${item.tol ?? 0}` : (item && typeof item === 'object' && item.re) ? `/${item.re}/` : JSON.stringify(item)
 
 // Tool errors in a run, split into how-it-was-asked (usage) and the source failing.
 export function toolErrors(run) {

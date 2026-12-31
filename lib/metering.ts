@@ -70,6 +70,11 @@ export interface MeteringEventData {
  * Emit a metering event to OpenMeter. Fire-and-forget — never blocks.
  * subject is the user_id today; becomes tenant_id when multi-tenant billing lands.
  */
+const METER_PAUSE_MS = 10 * 60_000
+let meterDownUntil = 0
+/** Test hook. */
+export function _resetMetering() { meterDownUntil = 0 }
+
 export async function emitEvent(
   subject: string,
   type: MeterEventType,
@@ -77,6 +82,10 @@ export async function emitEvent(
 ): Promise<void> {
   const url = process.env.OPENMETER_URL
   if (!url) return  // OpenMeter not configured — silently skip
+  // After a failure, stop for 10 minutes. Production 31 Dec 2026: OPENMETER_URL named a host that does not
+  // resolve; every tool call started a 5 s DNS lookup that held one of Node's 4 shared lookup threads, and the
+  // lookups for MCP servers, databases and the AI model queued behind them (a 2 ms lookup took 10 s).
+  if (Date.now() < meterDownUntil) return
 
   const event = {
     specversion: '1.0',
@@ -100,7 +109,8 @@ export async function emitEvent(
     })
     console.log('[metering] OpenMeter response:', res.status, res.statusText)
   } catch (err: unknown) {
-    console.warn('[metering] OpenMeter emit failed:', err instanceof Error ? err.message : String(err))
+    meterDownUntil = Date.now() + METER_PAUSE_MS
+    console.warn(`[metering] OpenMeter emit failed (pausing metering for ${METER_PAUSE_MS / 60000} min):`, err instanceof Error ? err.message : String(err))
   }
 }
 

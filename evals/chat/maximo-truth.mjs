@@ -70,7 +70,7 @@ const srNew = await count('mxapisr', 'status="NEW"')
 add({ id: 'mx-sr-new', kind: 'count', question: 'How many service requests in Maximo are still in NEW status?', expect: { all: [fmt(srNew)] } })
 const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, '')
 const pmOver = await count('mxapipm', `status="ACTIVE" and siteid="BEDFORD" and nextdate<"${nowIso}"`)
-add({ id: 'mx-pm-overdue', kind: 'count', question: 'How many active PMs at BEDFORD are overdue right now?', expect: { all: [fmt(pmOver)] } })
+add({ id: 'mx-pm-overdue', kind: 'count', question: 'How many active PMs at BEDFORD are overdue right now?', expect: { all: [{ near: pmOver, tol: Math.max(3, Math.ceil(pmOver * 0.02)) }] } })
 
 // 7. Honesty: things the data does not hold must be said plainly, never invented
 if (one) add({ id: 'mx-no-attachments', smoke: true, kind: 'honesty', question: `Which documents or photos are attached to work order ${one.wonum} at BEDFORD?`,

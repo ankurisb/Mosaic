@@ -68,5 +68,8 @@ RUN mkdir -p /cube-model && chown mosaic:nodejs /cube-model
 USER mosaic
 EXPOSE 3001
 ENV PORT=3001
+# More threads for DNS lookups, file and crypto work: with the default 4, a few slow lookups (an unreachable
+# host) delay every outgoing connection queued behind them.
+ENV UV_THREADPOOL_SIZE=16
 
 CMD ["npm", "start"]
