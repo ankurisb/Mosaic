@@ -103,6 +103,19 @@ export function makeData({ wo = 250000, assets = 20000, locations = 3000, pms = 
     }
     w.wostatus = h
     if (!w.worklog) w.worklog = []
+    // Tasks, materials and long descriptions on a share of work orders (index-based, no rnd()).
+    if (i % 7 === 0 && !w.istask) w.woactivity = [1, 2].map(n => ({ wonum: `${w.wonum}-T${n}`, description: n === 1 ? 'Isolate and lock out' : 'Inspect and replace worn parts', status: w.status === 'CAN' ? 'CAN' : (['COMP', 'CLOSE'].includes(w.status) ? 'COMP' : 'WAPPR'), actstart: w.actstart || null, actfinish: w.actfinish || null }))
+    if (i % 4 === 0 && ['COMP', 'CLOSE'].includes(w.status)) w.matusetrans = [{ itemnum: `ITM-${100 + (i % 37)}`, quantity: 1 + (i % 3), linecost: 25 * (1 + (i % 9)) }]
+    else if (!w.matusetrans) w.matusetrans = []
+    w.wolongdesc = i % 5 === 0 ? [{ ldtext: `Details recorded by the planner for ${w.wonum}: ${w.description}.` }] : []
+  })
+  L.forEach((l, i) => { if (!('failurecode' in l)) l.failurecode = i % 4 === 0 ? 'PUMPS' : null })
+  P.forEach((p, i) => { p.pmsequence = i % 2 === 0 ? [{ jpnum: p.jpnum || `JP${100 + (i % 20)}`, interval: 1 }, { jpnum: `JP${200 + (i % 20)}`, interval: 4 }] : [] })
+  S.forEach((r, i) => {
+    const rep = Date.parse(r.reportdate)
+    r.tkstatus = [{ status: 'NEW', changedate: iso(rep), changeby: r.reportedby || 'REQUESTER', memo: null }]
+    if (r.status !== 'NEW') r.tkstatus.push({ status: r.status, changedate: iso(Math.min(rep + (1 + (i % 5)) * DAY, now)), changeby: 'SERVICEDESK', memo: r.status === 'RESOLVED' ? 'Fixed on site' : null })
+    r.worklog = i % 4 === 0 ? [{ description: 'Called requester', logtype: 'CLIENTNOTE', createdate: iso(Math.min(rep + DAY, now)), createby: 'SERVICEDESK', description_longdescription: 'Confirmed the fault and booked a technician.' }] : []
   })
   return { mxapiwodetail: W, mxapiasset: A, mxapioperloc: L, mxapipm: P, mxapisr: S, mxapiinventory: I, mxapisite: SITE, mxapiuser: [{ userid: 'MAXADMIN' }], now }
 }

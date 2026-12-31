@@ -29,6 +29,10 @@ export const OS = {
   inventory: { os: 'mxapiinventory', key: 'itemnum', date: 'lastissuedate', text: ['itemnum'],
     fields: 'itemnum,location,siteid,status,curbaltotal,avblbalance,minlevel,maxlevel,orderqty,issueytd,lastissuedate,binnum' },
 }
+// Child records get_record asks for, per object (status history with memos and work log included).
+export const CHILD_SELECT = { workorders: ',woactivity{wonum,description,status,actstart,actfinish},failurereport{failurecode,type,linenum},labtrans{laborcode,regularhrs,startdate,finishdate},matusetrans{itemnum,quantity,linecost},wolongdesc{ldtext},wostatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}',
+  assets: ',assetmeter{metername,lastreading,lastreadingdate,measureunitid},sparepart{itemnum,quantity}', pms: ',pmsequence{jpnum,interval}', locations: '', srs: ',tkstatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}', inventory: '' }
+
 // Further object structures the generic query may read (maintenance data only). Never users, API keys,
 // security groups, e-signatures or system properties. A site can add more with MAXIMO_EXTRA_OS.
 const BASE_ALLOW = ['mxapiwodetail', 'mxapiasset', 'mxapioperloc', 'mxapipm', 'mxapisr', 'mxapiinventory', 'mxapiitem',
@@ -318,8 +322,7 @@ export function makeTools(ctx) {
   async function getRecord(a) {
     const o = objOf(a.object)
     if (!o.key) throw usage('get_record works on workorders, assets, locations, pms, srs, inventory; use query_records for other objects')
-    const child = { workorders: ',woactivity{wonum,description,status,actstart,actfinish},failurereport{failurecode,type,linenum},labtrans{laborcode,regularhrs,startdate,finishdate},matusetrans{itemnum,quantity,linecost},wolongdesc{ldtext},wostatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}',
-      assets: ',assetmeter{metername,lastreading,lastreadingdate,measureunitid},sparepart{itemnum,quantity}', pms: ',pmsequence{jpnum,interval}', locations: '', srs: ',tkstatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}', inventory: '' }[o.name] || ''
+    const child = CHILD_SELECT[o.name] || ''
     const filters = { [o.key]: String(a.key), ...(a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}) }
     // Status history (where a cancellation or hold reason is kept as the status memo) and work log are asked for;
     // an object structure without one of those children answers BMXAA8781E, so retry with the base record only.
