@@ -6,7 +6,7 @@ import { PageTitle, PageSub, INP, SEL, Btn, Badge, StatusDot, Field, Grid, Alert
 import { safeJson } from '@/lib/fetch'
 import SemanticDescriptionsModal from './SemanticDescriptionsModal'
 
-interface DbConn { id: string; label: string; dialect: string; environment: string; host: string; port: number; database_name: string; username: string; schema_name: string; ssl_mode: string; pool_min: number; pool_max: number; read_only: boolean; mcp_endpoint?: string; mcp_token?: string; full_text_search?: boolean | number; fts_airbyte_conn_id?: string; managed?: boolean | number; description?: string }
+interface DbConn { id: string; label: string; dialect: string; environment: string; host: string; port: number; database_name: string; username: string; schema_name: string; ssl_mode: string; pool_min: number; pool_max: number; read_only: boolean; mcp_endpoint?: string; mcp_token?: string; full_text_search?: boolean | number; fts_airbyte_conn_id?: string; managed?: boolean | number; description?: string; auth_mode?: string | null; tenant_id?: string | null; warehouse?: string | null; role?: string | null; http_path?: string | null }
 interface TestResult { ok: boolean; message?: string; latencyMs?: number; detail?: string }
 type SchemaDrift = { added: string[]; removed: string[]; retyped: string[]; at: string }
 type Cov = { needs_config: boolean; verified: number; cube_serving: string | null; cube_reason: string | null; drift: SchemaDrift | null }
@@ -877,7 +877,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                   })()}
                   {user.role === 'admin' && <Btn size="sm" variant="ghost" onClick={() => refreshSchema(c.id)} disabled={!!refreshingSchema[c.id]} title="Re-read the live schema now and check for drift">{refreshingSchema[c.id] ? <Spinner size={11} /> : 'Refresh'}</Btn>}
                   {user.role === 'admin' && <Btn size="sm" variant="ghost" onClick={() => setDescribing(c)} title="Describe tables & columns so Mosaic's AI understands this source">Describe</Btn>}
-                  {user.role === 'admin' && !c.managed && <Btn size="sm" onClick={() => { openForm(() => { setForm({ ...EMPTY, ...c, port: String(c.port), pool_min: String(c.pool_min), pool_max: String(c.pool_max), mcp_endpoint: c.mcp_endpoint || '', mcp_token: c.mcp_token || '', description: c.description || '', full_text_search: !!c.full_text_search, managed: !!c.managed, fts_airbyte_conn_id: c.fts_airbyte_conn_id || '' }); setEditing(c.id); setParsedOk(false) }) }}>Edit</Btn>}
+                  {user.role === 'admin' && !c.managed && <Btn size="sm" onClick={() => { openForm(() => { setForm({ ...EMPTY, ...c, port: String(c.port), pool_min: String(c.pool_min), pool_max: String(c.pool_max), mcp_endpoint: c.mcp_endpoint || '', mcp_token: c.mcp_token || '', description: c.description || '', full_text_search: !!c.full_text_search, managed: !!c.managed, fts_airbyte_conn_id: c.fts_airbyte_conn_id || '', auth_mode: c.auth_mode || 'sql', tenant_id: c.tenant_id || '', warehouse: c.warehouse || '', role: c.role || '', http_path: c.http_path || '' }); setEditing(c.id); setParsedOk(false) }) }}>Edit</Btn>}
                   {user.role === 'admin' && !c.managed && <Btn size="sm" variant="danger" onClick={() => del(c.id, c.label)}>Delete</Btn>}
                 </div>
               </div>

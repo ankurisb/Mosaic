@@ -9,13 +9,18 @@
 //               "and"; related attributes asset.<attr> / location.<attr> on work orders
 //   oslc.select: * | a,b,c | child{a,b} (failurereport, woactivity, labtrans, assetmeter, sparepart)
 //   page size above 1000 is refused like mxe.oslc.maxpagesize
+//   writes (Maximo semantics): POST os/<os> creates (201, Location, "properties" header selects the reply);
+//   POST os/<os>/_<base64 SITE/KEY> with x-method-override: PATCH updates (patchtype: MERGE appends child rows
+//   such as worklog); ?action=wsmethod:changeStatus with {status, memo} changes status (CLOSE and CAN are final);
+//   every member carries "href". DELETE (or x-method-override: DELETE) is counted in stats.deletes.
 //
 // Data: seeded, deterministic. Sites BEDFORD, NASHUA, TEXAS; assets, locations, work orders (default
 // 250,000 over five years), PMs, service requests, inventory; awkward values on purpose (quotes, accents,
 // CJK, emoji, very long text, a prompt injection in a description, nulls, duplicate asset numbers across sites).
 //
 // Faults (POST /__sim {fault:{...}}): delay_ms, error_rate (500s), auth_fail, forbid ["mxapisr"],
-// loop (same page for every pageno), html (login page with 200), drop (reset connections), slow_count_ms.
+// loop (same page for every pageno), html (login page with 200), drop (reset connections), slow_count_ms,
+// readonly_user (reads work, every write answers 403 BMXAA9051E).
 // Usage: node maximo-sim.mjs [--port 9443] [--host 127.0.0.1] [--wo 250000] [--key KEY] [--tls cert.pem,key.pem]
 
 import http from 'node:http'
@@ -123,26 +128,39 @@ function project(r, sel) {
   return o
 }
 
+const KEY = { mxapiwodetail: 'wonum', mxapisr: 'ticketid', mxapiasset: 'assetnum', mxapioperloc: 'location', mxapipm: 'pmnum', mxapiinventory: 'itemnum' }
+const recId = (os, r) => Buffer.from(`${r.siteid || ''}/${r[KEY[os]]}`).toString('base64url')
+const WO_NEXT = { WAPPR: ['APPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], APPR: ['WAPPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], WSCH: ['APPR', 'WMATL', 'INPRG', 'COMP', 'CAN'], WMATL: ['APPR', 'WSCH', 'INPRG', 'COMP', 'CAN'], INPRG: ['WMATL', 'COMP'], COMP: ['CLOSE'], CLOSE: [], CAN: [] }
+const SR_NEXT = { NEW: ['QUEUED', 'INPROG', 'RESOLVED', 'CLOSED'], QUEUED: ['INPROG', 'RESOLVED', 'CLOSED'], INPROG: ['RESOLVED', 'CLOSED'], RESOLVED: ['CLOSED', 'INPROG'], CLOSED: [] }
+
 export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-0123456789abcdef', data = makeData(), tls = null } = {}) {
-  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0 }
-  const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0 }
+  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false }
+  const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0, writes: [], deletes: 0 }
+  const index = {}
+  const byId = (os, id) => { if (!index[os]) { index[os] = new Map(); for (const r of data[os] || []) index[os].set(recId(os, r), r) } return index[os].get(id) }
+  const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00')
   const handler = async (req, res) => {
     const u = new URL(req.url, 'http://x')
     if (u.pathname === '/__sim') {
-      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0 }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0 }) } }
+      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0, writes: [], deletes: 0 }) } }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ fault, stats })); return
     }
     stats.requests++; stats.concurrent++; stats.max_concurrent = Math.max(stats.max_concurrent, stats.concurrent)
     res.on('close', () => { stats.concurrent-- })
     if (fault.drop) { req.socket.destroy(); return }
-    if (req.method !== 'GET') return err(res, 405, 'BMXAA9999E', 'simulator: only GET is implemented (and the connector should never send anything else)')
+    const override = String(req.headers['x-method-override'] || '').toUpperCase()
+    if (req.method === 'DELETE' || override === 'DELETE') { stats.deletes++; return err(res, 405, 'BMXAA9999E', 'simulator: delete attempted') }
+    if (req.method !== 'GET' && req.method !== 'POST') return err(res, 405, 'BMXAA9999E', `simulator: ${req.method} not supported`)
     if (fault.delay_ms) await new Promise(r => setTimeout(r, fault.delay_ms))
     if (fault.html) { res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html><body>Please log in</body></html>'); return }
     const k = req.headers.apikey || u.searchParams.get('apikey')
     if (fault.auth_fail || k !== key) return err(res, 401, 'BMXAA7901E', 'You cannot log in at this time. Contact the system administrator.')
     if (fault.error_rate && Math.random() < fault.error_rate) return err(res, 500, 'BMXAA4214E', 'An unknown error has occurred.')
-    const m = /^\/maximo\/(?:api|oslc)\/(whoami|os\/([a-z0-9_]+))$/i.exec(u.pathname)
+    const m = /^\/maximo\/(?:api|oslc)\/(whoami|os\/([a-z0-9_]+))(?:\/_([A-Za-z0-9_-]+))?$/i.exec(u.pathname)
     if (!m) return err(res, 404, 'BMXAA8727E', `The OSLC resource ${u.pathname} was not found.`)
+    const origin = `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`
+    const hrefOf = (os, r) => `${origin}/maximo/api/os/${os}/_${recId(os, r)}`
+    if (req.method === 'POST' || m[3]) return writeOrOne(req, res, u, m[2]?.toLowerCase(), m[3], origin, hrefOf)
     if (m[1] === 'whoami') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ userId: 'MOSAIC_RO', loginID: 'mosaic_ro', personid: 'MOSAIC_RO', displayName: 'Mosaic read-only', insertSite: 'BEDFORD', insertOrg: 'EAGLENA', langcode: 'EN', timezone: 'America/New_York' })); return }
     const os = m[2].toLowerCase()
     stats.by_os[os] = (stats.by_os[os] || 0) + 1
@@ -170,7 +188,59 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
     if (pn * size < hits.length) { const n = new URL(req.url, 'http://x'); n.searchParams.set('pageno', String(pn + 1)); info.nextPage = { href: n.pathname + n.search } }
     if (pn > 1) info.previousPage = { href: 'prev' }
     if (u.searchParams.get('collectioncount') === '1') { info.totalCount = hits.length; info.totalPages = Math.ceil(hits.length / size) }
-    send({ member: slice.map(r => project(r, sel)), responseInfo: info })
+    send({ member: slice.map(r => ({ ...project(r, sel), href: hrefOf(os, r) })), responseInfo: info })
+  }
+  async function writeOrOne(req, res, u, os, id, origin, hrefOf) {
+    const send = (code, obj, headers = {}) => res.writeHead(code, { 'Content-Type': 'application/json', ...headers }).end(obj == null ? '' : JSON.stringify(obj))
+    if (!os || !data[os]) return err(res, 404, 'BMXAA8727E', `The object structure ${String(os).toUpperCase()} was not found.`)
+    const props = String(req.headers.properties || '')
+    const reply = (code, r, extra = {}) => props ? send(code, { ...project(r, props), href: hrefOf(os, r) }, extra) : res.writeHead(code === 201 ? 201 : 204, extra).end()
+    if (req.method === 'GET') { const r = byId(os, id); return r ? send(200, { ...project(r, u.searchParams.get('oslc.select') || '*'), href: hrefOf(os, r) }) : err(res, 404, 'BMXAA8727E', 'The record was not found.') }
+    if (fault.readonly_user) return err(res, 403, 'BMXAA9051E', `You are not authorized to ${id ? 'update' : 'insert'} records in the object structure ${os.toUpperCase()}.`)
+    let body = ''; for await (const c of req) body += c
+    let j; try { j = body ? JSON.parse(body) : {} } catch { return err(res, 400, 'BMXAA1880E', 'The JSON body could not be parsed.') }
+    const override = String(req.headers['x-method-override'] || '').toUpperCase()
+    if (!id) {                                                   // create
+      if (os !== 'mxapiwodetail' && os !== 'mxapisr') return err(res, 403, 'BMXAA9051E', `simulator: inserts into ${os.toUpperCase()} are not modelled`)
+      if (!j.siteid || !data.mxapisite.some(x => x.siteid === j.siteid)) return err(res, 400, 'BMXAA4153E', `${j.siteid ? `Site ${j.siteid} is not valid` : 'Site is required'}.`)
+      if (!j.description) return err(res, 400, 'BMXAA4195E', 'A value is required for the Description field.')
+      if (String(j.description).length > 100) return err(res, 400, 'BMXAA4049E', 'The value for the field DESCRIPTION exceeds the maximum length of 100.')
+      if (j.assetnum && !data.mxapiasset.some(a => a.assetnum === j.assetnum && a.siteid === j.siteid)) return err(res, 400, 'BMXAA4153E', `Asset ${j.assetnum} is not valid for site ${j.siteid}.`)
+      const rows = data[os]; const k = KEY[os]
+      const next = String(Math.max(...rows.slice(-50).map(r => Number(r[k]) || 0)) + 1)
+      const r = os === 'mxapiwodetail'
+        ? { wonum: next, status: 'WAPPR', statusdate: nowIso(), reportdate: nowIso(), worktype: null, wopriority: null, woclass: 'WORKORDER', istask: false, failurereport: [], woactivity: [], labtrans: [], worklog: [], reportedby: 'MOSAIC_RW', ...j, wonum: next, status: 'WAPPR' }
+        : { ticketid: next, status: 'NEW', reportdate: nowIso(), reportedby: 'MOSAIC_RW', worklog: [], ...j, ticketid: next, status: 'NEW' }
+      if (os === 'mxapiwodetail' && r.assetnum) r._asset = data.mxapiasset.find(a => a.assetnum === r.assetnum && a.siteid === r.siteid)
+      rows.push(r); if (index[os]) index[os].set(recId(os, r), r)
+      stats.writes.push({ op: 'create', os, key: next, siteid: r.siteid })
+      return reply(201, r, { Location: hrefOf(os, r) })
+    }
+    const r = byId(os, id)
+    if (!r) return err(res, 404, 'BMXAA8727E', 'The record was not found.')
+    if (override !== 'PATCH') return err(res, 400, 'BMXAA9999E', 'simulator: an update needs x-method-override: PATCH')
+    const action = u.searchParams.get('action')
+    if (action) {
+      if (action !== 'wsmethod:changeStatus') return err(res, 400, 'BMXAA9999E', `simulator: action ${action} not modelled`)
+      const to = String(j.status || '').toUpperCase()
+      const graph = os === 'mxapisr' ? SR_NEXT : WO_NEXT
+      if (!graph[to]) return err(res, 400, 'BMXAA4190E', `${to || '(empty)'} is not a valid status.`)
+      if (r.status === to) return err(res, 400, 'BMXAA4589E', `The record is already in status ${to}.`)
+      if (!(graph[r.status] || []).includes(to)) return err(res, 400, 'BMXAA4590E', `${os === 'mxapisr' ? 'Ticket' : 'Work order'} ${r[KEY[os]]} cannot be changed from ${r.status} to ${to}.`)
+      const from = r.status; r.status = to; r.statusdate = nowIso()
+      if (j.memo) (r.worklog = r.worklog || []).push({ description: `Status ${from} → ${to}`, description_longdescription: String(j.memo), logtype: 'CLIENTNOTE', createdate: nowIso(), createby: 'MOSAIC_RW' })
+      stats.writes.push({ op: 'status', os, key: r[KEY[os]], from, to })
+      return reply(200, r)
+    }
+    const merge = String(req.headers.patchtype || '').toUpperCase() === 'MERGE'
+    for (const [k, v] of Object.entries(j)) {
+      if (k === KEY[os] || k === 'siteid' || k === 'orgid' || k === 'href') return err(res, 400, 'BMXAA4176E', `The field ${k.toUpperCase()} is read-only.`)
+      if (Array.isArray(v)) { if (!merge) r[k] = []; for (const row of v) (r[k] = r[k] || []).push({ createdate: nowIso(), createby: 'MOSAIC_RW', ...row }) }
+      else if (k === 'description' && String(v).length > 100) return err(res, 400, 'BMXAA4049E', 'The value for the field DESCRIPTION exceeds the maximum length of 100.')
+      else r[k] = v
+    }
+    stats.writes.push({ op: 'update', os, key: r[KEY[os]], fields: Object.keys(j) })
+    return reply(200, r)
   }
   // A bad control request or handler bug answers 500 instead of taking the simulator down.
   const safe = (req, res) => handler(req, res).catch(e => { try { if (!res.headersSent) err(res, 500, 'BMXAA0000E', String(e.message || e)); else res.destroy() } catch { } })

@@ -12,6 +12,8 @@
 //   MAXIMO_CERT_SHA256  SHA-256 of the server certificate to pin (optional; recommended for private CAs)
 //   MAXIMO_CA_PEM       CA or server certificate (PEM) to trust instead of the public CAs (optional)
 //   MAXIMO_ALLOW_HTTP   1 to allow http:// (isolated networks only: the key then crosses the network in clear)
+//   MAXIMO_ALLOW_WRITE  1 to offer write tools (create work order / SR, work log, status, field update; never delete).
+//                       Mosaic still holds every write call for a person's approval.
 //   MAXIMO_SITES        comma-separated site IDs this connection may read (optional; default all the user may read)
 //   MAXIMO_EXTRA_OS     extra object structures the generic query may read (optional)
 //   MAXIMO_TIMEOUT_MS   per request (default 60000) · MAXIMO_CONCURRENCY parallel requests to Maximo (default 4)
@@ -23,6 +25,7 @@ import https from 'node:https'
 import crypto from 'node:crypto'
 import tls from 'node:tls'
 import { makeTools, TOOLS, maximoError } from './maximo-core.mjs'
+import { makeWriter, WRITE_TOOLS, WRITE_TOOL_NAMES } from './maximo-write.mjs'
 
 const PORT = parseInt(process.env.PORT || '8812', 10)
 const take = k => { const v = process.env[k]; delete process.env[k]; return v == null ? '' : String(v).trim() }
@@ -36,6 +39,7 @@ const PLAIN = ROOT.protocol === 'http:'
 const TIMEOUT_MS = Math.min(Math.max(parseInt(process.env.MAXIMO_TIMEOUT_MS || '', 10) || 60000, 1000), 600000)   // 1 s – 10 min
 const CONC = Math.max(1, Math.min(16, parseInt(process.env.MAXIMO_CONCURRENCY || '4', 10)))
 const SITES = String(process.env.MAXIMO_SITES || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+const ALLOW_WRITE = process.env.MAXIMO_ALLOW_WRITE === '1'     // write tools listed and callable only with this
 if (MCP_TOKEN.length < 16) { console.error('maximo-mcp: MCP token missing or too short'); process.exit(1) }
 if (!APIKEY) { console.error('maximo-mcp: MAXIMO_APIKEY is required'); process.exit(1) }
 if (PLAIN && process.env.MAXIMO_ALLOW_HTTP !== '1') { console.error('maximo-mcp: MAXIMO_URL is http:// — set MAXIMO_ALLOW_HTTP=1 to accept an unencrypted connection on an isolated network'); process.exit(1) }
@@ -81,7 +85,14 @@ async function get(rel, params = {}) {
     }
   }
 }
-function getOnce(rel, params = {}) {
+function getOnce(rel, params = {}) { return requestOnce('GET', rel, params).then(r => r.json) }
+// One request to Maximo. GET answers 200 with JSON; a write (POST, optionally x-method-override: PATCH) answers
+// 200/201/204. Nothing else is ever sent: no DELETE, no other override (enforced here, not only in the tools).
+function requestOnce(method, rel, params = {}, extraHeaders = {}, payload) {
+  if (method !== 'GET' && method !== 'POST') return Promise.reject(new Error(`refused: ${method} is never sent to Maximo`))
+  const ov = String(extraHeaders['x-method-override'] || '')
+  if (ov && ov.toUpperCase() !== 'PATCH') return Promise.reject(new Error(`refused: x-method-override ${ov} is never sent to Maximo`))
+  if (method === 'POST' && !ALLOW_WRITE) return Promise.reject(new Error('refused: writing is not enabled on this connection (MAXIMO_ALLOW_WRITE)'))
   const u = new URL(`${ROOT.pathname.replace(/\/+$/, '')}${API}/${rel.replace(/^\/+/, '')}`, ROOT.origin)
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '') u.searchParams.set(k, String(v))
   if (u.origin !== ROOT.origin) return Promise.reject(new Error('refused: request outside the Maximo server'))
@@ -89,16 +100,20 @@ function getOnce(rel, params = {}) {
     const t0 = Date.now()
     const sockP = PIN && !PLAIN ? pinnedSocket(Math.min(TIMEOUT_MS, 30000)) : Promise.resolve(null)
     sockP.then(sock => {
-    const opts = sock ? { method: 'GET', createConnection: () => sock, timeout: TIMEOUT_MS, headers: { apikey: APIKEY, Accept: 'application/json', Host: ROOT.host, Connection: 'close' } }
-      : { method: 'GET', agent, timeout: TIMEOUT_MS, headers: { apikey: APIKEY, Accept: 'application/json' } }
+    const data = payload === undefined ? null : Buffer.from(JSON.stringify(payload))
+    const base = { apikey: APIKEY, Accept: 'application/json', ...extraHeaders, ...(data ? { 'Content-Type': 'application/json', 'Content-Length': String(data.length) } : {}) }
+    const opts = sock ? { method, createConnection: () => sock, timeout: TIMEOUT_MS, headers: { ...base, Host: ROOT.host, Connection: 'close' } }
+      : { method, agent, timeout: TIMEOUT_MS, headers: base }
     const onRes = res => {
       const chunks = []; let size = 0
       res.on('data', c => { size += c.length; if (size > 64 * 1024 * 1024) { req.destroy(new Error('Maximo answer larger than 64 MB — narrow the query')); return } chunks.push(c) })
       res.on('end', () => {
         const body = Buffer.concat(chunks).toString('utf8')
-        if (res.statusCode !== 200) return reject(new Error(maximoError(res.statusCode, body, rel.split('?')[0])))
-        try { resolve(JSON.parse(body)) } catch { reject(new Error(`Maximo ${rel}: the answer is not JSON (a login page or proxy in between?)`)) }
-        console.log(JSON.stringify({ get: rel, ms: Date.now() - t0, bytes: size }))
+        const okCodes = method === 'GET' ? [200] : [200, 201, 204]
+        if (!okCodes.includes(res.statusCode)) return reject(new Error(maximoError(res.statusCode, body, `${method === 'GET' ? '' : 'write to '}${rel.split('?')[0]}`)))
+        console.log(JSON.stringify({ [method === 'GET' ? 'get' : 'write']: rel, ms: Date.now() - t0, bytes: size, status: res.statusCode }))
+        if (!body.trim()) return method === 'GET' ? reject(new Error(`Maximo ${rel}: empty answer`)) : resolve({ status: res.statusCode, json: null, location: res.headers.location })
+        try { resolve({ status: res.statusCode, json: JSON.parse(body), location: res.headers.location }) } catch { reject(new Error(`Maximo ${rel}: the answer is not JSON (a login page or proxy in between?)`)) }
       })
     }
     const req = sock ? http.request({ ...opts, host: ROOT.hostname, port: Number(ROOT.port || 443), path: u.pathname + u.search }, onRes)
@@ -108,12 +123,15 @@ function getOnce(rel, params = {}) {
     req.on('close', () => clearTimeout(deadline))
     req.on('timeout', () => req.destroy(new Error(`Maximo ${rel}: no answer within ${TIMEOUT_MS / 1000}s`)))
     req.on('error', e => reject(/certificate|CHANGED|self.signed|unable to verify/i.test(e.message) ? e : new Error(`Maximo ${rel}: ${e.message}`)))
-    req.end()
+    req.end(data || undefined)
     }, e => reject(/CHANGED|not signed/.test(e.message) ? e : new Error(`Maximo ${rel}: ${e.message}`))).catch(e => reject(new Error(`Maximo ${rel}: ${e.message}`)))
   }).finally(free))
 }
 
 const tools = makeTools({ get, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '' })
+// Writes: never retried automatically (a repeated POST could create a second work order); the writer itself
+// returns the first result for an identical call within 10 minutes.
+const writer = ALLOW_WRITE ? makeWriter({ send: ({ method, rel, params, headers, body }) => requestOnce(method, rel, params, headers, body), get, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '' }) : null
 function eq(a, b) { const x = Buffer.from(a || ''), y = Buffer.from(b || ''); return x.length === y.length && crypto.timingSafeEqual(x, y) }
 
 async function rpc(msg) {
@@ -121,11 +139,16 @@ async function rpc(msg) {
   if (method === 'initialize') return { jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'mosaic-maximo', version: '1.0.0' } } }
   if (method?.startsWith('notifications/')) return null
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} }
-  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: TOOLS.map(t => ({ ...t, annotations: { readOnlyHint: true, openWorldHint: false } })) } }
+  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: [
+    ...TOOLS.map(t => ({ ...t, annotations: { readOnlyHint: true, openWorldHint: false } })),
+    ...(writer ? WRITE_TOOLS.map(t => ({ ...t, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } })) : []),
+  ] } }
   if (method === 'tools/call') {
     const t0 = Date.now()
     try {
-      const out = await tools.call(params?.name, params?.arguments || {})
+      const isWrite = WRITE_TOOL_NAMES.has(params?.name)
+      if (isWrite && !writer) throw Object.assign(new Error('writing is not enabled on this connection (MAXIMO_ALLOW_WRITE)'), { code: -32602 })
+      const out = isWrite ? await writer.call(params?.name, params?.arguments || {}) : await tools.call(params?.name, params?.arguments || {})
       console.log(JSON.stringify({ tool: params?.name, ms: Date.now() - t0, complete: out?.complete }))
       return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out } }
     } catch (e) {
@@ -153,4 +176,4 @@ http.createServer((req, res) => {
     if (!outs.length) { res.writeHead(202).end(); return }
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(batch ? outs : outs[0]))
   })
-}).listen(PORT, () => console.log(`mosaic-maximo MCP on :${PORT} → ${ROOT.origin}${ROOT.pathname}${API} (sites: ${SITES.join(',') || 'all'})`))
+}).listen(PORT, () => console.log(`mosaic-maximo MCP on :${PORT} → ${ROOT.origin}${ROOT.pathname}${API} (sites: ${SITES.join(',') || 'all'}; writes: ${ALLOW_WRITE ? 'enabled, approval in Mosaic' : 'off'})`))

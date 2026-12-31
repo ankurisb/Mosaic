@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.227] - 2026-12-31
+### Added
+- **Maximo writes (opt-in).** New connection setting *Allow writes* (`MAXIMO_ALLOW_WRITE=1`) offers
+  `create_workorder`, `create_service_request`, `add_worklog`, `change_status` (Maximo's changeStatus, its rules
+  apply) and `update_record` (plain fields; never key, site, org or status). Rules in the bridge: no DELETE and no
+  override but PATCH is ever sent; writes stay in the connection's sites; an identical call within 10 minutes is
+  not written twice; writes are never retried automatically; every write reads the record back. Tools are listed
+  as not read-only, so Mosaic classes them as writes: each call needs a person's approval. Simulator models
+  Maximo's create / PATCH / MERGE / changeStatus semantics and a read-only user. 12 new tests.
+### Fixed
+- **Editing a database connection wiped its Entra tenant ID** (and Snowflake warehouse/role, Databricks HTTP
+  path): the list API did not return those fields, so the edit form saved them blank. The list now returns them,
+  the form loads them, and an update keeps stored values when the form sends them empty.
+
 ## [1.6.226] - 2026-12-30
 ### Added
 - **Microsoft Fabric setup checks** (Settings → Data sources → Microsoft Fabric / Synapse → *Run setup checks*,

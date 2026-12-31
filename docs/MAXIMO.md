@@ -67,11 +67,34 @@ Mosaic states the filters it used, the exact totals, and the definitions behind 
 
 ## 4. What the connector does and doesn't do
 
-- **Reads** only: GET requests to Maximo's REST API object structures. There is no code path that sends anything else.
+- **Reads** by default: GET requests to Maximo's REST API object structures. Writes exist only when *Allow writes* is set (section 4a), always need approval in Mosaic, and never delete.
 - **Allow-listed objects**: work orders, assets, locations, PMs, service requests, inventory and items, job plans, failure codes, meters, classifications, sites and domains. It never reads users, security groups, API keys or system properties, even if the Maximo user could.
 - **Safe queries**: values are checked before they reach Maximo's query language, so a question or a record's text cannot widen a query.
 - **Paced**: at most 4 requests to Maximo at a time, 60 s per request.
 - **Pinned**: the TLS session is opened and the certificate compared with the pin before the request carrying the API key is written.
+
+## 4a. Writing to Maximo (optional)
+
+Off by default. Set **Allow writes** to `1` on the connection to offer five tools:
+
+| Tool | What it does in Maximo |
+|---|---|
+| `create_workorder` | New work order (Maximo's first status, normally WAPPR), with site, description, optional asset, location, work type, priority, failure/problem code, target dates, long description |
+| `create_service_request` | New service request (status NEW) |
+| `add_worklog` | Adds a work log entry to a work order or service request; existing entries are kept |
+| `change_status` | Status change through Maximo's own *changeStatus*, so Maximo's rules apply (a closed or cancelled work order cannot be reopened) |
+| `update_record` | Plain fields of one record; key, site, organisation and status cannot be changed this way |
+
+Rules that hold whatever is asked:
+
+- **Every write waits for a person's approval** in Mosaic chat (write tools can be allowed only *with approval*; never unattended).
+- **No deletes.** The connector only ever sends GET, POST and POST with `x-method-override: PATCH`.
+- **Sites.** With *Sites* set, writes stay inside those sites.
+- **No double writes.** The same call repeated within 10 minutes (for example a retry) returns the first result instead of writing again.
+- **Read-back.** After each write the record is read back: new numbers, statuses and changed fields are reported as Maximo stored them.
+- Long descriptions carry the line *Written by Mosaic after approval in Mosaic chat.*; Maximo records the API key's user as the author.
+
+In Maximo, the API key's user needs **insert/update** rights on Work Order Tracking and Service Requests (and any other application you want updated). A read-only user still works for questions; writes then answer *not authorized* with Maximo's BMXAA9051E.
 
 ## 5. Change or rotate the key
 

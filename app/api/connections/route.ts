@@ -14,7 +14,7 @@ export async function GET() {
   const session = await getSession()
   if (!session) return Response.json({ error: 'Not signed in' }, { status: 401 })
   const sql = getDb()
-  const rows = await sql`SELECT id,label,dialect,environment,host,port,database_name,username,schema_name,ssl_mode,pool_min,pool_max,connect_timeout_ms,query_timeout_ms,read_only,mcp_endpoint,managed,full_text_search,fts_airbyte_conn_id,description,created_at FROM db_connections ORDER BY created_at ASC`
+  const rows = await sql`SELECT id,label,dialect,environment,host,port,database_name,username,schema_name,ssl_mode,pool_min,pool_max,connect_timeout_ms,query_timeout_ms,read_only,mcp_endpoint,managed,full_text_search,fts_airbyte_conn_id,description,auth_mode,tenant_id,warehouse,role,http_path,created_at FROM db_connections ORDER BY created_at ASC`
   return Response.json({ connections: rows })
 }
 
@@ -110,10 +110,10 @@ export async function POST(req: Request) {
           read_only          = ${read_only || false},
           mcp_endpoint       = ${mcp_endpoint || null},
           auth_mode          = ${auth_mode || 'sql'},
-          tenant_id          = ${tenant_id || null},
-          warehouse          = ${warehouse || null},
-          role               = ${role || null},
-          http_path          = ${http_path || null},
+          tenant_id          = COALESCE(${tenant_id || null}, tenant_id),
+          warehouse          = COALESCE(${warehouse || null}, warehouse),
+          role               = COALESCE(${role || null}, role),
+          http_path          = COALESCE(${http_path || null}, http_path),
           key_passphrase_enc = COALESCE(${keyPassEnc}, key_passphrase_enc)
         WHERE id = ${id}`
       invalidateSchema(id)
