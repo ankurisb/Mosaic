@@ -145,7 +145,7 @@ describe('tool contracts: Maximo connector end to end (simulator)', () => {
   })
   afterAll(async () => { await sim?.close() })
 
-  const W = () => DATA.mxapiwodetail.find((w: Record<string, string>) => w.siteid === 'BEDFORD')
+  const W = () => (DATA.mxapiwodetail as Array<Record<string, string>>).find(w => w.siteid === "BEDFORD")!
   const VARIANTS: Record<string, string[]> = {
     workorders: ['workorders', 'workorder', 'WorkOrder', 'work orders', 'WO', 'wos', 'mxapiwodetail'],
     assets: ['assets', 'asset', 'ASSET', 'mxapiasset'],
