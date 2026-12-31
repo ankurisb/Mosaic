@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { log, newRequestId } from '@/lib/logger'
 import { audit, AUDIT } from '@/lib/audit'
 import { ToolBreaker } from '@/lib/tool-breaker'
+import { HONESTY_PROMPT, gapNote } from '@/lib/answer-honesty'
 import { TOOLS, runTool, runToolForModel, getOrFetchSchema, formatSchemaForPrompt, extractMarkdownTables } from '@/lib/tools'
 import { uiActionTools, runUiAction, isUiAction, copilotPanelEnabled } from '@/lib/ui-actions'
 import { getSchemaHints } from '@/lib/semantic'
@@ -594,7 +595,7 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
     + '- Dates: when a daily/period metric is asked without a date or window, use the most recent COMPLETE day or period (never today, which may be partial or all zeros) — or the last 30 days for averages — and state the window you used in one line.'
   // Same rule Deep Research / Diagnose / agents get (lib/source-directory.ts): partial results and data files.
   const completenessBlock = hasSources || fileServers.length ? '\n\n## ' + (await import('@/lib/source-directory')).COMPLETENESS_RULE : ''
-  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + completenessBlock + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + (wantFollowups === true ? FOLLOWUPS_PROMPT : '') + localeDir
+  const fullSystem = baseSystem + dbList + apiList + fileServerList + prismList + mcpList + completenessBlock + rcaAddition + analyticsBlock + rigourNote + crossSourceNote + parallelNote + metricsBlock + aiRulesBlock + memoryBlock + dashboardBlock + dashEditBlock + navBlock + routingBlock + HONESTY_PROMPT + (wantFollowups === true ? FOLLOWUPS_PROMPT : '') + localeDir
   // Resolve-before-route pre-pass: pin named entities in the user's message to the
   // source that actually holds them (per-message → sent as an UNCACHED system block).
   let catalogHint = ''
@@ -1419,6 +1420,17 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
           }
           if (followups.length && !clarify) send({ type: 'followups', items: followups })
           else followups = []
+        }
+
+        // A lookup that failed and was never made to work, with an answer that doesn't say so: add one plain line
+        // (lib/answer-honesty) so an empty result is never read as "nothing there".
+        if (finalText && !clarify) {
+          const note = gapNote(breaker.unresolved(), finalText)
+          if (note) {
+            finalText += note
+            for (const ch of note.match(/[\s\S]{1,120}/g) || [note]) send({ type: 'text', text: ch })
+            reqLog.info({ gaps: breaker.unresolved().length }, 'answer-honesty: added not-retrieved note')
+          }
         }
 
         let rcaBlock: unknown = null

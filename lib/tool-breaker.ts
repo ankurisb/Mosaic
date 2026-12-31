@@ -34,6 +34,8 @@ export function failureText(result: unknown): string | null {
 export class ToolBreaker {
   private fails = new Map<string, { n: number; last: string; tool: string }>()
   private usage = new Map<string, { n: number; last: string }>()
+  // Last outcome per source+tool, for the end-of-answer check: a lookup that failed and was never made to work.
+  private outcomes = new Map<string, { tool: string; source: string; ok: boolean; error?: string; kind?: 'usage' | 'source' }>()
 
   // A refusal message when the source has failed MAX_FAILS times in a row this turn, else null.
   check(tool: string, input: Input): string | null {
@@ -50,9 +52,16 @@ export class ToolBreaker {
   record(tool: string, input: Input, result: unknown): void {
     const k = sourceKey(tool, input)
     const err = failureText(result)
+    const r0 = (result && typeof result === 'object' ? result : {}) as Record<string, unknown>
+    const label = typeof r0.connection === 'string' ? r0.connection : k
+    const inner = input && typeof input.tool_name === 'string' ? `:${input.tool_name}` : ''
+    if (!(r0.blocked && /needs_approval/.test(String(r0.rule)))) this.outcomes.set(`${k}|${tool}${inner}`, { tool: `${tool}${inner}`, source: label, ok: !err, error: err || undefined })
     if (!err) { this.fails.delete(k); this.usage.delete(k); return }
     const kind = (result as { error_kind?: unknown }).error_kind
-    if (kind === 'usage' || (kind !== 'source' && isUsageError(err))) {
+    const o = this.outcomes.get(`${k}|${tool}${inner}`)
+    const isUsage = kind === 'usage' || (kind !== 'source' && isUsageError(err))
+    if (o) o.kind = isUsage ? 'usage' : 'source'
+    if (isUsage) {
       const u = this.usage.get(k) ?? { n: 0, last: '' }
       u.n += 1; u.last = err
       this.usage.set(k, u)
@@ -61,5 +70,10 @@ export class ToolBreaker {
     const f = this.fails.get(k) ?? { n: 0, last: '', tool }
     f.n += 1; f.last = err; f.tool = tool
     this.fails.set(k, f)
+  }
+
+  // Lookups whose last attempt in this turn failed (a later success of the same tool on the same source clears it).
+  unresolved(): Array<{ tool: string; source: string; error?: string; kind?: 'usage' | 'source' }> {
+    return [...this.outcomes.values()].filter(o => !o.ok).map(({ ok: _ok, ...rest }) => rest)
   }
 }
