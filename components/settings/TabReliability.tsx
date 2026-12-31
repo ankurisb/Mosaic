@@ -40,7 +40,7 @@ export default function TabReliability() {
             ['Source errors', String(d.totals.source_errors)],
             ['Stopped after repeats', String(d.totals.breaker_stops)],
           ].map(([k, v]) => (
-            <Card key={k} style={{ minWidth: 150, flex: '1 1 150px' }}>
+            <Card key={k} style={{ minWidth: 120, flex: '1 1 120px' }}>
               <div style={{ padding: '10px 12px' }}>
                 <div style={{ fontSize: 11, color: 'var(--text3)' }}>{k}</div>
                 <div style={{ fontSize: 20, fontWeight: 600, color: 'var(--text)', marginTop: 2 }}>{v}</div>
