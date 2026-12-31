@@ -5,6 +5,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.233] - 2026-12-31
+Maximo: from 22 object structures to everything the server offers, checked against a real IBM MAS 9.
+### Added
+- **Discovery**: the connector reads Maximo's own list of object structures (`/api/apimeta`; 401 on the IBM MAS 9
+  trial) and may query any of them, except security, administration and integration objects (users, API keys,
+  security groups, scripts, endpoints, saved queries …), which are refused even if added. Older Maximo without
+  apimeta keeps the built-in list.
+- **`list_objects`** (by business area) and **`describe_object`** (field names, types, labels, value lists and child
+  lists from `/api/jsonschemas`, no data), so the model uses real field names, including customer additions.
+- **Dedicated tools**: `purchasing_status` (open and late orders, by vendor, what is on order for a job, requisitions
+  waiting), `labour_summary` (actual LABTRANS hours by person, craft, work type, work order), `safety_for_work`
+  (hazards, precautions and tag-outs on a job, from `wosafetylink`), `asset_downtime` (asset status history:
+  events, hours, assets still down, availability). `get_record` works on any object with `key_field`.
+- **People data** setting (`MAXIMO_ALLOW_PEOPLE`, on by default): labour, crafts, crews, shifts, person records
+  read-only. Phone, e-mail, home address, birth date, pay rate, card and bank numbers are never passed on, on any
+  object (real MAS 9 vendors carry bank accounts; people and vendor contacts carry procurement card numbers).
+- **Coverage by area** in the setup checks: for each area, readable / count only / refused with Maximo's reason
+  (BMXAA9886E site, BMXAA9887E organisation, BMXAA0024E read, BMXAA9301E object structure) and the fix.
+- Simulator: purchasing, labour, safety, incidents and problems, asset status history, meter readings,
+  inspections, GL, health and predict scores, KPIs, documents, material issues, assignments, work logs, on the
+  real MAS 9 field names; `apimeta` and `jsonschemas`; organisation, authorisation and distinct refusals.
+- Release gate: 23 more Maximo questions across purchasing, labour, safety, service desk, downtime, meters,
+  inspections, health, KPIs, finance, documents and privacy (35 in all).
+### Fixed
+- Breakdowns on count-only objects where Maximo also refuses `distinct` (BMXAA9757E / BMXAA10000E on the IBM
+  trial) keep the total and explain why, instead of failing.
+- Explanations for BMXAA9887E, BMXAA9301E and BMXAA4216E.
+
 ## [1.6.232] - 2026-12-31
 ### Fixed
 - **Every outgoing connection could wait about 10 s.** OPENMETER_URL named a host that does not resolve; each tool

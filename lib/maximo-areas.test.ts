@@ -169,4 +169,14 @@ describe('Maximo areas: refusals exactly as the IBM trial gives them', () => {
       expect(cov.fix).toMatch(/BMXAA9887E[\s\S]*BMXAA0024E/)
     } finally { await ctl({ reset: true }) }
   })
+  it('count-only object where Maximo also refuses distinct: total kept, breakdown explained (IBM trial)', async () => {
+    await ctl({ fault: { count_only: ['mxapiaioassetscore'], no_distinct: ['mxapiaioassetscore'] } })
+    try {
+      const r = await tools().call('count_records', { object: 'asset scores', group_by: 'status' })
+      expect(r.total).toBe(DATA.mxapiaioassetscore.length)
+      expect(r.complete).toBe(false)
+      expect(r.reason).toMatch(/may not read[\s\S]*distinct status/)
+    } finally { await ctl({ reset: true }) }
+  })
 })
+

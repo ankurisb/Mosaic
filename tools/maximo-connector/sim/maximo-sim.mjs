@@ -194,7 +194,7 @@ const WO_NEXT = { WAPPR: ['APPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], APPR
 const SR_NEXT = { NEW: ['QUEUED', 'INPROG', 'RESOLVED', 'CLOSED'], QUEUED: ['INPROG', 'RESOLVED', 'CLOSED'], INPROG: ['RESOLVED', 'CLOSED'], RESOLVED: ['CLOSED', 'INPROG'], CLOSED: [] }
 
 export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-0123456789abcdef', data = makeData(), tls = null } = {}) {
-  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [], no_org: false, not_authorised: [], no_apimeta: false }
+  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [], no_org: false, not_authorised: [], no_apimeta: false, no_distinct: [] }
   const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0, writes: [], deletes: 0 }
   const index = {}
   const byId = (os, id) => { if (!index[os]) { index[os] = new Map(); for (const r of data[os] || []) index[os].set(recId(os, r), r) } return index[os].get(id) }
@@ -202,7 +202,7 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
   const handler = async (req, res) => {
     const u = new URL(req.url, 'http://x')
     if (u.pathname === '/__sim') {
-      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [], no_org: false, not_authorised: [], no_apimeta: false }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0, writes: [], deletes: 0 }) } }
+      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [], no_org: false, not_authorised: [], no_apimeta: false, no_distinct: [] }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0, writes: [], deletes: 0 }) } }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ fault, stats })); return
     }
     stats.requests++; stats.concurrent++; stats.max_concurrent = Math.max(stats.max_concurrent, stats.concurrent)
@@ -255,6 +255,7 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
     const send = obj => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(obj))
     if (u.searchParams.get('count') === '1') { if (fault.slow_count_ms) await new Promise(r => setTimeout(r, fault.slow_count_ms)); return send({ totalCount: hits.length }) }
     const distinct = u.searchParams.get('distinct')
+    if (distinct && Array.isArray(fault.no_distinct) && fault.no_distinct.includes(os)) return err(res, 400, 'BMXAA10000E', `Invalid attribute ${distinct} specified for distinct clause.`)
     if (distinct) return send([...new Set(hits.map(r => get(r, distinct)).filter(v => v != null))])
     if (Array.isArray(fault.count_only) && fault.count_only.includes(os)) return err(res, 400, 'BMXAA0024E', `The action READ is not allowed on object ${({ mxapisr: 'SR', mxapiwodetail: 'WORKORDER' })[os] || os.toUpperCase()}. Verify the business rules for the object and define the appropriate action for the object.`)
     const ob = u.searchParams.get('oslc.orderBy')

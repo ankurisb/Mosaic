@@ -68,7 +68,10 @@ Mosaic states the filters it used, the exact totals, and the definitions behind 
 ## 4. What the connector does and doesn't do
 
 - **Reads** by default: GET requests to Maximo's REST API object structures. Writes exist only when *Allow writes* is set (section 4a), always need approval in Mosaic, and never delete.
-- **Allow-listed objects**: work orders, assets, locations, PMs, service requests, inventory and items, job plans, failure codes, meters, classifications, sites and domains. It never reads users, security groups, API keys or system properties, even if the Maximo user could.
+- **Everything your Maximo offers**: Mosaic reads Maximo's own list of object structures (on MAS 9, about 400) and can query any of them, grouped into areas: work orders and work logs, assets and locations, PMs, job plans and schedules, service desk (requests, incidents, problems), inventory and tools, purchasing (requisitions, orders, receipts, invoices, vendors, contracts), labour, crafts, crews and shifts, safety (hazards, precautions, tag-outs), meters and inspections, failure codes, asset health and predict scores, GL transactions, KPIs, attachments. Dedicated tools answer the common questions directly: purchasing status (what's open, late, on order for a job), labour hours by person and craft, safety for a job, asset downtime. For anything else Mosaic looks up the object's fields in Maximo first, then queries it.
+- **Never read**: users, security groups, API keys, scripts, integration and system settings, saved queries, even if the Maximo user could.
+- **People data**: labour and person records are read (names, crafts, hours) unless *People data* is set to 0. Phone numbers, e-mail and home addresses, birth dates, pay rates, card and bank numbers are never passed on, on any object.
+- **Coverage check**: *Run setup checks* shows, for each area, whether the key's user can read it, only count it, or is refused, with Maximo's reason and the fix (site access, organisation access, read access, object structure authorisation).
 - **Safe queries**: values are checked before they reach Maximo's query language, so a question or a record's text cannot widen a query.
 - **Paced**: at most 4 requests to Maximo at a time, 60 s per request.
 - **Pinned**: the TLS session is opened and the certificate compared with the pin before the request carrying the API key is written.
@@ -111,6 +114,11 @@ Settings → MCP servers → Edit → paste the new key → **Run setup checks**
 | API key *HTTP 404* | address does not end with `/maximo`, or a very old 7.6 | fix the address; on old 7.6 use API route `/oslc` |
 | Object *not readable (HTTP 403)* | the group lacks read access | grant read on that application / object structure |
 | Answer says *complete: false* | more matching records than can be read for that question | narrow by site, period or status |
+| *BMXAA9886E* no access to any site | the user's group has no site authorisation | Security Groups → Sites: authorise the sites it should read |
+| *BMXAA9887E* no access to any org | organisation-level records (vendors, contracts, labour, crafts, hazards, failure codes, GL) need org authorisation | Security Groups: authorise the organisation |
+| *BMXAA0024E* READ not allowed | the group may count but not read | give read access to the application behind the object; counts still work meanwhile |
+| *BMXAA9301E* not authorised for object structure | the object structure has its own authorisation | Object Structures: set the authorisation application and grant the group read |
+| A breakdown says Maximo *will not list distinct values* | Maximo refuses `distinct` on that object or field (seen on asset scores, commodities) | read access lets Mosaic count rows itself |
 
 ## 7. Versions
 

@@ -15,7 +15,8 @@
 //   MAXIMO_ALLOW_WRITE  1 to offer write tools (create work order / SR, work log, status, field update; never delete).
 //                       Mosaic still holds every write call for a person's approval.
 //   MAXIMO_SITES        comma-separated site IDs this connection may read (optional; default all the user may read)
-//   MAXIMO_EXTRA_OS     extra object structures the generic query may read (optional)
+//   MAXIMO_EXTRA_OS     extra object structures the generic query may read (optional; the server's own list is read anyway)
+//   MAXIMO_ALLOW_PEOPLE 0 to keep labour, craft, crew, shift and person records out (default: read, without contact details)
 //   MAXIMO_TIMEOUT_MS   per request (default 60000) · MAXIMO_CONCURRENCY parallel requests to Maximo (default 4)
 //   MCP_TOKEN           bearer token Mosaic uses to call this server                           (secret)
 // Node built-ins only.
@@ -128,7 +129,7 @@ function requestOnce(method, rel, params = {}, extraHeaders = {}, payload) {
   }).finally(free))
 }
 
-const tools = makeTools({ get, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '' })
+const tools = makeTools({ get, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '', allowPeople: process.env.MAXIMO_ALLOW_PEOPLE !== '0' })
 // Writes: never retried automatically (a repeated POST could create a second work order); the writer itself
 // returns the first result for an identical call within 10 minutes.
 const writer = ALLOW_WRITE ? makeWriter({ send: ({ method, rel, params, headers, body }) => requestOnce(method, rel, params, headers, body), get, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '' }) : null

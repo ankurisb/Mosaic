@@ -442,7 +442,16 @@ export function makeTools(ctx) {
     if (countOnly && a.sum_field) return { ...base, complete: false, reason: `the Maximo user may count ${o.name} but not read them (BMXAA0024E), so ${a.sum_field} cannot be summed. Give the user's security group read access, or ask for counts instead.` }
     // 2) Too many rows (or rows not readable): per-value counts from Maximo when the attribute has few distinct values.
     if (groupAttr && !a.time_bucket && !a.sum_field) {
-      const dj = await ctx.get(`os/${o.os}`, checkParams(strip({ lean: 1, distinct: groupAttr, 'oslc.where': R.where(filters, o.os) })))
+      // Maximo refuses distinct on some objects or attributes (IBM MAS 9 trial: BMXAA9757E on asset scores,
+      // BMXAA10000E "invalid attribute for distinct clause" on commodities). Then say so and keep the total.
+      let dj
+      try { dj = await ctx.get(`os/${o.os}`, checkParams(strip({ lean: 1, distinct: groupAttr, 'oslc.where': R.where(filters, o.os) }))) }
+      catch (e) {
+        if (!/BMXAA9757E|BMXAA10000E|BMXAA8781E/.test(String(e?.message))) throw e
+        return { ...base, complete: false, reason: countOnly
+          ? `Maximo gives the total (${total}) but this user may not read the records, and Maximo will not list the distinct ${groupAttr} values for this object, so a breakdown by ${groupAttr} is not possible here. Read access for the user's security group would allow it.`
+          : `Maximo will not list distinct ${groupAttr} values for this object; the total is ${total}.` }
+      }
       const vals = Array.isArray(dj) ? dj : Array.isArray(dj?.member) ? dj.member.map(m => (m && typeof m === 'object') ? m[groupAttr] : m) : null
       if (vals && vals.length <= DISTINCT_CAP) {
         const out = []
