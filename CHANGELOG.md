@@ -4,6 +4,10 @@ All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+
+## [1.6.228] - 2026-12-31
+### Changed
+- Maximo catalog and form text: read-only unless *Allow writes*; API-key guidance for writes.
 ### Fixed (found on a real IBM MAS 9 SaaS trial, 31 Dec)
 - Maximo user identity read from MAS 9's `whoami` (`loginUserName`, `loginID`, `personId`, `defaultOrg`); the
   overview and setup checks showed an empty user id on MAS.
