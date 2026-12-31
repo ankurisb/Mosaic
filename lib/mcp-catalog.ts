@@ -99,7 +99,7 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
   {
     id: 'maximo',
     name: 'IBM Maximo (Maximo Application Suite Manage)',
-    blurb: 'Work orders, assets, locations, preventive maintenance, failures, service requests and inventory from IBM Maximo (MAS Manage 8.x / 9.x, or 7.6.1.x), through Mosaic\'s own read-only Maximo connector: exact counts and trends, reliability (MTBF, MTTR), PM compliance and stock positions. It only reads; nothing is ever written to Maximo.',
+    blurb: 'Work orders, assets, locations, preventive maintenance, failures, service requests and inventory from IBM Maximo (MAS Manage 8.x / 9.x, or 7.6.1.x), through Mosaic\'s own read-only Maximo connector: exact counts and trends, reliability (MTBF, MTTR), PM compliance and stock positions. Read-only unless you set Allow writes; writes (create work orders and service requests, work logs, status, field updates, never deletes) each need a person's approval in chat.',
     image: `ghcr.io/ankurisb/mosaic-maximo-mcp:${process.env.MOSAIC_VERSION || 'latest'}`,   // same release as Mosaic
     port: 8812,
     transport: 'http',
@@ -111,10 +111,10 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     guide: '/docs/maximo',
     certPin: 'maximo',
     wizard: 'maximo',
-    authNote: 'Use an API key of a Maximo user that may only read (no Save, Delete or status-change rights). The key stays encrypted in Mosaic and inside the connector container; the AI never sees it. Run the setup checks before saving.',
+    authNote: 'Use an API key of a dedicated Maximo user: read-only for questions (no Save, Delete or status-change rights); with Allow writes, give it insert/update on Work Order Tracking and Service Requests only. The key stays encrypted in Mosaic and inside the connector container; the AI never sees it. Run the setup checks before saving.',
     fields: [
       { key: 'MAXIMO_URL', label: 'Maximo address', required: true, placeholder: 'https://main.manage.example.com/maximo', help: 'The Manage application root ending in /maximo: open Manage in a browser and copy the address up to and including /maximo.' },
-      { key: 'MAXIMO_APIKEY', label: 'API key', secret: true, required: true, group: 'auth', help: 'Created in Manage\'s API Keys application (search "API Keys" in the Manage menu) for the read-only user. Paste it here; it is stored encrypted and never shown to the AI.' },
+      { key: 'MAXIMO_APIKEY', label: 'API key', secret: true, required: true, group: 'auth', help: 'Created in Manage\'s API Keys application (search "API Keys" in the Manage menu) for the Maximo user Mosaic connects as. Paste it here; it is stored encrypted and never shown to the AI.' },
       { key: 'MAXIMO_CERT_SHA256', label: 'Certificate fingerprint (SHA-256)', placeholder: 'read it with the button; needed for private certificates', help: 'Required when Maximo uses a self-signed or company-CA certificate (most on-premises MAS installs). Optional for a publicly trusted certificate (IBM SaaS): pinning it still blocks a swapped certificate.' },
       { key: 'MAXIMO_SITES', label: 'Sites this connection may read', placeholder: 'BEDFORD,NASHUA (blank = all the user may read)', help: 'Optional. Mosaic adds these sites to every query and refuses others, on top of the Maximo user\'s own site access.' },
       { key: 'MAXIMO_API_PATH', label: 'API route', default: '/api', placeholder: '/api', help: 'Leave /api (MAS and Maximo 7.6.1.2+). Only very old 7.6 systems need /oslc.' },
