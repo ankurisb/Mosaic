@@ -65,7 +65,7 @@ describe('query building is safe', () => {
     expect(e.map((t: number) => new Date(t).toISOString().slice(0, 10))).toEqual(['2026-01-01', '2026-02-01', '2026-03-01', '2026-04-01', '2026-04-02'])
   })
   it('every tool is described and takes an object', () => {
-    expect(TOOLS.map((t: Row) => t.name)).toEqual(['maximo_overview', 'search_records', 'get_record', 'count_records', 'reliability_summary', 'pm_compliance', 'inventory_status', 'query_records'])
+    expect(TOOLS.map((t: Row) => t.name)).toEqual(['maximo_overview', 'search_records', 'get_record', 'count_records', 'reliability_summary', 'pm_compliance', 'inventory_status', 'purchasing_status', 'labour_summary', 'safety_for_work', 'asset_downtime', 'list_objects', 'describe_object', 'query_records'])
     for (const t of TOOLS) { expect(t.description.length).toBeGreaterThan(80); expect(t.inputSchema.type).toBe('object'); expect(t.description).not.toContain('`') }
   })
 })
@@ -262,7 +262,7 @@ describe('MCP bridge over TLS', () => {
     await bridge({ MAXIMO_URL: `https://127.0.0.1:${tsim.port}/maximo`, MAXIMO_APIKEY: tsim.key, MAXIMO_CERT_SHA256: fpOf(A.cert) }, port)
     expect((await mcp(port, 'tools/list', {}, 'wrong-token-xxxxxxxxxx')).status).toBe(401)
     const list = (await mcp(port, 'tools/list')).body as Row
-    expect(list.result.tools).toHaveLength(8)
+    expect(list.result.tools).toHaveLength(14)
     for (const t of list.result.tools) expect(t.annotations.readOnlyHint).toBe(true)
     const r = await call(port, 'count_records', { object: 'workorders', group_by: 'siteid' })
     expect(r.isError).toBeUndefined()
@@ -351,7 +351,7 @@ describe('Maximo setup checks', () => {
   it('wrong key, forbidden objects, cannot-read-users, unknown site, changed pin', async () => {
     const bad = await runMaximoChecks(vals({ MAXIMO_CERT_SHA256: fp, MAXIMO_APIKEY: 'wrong' }))
     expect(bad.steps.find(x => x.id === 'api_key')).toMatchObject({ status: 'fail', detail: expect.stringMatching(/Refused \(HTTP 401\)/) })
-    await ctl({ fault: { forbid: ['mxapisr', 'mxapiuser', 'mxapiinventory'] } })
+    await ctl({ fault: { forbid: ['mxapisr', 'mxapiuser', 'mxapiinventory', 'mxapiapikey'] } })
     const r = await runMaximoChecks(vals({ MAXIMO_CERT_SHA256: fp, MAXIMO_SITES: 'BEDFORD,NOWHERE' }))
     expect(r.steps.find(x => x.id === 'object_access')).toMatchObject({ status: 'warn', fix: expect.stringMatching(/Not readable: srs, inventory/) })
     expect(r.steps.find(x => x.id === 'least_privilege')?.status).toBe('pass')

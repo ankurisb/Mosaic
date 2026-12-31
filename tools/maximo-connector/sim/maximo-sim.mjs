@@ -30,6 +30,8 @@ import http from 'node:http'
 import https from 'node:https'
 import fs from 'node:fs'
 
+import { addAreas, ORG_LEVEL, SITE_LEVEL } from './maximo-sim-areas.mjs'
+
 export function makeData({ wo = 250000, assets = 20000, locations = 3000, pms = 2000, srs = 20000, items = 5000, seed = 42, now = Date.parse('2026-12-15T12:00:00Z') } = {}) {
   let s = seed >>> 0
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
@@ -121,7 +123,7 @@ export function makeData({ wo = 250000, assets = 20000, locations = 3000, pms = 
   const JP = [...new Set([...P.map(p => p.jpnum), ...P.flatMap(p => (p.pmsequence || []).map(x => x.jpnum))].filter(Boolean))].sort()
     .map((jpnum, i) => ({ jpnum, description: `${['Lubricate and inspect', 'Replace filters', 'Calibrate sensors', 'Full overhaul'][i % 4]} (${jpnum})`, status: 'ACTIVE', siteid: null, orgid: 'EAGLENA', jpduration: 1 + (i % 8),
       jobtask: [{ jptask: 10, description: 'Isolate and lock out' }, { jptask: 20, description: ['Lubricate bearings', 'Replace filter elements', 'Check sensor readings against reference', 'Strip down and rebuild'][i % 4] }, { jptask: 30, description: 'Test run and sign off' }] }))
-  return { mxapiwodetail: W, mxapijobplan: JP, mxapiasset: A, mxapioperloc: L, mxapipm: P, mxapisr: S, mxapiinventory: I, mxapisite: SITE, mxapiuser: [{ userid: 'MAXADMIN' }], now }
+  return addAreas({ mxapiwodetail: W, mxapijobplan: JP, mxapiasset: A, mxapioperloc: L, mxapipm: P, mxapisr: S, mxapiinventory: I, mxapisite: SITE, mxapiuser: [{ userid: 'MAXADMIN' }], now })
 }
 
 // --- query engine -------------------------------------------------------------------------------------------
@@ -159,6 +161,20 @@ function match(r, t) {
   switch (t.op) { case '=': return a === b; case '!=': return a !== b; case '>': return a > b; case '>=': return a >= b; case '<': return a < b; case '<=': return a <= b }
   return false
 }
+// JSON schema of an object structure from its rows (types from the values; child lists as arrays), like
+// /api/jsonschemas/<os> on MAS 9.
+function schemaOf(os, rows) {
+  const props = {}
+  const typeOf = v => typeof v === 'number' ? (Number.isInteger(v) ? 'integer' : 'number') : typeof v === 'boolean' ? 'boolean' : 'string'
+  for (const r of rows.slice(0, 200)) for (const [k, v] of Object.entries(r)) {
+    if (k.startsWith('_') || props[k]?.type && props[k].type !== 'string') continue
+    if (Array.isArray(v)) { const sub = {}; for (const c of v) for (const [ck, cv] of Object.entries(c || {})) sub[ck] ||= { type: typeOf(cv), title: ck }; props[k] = { type: 'array', items: { type: 'object', properties: { ...(props[k]?.items?.properties || {}), ...sub } } }; continue }
+    if (v == null && props[k]) continue
+    props[k] = { type: v == null ? 'string' : typeOf(v), title: k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), ...(typeof v === 'string' ? { maxLength: Math.max(30, v.length) } : {}), ...(k === 'status' ? { hasList: true, remarks: 'Current status of the record.' } : {}) }
+  }
+  return { title: os.toUpperCase(), type: 'object', properties: props }
+}
+
 function project(r, sel) {
   if (!sel || sel === '*') { const o = {}; for (const [k, v] of Object.entries(r)) if (!k.startsWith('_')) o[k] = v; return o }
   const o = {}
@@ -178,7 +194,7 @@ const WO_NEXT = { WAPPR: ['APPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], APPR
 const SR_NEXT = { NEW: ['QUEUED', 'INPROG', 'RESOLVED', 'CLOSED'], QUEUED: ['INPROG', 'RESOLVED', 'CLOSED'], INPROG: ['RESOLVED', 'CLOSED'], RESOLVED: ['CLOSED', 'INPROG'], CLOSED: [] }
 
 export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-0123456789abcdef', data = makeData(), tls = null } = {}) {
-  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [] }
+  const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [], no_org: false, not_authorised: [], no_apimeta: false }
   const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0, writes: [], deletes: 0 }
   const index = {}
   const byId = (os, id) => { if (!index[os]) { index[os] = new Map(); for (const r of data[os] || []) index[os].set(recId(os, r), r) } return index[os].get(id) }
@@ -186,7 +202,7 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
   const handler = async (req, res) => {
     const u = new URL(req.url, 'http://x')
     if (u.pathname === '/__sim') {
-      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [] }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0, writes: [], deletes: 0 }) } }
+      if (req.method === 'POST') { let b = ''; for await (const c of req) b += c; const j = JSON.parse(b || '{}'); if (j.fault) Object.assign(fault, j.fault); if (j.reset) { Object.assign(fault, { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [], no_org: false, not_authorised: [], no_apimeta: false }); Object.assign(stats, { requests: 0, by_os: {}, max_concurrent: 0, writes: [], deletes: 0 }) } }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ fault, stats })); return
     }
     stats.requests++; stats.concurrent++; stats.max_concurrent = Math.max(stats.max_concurrent, stats.concurrent)
@@ -200,6 +216,20 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
     const k = req.headers.apikey || u.searchParams.get('apikey')
     if (fault.auth_fail || k !== key) return err(res, 401, 'BMXAA7901E', 'You cannot log in at this time. Contact the system administrator.')
     if (fault.error_rate && Math.random() < fault.error_rate) return err(res, 500, 'BMXAA4214E', 'An unknown error has occurred.')
+    // Self-description, as MAS 9: the list of object structures and each one's field definitions.
+    if (/^\/maximo\/(?:api|oslc)\/apimeta\/?$/i.test(u.pathname)) {
+      if (fault.no_apimeta) return err(res, 404, 'BMXAA8727E', 'The OSLC resource apimeta was not found.')
+      const names = Object.keys(data).filter(k => k.startsWith('mx'))
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(names.map(n => ({ osName: n.toUpperCase(), schema: `api/jsonschemas/${n}`, href: `api/apimeta/${n}`, defaultPageSize: 100, useWith: 'INTEGRATION' }))))
+      return
+    }
+    const js = /^\/maximo\/(?:api|oslc)\/jsonschemas\/([a-z0-9_]+)$/i.exec(u.pathname)
+    if (js) {
+      const rows0 = data[js[1].toLowerCase()]
+      if (!rows0) return err(res, 404, 'BMXAA4216E', `Unknown Object named ${js[1].toUpperCase()} has been encountered.`)
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(schemaOf(js[1].toLowerCase(), rows0)))
+      return
+    }
     const m = /^\/maximo\/(?:api|oslc)\/(whoami|os\/([a-z0-9_]+))(?:\/_([A-Za-z0-9_-]+))?$/i.exec(u.pathname)
     if (!m) return err(res, 404, 'BMXAA8727E', `The OSLC resource ${u.pathname} was not found.`)
     const origin = `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`
@@ -209,6 +239,9 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
     const os = m[2].toLowerCase()
     stats.by_os[os] = (stats.by_os[os] || 0) + 1
     if (fault.forbid === true || (Array.isArray(fault.forbid) && fault.forbid.includes(os))) return err(res, 403, 'BMXAA9051E', `You are not authorized to view the object structure ${os.toUpperCase()}.`)
+    if (Array.isArray(fault.not_authorised) && fault.not_authorised.includes(os)) return err(res, 400, 'BMXAA9301E', `The user of the transaction is not authorized for Object Structure ${os.toUpperCase()}.  Configure authorization in the object structure application and grant necessary access to the user.`)
+    if (fault.no_org && (fault.no_org === true ? ORG_LEVEL : fault.no_org).includes(os)) return err(res, 400, 'BMXAA9887E', `This user doesn't have access to any org. Org access is required to access ${os.replace('mxapi', '').toUpperCase()} object.`)
+    if (fault.no_site && SITE_LEVEL.includes(os) && !['mxapiwodetail', 'mxapiasset', 'mxapioperloc', 'mxapipm', 'mxapiinventory'].includes(os)) return err(res, 400, 'BMXAA9886E', `This user doesn't have access to any site. Site access is required to access ${os.replace('mxapi', '').toUpperCase()} object`)
     if (fault.no_site && ['mxapiwodetail', 'mxapiasset', 'mxapioperloc', 'mxapipm', 'mxapiinventory'].includes(os)) return err(res, 400, 'BMXAA9886E', `This user doesn't have access to any site. Site access is required to access ${({ mxapiwodetail: 'WORKORDER', mxapiasset: 'ASSET', mxapioperloc: 'LOCATIONS', mxapipm: 'PM', mxapiinventory: 'INVENTORY' })[os]} object`)
     const rows = data[os]
     if (!rows) return err(res, 404, 'BMXAA8727E', `The object structure ${os.toUpperCase()} was not found.`)

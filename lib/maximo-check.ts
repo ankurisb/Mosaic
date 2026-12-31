@@ -18,7 +18,7 @@ import crypto from 'node:crypto'
 import { readTlsCert, certExpiryFinding } from './mcp-kepware'
 
 export interface MaximoStep { id: string; title: string; status: 'pass' | 'warn' | 'fail' | 'skip'; detail: string; fix?: string }
-export interface MaximoCheckResult { ok: boolean; at: string; steps: MaximoStep[]; cert?: { sha256: string; subject: string; issuer: string; valid_to: string; trusted: boolean }; user?: Record<string, unknown>; counts?: Record<string, number | string> }
+export interface MaximoCheckResult { ok: boolean; at: string; steps: MaximoStep[]; coverage?: Record<string, AreaAccess>; cert?: { sha256: string; subject: string; issuer: string; valid_to: string; trusted: boolean }; user?: Record<string, unknown>; counts?: Record<string, number | string> }
 export interface MaximoTarget { root: URL; apiPath: string; pin: string; caPem: string; apikey: string; allowHttp: boolean }
 export type MaximoGet = (t: MaximoTarget, rel: string, params?: Record<string, string>, timeoutMs?: number) => Promise<{ status: number; body: string; ms: number }>
 
@@ -152,6 +152,13 @@ export async function runMaximoChecks(vals: Record<string, string>, deps: Maximo
   add({ id: 'object_access', title: 'What the key can read', status: readable === 0 ? 'fail' : forbidden.length || readable < OBJECTS.length ? 'warn' : 'pass', detail: list,
     ...(noSite ? { fix: 'Maximo says the key\'s user has no access to any site (BMXAA9886E), so work orders, assets, locations, PMs and inventory are hidden. In Security Groups, give the user\'s group the sites it should read (Sites tab, or "Authorize Group for All Sites"), then run the checks again.' } : readable === 0 ? { fix: 'The user cannot read any of these. Give its security group read access to Work Order Tracking, Assets, Locations, Preventive Maintenance, Service Requests and Inventory.' } : forbidden.length || readable < OBJECTS.length ? { fix: `Not readable: ${OBJECTS.filter(([n]) => typeof res.counts![n] !== 'number').map(([n]) => n).join(', ')}. Mosaic answers without them; to include them, give the user's security group read access to those applications (or enable the object structure for the REST API).` } : {}) })
 
+  // 4b. Coverage by business area: what this Maximo offers (apimeta) and what this key may count or read there.
+  try {
+    const cov = await coverageByArea(t, get, vals.MAXIMO_ALLOW_PEOPLE !== '0')
+    res.coverage = cov.areas
+    add({ id: 'coverage', title: 'Coverage by area', status: cov.status, detail: cov.detail, ...(cov.fix ? { fix: cov.fix } : {}) })
+  } catch (e) { add({ id: 'coverage', title: 'Coverage by area', status: 'skip', detail: `Not checked: ${(e as Error).message}` }) }
+
   // 5. Least privilege: reading user/security records is more than the connector needs.
   try {
     const uid = String(res.user?.userid || '')
@@ -206,3 +213,87 @@ export function maximoReportMarkdown(r: MaximoCheckResult, meta: { site?: string
   ]
   return lines.join('\n') + '\n'
 }
+
+// --- coverage by business area --------------------------------------------------------------------------
+// @ts-ignore plain ES module shared with the connector
+import { areaOf, readable as osReadable, AREA_LABEL } from '../tools/maximo-connector/maximo-catalog.mjs'
+
+export type Access = 'read' | 'count' | 'no_site' | 'no_org' | 'not_authorised' | 'not_found' | 'error'
+export interface AreaAccess { label: string; access: Access; objects: Record<string, string>; code?: string }
+
+// The object structures tried per area, most important first (only those this Maximo offers are tried).
+export const AREA_PROBES: Record<string, string[]> = {
+  work: ['mxapiwodetail', 'mxapiworklog', 'mxapiassignment'], assets: ['mxapiasset', 'mxapioperloc', 'mxapiassetstatus'],
+  plans: ['mxapipm', 'mxapijobplan', 'mxapiskdproject'], servicedesk: ['mxapisr', 'mxapiincident', 'mxapiproblem'],
+  inventory: ['mxapiinventory', 'mxapiitem', 'mxapiinvissue'], purchasing: ['mxapipo', 'mxapipr', 'mxapireceipt', 'mxapiinvoice', 'mxapivendor', 'mxapicontract'],
+  labour: ['mxapilabor', 'mxapicraft', 'mxapiperson'], safety: ['mxapihazard'], finance: ['mxapigltxn', 'mxapicoa'],
+  condition: ['mxapimeter', 'mxapimeterdata', 'mxapiinspresult'], failure: ['mxapifailurelist', 'mxapifailurecode'],
+  health: ['mxapiahhistory', 'mxapiaioassetscore', 'mxapiahassetapmval'], documents: ['mxapidocinfo'], kpi: ['mxapikpimain', 'mxapikpihistory'],
+}
+
+export function classifyAccess(status: number, body: string): { access: Access; code?: string } {
+  const code = /BMXAA\d{4}[A-Z]/.exec(body || '')?.[0]
+  if (status === 200) return { access: 'read' }
+  if (/BMXAA9886E/.test(body)) return { access: 'no_site', code }
+  if (/BMXAA9887E/.test(body)) return { access: 'no_org', code }
+  if (/BMXAA0024E/.test(body)) return { access: 'count', code }
+  if (status === 403 || /BMXAA9301E/.test(body)) return { access: 'not_authorised', code }
+  if (status === 404) return { access: 'not_found', code }
+  return { access: 'error', code: code || `HTTP ${status}` }
+}
+
+const RANK: Access[] = ['read', 'count', 'no_site', 'no_org', 'not_authorised', 'error', 'not_found']
+const WORDS: Record<Access, string> = { read: 'readable', count: 'count only', no_site: 'refused: no site access', no_org: 'refused: no organisation access', not_authorised: 'refused: not authorised', not_found: 'not in this Maximo', error: 'error' }
+
+export async function coverageByArea(t: MaximoTarget, get: MaximoGet, allowPeople = true): Promise<{ status: 'pass' | 'warn' | 'fail'; detail: string; fix?: string; areas: Record<string, AreaAccess> }> {
+  let offered: string[] | null = null
+  try {
+    const r = await get(t, 'apimeta', { lean: '1' })
+    if (r.status === 200) { const j = JSON.parse(r.body); const list = Array.isArray(j) ? j : j?.member; if (Array.isArray(list)) offered = list.map((x: { osName?: string }) => String(x?.osName || '').toLowerCase()).filter(Boolean) }
+  } catch { /* older Maximo: probe the list as is */ }
+  const jobs: Array<[string, string]> = []
+  for (const [area, list] of Object.entries(AREA_PROBES)) for (const os of list) {
+    if (offered && !offered.includes(os)) continue
+    if (!osReadable(os, { allowPeople })) continue
+    jobs.push([area, os])
+  }
+  const result: Record<string, Record<string, { access: Access; code?: string; n?: number }>> = {}
+  let i = 0
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (i < jobs.length) {
+      const [area, os] = jobs[i++]
+      let out: { access: Access; code?: string; n?: number }
+      try {
+        const c = await get(t, `os/${os}`, { lean: '1', count: '1' })
+        if (c.status !== 200) out = classifyAccess(c.status, c.body)
+        else {
+          const n = JSON.parse(c.body)?.totalCount
+          const rd = await get(t, `os/${os}`, { lean: '1', 'oslc.select': '*', 'oslc.pageSize': '1' })
+          out = rd.status === 200 ? { access: 'read', n } : { ...classifyAccess(rd.status, rd.body), n }
+          if (out.access === 'error' && rd.status === 400 && !/BMXAA0024E/.test(rd.body)) out = { access: 'count', code: out.code, n }
+        }
+      } catch (e) { out = { access: 'error', code: (e as Error).message.slice(0, 80) } }
+      ;(result[area] ||= {})[os] = out
+    }
+  }))
+  const areas: Record<string, AreaAccess> = {}
+  for (const area of Object.keys(AREA_PROBES)) {
+    const objs = result[area]
+    if (!objs) { areas[area] = { label: AREA_LABEL[area], access: offered ? 'not_found' : (allowPeople || area !== 'labour' ? 'not_found' : 'not_authorised'), objects: {} }; continue }
+    const best = Object.values(objs).map(o => o.access).sort((a, b) => RANK.indexOf(a) - RANK.indexOf(b))[0]
+    const code = Object.values(objs).find(o => o.access === best)?.code
+    areas[area] = { label: AREA_LABEL[area], access: best, ...(code ? { code } : {}),
+      objects: Object.fromEntries(Object.entries(objs).map(([os, o]) => [os, `${WORDS[o.access]}${typeof o.n === 'number' ? ` (${o.n.toLocaleString('en-GB')} records)` : ''}${o.code && o.access !== 'read' && o.access !== 'count' ? ` ${o.code}` : ''}`])) }
+  }
+  const tried = Object.values(areas).filter(a => a.access !== 'not_found')
+  const readN = tried.filter(a => a.access === 'read').length
+  const detail = `${offered ? `This Maximo offers ${offered.length} object structures. ` : ''}Readable in ${readN} of ${tried.length} areas. ` +
+    Object.values(areas).map(a => `${a.label}: ${WORDS[a.access]}`).join(' · ')
+  const fixes: string[] = []
+  if (tried.some(a => a.access === 'no_site')) fixes.push('No site access (BMXAA9886E): in Security Groups, authorise the user\'s group for the sites it should read.')
+  if (tried.some(a => a.access === 'no_org')) fixes.push('No organisation access (BMXAA9887E): authorise the group for the organisation (vendors, contracts, labour, crafts, hazards, failure codes and GL are organisation-level).')
+  if (tried.some(a => a.access === 'count')) fixes.push('Count only (BMXAA0024E): the group may count but not read; give it read access to the application behind each object (Service Requests, Incidents, Job Plans …). Mosaic still answers counts and breakdowns.')
+  if (tried.some(a => a.access === 'not_authorised')) fixes.push('Not authorised (BMXAA9301E): in Object Structures, set the authorisation application and grant the group read access.')
+  return { status: readN === 0 ? 'fail' : readN < tried.length ? 'warn' : 'pass', detail, ...(fixes.length ? { fix: fixes.join(' ') } : {}), areas }
+}
+

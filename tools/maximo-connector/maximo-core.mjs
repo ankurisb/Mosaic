@@ -15,6 +15,8 @@
 // when the match is small enough to read in full (ROW_CAP), else per-value counts from Maximo; when
 // neither is possible the answer says it is partial and why. Nothing is silently cut.
 
+import { DENY as CATALOG_DENY, PEOPLE, PERSONAL_FIELD, readable, discover, describe, areaOf, AREA_LABEL, stripPersonal } from './maximo-catalog.mjs'
+
 export const OS = {
   workorders: { os: 'mxapiwodetail', key: 'wonum', date: 'reportdate', text: ['description'],
     fields: 'wonum,description,status,statusdate,worktype,wopriority,assetnum,location,siteid,reportdate,targstartdate,targcompdate,schedstart,schedfinish,actstart,actfinish,failurecode,problemcode,pmnum,jpnum,parent,istask,woclass,estdur,actlabhrs,acttotalcost,reportedby,owner,lead,persongroup' },
@@ -30,7 +32,7 @@ export const OS = {
     fields: 'itemnum,location,siteid,status,curbaltotal,avblbalance,minlevel,maxlevel,orderqty,issueytd,lastissuedate,binnum' },
 }
 // Child records get_record asks for, per object (status history with memos and work log included).
-export const CHILD_SELECT = { workorders: ',woactivity{wonum,description,status,actstart,actfinish},failurereport{failurecode,type,linenum},labtrans{laborcode,regularhrs,startdate,finishdate},matusetrans{itemnum,quantity,linecost},wolongdesc{ldtext},wostatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}',
+export const CHILD_SELECT = { workorders: ',woactivity{wonum,description,status,actstart,actfinish},failurereport{failurecode,type,linenum},labtrans{laborcode,craft,regularhrs,premiumpayhours,startdate,finishdate},wosafetylink{hazardid,tagoutid,assetnum,location},matusetrans{itemnum,quantity,linecost},wolongdesc{ldtext},wostatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}',
   assets: ',assetmeter{metername,lastreading,lastreadingdate,measureunitid},sparepart{itemnum,quantity}', pms: ',pmsequence{jpnum,interval}', locations: '', srs: ',tkstatus{status,changedate,changeby,memo},worklog{description,logtype,createdate,createby,description_longdescription}', inventory: '' }
 
 // Further object structures the generic query may read (maintenance data only). Never users, API keys,
@@ -38,7 +40,9 @@ export const CHILD_SELECT = { workorders: ',woactivity{wonum,description,status,
 const BASE_ALLOW = ['mxapiwodetail', 'mxapiasset', 'mxapioperloc', 'mxapipm', 'mxapisr', 'mxapiinventory', 'mxapiitem',
   'mxapijobplan', 'mxapifailurelist', 'mxapimeter', 'mxapimeterdata', 'mxapimeasurement', 'mxapiwo', 'mxapiwoactivity', 'mxapiinvbal',
   'mxapiclassstructure', 'mxapisite', 'mxapiorganization', 'mxapisynonymdomain', 'mxapidomain', 'mxapiassetspare', 'mxapirotatingasset']
-const DENY = /user|apikey|apitoken|maxgroup|grouplist|security|esig|password|sysprop|maxprop|loginid|person$/i
+// Security, administration and integration objects: refused always (maximo-catalog.mjs). People objects follow the
+// connection's people setting (makeReader's allowPeople).
+const DENY = CATALOG_DENY
 
 const NAME = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/
 const PARAM_OK = new Set(['lean', 'oslc.select', 'oslc.where', 'oslc.orderBy', 'oslc.pageSize', 'pageno', 'count', 'collectioncount',
@@ -47,16 +51,32 @@ export const ROW_CAP = 20000          // rows read to compute an exact group-by 
 export const PAGE = 1000              // rows per page when reading in full
 const DISTINCT_CAP = 300              // values counted one by one with count=1
 
-export function allowedOs(extra = '') {
+export function allowedOs(extra = '', discovered = null, allowPeople = true) {
   const set = new Set(BASE_ALLOW)
-  for (const s of String(extra || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) if (!DENY.test(s)) set.add(s)
+  for (const s of discovered || []) if (readable(s, { allowPeople })) set.add(s)
+  for (const s of String(extra || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) if (!DENY.test(s) && (allowPeople || !PEOPLE.test(s))) set.add(s)
   return set
 }
 // Plain names a model or person reaches for first ("workorder", "work orders", "asset") map to the object structure.
 const OS_ALIAS = { workorder: 'mxapiwodetail', wo: 'mxapiwodetail', wos: 'mxapiwodetail', asset: 'mxapiasset', location: 'mxapioperloc',
   pm: 'mxapipm', preventivemaintenance: 'mxapipm', sr: 'mxapisr', servicerequest: 'mxapisr', servicerequests: 'mxapisr', ticket: 'mxapisr',
   item: 'mxapiitem', items: 'mxapiitem', jobplan: 'mxapijobplan', jobplans: 'mxapijobplan', meter: 'mxapimeter', meters: 'mxapimeter',
-  failurecode: 'mxapifailurelist', failurecodes: 'mxapifailurelist', site: 'mxapisite', sites: 'mxapisite', inventorybalance: 'mxapiinvbal' }
+  failurecode: 'mxapifailurelist', failurecodes: 'mxapifailurelist', site: 'mxapisite', sites: 'mxapisite', inventorybalance: 'mxapiinvbal',
+  // Areas beyond the maintenance core (read when the server offers them; see maximo-catalog.mjs)
+  po: 'mxapipo', pos: 'mxapipo', purchaseorder: 'mxapipo', purchaseorders: 'mxapipo', pr: 'mxapipr', prs: 'mxapipr', requisition: 'mxapipr', requisitions: 'mxapipr', purchaserequisition: 'mxapipr',
+  receipt: 'mxapireceipt', receipts: 'mxapireceipt', invoice: 'mxapiinvoice', invoices: 'mxapiinvoice', vendor: 'mxapivendor', vendors: 'mxapivendor', company: 'mxapivendor', companies: 'mxapivendor', supplier: 'mxapivendor', suppliers: 'mxapivendor',
+  contract: 'mxapicontract', contracts: 'mxapicontract', commodity: 'mxapicommodity', commodities: 'mxapicommodity', serviceitem: 'mxapiservitem', serviceitems: 'mxapiservitem',
+  labor: 'mxapilabor', labour: 'mxapilabor', labors: 'mxapilabor', technician: 'mxapilabor', technicians: 'mxapilabor', craft: 'mxapicraft', crafts: 'mxapicraft', trade: 'mxapicraft',
+  person: 'mxapiperson', persons: 'mxapiperson', people: 'mxapiperson', crew: 'mxapiamcrew', crews: 'mxapiamcrew', shift: 'mxapishift', shifts: 'mxapishift', craftrate: 'mxapilaborcraftrate', assignment: 'mxapiassignment', assignments: 'mxapiassignment',
+  hazard: 'mxapihazard', hazards: 'mxapihazard', incident: 'mxapiincident', incidents: 'mxapiincident', problem: 'mxapiproblem', problems: 'mxapiproblem', solution: 'mxapisolution', solutions: 'mxapisolution', ticketclass: 'mxapitkclass',
+  assetstatus: 'mxapiassetstatus', downtime: 'mxapiassetstatus', assetdowntime: 'mxapiassetstatus', assetmeter: 'mxapiassetmeter', meterreading: 'mxapimeterdata', meterreadings: 'mxapimeterdata', meterdata: 'mxapimeterdata',
+  measurement: 'mxapimeasurementcbm', measurements: 'mxapimeasurementcbm', inspection: 'mxapiinspresult', inspections: 'mxapiinspresult', inspectionresult: 'mxapiinspresult', inspectionform: 'mxapiinspform', inspectionforms: 'mxapiinspform',
+  worklog: 'mxapiworklog', worklogs: 'mxapiworklog', component: 'mxapicomponent', components: 'mxapicomponent', tool: 'mxapitoolitem', tools: 'mxapitoolitem', toolinventory: 'mxapitoolinv',
+  storeroom: 'mxapistoreloc', storerooms: 'mxapistoreloc', issue: 'mxapiinvissue', issues: 'mxapiinvissue', materialissue: 'mxapiinvissue', reservation: 'mxapiinvres', reservations: 'mxapiinvres', inventoryusage: 'mxapiinvuse', shipment: 'mxapishipment', shipments: 'mxapishipment',
+  project: 'mxapiproj', projects: 'mxapiproj', schedule: 'mxapiskdproject', schedules: 'mxapiskdproject', route: 'mxapiroutes', routes: 'mxapiroutes', locationsystem: 'mxapilocsystem', workqueue: 'mxapiworkqueue', worktype: 'mxapiworktype', worktypes: 'mxapiworktype',
+  gltransaction: 'mxapigltxn', gltransactions: 'mxapigltxn', glaccount: 'mxapicoa', glaccounts: 'mxapicoa', kpi: 'mxapikpimain', kpis: 'mxapikpimain', kpihistory: 'mxapikpihistory',
+  healthhistory: 'mxapiahhistory', assethealth: 'mxapiahassetapmval', healthscore: 'mxapiahassetapmval', assetscore: 'mxapiaioassetscore', assetscores: 'mxapiaioassetscore',
+  document: 'mxapidocinfo', documents: 'mxapidocinfo', attachment: 'mxapidocinfo', attachments: 'mxapidocinfo', classification: 'mxapiclassstructure', classifications: 'mxapiclassstructure', organization: 'mxapiorganization', organisation: 'mxapiorganization' }
 // An error in how a tool was asked (not a Maximo failure): marked so Mosaic tells the model how to fix the call
 // and does not count it as the source failing.
 export const usage = m => Object.assign(new Error(`Invalid argument: ${m}`), { usage: true })
@@ -69,12 +89,17 @@ export function osFor(name, allow) {
     const friendly = Object.keys(OS).filter(k => allow.has(OS[k].os))
     const extra = [...allow].filter(o => !Object.values(OS).some(x => x.os === o))
     const near = friendly.find(k => flat.length > 2 && (k.startsWith(flat.slice(0, 3)) || flat.startsWith(k.slice(0, 3))))
-    throw usage(`object "${name}" is not readable through this connector. Use one of: ${friendly.join(', ')}${extra.length ? ` (or for query_records: ${extra.join(', ')})` : ''}${near ? `. Did you mean "${near}"?` : ''}`)
+    if (DENY.test(known)) throw usage(`object "${name}" is not readable: security or administration data is never read by this connector`)
+    if (PEOPLE.test(known) && /^mxapi/.test(known)) throw usage(`object "${name}" is not readable: people data is off on this connection (MAXIMO_ALLOW_PEOPLE)`)
+    const extraList = extra.length > 30 ? `${extra.slice(0, 30).join(', ')} and ${extra.length - 30} more (list_objects shows them by area)` : extra.join(', ')
+    throw usage(`object "${name}" is not readable through this connector${allow.size > BASE_ALLOW.length ? ' (this Maximo does not offer it, or it is not allowed)' : ''}. Use one of: ${friendly.join(', ')}${extra.length ? ` (or for query_records: ${extraList})` : ''}${near ? `. Did you mean "${near}"?` : ''}`)
   }
   return known
 }
 
 // --- values and filters ------------------------------------------------------------------------------
+// People objects (person, labour, craft, crew, shift) also lose personal fields (address, birth date …).
+const tidyFor = os => PEOPLE.test(String(os)) ? r => stripPersonal(clean(r)) : clean
 const UNIT = { m: 6e4, h: 3.6e6, d: 8.64e7, w: 6.048e8, M: 2.592e9, y: 3.1536e10 }
 /** ISO time with offset from ISO / epoch ms / relative ("now", "now-30d", "-7d", "-6M", "-1y"). */
 export function isoTime(v, now = Date.now()) {
@@ -157,10 +182,15 @@ export function checkParams(params) {
 
 // --- reading --------------------------------------------------------------------------------------------
 const members = j => Array.isArray(j?.member) ? j.member : Array.isArray(j?.rdfs_member) ? j.rdfs_member : []
-const clean = r => { if (!r || typeof r !== 'object') return r; const o = {}; for (const [k, v] of Object.entries(r)) { if (k === 'href' || k === 'localref' || k.endsWith('_collectionref') || k === '_rowstamp') continue; o[k] = (typeof v === 'string' && v.length > 2000) ? `${v.slice(0, 2000)}… [${v.length} chars]` : Array.isArray(v) ? v.map(clean) : (v && typeof v === 'object') ? clean(v) : v }; return o }
+// Contact details, card and bank numbers and pay never pass, on any object: SRs carry reporters' phones, people and
+// vendor contacts carry procurement card numbers, vendors and invoices carry bank accounts (real MAS 9 schemas).
+const CONTACT = /phone|email|sms$|^sms|birth|ssn|wage|salary|payrate|pager|pcard|procurementcard|cardnum|cardverification|bankaccount|banknum|checknum|im_id/i
+const clean = r => { if (!r || typeof r !== 'object') return r; const o = {}; for (const [k, v] of Object.entries(r)) { if (k === 'href' || k === 'localref' || k.endsWith('_collectionref') || k === '_rowstamp' || CONTACT.test(k)) continue; o[k] = (typeof v === 'string' && v.length > 2000) ? `${v.slice(0, 2000)}… [${v.length} chars]` : Array.isArray(v) ? v.map(clean) : (v && typeof v === 'object') ? clean(v) : v }; return o }
 
-export function makeReader({ get, sites = [], extraOs = '', now = () => Date.now() }) {
-  const allow = allowedOs(extraOs)
+export function makeReader({ get, sites = [], extraOs = '', now = () => Date.now(), allowPeople = true }) {
+  const allow = allowedOs(extraOs, null, allowPeople)
+  // Discovery (makeTools) widens this to what the server offers; the Set is shared, so every reader sees it.
+  const setDiscovered = list => { for (const o of allowedOs(extraOs, list, allowPeople)) allow.add(o) }
   const siteScope = (filters = {}) => {
     if (!sites.length) return filters
     const f = { ...filters }
@@ -219,7 +249,7 @@ export function makeReader({ get, sites = [], extraOs = '', now = () => Date.now
       if (pn > Math.ceil(cap / PAGE) + 2) return finishRows(rows, true)
     }
   }
-  return { allow, count, page, readAll, where, siteScope }
+  return { allow, count, page, readAll, where, siteScope, setDiscovered }
 }
 const strip = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''))
 
@@ -239,8 +269,8 @@ export const TOOLS = [
       order: { type: 'string', description: 'e.g. "-reportdate" (newest first), "+assetnum".' },
       limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Rows to return (default 50, max 1000). The total is always exact.' },
       page: { type: 'integer', minimum: 1 } }, required: ['object'] } },
-  { name: 'get_record', description: 'One record in full by its key (wonum, assetnum, location, pmnum, ticketid, itemnum) and site, with its child records: work order tasks, failure report (problem, cause, remedy), labour and materials, status history with memos (where cancellation and hold reasons are kept) and work log; asset meters, spare parts and open work orders; PM schedule.',
-    inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJ_DOC }, key: { type: 'string' }, siteid: { type: 'string' } }, required: ['object', 'key'] } },
+  { name: 'get_record', description: 'One record in full by its key (wonum, assetnum, location, pmnum, ticketid, itemnum) and site, with its child records: work order tasks, failure report (problem, cause, remedy), labour and materials, status history with memos (where cancellation and hold reasons are kept) and work log; asset meters, spare parts and open work orders; PM schedule. Any other readable object (purchase orders, requisitions, invoices, labour, hazards, incidents …) works too when you give key_field (ponum, prnum, invoicenum, laborcode, hazardid, ticketid).',
+    inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJ_DOC }, key: { type: 'string' }, siteid: { type: 'string' }, key_field: { type: 'string', description: 'For objects other than workorders, assets, locations, pms, srs, inventory: the identifying field' } }, required: ['object', 'key'] } },
   { name: 'count_records', description: `Exact number of records matching filters, optionally grouped by an attribute (status, worktype, assetnum, failurecode, siteid, location, …) or by time (day, week, month, year of a date attribute). Counts come from Maximo or from every matching row; the answer says complete:false and why if it could not be exact. Use this, not search_records, for "how many", "top N", trends and Pareto. ${FILTER_DOC}`,
     inputSchema: { type: 'object', properties: {
       object: { type: 'string', description: OBJ_DOC }, filters: { type: 'object' },
@@ -257,7 +287,19 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { siteid: { type: 'string' }, filters: { type: 'object' }, due_within_days: { type: 'integer', minimum: 1, maximum: 365, description: 'Default 14.' }, completed_since: { type: 'string', description: 'For the late-completion count (default now-90d).' } } } },
   { name: 'inventory_status', description: 'Stock position per item and storeroom: current and available balance against the reorder point (minlevel) and maximum, items at or below reorder point, and stock-outs. Optional item, storeroom (location) and site filters.',
     inputSchema: { type: 'object', properties: { filters: { type: 'object' }, below_reorder_only: { type: 'boolean' }, limit: { type: 'integer', minimum: 1, maximum: 1000 } } } },
-  { name: 'query_records', description: `Generic read of an allowed Maximo object structure for questions the other tools do not cover (job plans, failure hierarchies, meters, classifications). Same filters, fields, order and limit as search_records; read-only. ${FILTER_DOC}`,
+  { name: 'purchasing_status', description: 'Purchasing position from Maximo: open purchase orders (or all with include_closed), late orders (open, not fully received, required date passed) with days late, totals by status and vendor, and requisitions waiting for approval or for an order. Narrow to one item (itemnum), one work order (wonum: what is on order for this job), a vendor or a site.',
+    inputSchema: { type: 'object', properties: { itemnum: { type: 'string' }, wonum: { type: 'string' }, vendor: { type: 'string' }, siteid: { type: 'string' }, include_closed: { type: 'boolean' }, filters: { type: 'object' }, limit: { type: 'integer', minimum: 1, maximum: 500 } } } },
+  { name: 'labour_summary', description: 'Actual labour hours booked in Maximo (LABTRANS on work orders): total and overtime hours by person, craft, work type and work order over a period (work orders finished in it, default last 30 days), or for one work order. Filter by laborcode, craft, asset or site. Names come from Maximo person records when people data is allowed; contact details never.',
+    inputSchema: { type: 'object', properties: { start: { type: 'string', description: 'Default now-30d' }, end: { type: 'string' }, wonum: { type: 'string' }, laborcode: { type: 'string' }, craft: { type: 'string' }, assetnum: { type: 'string' }, siteid: { type: 'string' }, filters: { type: 'object' } } } },
+  { name: 'safety_for_work', description: 'Safety for a job from Maximo: the hazards and lock-out/tag-outs linked to a work order (wosafetylink), each hazard\'s type, ratings and precautions; or, for an asset, its open work with hazards; or one hazard by id. Says plainly when Maximo has none recorded.',
+    inputSchema: { type: 'object', properties: { wonum: { type: 'string' }, assetnum: { type: 'string' }, hazardid: { type: 'string' }, siteid: { type: 'string' } } } },
+  { name: 'asset_downtime', description: 'Downtime from Maximo\'s asset status history (when assets went down and came back up): downtime hours and events per asset and by downtime code over a period (default last 90 days), assets still down, and availability for a single asset. Give an assetnum, a site or filters.',
+    inputSchema: { type: 'object', properties: { assetnum: { type: 'string' }, siteid: { type: 'string' }, start: { type: 'string', description: 'Default now-90d' }, end: { type: 'string' }, filters: { type: 'object' } } } },
+  { name: 'list_objects', description: 'Every Maximo object structure this connection may read, grouped by business area (work, assets, plans, service desk, inventory, purchasing, labour, safety, finance, meters and inspections, failure codes, asset health, documents, KPIs, reference data). Use it to find the right object for a question outside work orders and assets, e.g. purchase orders (mxapipo), requisitions (mxapipr), receipts, invoices, vendors, contracts, labour, crafts, crews, hazards, incidents, problems, asset status history (downtime), meter readings, inspections, GL transactions, KPI history, asset health scores.',
+    inputSchema: { type: 'object', properties: { area: { type: 'string', description: 'Optional: one area, e.g. purchasing, labour, safety, servicedesk, finance, condition, health' } } } },
+  { name: 'describe_object', description: 'The fields of one Maximo object structure, from Maximo itself: name, type, label, length, whether it has a value list, a short description, and its child record lists (e.g. a purchase order\'s lines). No data. Call it before querying an object you have not used, so filters and fields use real names.',
+    inputSchema: { type: 'object', properties: { object: { type: 'string', description: 'An object name or object structure, e.g. purchase orders, mxapipo, labour, mxapihazard' } }, required: ['object'] } },
+  { name: 'query_records', description: `Generic read of any Maximo object structure this connection may read (list_objects shows them by area: purchasing, labour, safety, service desk, finance, meters, inspections, asset health, documents, KPIs …). Same filters, fields, order and limit as search_records; read-only. Use describe_object first for field names. ${FILTER_DOC}`,
     inputSchema: { type: 'object', properties: { object: { type: 'string' }, filters: { type: 'object' }, fields: { type: 'string' }, order: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 1000 }, page: { type: 'integer', minimum: 1 } }, required: ['object'] } },
 ]
 
@@ -288,6 +330,21 @@ const r2 = n => Math.round(n * 100) / 100
 
 export function makeTools(ctx) {
   const R = makeReader(ctx)
+  const allowPeople = ctx.allowPeople !== false
+  // Discovery: the server's own list of object structures (apimeta), once per hour. Older Maximo, or a user who
+  // may not read apimeta, keeps the built-in list.
+  let discovered = null, discoveredAt = 0, discovering = null
+  async function ensure() {
+    if (ctx.discover === false) return
+    if (discovered && Date.now() - discoveredAt < 3.6e6) return
+    discovering ||= (async () => { const list = await discover(ctx.get); if (list) { discovered = list; R.setDiscovered(list) } discoveredAt = Date.now() })().finally(() => { discovering = null })
+    await discovering
+  }
+  const byArea = () => {
+    const out = {}
+    for (const os of [...R.allow].sort()) (out[areaOf(os)] ||= []).push(os)
+    return out
+  }
   // "workorder", "work orders", "WO", "mxapiwodetail" … all resolve to the same catalog entry (key, date, fields).
   const objOf = name => {
     const n = String(name || '').toLowerCase().trim()
@@ -305,7 +362,10 @@ export function makeTools(ctx) {
     let sites = []
     try { sites = (await R.page('mxapisite', { select: 'siteid,description,orgid,active', limit: 200 })).rows.map(clean) } catch (e) { sites = `not readable: ${String(e.message).slice(0, 120)}` }
     return { note: NOTE, user: me && !me.error ? { userid: me.loginUserName || me.userId || me.loginid || me.userid || me.loginID, login: me.loginID, personid: me.personId || me.personid, name: me.displayName || me.displayname, default_site: me.insertSite || me.defaultSite, default_org: me.insertOrg || me.defaultOrg, language: me.langcode, time_zone: me.timezone || me.tz || me.defaultTimeZone } : me,
-      connection_sites: ctx.sites?.length ? ctx.sites : 'all sites the user may read', sites, record_counts: counts, read_only: true }
+      connection_sites: ctx.sites?.length ? ctx.sites : 'all sites the user may read', sites, record_counts: counts, read_only: true,
+      people_data: allowPeople ? 'read (personal contact fields removed)' : 'not read on this connection',
+      areas: Object.fromEntries(Object.entries(byArea()).map(([k, v]) => [k, { label: AREA_LABEL[k], object_structures: v.length }])),
+      object_structures: discovered ? `${R.allow.size} readable of ${discovered.length} this Maximo offers (list_objects shows them; describe_object shows fields)` : `${R.allow.size} (built-in list; this Maximo did not list its object structures)` }
   }
 
   async function search(a, generic = false) {
@@ -316,12 +376,13 @@ export function makeTools(ctx) {
     const [{ rows }, total] = await Promise.all([R.page(o.os, { filters, select, order: orderBy(a.order), limit, pageno: Number(a.page) || 1 }), R.count(o.os, filters)])
     const pn = Number(a.page) || 1
     return { note: NOTE, object: o.name, object_structure: o.os, where: R.where(filters, o.os) || '(none)', total, returned: rows.length, page: pn,
-      more: total > (pn - 1) * limit + rows.length ? `call again with page:${pn + 1} for the next rows` : undefined, rows: rows.map(clean) }
+      more: total > (pn - 1) * limit + rows.length ? `call again with page:${pn + 1} for the next rows` : undefined, rows: rows.map(tidyFor(o.os)) }
   }
 
   async function getRecord(a) {
     const o = objOf(a.object)
-    if (!o.key) throw usage('get_record works on workorders, assets, locations, pms, srs, inventory; use query_records for other objects')
+    if (!o.key && a.key_field) { if (!NAME.test(String(a.key_field))) throw usage(`key_field "${a.key_field}" is not a field name`); o.key = String(a.key_field) }
+    if (!o.key) throw usage(`get_record needs key_field for ${o.name} (the field that identifies the record, e.g. ponum, prnum, invoicenum, laborcode, ticketid; describe_object lists the fields)`)
     const child = CHILD_SELECT[o.name] || ''
     const filters = { [o.key]: String(a.key), ...(a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}) }
     // Status history (where a cancellation or hold reason is kept as the status memo) and work log are asked for;
@@ -330,7 +391,7 @@ export function makeTools(ctx) {
     try { rows = (await R.page(o.os, { filters, select: `*${child}`, limit: 5 })).rows }
     catch (e) { if (!child || !/BMXAA8781E|BMXAA4216E/.test(String(e?.message))) throw e; rows = (await R.page(o.os, { filters, select: '*', limit: 5 })).rows }
     if (!rows.length) return { note: NOTE, found: false, object: o.name, where: R.where(filters, o.os) }
-    const out = { note: NOTE, found: true, object: o.name, record: clean(rows[0]), ...(rows.length > 1 ? { other_sites: rows.slice(1).map(r => r.siteid), warning: `${o.key} ${a.key} exists in ${rows.length} sites; pass siteid to choose` } : {}) }
+    const out = { note: NOTE, found: true, object: o.name, record: tidyFor(o.os)(rows[0]), ...(rows.length > 1 ? { other_sites: rows.slice(1).map(r => r.siteid), warning: `${o.key} ${a.key} exists in ${rows.length} sites; pass siteid to choose` } : {}) }
     if (o.name === 'assets') {
       const r = rows[0]
       out.open_work_orders = await R.count('mxapiwodetail', { assetnum: r.assetnum, siteid: r.siteid, status: { in: ['WAPPR', 'APPR', 'WSCH', 'WMATL', 'INPRG', 'WPCOND'] } }).catch(e => `unknown: ${e.message}`)
@@ -484,8 +545,142 @@ export function makeTools(ctx) {
       definitions: { current_balance: 'curbaltotal (total on hand across bins)', reorder_point: 'minlevel (Maximo reorder point)', stock_out: 'current balance 0 or less' } }
   }
 
+
+  // --- areas beyond maintenance (real MAS 9 field names) ------------------------------------------------------
+  const top = (rows, f, n = 10, w = () => 1) => { const m = new Map(); for (const r of rows) { const k = (typeof f === 'function' ? f(r) : r[f]) ?? '(blank)'; m.set(k, (m.get(k) || 0) + w(r)) } return [...m].sort((x, y) => y[1] - x[1]).slice(0, n).map(([key, value]) => ({ key, value: r2(value) })) }
+  const site = a => a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}
+
+  async function purchasing(a) {
+    const now = ctx.now?.() ?? Date.now()
+    const nowIso = new Date(now).toISOString()
+    const OPEN = ['WAPPR', 'APPR', 'INPRG', 'HOLD', 'REVISE', 'PNDREV']
+    const poFilters = { ...(a.filters || {}), ...site(a), ...(a.vendor ? { vendor: String(a.vendor).toUpperCase() } : {}), ...(a.include_closed ? {} : { status: OPEN }) }
+    const sel = 'ponum,description,status,orderdate,requireddate,vendeliverydate,vendor,totalcost,currencycode,receipts,siteid,poline{polinenum,itemnum,description,orderqty,refwo,receiptscomplete,prnum}'
+    const { rows: pos, complete } = await R.readAll('mxapipo', { filters: poFilters, select: sel, key: 'ponum', cap: ROW_CAP })
+    const lineOk = l => (!a.itemnum || String(l.itemnum).toUpperCase() === String(a.itemnum).toUpperCase()) && (!a.wonum || String(l.refwo) === String(a.wonum))
+    const hits = pos.filter(p => (!a.itemnum && !a.wonum) || (p.poline || []).some(lineOk))
+    const late = hits.filter(p => p.status !== 'CLOSE' && p.status !== 'CAN' && p.receipts !== 'COMPLETE' && p.requireddate && p.requireddate < nowIso)
+    let prs = [], prNote
+    try {
+      const prFilters = { ...site(a), status: ['WAPPR', 'APPR'], ...(a.vendor ? { vendor: String(a.vendor).toUpperCase() } : {}) }
+      const r = await R.readAll('mxapipr', { filters: prFilters, select: 'prnum,description,status,issuedate,requireddate,requestedby,vendor,totalcost,siteid,prline{prlinenum,itemnum,orderqty,refwo,ponum}', key: 'prnum', cap: ROW_CAP })
+      prs = r.rows.filter(p => (!a.itemnum && !a.wonum) || (p.prline || []).some(lineOk)).filter(p => p.status === 'WAPPR' || !(p.prline || []).some(l => l.ponum))
+    } catch (e) { prNote = String(e.message).slice(0, 300) }
+    const lim = Math.min(Math.max(1, Number(a.limit) || 50), 500)
+    return { note: NOTE, complete, as_of: nowIso, scope: R.where(poFilters, 'mxapipo') || '(all)', ...(a.itemnum ? { item: a.itemnum } : {}), ...(a.wonum ? { work_order: a.wonum } : {}),
+      purchase_orders: hits.length, late: late.length, value: r2(hits.reduce((x, p) => x + (Number(p.totalcost) || 0), 0)),
+      by_status: top(hits, 'status'), by_vendor: top(hits, 'vendor'), late_orders: late.slice(0, lim).map(p => ({ ...clean(p), days_late: Math.floor((now - Date.parse(p.requireddate)) / 8.64e7) })),
+      orders: hits.slice(0, lim).map(clean), more: hits.length > lim ? `${hits.length - lim} more; raise limit or narrow` : undefined,
+      requisitions_waiting: prNote ? `not readable: ${prNote}` : { count: prs.length, rows: prs.slice(0, 25).map(clean) },
+      definitions: { open: `status in ${OPEN.join(', ')}`, late: 'open, not fully received, required date before now', requisition_waiting: 'awaiting approval, or approved with no purchase order yet' } }
+  }
+
+  async function labour(a) {
+    const start = isoTime(a.start || 'now-30d', ctx.now?.()), end = isoTime(a.end || 'now', ctx.now?.())
+    const filters = { ...(a.filters || {}), ...site(a), ...(a.wonum ? { wonum: String(a.wonum) } : { actfinish: { gte: start, lte: end } }), ...(a.assetnum ? { assetnum: String(a.assetnum) } : {}) }
+    const { rows, complete } = await R.readAll('mxapiwodetail', { filters, select: 'wonum,siteid,assetnum,worktype,labtrans{laborcode,craft,regularhrs,premiumpayhours,startdate,transtype}', cap: ROW_CAP })
+    const lines = []
+    for (const w of rows) for (const l of w.labtrans || []) {
+      if (a.laborcode && String(l.laborcode).toUpperCase() !== String(a.laborcode).toUpperCase()) continue
+      if (a.craft && String(l.craft).toUpperCase() !== String(a.craft).toUpperCase()) continue
+      lines.push({ wonum: w.wonum, siteid: w.siteid, assetnum: w.assetnum, worktype: w.worktype, laborcode: l.laborcode, craft: l.craft, hours: (Number(l.regularhrs) || 0) + (Number(l.premiumpayhours) || 0), overtime: Number(l.premiumpayhours) || 0, date: l.startdate })
+    }
+    const total = lines.reduce((x, l) => x + l.hours, 0)
+    let names = {}
+    if (allowPeople && lines.length) {
+      try {
+        const codes = [...new Set(lines.map(l => l.laborcode).filter(Boolean))].slice(0, 200)
+        const r = await R.page('mxapilabor', { filters: { laborcode: codes }, select: 'laborcode,personid', limit: 200 })
+        const pids = [...new Set(r.rows.map(x => x.personid).filter(Boolean))]
+        const pr = pids.length ? await R.page('mxapiperson', { filters: { personid: pids }, select: 'personid,displayname', limit: 200 }) : { rows: [] }
+        const nameOf = Object.fromEntries(pr.rows.map(x => [x.personid, x.displayname]))
+        names = Object.fromEntries(r.rows.map(x => [x.laborcode, nameOf[x.personid]]).filter(([, n]) => n))
+      } catch { names = {} }
+    }
+    return { note: NOTE, complete, period: a.wonum ? undefined : { start, end }, scope: R.where(filters, 'mxapiwodetail'), work_orders: rows.length, labour_lines: lines.length, hours: r2(total), overtime_hours: r2(lines.reduce((x, l) => x + l.overtime, 0)),
+      by_person: top(lines, 'laborcode', 15, l => l.hours).map(x => ({ laborcode: x.key, name: names[x.key], hours: x.value })), by_craft: top(lines, 'craft', 10, l => l.hours).map(x => ({ craft: x.key, hours: x.value })),
+      by_work_type: top(lines, 'worktype', 10, l => l.hours).map(x => ({ worktype: x.key, hours: x.value })), by_work_order: top(lines, 'wonum', 15, l => l.hours).map(x => ({ wonum: x.key, hours: x.value })),
+      people_data: allowPeople ? 'names shown; contact details never' : 'off on this connection: labour codes only',
+      definitions: { hours: 'actual labour (LABTRANS on the work orders): regular + premium-pay hours', period: 'work orders whose actual finish is in the period' } }
+  }
+
+  async function safety(a) {
+    if (!a.wonum && !a.assetnum && !a.hazardid) throw usage('give a wonum, an assetnum or a hazardid')
+    let hazards = [], links = [], wo
+    if (a.wonum) {
+      const r = await R.page('mxapiwodetail', { filters: { wonum: String(a.wonum), ...site(a) }, select: 'wonum,siteid,description,status,assetnum,location,wosafetylink{hazardid,tagoutid,assetnum,location,applyseq,removeseq}', limit: 2 })
+      wo = r.rows[0]
+      if (!wo) return { note: NOTE, found: false, wonum: a.wonum }
+      links = wo.wosafetylink || []
+    }
+    const ids = a.hazardid ? [String(a.hazardid).toUpperCase()] : [...new Set(links.map(l => l.hazardid).filter(Boolean))]
+    let hazardNote
+    if (ids.length) {
+      try { hazards = (await R.page('mxapihazard', { filters: { hazardid: ids }, select: 'hazardid,description,hazardtype,tagoutenabled,hazmatenabled,healthrating,flammabilityrating,reactivityrating,contactrating,msdsnum,precaution{precautionid,description}', limit: 100 })).rows.map(clean) }
+      catch (e) { hazardNote = String(e.message).slice(0, 300) }
+    }
+    let assetWork
+    if (a.assetnum && !a.wonum) {
+      const r = await R.readAll('mxapiwodetail', { filters: { assetnum: String(a.assetnum), ...site(a), status: { in: ['WAPPR', 'APPR', 'WSCH', 'WMATL', 'INPRG'] } }, select: 'wonum,siteid,description,status,wosafetylink{hazardid,tagoutid}', cap: 2000 })
+      assetWork = r.rows.filter(w => (w.wosafetylink || []).length).map(clean)
+      if (!ids.length) {
+        const hid = [...new Set(assetWork.flatMap(w => w.wosafetylink.map(l => l.hazardid)))]
+        if (hid.length) try { hazards = (await R.page('mxapihazard', { filters: { hazardid: hid }, select: 'hazardid,description,hazardtype,tagoutenabled,precaution{precautionid,description}', limit: 100 })).rows.map(clean) } catch (e) { hazardNote = String(e.message).slice(0, 300) }
+      }
+    }
+    return { note: NOTE, ...(wo ? { work_order: { wonum: wo.wonum, siteid: wo.siteid, description: wo.description, status: wo.status, assetnum: wo.assetnum, location: wo.location } } : {}),
+      safety_links: links.map(clean), lock_out_tag_out: links.filter(l => l.tagoutid).map(l => l.tagoutid), hazards, ...(hazardNote ? { hazards_not_readable: hazardNote } : {}),
+      ...(assetWork ? { open_work_with_hazards: assetWork } : {}),
+      ...(wo && !links.length ? { none_recorded: 'Maximo has no hazards or tag-outs linked to this work order (wosafetylink is empty)' } : {}) }
+  }
+
+  async function downtime(a) {
+    if (!a.assetnum && !a.siteid && !a.filters) throw usage('give an assetnum, a siteid or filters')
+    const now = ctx.now?.() ?? Date.now()
+    const start = isoTime(a.start || 'now-90d', now), end = isoTime(a.end || 'now', now)
+    const filters = { ...(a.filters || {}), ...site(a), ...(a.assetnum ? { assetnum: String(a.assetnum) } : {}), changedate: { gte: start, lte: end } }
+    const { rows, complete } = await R.readAll('mxapiassetstatus', { filters, select: 'assetnum,siteid,location,isrunning,changedate,code,downtime,wonum', order: '+assetnum,+changedate', key: 'assetstatusid', cap: ROW_CAP })
+    const by = new Map()
+    for (const r of rows) { const k = `${r.assetnum}@${r.siteid}`; if (!by.has(k)) by.set(k, []); by.get(k).push(r) }
+    const events = []
+    for (const [k, list] of by) {
+      list.sort((x, y) => String(x.changedate).localeCompare(String(y.changedate)))
+      let down = null
+      for (const r of list) {
+        if (r.isrunning === false || r.isrunning === 0) { if (!down) down = r }
+        else if (down) { events.push({ asset: k, down: down.changedate, up: r.changedate, hours: r2(hours(down.changedate, r.changedate) ?? 0), code: down.code, wonum: down.wonum || r.wonum }); down = null }
+      }
+      if (down) { const h = hours(down.changedate, new Date(Math.min(Date.parse(end), now)).toISOString()); events.push({ asset: k, down: down.changedate, up: null, still_down: true, hours: r2(h ?? 0), code: down.code, wonum: down.wonum }) }
+    }
+    const total = events.reduce((x, e) => x + e.hours, 0)
+    const periodH = (Date.parse(end) - Date.parse(start)) / 3.6e6
+    return { note: NOTE, complete, period: { start, end, hours: r2(periodH) }, scope: R.where(filters, 'mxapiassetstatus'), assets: by.size, downtime_events: events.length, downtime_hours: r2(total), still_down: events.filter(e => e.still_down).map(e => e.asset),
+      availability_pct: by.size === 1 ? r2(100 * (1 - total / periodH)) : undefined, by_code: top(events, 'code', 10, e => e.hours).map(x => ({ code: x.key, hours: x.value })), by_asset: top(events, 'asset', 15, e => e.hours).map(x => ({ asset: x.key, hours: x.value })),
+      events: events.slice(0, 100), definitions: { source: 'Maximo asset status history (ASSETSTATUS): down = isrunning false, up = the next running entry', availability: 'single asset: 1 − downtime ÷ period' } }
+  }
+
+  async function listObjects(a) {
+    const areas = byArea()
+    const want = a.area ? String(a.area).toLowerCase() : null
+    const pick = want ? Object.fromEntries(Object.entries(areas).filter(([k]) => k === want || AREA_LABEL[k]?.toLowerCase().includes(want))) : areas
+    return { note: NOTE, source: discovered ? 'this Maximo\'s own list (apimeta)' : 'built-in list', readable: R.allow.size, offered_by_server: discovered?.length,
+      people_data: allowPeople, areas: Object.fromEntries(Object.entries(pick).map(([k, v]) => [k, { label: AREA_LABEL[k], object_structures: v }])),
+      how_to_use: 'Use a name with query_records (or search/count/get_record) as object; describe_object shows its fields first.' }
+  }
+  async function describeObject(a) {
+    const os = osFor(a.object, R.allow)
+    return { note: NOTE, ...(await describe(ctx.get, os, { allowPeople })) }
+  }
+
   async function call(name, a = {}) {
+    await ensure()
     switch (name) {
+      case 'list_objects': return listObjects(a)
+      case 'purchasing_status': return purchasing(a)
+      case 'labour_summary': return labour(a)
+      case 'safety_for_work': return safety(a)
+      case 'asset_downtime': return downtime(a)
+      case 'describe_object': return describeObject(a)
       case 'maximo_overview': return overview()
       case 'search_records': return search(a)
       case 'get_record': return getRecord(a)
@@ -507,10 +702,13 @@ export function maximoError(status, body, what) {
   try { const j = JSON.parse(body); const e = j?.Error || j?.error || j; msg = [e?.reasonCode, e?.message].filter(Boolean).join(' ') } catch { msg = String(body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300) }
   const hint = status === 401 ? ' — the API key was rejected (wrong, revoked or expired). Create a new one for the Maximo user and update the connection.'
     : status === 403 ? ' — the Maximo user may not read this. Give its security group read access to the application behind this object structure.'
+    : status === 404 && /BMXAA4216E/.test(msg) ? ' — this Maximo has no object structure by that name (it may be a different version or not installed).'
     : status === 404 ? ' — this object structure or record does not exist in this Maximo (check the version and that the object structure is enabled for the REST API).'
     : status === 400 && /BMXAA0024E/.test(msg) ? ' — the Maximo user may count these records but not read them (READ is not allowed by the object\'s security or business rules). Counts and breakdowns still work; listing records needs read access for the user\'s security group.'
     : status === 400 && /BMXAA8781E/.test(msg) ? ' — an attribute in the query does not exist on this object structure. Check the field names (get_record shows a record\'s fields) and ask again.'
     : status === 400 && /BMXAA9886E/.test(msg) ? ' — the Maximo user has no access to any site, so this object is hidden. In Security Groups, authorise the user\'s group for the sites it should read.'
+    : status === 400 && /BMXAA9887E/.test(msg) ? ' — the Maximo user has no access to any organisation, so organisation-level records (vendors, contracts, labour, crafts, hazards, failure codes, GL accounts) are hidden. In Security Groups, authorise the user\'s group for the organisation.'
+    : status === 400 && /BMXAA9301E/.test(msg) ? ' — the Maximo user is not authorised for this object structure. In the Object Structures application, set its authorisation (or the application it uses) and give the user\'s security group read access.'
     : status === 400 ? ' — Maximo rejected the query (often an unknown attribute or value); correct it and try again.'
     : status >= 500 ? ' — Maximo had an internal error; try again, and if it repeats, ask the Maximo administrator to check the server log.' : ''
   return `Maximo ${what}: HTTP ${status}${msg ? ` ${msg.slice(0, 500)}` : ''}${hint}`
