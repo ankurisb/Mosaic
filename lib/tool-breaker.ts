@@ -13,7 +13,7 @@ export const MAX_USAGE_FAILS = 6
 
 // "The request was wrong" rather than "the source is failing". Matched on the tool's own error text.
 export function isUsageError(text: string): boolean {
-  return /-32602|invalid (argument|params|parameter)|unknown (attribute|field|argument|object|tool)|BMXAA8781E|is required|required argument|works on [a-z]|use [a-z_]+ for other|not (a|an) (valid|known) (object|field|attribute)|must be one of/i.test(text)
+  return /^(provide|specify|pass) |-32602|invalid (argument|params|parameter)|unknown (attribute|field|argument|object|tool)|BMXAA8781E|is required|required argument|works on [a-z]|use [a-z_]+ for other|not (a|an) (valid|known) (object|field|attribute)|must be one of/i.test(text)
 }
 
 type Input = Record<string, unknown> | undefined
@@ -51,7 +51,8 @@ export class ToolBreaker {
     const k = sourceKey(tool, input)
     const err = failureText(result)
     if (!err) { this.fails.delete(k); this.usage.delete(k); return }
-    if (isUsageError(err)) {
+    const kind = (result as { error_kind?: unknown }).error_kind
+    if (kind === 'usage' || (kind !== 'source' && isUsageError(err))) {
       const u = this.usage.get(k) ?? { n: 0, last: '' }
       u.n += 1; u.last = err
       this.usage.set(k, u)

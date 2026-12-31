@@ -9,6 +9,8 @@ import { buildMssqlConfig, mssqlTop } from './mssql-config'
 import { explainSqlError, fabricKind } from './fabric-check'
 import { getKey } from './keys'
 import { emitToolCall, type MeteringEventData } from './metering'
+import { coerceArgs, usageHint } from './arg-coerce'
+import { isUsageError } from './tool-breaker'
 import {
   applyDataAccessRules,
   checkActionAllowed,
@@ -948,7 +950,33 @@ export async function runToolForModel(name: string, input: Record<string, unknow
   try { return annotateCompleteness(name, out) } catch { return out }
 }
 
+// Every built-in tool's arguments are repaired against its own schema first (lib/arg-coerce.ts), and a
+// refused call says how to ask correctly and is marked error_kind:'usage', so the per-turn stop doesn't
+// count it as the source failing.
+const TOOL_SCHEMAS = new Map<string, unknown>()
+function schemaFor(name: string): unknown {
+  if (!TOOL_SCHEMAS.size) for (const t of TOOLS) TOOL_SCHEMAS.set(t.name, t.input_schema)
+  return TOOL_SCHEMAS.get(name)
+}
+
 async function runToolCore(
+  name: string,
+  input: Record<string, unknown>,
+  guardrailCtx?: RunToolCtx
+): Promise<unknown> {
+  const fixed = coerceArgs(schemaFor(name), input)
+  const out = await runToolInner(name, fixed.args, guardrailCtx)
+  if (out && typeof out === 'object' && !Array.isArray(out)) {
+    const o = out as Record<string, unknown>
+    if (typeof o.error === 'string' && !o.blocked && !o.error_kind && (fixed.misses.length || fixed.missingRequired.length || isUsageError(o.error))) {
+      const hint = usageHint(fixed)
+      return { ...o, error: hint ? `${o.error} Fix the call: ${hint}.` : o.error, error_kind: 'usage' }
+    }
+  }
+  return out
+}
+
+async function runToolInner(
   name: string,
   input: Record<string, unknown>,
   guardrailCtx?: RunToolCtx

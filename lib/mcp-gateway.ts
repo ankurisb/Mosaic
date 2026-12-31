@@ -13,6 +13,8 @@
 //   • isError results surface as errors; structuredContent preferred; all text blocks joined
 //   • results too large for the model are saved in full as a file for run_code, with a preview
 
+import { coerceArgs, correctionNote, usageHint, matchEnum } from './arg-coerce'
+import { isUsageError } from './tool-breaker'
 import { getDb } from './db'
 import { audit } from './audit'
 import { getSetting, createPendingAction } from './guardrails'
@@ -455,6 +457,15 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
       return { error: `Could not reach MCP server "${c.label}": ${(e as Error).message}` }
     }
   }
+  // Repair near-miss arguments against the tool's own schema (singular/plural, letter case, "5" for 5 …)
+  // before anything else looks at them, so policy, approval and the server all see the same call.
+  if (inv && !(toolName in inv.snapshot)) {
+    const m = matchEnum(toolName, Object.keys(inv.snapshot))
+    if (m) { base.tool_corrected = `${toolName} → ${m}`; toolName = m; base.tool = m }
+  }
+  const fixed = coerceArgs(inv?.snapshot[toolName]?.input_schema, args)
+  args = fixed.args
+  if (fixed.corrections.length) base.arg_corrections = fixed.corrections.slice(0, 8).map(x => `${x.path}: ${JSON.stringify(x.from)} → ${JSON.stringify(x.to)}`)
   const verdict = decideCall({
     tool: toolName,
     known: !!inv && toolName in inv.snapshot,
@@ -579,9 +590,12 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
   try {
     for (;;) {
       try {
+        const tc = Date.now()
         const client = await getClient(c)
+        if (Date.now() - tc > 1000) base.connect_ms = Date.now() - tc
         const pooled = pool.get(id); if (pooled) { pooled.inflight++; pooled.lastUsed = Date.now() }
-        try { body = await client.rpc('tools/call', { name: toolName, arguments: callArgs }, false, timeoutMs) }
+        const tr = Date.now()
+        try { body = await client.rpc('tools/call', { name: toolName, arguments: callArgs }, false, timeoutMs); if (Date.now() - tr > 1000) base.rpc_ms = Date.now() - tr }
         finally { const q = pool.get(id); if (q) { q.inflight = Math.max(0, q.inflight - 1); q.lastUsed = Date.now() } scheduleIdleClose(id) }
         // The OPC UA session can drop (PLC restart, network blip, server idle timeout): reopen once and
         // repeat a READ. Writes are never repeated.
@@ -626,7 +640,8 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     const msg = (e as Error).message
     await auditMcp(ctx, 'MCP_CALL', resource, 'failure', { ...base, error: msg.slice(0, 200), ms: Date.now() - started, retried: attempt > 0 })
     const timedOut = /timed? ?out|TimeoutError|aborted/i.test(msg)
-    return { error: timedOut ? `MCP server "${c.label}" did not answer within ${Math.round(timeoutMs / 1000)} s. Try a shorter time range, or ask an administrator to raise this connection's timeout.` : `MCP call failed: ${msg}` }
+    const usage = !timedOut && /-32602|invalid params/i.test(msg)
+    return { error: timedOut ? `MCP server "${c.label}" did not answer within ${Math.round(timeoutMs / 1000)} s. Try a shorter time range, or ask an administrator to raise this connection's timeout.` : `MCP call failed: ${msg}${usage && usageHint(fixed) ? ` Fix the call: ${usageHint(fixed)}.` : ''}`, error_kind: usage ? 'usage' : 'source' }
   } finally { slot.release() }
 
   const result = (body?.result ?? null) as Record<string, unknown> | null
@@ -664,9 +679,13 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
         diag = opcErrorDiagnosis(codes)
       } catch { /* diagnosis is best-effort */ }
     }
-    return { error: `The MCP tool reported an error: ${sanitizeToolText(msg, 600)}${diag ? ` ${diag}` : ''}`, tool_error: true, via: 'mcp', connection: c.label }
+    const usage = isUsageError(msg) || fixed.misses.length > 0 || fixed.missingRequired.length > 0
+    const hint = usage ? usageHint(fixed) : ''
+    return { error: `The MCP tool reported an error: ${sanitizeToolText(msg, 600)}${diag ? ` ${diag}` : ''}${hint ? ` Fix the call: ${hint}.` : ''}`, tool_error: true, error_kind: usage ? 'usage' : 'source', via: 'mcp', connection: c.label }
   }
   const extra: Record<string, unknown> = {}
+  const argNote = correctionNote(fixed.corrections)
+  if (argNote) extra.argument_note = argNote
   if (c.catalog_id === LITMUS_CATALOG_ID) {
     // Litmus history tools hit their record limit silently and keep a different end of the window per tool.
     const lp = litmusPartial(toolName, callArgs, norm.value)

@@ -67,3 +67,14 @@ describe('ToolBreaker: usage errors', () => {
     expect(b.check('mcp_call', inp)).toMatch(/failed 3 times/)
   })
 })
+
+describe('ToolBreaker: error_kind from the gateway wins over text matching', () => {
+  it('usage by field, source by field', () => {
+    const b = new ToolBreaker(), inp = { connection_id: 'mx' }
+    for (let i = 0; i < 5; i++) b.record('mcp_call', inp, { error: 'refused', error_kind: 'usage' })
+    expect(b.check('mcp_call', inp)).toBeNull()
+    const c = new ToolBreaker()
+    for (let i = 0; i < MAX_FAILS; i++) c.record('mcp_call', inp, { error: 'object is required … but the server crashed', error_kind: 'source' })
+    expect(c.check('mcp_call', inp)).toMatch(/failed 3 times/)
+  })
+})
