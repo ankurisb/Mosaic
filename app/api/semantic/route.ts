@@ -246,6 +246,18 @@ export async function GET(req: Request) {
   return Response.json({ descriptions: rows })
 }
 
+/** Split tables into groups of whole tables with at most `maxCols` columns each (a wider table goes alone). */
+function batchTablesByColumns<T extends { columns?: unknown[] }>(tables: T[], maxCols: number): T[][] {
+  const out: T[][] = []; let cur: T[] = []; let n = 0
+  for (const t of tables) {
+    const c = t.columns?.length || 1
+    if (cur.length && n + c > maxCols) { out.push(cur); cur = []; n = 0 }
+    cur.push(t); n += c
+  }
+  if (cur.length) out.push(cur)
+  return out.length ? out : [[]]
+}
+
 export async function POST(req: Request) {
   try {
     const session = await getSession()
@@ -298,7 +310,7 @@ export async function POST(req: Request) {
       const { sampleRowsSql, pickSampleTables } = await import('@/lib/sql-sample')
       let dialect = ''
       try { const d = await sql`SELECT dialect FROM db_connections WHERE id = ${source_id}`; dialect = String((d[0] as { dialect?: string } | undefined)?.dialect || '') } catch { /* default dialect */ }
-      const tables = pickSampleTables(schema.tables || [], 10)
+      const tables = pickSampleTables(schema.tables || [], 24)
       const samples: Record<string, unknown[]> = {}
       await Promise.all(tables.map(async t => {
         try {
@@ -321,10 +333,28 @@ export async function POST(req: Request) {
         : schemaText
       // Two bounded calls in parallel: table/column descriptions + the structured model
       // (role/unit/aggregation/accumulation + confidence). Everything comes back proposed.
-      const [descRes, structRes] = await Promise.all([
-        describeSchema(promptText, samples),
-        proposeStructured(promptText, samples),
-      ])
+      // Wide schemas are drafted in batches of whole tables (~60 columns each). One call for a
+      // 23-table lakehouse (~250 columns) needs ~35k output tokens and was cut off mid-JSON,
+      // losing every field. Batches run 3 at a time; results are merged, and a batch that
+      // fails only costs its own tables.
+      const batches = batchTablesByColumns(schema.tables || [], 60)
+      const runBatch = async (tbls: NonNullable<typeof schema.tables>) => {
+        if (batches.length <= 1) return Promise.all([describeSchema(promptText, samples), proposeStructured(promptText, samples)])
+        const sub = { ...schema, tables: tbls }
+        const names = new Set(tbls.map(t => t.schema && t.schema !== 'public' ? `${t.schema}.${t.name}` : t.name))
+        const subSamples = Object.fromEntries(Object.entries(samples).filter(([k]) => names.has(k)))
+        const subText = formatSchemaForPrompt(sub, { maxChars: 16000 }) + (catalogHints ? `\n\nKnown field descriptions from the data catalog (reuse these where present; focus on inferring role/unit/aggregation):\n${catalogHints}` : '')
+        return Promise.all([describeSchema(subText, subSamples), proposeStructured(subText, subSamples)])
+      }
+      const results: Array<Awaited<ReturnType<typeof runBatch>>> = []
+      for (let i = 0; i < batches.length; i += 3) results.push(...await Promise.all(batches.slice(i, i + 3).map(runBatch)))
+      const merge = <T extends { ok: boolean; reason?: string; items?: unknown[] }>(rs: T[]): T => {
+        const ok = rs.filter(r => r.ok)
+        return { ...(ok[0] || rs[0]), ok: ok.length > 0, items: ok.flatMap(r => r.items || []), reason: ok.length ? undefined : rs.find(r => r.reason)?.reason } as T
+      }
+      const descRes = merge(results.map(r => r[0]))
+      const structRes = merge(results.map(r => r[1]))
+      const failedBatches = results.filter(r => !r[0].ok && !r[1].ok).length
       if (!descRes.ok && !structRes.ok) {
         return Response.json({ error: structRes.reason || descRes.reason || 'Generation failed' }, { status: 502 })
       }
@@ -371,7 +401,7 @@ export async function POST(req: Request) {
       // When nothing came back, tell the user why instead of showing an empty list.
       const warning = draft.length === 0
         ? (structRes.reason || descRes.reason || 'The AI did not return any fields for this schema. Try again, or add fields manually with “+ Add”.')
-        : undefined
+        : failedBatches ? `${failedBatches} of ${batches.length} groups of tables could not be drafted; their columns are missing. Analyze again to retry them.` : undefined
       return Response.json({ draft, structured: true, warning })
     }
 
