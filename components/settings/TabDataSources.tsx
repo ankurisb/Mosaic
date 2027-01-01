@@ -69,18 +69,19 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   // Sources tab entirely. We push a synthetic history entry on pick and intercept the matching
   // Back (popstate) to return to the grid, so the first Back lands on Browse as expected.
   const pushedRef = useRef(false)
+  const returnTabRef = useRef<SubTab>('browse')   // where Back returns: Browse, or Industrial connectors
   useEffect(() => {
     function onPop() {
       if (pushedRef.current) {
         pushedRef.current = false
-        setActiveTab('browse')
+        setActiveTab(returnTabRef.current)
       }
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
   // Any time we're on Browse, there's no pending return-hop to consume.
-  useEffect(() => { if (activeTab === 'browse') pushedRef.current = false }, [activeTab])
+  useEffect(() => { if (activeTab === 'browse' || activeTab === 'industrial') pushedRef.current = false }, [activeTab])
 
   const onPick = (entry: DsEntry) => {
     const tab = (CATEGORY_TAB[entry.category] || 'databases') as SubTab
@@ -100,6 +101,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
     // Leave a return-to-Browse marker in history (same URL — doesn't disturb the #data-sources
     // hash routing), once per Browse→form hop.
     if (activeTab === 'browse' && tab !== 'browse' && !pushedRef.current) {
+      returnTabRef.current = 'browse'
       try { window.history.pushState({ mosaicDsBrowseReturn: true }, '') ; pushedRef.current = true } catch { /* history unavailable */ }
     }
     setActiveTab(tab)
@@ -140,7 +142,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
       {activeTab === 'files'     && <TabFileServers user={user} openTransport={filePreset} />}
       {activeTab === 'industrial' && <TabIndustrial
         onConnect={catalogId => {
-          if (!pushedRef.current) { try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
+          if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
           setMcpPreset({ catalogId, nonce: Date.now() }); setActiveTab('mcp')
         }}
         onShowConnections={() => { setMcpPreset(null); setActiveTab('mcp') }} />}

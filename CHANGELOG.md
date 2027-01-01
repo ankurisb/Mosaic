@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.246] - 2027-01-01
+### Fixed
+- Data sources: Back after Connect from Industrial connectors returns to Industrial connectors (was Browse).
+- Industrial connector cards: the brand-colour dot has an outline, so dark brand colours show in dark mode.
+
 ## [1.6.245] - 2027-01-01
 ### Added
 - Settings → Data sources → **Industrial connectors**: a card for each industrial connector (Ignition, PTC Kepware,

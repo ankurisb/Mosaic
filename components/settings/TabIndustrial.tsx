@@ -99,7 +99,7 @@ export default function TabIndustrial({ onConnect, onShowConnections }: { onConn
 .ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .ic-card{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-width:0}
 .ic-head{display:flex;align-items:flex-start;gap:10px}
-.ic-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none}
+.ic-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;outline:1px solid var(--border);outline-offset:1px}
 .ic-title{font-size:14px;font-weight:600;color:var(--text)}
 .ic-kind{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-top:2px}
 .ic-count{margin-left:auto;background:none;border:0;padding:0;cursor:pointer;flex:none}
