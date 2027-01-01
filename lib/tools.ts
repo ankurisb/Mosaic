@@ -1417,7 +1417,9 @@ async function runToolInner(
           ambiguous: r.ambiguous,
           note: r.ambiguous.length
             ? 'This name exists in more than one place — if the user\'s message doesn\'t make clear which, ask them with ask_user (describe each option by what it is, not by system name).'
-            : 'Query the matched home source for this entity; do not use other systems for it.',
+            : r.matches.some(m => m.linked?.length)
+              ? 'A match lists linked: the same physical asset in other systems (confirmed by an administrator). Use each system for what it holds (maintenance history, purchasing and work in the maintenance system; signals, OEE and downtime in the machine-data system) and join them by this link. possible_links are unconfirmed: say so if you rely on one.'
+              : 'Query the matched home source for this entity; do not use other systems for it.' + (r.matches.some(m => m.possible_links?.length) ? ' possible_links are suggested matches in other systems that nobody has confirmed: use one only if needed, and say it is unconfirmed.' : ''),
         }
       }
       // Systems that keep their own sites, assets and locations outside Mosaic's catalogue (gate run 31 Dec 2026:

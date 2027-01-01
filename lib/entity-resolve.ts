@@ -16,6 +16,10 @@ export interface EntityMatch {
   source_id: string
   source_label: string
   natural_key: string
+  /** The same physical thing in other systems: confirmed same-as links (Asset Explorer). */
+  linked?: EntityMatch[]
+  /** Suggested same-as links nobody has confirmed yet. */
+  possible_links?: EntityMatch[]
 }
 export interface Resolution {
   /** Names that resolve to exactly one home source. */
@@ -43,7 +47,10 @@ function escapeRe(s: string): string { return s.replace(/[.*+?^${}()|[\]\\]/g, '
 /** Candidate surface forms of a node (label and natural key), filtered for noise. */
 function namesOf(n: GraphNode): string[] {
   const out = new Set<string>()
-  for (const v of [n.label, n.natural_key]) {
+  // Aliases (e.g. a Maximo asset number) only when they contain a letter: a bare number in a question ("over
+  // 15000 hours") must not become an asset.
+  const aliases = Array.isArray((n.props as Record<string, unknown>)?.aliases) ? ((n.props as Record<string, unknown>).aliases as unknown[]).map(String).filter(a => /[a-z]/i.test(a)) : []
+  for (const v of [n.label, n.natural_key, ...aliases]) {
     const s = String(v || '').trim()
     if (s.length < 3 || s.length > 60) continue
     if (STOPWORDS.has(s.toLowerCase())) continue
@@ -54,9 +61,21 @@ function namesOf(n: GraphNode): string[] {
   return [...out]
 }
 
-function toMatch(n: GraphNode, labels: Map<string, string>): EntityMatch {
-  const src = labels.get(n.source_id) || String((n.props as Record<string, unknown>)?.source || n.source_id)
+type Link = { id: string; status: string }
+const linksOf = (n: GraphNode): Link[] => Array.isArray((n.props as Record<string, unknown>)?.links) ? (n.props as Record<string, unknown>).links as Link[] : []
+
+function baseMatch(n: GraphNode, labels: Map<string, string>): EntityMatch {
+  const src = labels.get(n.source_id) || String((n.props as Record<string, unknown>)?.source || (n.props as Record<string, unknown>)?.system || n.source_id)
   return { label: n.label, kind: n.kind, source_type: n.source_type, source_id: n.source_id, source_label: src, natural_key: n.natural_key }
+}
+function toMatch(n: GraphNode, labels: Map<string, string>, byId?: Map<string, GraphNode>, skip: Set<string> = new Set()): EntityMatch {
+  const m = baseMatch(n, labels)
+  if (!byId) return m
+  const linked = linksOf(n).filter(l => l.status === 'verified' && !skip.has(l.id)).map(l => byId.get(l.id)).filter((x): x is GraphNode => !!x)
+  const possible = linksOf(n).filter(l => l.status === 'pending').map(l => byId.get(l.id)).filter((x): x is GraphNode => !!x)
+  if (linked.length) m.linked = linked.map(x => baseMatch(x, labels))
+  if (possible.length) m.possible_links = possible.slice(0, 5).map(x => baseMatch(x, labels))
+  return m
 }
 
 /**
@@ -68,9 +87,16 @@ export function resolveEntities(text: string, nodes: GraphNode[], sourceLabels: 
   const msg = String(text || '')
   if (!msg.trim()) return { matches: [], ambiguous: [] }
   const hits = new Map<string, GraphNode[]>() // lower-cased surface → nodes
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  // A label used by more than one entity in the same source (Maximo descriptions like "Centrifugal Pump") does
+  // not identify anything: only unique labels (and keys) are names.
+  const labelUse = new Map<string, number>()
+  for (const n of nodes) { const k = `${n.source_type}:${n.source_id}|${String(n.label || '').toLowerCase()}`; labelUse.set(k, (labelUse.get(k) || 0) + 1) }
   for (const n of nodes) {
     if (!RESOLVABLE.has(n.kind) || n.status === 'retired') continue
+    const dupLabel = (labelUse.get(`${n.source_type}:${n.source_id}|${String(n.label || '').toLowerCase()}`) || 0) > 1
     for (const name of namesOf(n)) {
+      if (dupLabel && name === n.label && name !== n.natural_key) continue
       const re = new RegExp(`(^|[^A-Za-z0-9_-])${escapeRe(name)}($|[^A-Za-z0-9_-])`, 'i')
       if (!re.test(msg)) continue
       const key = name.toLowerCase()
@@ -90,13 +116,23 @@ export function resolveEntities(text: string, nodes: GraphNode[], sourceLabels: 
     const bySource = new Map<string, GraphNode>()
     for (const n of ns) if (!bySource.has(`${n.source_type}:${n.source_id}`)) bySource.set(`${n.source_type}:${n.source_id}`, n)
     const uniq = [...bySource.values()]
-    if (uniq.length === 1) { res.matches.push(toMatch(uniq[0], sourceLabels)); continue }
+    if (uniq.length === 1) { res.matches.push(toMatch(uniq[0], sourceLabels, byId)); continue }
+    // The same physical thing in several systems, linked and confirmed (Asset Explorer): one match that says
+    // where else it lives, not a question to the user.
+    const verifiedPair = (a: GraphNode, b: GraphNode) => linksOf(a).some(l => l.id === b.id && l.status === 'verified') || linksOf(b).some(l => l.id === a.id && l.status === 'verified')
+    if (uniq.slice(1).every(n => verifiedPair(uniq[0], n) || uniq.some(m => m !== n && verifiedPair(m, n)))) {
+      const primary = uniq[0]
+      const m = toMatch(primary, sourceLabels, byId, new Set(uniq.map(n => n.id)))
+      m.linked = [...uniq.slice(1).map(n => baseMatch(n, sourceLabels)), ...(m.linked || [])]
+      res.matches.push(m)
+      continue
+    }
     // A dedicated system named after the entity (an API/DB source "Echjay") beats the
     // same name appearing as a TENANT row inside other multi-tenant systems. Without this,
     // Deep Research spread "downtime at Echjay" across three systems and found nothing.
     const dedicated = uniq.filter(n => n.kind === 'source' || n.kind === 'plant')
     if (dedicated.length === 1 && uniq.every(n => n === dedicated[0] || n.kind === 'tenant')) {
-      res.matches.push(toMatch(dedicated[0], sourceLabels))
+      res.matches.push(toMatch(dedicated[0], sourceLabels, byId))
       continue
     }
     res.ambiguous.push({ label: uniq[0].label, candidates: uniq.map(n => toMatch(n, sourceLabels)) })
@@ -126,7 +162,12 @@ export function catalogNote(r: Resolution): string {
   if (!r.matches.length && !r.ambiguous.length) return ''
   const lines: string[] = ['\n\n## Catalog routing for this message (authoritative)']
   for (const m of r.matches) {
-    lines.push(`- "${m.label}" is ${art(m.kind)} ${m.kind} in the source "${m.source_label}" (${m.source_type}, id ${m.source_id}). Answer questions about it from THAT source only${m.source_type === 'api' ? ' (call_api on one of its connections)' : m.source_type === 'mcp' ? ' (query_mcp, or compute_oee for OEE/downtime/MTBF/MTTR/energy, with connection_id ' + m.source_id + ')' : ''}; do NOT query other systems for it.`)
+    if (m.linked?.length) {
+      const all = [m, ...m.linked]
+      lines.push(`- "${m.label}" is one physical ${m.kind} known in several systems (links confirmed by an administrator): ${all.map(x => `"${x.label}" in "${x.source_label}" (${x.source_type}, id ${x.source_id}, key ${x.natural_key})`).join('; ')}. Use each system for what it holds (e.g. work orders, purchasing and history in the maintenance system; signals, OEE and downtime in the machine-data system) and join them by this link; do not ask which one is meant.`)
+      continue
+    }
+    lines.push(`- "${m.label}" is ${art(m.kind)} ${m.kind} in the source "${m.source_label}" (${m.source_type}, id ${m.source_id}). Answer questions about it from THAT source only${m.source_type === 'api' ? ' (call_api on one of its connections)' : m.source_type === 'mcp' ? ' (query_mcp, or compute_oee for OEE/downtime/MTBF/MTTR/energy, with connection_id ' + m.source_id + ')' : ''}; do NOT query other systems for it.${m.possible_links?.length ? ` It may also be ${m.possible_links.map(x => `"${x.label}" in "${x.source_label}"`).join(' or ')} (suggested link, not confirmed): if you use that, say the link is unconfirmed.` : ''}`)
   }
   for (const a of r.ambiguous) {
     lines.push(`- "${a.label}" exists in several places: ${a.candidates.map(c => `${art(c.kind)} ${c.kind} in "${c.source_label}"`).join('; ')}. If the message doesn't make clear which one is meant, ask the user with ask_user — phrase the options by what each one is (e.g. "the tenant" / "the machine on Line 1"), not by system names.`)
@@ -157,7 +198,14 @@ export async function loadResolvableNodes(allowed: string[] | undefined): Promis
     for (const r of [...svcs, ...dbs, ...prisms]) labels.set(String(r.id), String(r.label || r.id))
     for (const c of conns) svcOfConn.set(String(c.id), String(c.service_id))
   } catch { /* labels are cosmetic; scope falls back to raw ids */ }
-  const all = [...g.nodes, ...(await mcpAssetNodes(labels))]
+  const linkMap = new Map<string, Array<{ id: string; status: string }>>()
+  for (const e of g.edges || []) {
+    if (e.type !== 'same_as' || (e.status !== 'verified' && e.status !== 'pending')) continue
+    for (const [x, y] of [[e.src, e.dst], [e.dst, e.src]]) { if (!linkMap.has(x)) linkMap.set(x, []); linkMap.get(x)!.push({ id: y, status: e.status }) }
+  }
+  const withLinks = g.nodes.map(n => linkMap.has(n.id) ? { ...n, props: { ...(n.props || {}), links: linkMap.get(n.id) } } : n)
+  const graphIds = new Set(g.nodes.map(n => n.id))
+  const all = [...withLinks, ...(await mcpAssetNodes(labels)).filter(n => !graphIds.has(n.id))]
   if (!allowed || !allowed.length) return { nodes: all, labels }
   const ok = new Set(allowed.map(String))
   for (const a of allowed) { const s = svcOfConn.get(String(a)); if (s) ok.add(s) }

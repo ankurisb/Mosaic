@@ -45,7 +45,7 @@ beforeAll(async () => {
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), approved_by TEXT, approved_at TEXT)`)
   // An earlier NCR on the same part and characteristic, 3 months ago — the recurrence check must find it.
   d.prepare(`INSERT INTO quality_reports (ref, report_type, status, title, part_number, characteristic, content, created_at) VALUES (?,?,?,?,?,?,?,?)`)
-    .run('NCR-2026-0007', 'ncr', 'approved', 'Bore oversize HSG-220 lot L-4102', 'HSG-220', 'Bore diameter Ø12 H7', '{}', new Date(Date.now() - 90 * 86400_000).toISOString())
+    .run(`NCR-${new Date().getUTCFullYear()}-0007`, 'ncr', 'approved', 'Bore oversize HSG-220 lot L-4102', 'HSG-220', 'Bore diameter Ø12 H7', '{}', new Date(Date.now() - 90 * 86400_000).toISOString())
   d.close()
   qr = await import('./quality-report')
 })
@@ -86,17 +86,17 @@ describe('Inspection → NCR → 8D chain', () => {
     const r = await qr.draftQualityReport({ report_type: 'ncr', ncr: ncrInput() }, ctx) as Record<string, any>
     expect(r.error).toBeUndefined()
     ncrId = r.report.id; ncrRef = r.report.ref
-    expect(ncrRef).toBe(`NCR-${new Date().getUTCFullYear()}-0008`)        // continues the sequence after NCR-2026-0007
+    expect(ncrRef).toBe(`NCR-${new Date().getUTCFullYear()}-0008`)        // continues this year's sequence after NCR-<year>-0007 (numbering restarts each year)
     expect(r.report.status).toBe('draft')
     expect(r.facts).toMatchObject({ inspected: 50, nonconforming: 7, rate_pct: 14 })
-    expect(r.facts.recurrence[0]).toMatch(/NCR-2026-0007/)
+    expect(r.facts.recurrence[0]).toMatch(new RegExp(`NCR-${new Date().getUTCFullYear()}-0007`))
     expect(r.review_notes.some((n: { text: string }) => /Recurrence: 1 earlier NCR/.test(n.text))).toBe(true)
     const doc = files.at(-1)!
     expect(doc.name).toBe(`${ncrRef}.docx`)
     const xml = await docXml(doc.bytes)
     expect(xml).toContain('DRAFT')
     expect(xml).toContain('12–12.018 mm')
-    expect(xml).toContain('NCR-2026-0007')
+    expect(xml).toContain(`NCR-${new Date().getUTCFullYear()}-0007`)
     expect(xml).toContain('Quarantine L-4471')
   })
 

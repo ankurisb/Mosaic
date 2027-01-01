@@ -297,6 +297,8 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { assetnum: { type: 'string' }, siteid: { type: 'string' }, start: { type: 'string', description: 'Default now-90d' }, end: { type: 'string' }, filters: { type: 'object' } } } },
   { name: 'source_summary', description: 'What this Maximo holds, by business area, as discovered on the server. Used by Mosaic to describe the source; no arguments.',
     inputSchema: { type: 'object', properties: {} } },
+  { name: 'list_assets', description: 'Every asset (assetnum@site, description, location, type, status), paged 1,000 at a time, for Mosaic\'s cross-system asset links. For questions use search_records or count_records instead.',
+    inputSchema: { type: 'object', properties: { page: { type: 'integer', minimum: 1 }, limit: { type: 'integer', minimum: 1, maximum: 1000 }, siteid: { type: 'string' }, include_decommissioned: { type: 'boolean' } } } },
   { name: 'list_objects', description: 'Every Maximo object structure this connection may read, grouped by business area (work, assets, plans, service desk, inventory, purchasing, labour, safety, finance, meters and inspections, failure codes, asset health, documents, KPIs, reference data). Use it to find the right object for a question outside work orders and assets, e.g. purchase orders (mxapipo), requisitions (mxapipr), receipts, invoices, vendors, contracts, labour, crafts, crews, hazards, incidents, problems, asset status history (downtime), meter readings, inspections, GL transactions, KPI history, asset health scores.',
     inputSchema: { type: 'object', properties: { area: { type: 'string', description: 'Optional: one area, e.g. purchasing, labour, safety, servicedesk, finance, condition, health' }, include_integration: { type: 'boolean', description: 'Also list IBM integration/reporting object structures (duplicates of the mxapi ones)' } } } },
   { name: 'describe_object', description: 'The fields of one Maximo object structure, from Maximo itself: name, type, label, length, whether it has a value list, a short description, and its child record lists (e.g. a purchase order\'s lines). No data. Call it before querying an object you have not used, so filters and fields use real names.',
@@ -689,6 +691,15 @@ export function makeTools(ctx) {
     const holds = Object.entries(areas).filter(([k]) => k !== 'other' && k !== 'reference').map(([k, v]) => ({ area: k, label: AREA_LABEL[k], object_structures: v.length }))
     return { system: 'IBM Maximo', holds, people_data: allowPeople, writes: 'maintenance work only (create work orders and service requests, work logs, status, field updates), each with a person\'s approval', source: discovered ? 'this Maximo\'s own list' : 'built-in list' }
   }
+  // Assets for Mosaic's cross-system asset graph (same-as links to machines in Ignition, Kepware, FactoryOS …):
+  // key assetnum@site, label the description, the asset number as an alias. Paged; site-scoped as every query.
+  async function listAssets(a) {
+    const limit = Math.min(Math.max(1, Number(a.limit) || 1000), 1000), page = Math.max(1, Number(a.page) || 1)
+    const filters = { ...(a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}), ...(a.include_decommissioned ? {} : { status: { ne: 'DECOMMISSIONED' } }) }
+    const { rows } = await R.page('mxapiasset', { filters, select: 'assetnum,siteid,description,location,assettype,status', limit, pageno: page, order: '+assetnum,+siteid' })
+    return { assets: rows.map(r => ({ key: `${r.assetnum}@${r.siteid}`, label: r.description || r.assetnum, aliases: [String(r.assetnum)], site: r.siteid, location: r.location || undefined, type: r.assettype || undefined, status: r.status })),
+      page, more: rows.length === limit }
+  }
   async function describeObject(a) {
     const os = osFor(a.object, R.allow)
     return { note: NOTE, ...(await describe(ctx.get, os, { allowPeople, app: apps.get(os) || '' })) }
@@ -698,6 +709,7 @@ export function makeTools(ctx) {
     await ensure()
     switch (name) {
       case 'source_summary': return sourceSummary()
+      case 'list_assets': return listAssets(a)
       case 'list_objects': return listObjects(a)
       case 'purchasing_status': return purchasing(a)
       case 'labour_summary': return labour(a)

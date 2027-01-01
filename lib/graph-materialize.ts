@@ -20,7 +20,7 @@ import { isIdentifierName } from './dashboard-readiness'
 import { queryDatabase, queryPrism } from './tools'
 import {
   type Graph, type GraphNode, type GraphEdge, type NodeKind,
-  nodeId, edgeId, matchScore, upsertNodes, upsertEdges, loadGraph,
+  nodeId, edgeId, matchScore, normalizeKey, upsertNodes, upsertEdges, loadGraph,
 } from './graph-model'
 import { log } from './logger'
 import { applyAuth, parseAuthConfig } from './api-auth'
@@ -307,19 +307,93 @@ async function adaptApi(src: SourceRef): Promise<AdapterOut> {
   return { nodes, edges, note: fetched.length ? `entities from ${fetched.join(', ')}` : 'entity endpoints returned nothing usable' }
 }
 
+// -- MCP sources (Maximo, Ignition, Kepware, Litmus, customer servers) -------------------------------
+// Two generic ways an MCP source contributes assets, nothing specific to one product:
+//   a read-only list_assets tool an administrator has allowed (e.g. the Maximo connector: every asset with its
+//   site, location and description), paged; and the machines named in the connection's asset maps.
+// Nodes are source_type 'mcp', source_id = connection id, so identity resolution proposes same_as links
+// between them and machines in other systems, for the Asset Explorer to confirm or reject.
+const MCP_ASSET_CAP = 25000
+export async function adaptMcpSources(): Promise<Array<{ id: string; label: string; out: AdapterOut }>> {
+  const sql = getDb()
+  let conns: Array<{ id: string; label: string }> = []
+  try { conns = await sql`SELECT id, label FROM mcp_connections WHERE enabled = true ORDER BY created_at ASC` as Array<{ id: string; label: string }> } catch { return [] }
+  const res: Array<{ id: string; label: string; out: AdapterOut }> = []
+  for (const c of conns) {
+    const nodes: GraphNode[] = [], edges: GraphEdge[] = []
+    const srcId = nodeId('mcp', c.id, 'source', c.id)
+    nodes.push({ id: srcId, source_type: 'mcp', source_id: c.id, kind: 'source', natural_key: c.id, label: c.label, props: {}, status: 'active' } as GraphNode)
+    const add = (key: string, label: string, props: Record<string, unknown>) => {
+      const id = nodeId('mcp', c.id, 'asset', key)
+      if (nodes.some(n => n.id === id)) return
+      nodes.push({ id, source_type: 'mcp', source_id: c.id, kind: 'asset', natural_key: key, label: label || key, props: { system: c.label, ...props }, status: 'active' } as GraphNode)
+      edges.push({ id: edgeId(srcId, id, 'contains'), src: srcId, dst: id, type: 'contains', provenance: 'data', confidence: null, status: 'verified', evidence: props.from === 'asset_map' ? 'asset map' : 'list_assets' })
+    }
+    let note = ''
+    try {
+      const { refreshTools, callMcpTool } = await import('./mcp-gateway')
+      const inv = await refreshTools(c.id)
+      if (inv.snapshot['list_assets'] && inv.policy['list_assets'] === 'allow') {
+        let page = 1, got = 0
+        for (; page <= 100 && got < MCP_ASSET_CAP; page++) {
+          const r = await callMcpTool(c.id, 'list_assets', { page, limit: 1000 }, { userId: 'system', userEmail: 'system', userRole: 'admin' } as never) as { result?: { assets?: Array<Record<string, unknown>>; more?: unknown }; error?: unknown }
+          if (r.error) { note = `list_assets: ${String(r.error).slice(0, 160)}`; break }
+          const list = Array.isArray(r.result?.assets) ? r.result!.assets! : []
+          for (const a of list) {
+            const key = String(a.key ?? '').trim(); if (!key) continue
+            add(key, String(a.label ?? key), { from: 'list_assets', ...(Array.isArray(a.aliases) ? { aliases: a.aliases.map(String).slice(0, 5) } : {}), ...(a.site ? { site: String(a.site) } : {}), ...(a.location ? { location: String(a.location) } : {}), ...(a.type ? { type: String(a.type) } : {}) })
+          }
+          got += list.length
+          if (!r.result?.more || !list.length) break
+        }
+        if (got >= MCP_ASSET_CAP) note = `first ${MCP_ASSET_CAP} assets`
+      }
+    } catch (e) { note = `not read: ${(e as Error).message.slice(0, 120)}` }
+    try {
+      const { getAssetMaps } = await import('./mcp-oee')
+      for (const m of await getAssetMaps(c.id)) add(String(m.name), String(m.name), { from: 'asset_map' })
+    } catch { /* no asset maps */ }
+    if (nodes.length > 1 || note) res.push({ id: c.id, label: c.label, out: { nodes, edges, ...(note ? { note } : {}) } })
+  }
+  return res
+}
+
 // -- identity resolution ------------------------------------------------------
 // Propose same_as between asset/sensor nodes of DIFFERENT sources when their keys
 // match above threshold. Each proposal carries its confidence and a human-readable
 // reason. Pairs an admin already decided are skipped (upsert preserves decisions).
-function resolveIdentities(nodes: GraphNode[], decided: Set<string>): GraphEdge[] {
+// Names compared per node: label, key and any aliases (a Maximo asset is "ROBOT 5754", key "15754@BEDFORD",
+// alias "15754"). Pairs are only compared when they share a word or number (blocking), so a source with tens of
+// thousands of assets does not mean hundreds of millions of comparisons.
+export function namesOf(n: GraphNode): string[] {
+  const al = Array.isArray((n.props as Record<string, unknown>)?.aliases) ? ((n.props as Record<string, unknown>).aliases as unknown[]).map(String) : []
+  return [...new Set([n.label, n.natural_key, ...al].filter(Boolean).map(String))]
+}
+export function tokensOf(s: string): string[] {
+  const words = String(s).toLowerCase().split(/[^a-z0-9]+|(?<=[a-z])(?=[0-9])|(?<=[0-9])(?=[a-z])/).filter(t => t.length >= 3 || /^\d{2,}$/.test(t))
+  // The whole normalised name too, so names equal after normalising ("Pump_0" / "PUMP 0") always meet.
+  const whole = normalizeKey(s)
+  return whole && !words.includes(whole) ? [...words, `=${whole}`] : words
+}
+export function resolveIdentities(nodes: GraphNode[], decided: Set<string>): GraphEdge[] {
   const cand = nodes.filter(n => n.kind === 'asset' || n.kind === 'sensor')
   const out: GraphEdge[] = []
   const made = new Set<string>()
-  for (let i = 0; i < cand.length; i++) {
-    for (let j = i + 1; j < cand.length; j++) {
+  const buckets = new Map<string, number[]>()
+  cand.forEach((n, i) => { for (const t of new Set(namesOf(n).flatMap(tokensOf))) { if (!buckets.has(t)) buckets.set(t, []); buckets.get(t)!.push(i) } })
+  const pairs = new Set<number>()
+  for (const [t, idx] of buckets) {
+    if (idx.length < 2 || (idx.length > 400 && !/^\d+$/.test(t))) continue     // a word shared by hundreds ("pump") decides nothing
+    for (let x = 0; x < idx.length; x++) for (let y = x + 1; y < idx.length; y++) pairs.add(idx[x] * 1_000_003 + idx[y])
+  }
+  for (const p of pairs) {
+    {
+      const i = Math.floor(p / 1_000_003), j = p % 1_000_003
       const a = cand[i], b = cand[j]
       if (a.source_type === b.source_type && a.source_id === b.source_id) continue
-      const { score, reason } = matchScore(a.label || a.natural_key, b.label || b.natural_key)
+      let best = { score: 0, reason: '' }
+      for (const x of namesOf(a)) for (const y of namesOf(b)) { const m = matchScore(x, y); if (m.score > best.score) best = m }
+      const { score, reason } = best
       if (score < CROSS_MATCH_THRESHOLD) continue
       const id = edgeId(a.id, b.id, 'same_as')
       if (made.has(id) || decided.has(id)) continue
@@ -350,6 +424,11 @@ export async function materializeGraph(): Promise<MaterializeResult> {
       allNodes.push(...out.nodes)
       allEdges.push(...out.edges)
       detail[`${src.source_type}:${src.label}`] = { nodes: out.nodes.length, edges: out.edges.length, ...(out.note ? { note: out.note } : {}) }
+    }
+
+    for (const m of await adaptMcpSources()) {
+      allNodes.push(...m.out.nodes); allEdges.push(...m.out.edges)
+      detail[`mcp:${m.label}`] = { nodes: m.out.nodes.length, edges: m.out.edges.length, ...(m.out.note ? { note: m.out.note } : {}) }
     }
 
     // Preserve human decisions on surviving nodes: verified/rejected same_as and

@@ -245,3 +245,28 @@ describe('Maximo security recipe (least privilege) from the coverage check', () 
     expect(r.security_recipe!.text).toMatch(/People data is off/)
   })
 })
+
+describe('Maximo list_assets (cross-system asset links)', () => {
+  it('pages every live asset exactly once, in a stable order, with assetnum@site keys', async () => {
+    const live = DATA.mxapiasset.filter((a: Row) => a.status !== 'DECOMMISSIONED')
+    const seen = new Set<string>(); let page = 1, more = true
+    while (more) {
+      const r = await tools().call('list_assets', { page, limit: 700 })
+      for (const a of r.assets) { expect(seen.has(a.key)).toBe(false); seen.add(a.key); expect(a.key).toBe(`${a.aliases[0]}@${a.site}`) }
+      more = r.more; page++
+      expect(page).toBeLessThan(20)
+    }
+    expect(seen.size).toBe(live.length)
+  })
+  it('filters by site and can include decommissioned assets', async () => {
+    const site = DATA.mxapiasset[0].siteid
+    const r = await tools().call('list_assets', { siteid: site, limit: 1000, include_decommissioned: true })
+    expect(r.assets.every((a: Row) => a.site === site)).toBe(true)
+    expect(r.assets.length).toBe(Math.min(1000, DATA.mxapiasset.filter((a: Row) => a.siteid === site).length))
+  })
+  it('caps a page at 1,000 and never returns personal fields', async () => {
+    const r = await tools().call('list_assets', { limit: 50000 })
+    expect(r.assets.length).toBeLessThanOrEqual(1000)
+    expect(deep(r)).not.toMatch(PRIVATE)
+  })
+})
