@@ -900,12 +900,17 @@ export async function POST(req: Request) {
           const ev = await evaluateEventCondition(cond, (name, input) => runTool(name, input), resolveQuery)
           const state = { lastState: Number(row.last_event_state || 0), lastAt: (row.last_event_at as string | null) || null }
           let prompt: string | undefined
+          let saveSeen: null | (() => Promise<void>) = null
           let decision: { fire: boolean; nextState: number; reason: string }
           if (cond.mode === 'new_items') {
             const seen = (() => { try { const v = row.last_event_seen ? JSON.parse(String(row.last_event_seen)) : null; return Array.isArray(v) ? v.map(String) : null } catch { return null } })()
             const d = decideNewItems(ev.keys, seen, { error: ev.error, partial: ev.partial, nowMs, lastAt: state.lastAt, cooldownSec: Number(cond.cooldown_sec || 0) })
-            if (d.nextSeen !== seen) await sql`UPDATE agents SET last_event_seen = ${d.nextSeen ? JSON.stringify(d.nextSeen) : null} WHERE id = ${aid}`.catch(() => {})
+            // The new records are marked seen only once their run has started (below), or at once when nothing
+            // fires (baseline, nothing new): a skipped or failed start must not lose them.
+            saveSeen = d.nextSeen !== seen ? async () => { await sql`UPDATE agents SET last_event_seen = ${d.nextSeen ? JSON.stringify(d.nextSeen) : null} WHERE id = ${aid}` } : null
+            if (!d.fire && saveSeen) { await saveSeen().catch(e => eventErrors.push(`${aid}: could not save seen records: ${(e as Error).message}`)); saveSeen = null }
             decision = { fire: d.fire, nextState: d.fire ? 1 : 0, reason: d.reason }
+            log.info({ service: 'agent-event', agent: aid, mode: 'new_items', reason: d.reason, fire: d.fire, new: d.newKeys.slice(0, 10), keys: ev.keys?.length ?? null, seen: seen?.length ?? null, error: ev.error }, 'event trigger checked')
             if (d.fire) prompt = eventPrompt(cond, { newKeys: d.newKeys, items: ev.items, sourceLabel })
           } else {
             decision = decideEventFire(ev.met, state, nowMs, Number(cond.cooldown_sec || 0))
@@ -915,8 +920,10 @@ export async function POST(req: Request) {
           if (decision.fire && await agentBusy(aid)) {
             eventErrors.push(`${aid}: event met, skipped, previous run still in progress`)
           } else if (decision.fire) {
-            // Record the edge first, so a slow run cannot be fired again on the next tick.
-            await sql`UPDATE agents SET last_event_state = ${decision.nextState}, last_event_at = ${now.toISOString()} WHERE id = ${aid}`.catch(() => {})
+            // Record the edge (and the records this run covers) first, so a slow run cannot be fired again on the
+            // next tick. A failure here stops the run: better a retry next minute than a silent double.
+            await sql`UPDATE agents SET last_event_state = ${decision.nextState}, last_event_at = ${now.toISOString()} WHERE id = ${aid}`
+            if (saveSeen) await saveSeen()
             const runOpts: { triggerSource: string; prompt?: string; userId?: string; userEmail?: string; userRole?: string } = { triggerSource: 'event', ...(prompt ? { prompt } : {}) }
             const createdBy = row.created_by as string | null
             if (createdBy) {
@@ -924,7 +931,8 @@ export async function POST(req: Request) {
               const u = (urows as Record<string, unknown>[])[0]
               if (u) { runOpts.userId = String(u.id); runOpts.userEmail = String(u.email); runOpts.userRole = String(u.role) }
             }
-            await runAgent(await attachCustomTools(rowToAgent(row), row.custom_tool_ids), runOpts)
+            try { await runAgent(await attachCustomTools(rowToAgent(row), row.custom_tool_ids), runOpts) }
+            catch (e) { log.warn({ service: 'agent-event', agent: aid, err: (e as Error).message }, 'event-triggered run failed to start'); throw e }
             eventsFired++
           } else {
             // Persist the edge state even when not firing (re-arm on false, consume on cooldown).
@@ -937,6 +945,7 @@ export async function POST(req: Request) {
       }
     }
   } catch (e) { eventErrors.push(`event-agents: ${(e as Error).message}`) }
+  if (eventErrors.length) log.warn({ service: 'agent-event', errors: eventErrors.slice(0, 20) }, 'event trigger errors')
 
   // ============================================================
   // NIGHTLY DATA RETENTION PURGE

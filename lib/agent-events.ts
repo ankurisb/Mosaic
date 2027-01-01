@@ -85,7 +85,8 @@ export async function evaluateEventCondition(
 
 /** 'new_items' mode: compare the keys now against the keys seen before. Pure.
  *  - no baseline yet (seen === null): take one, do not fire (the records already there are not news);
- *  - keys not seen before: fire with those; the seen set keeps the newest MAX_SEEN keys;
+ *  - keys not seen before: fire with those; the seen set keeps the newest MAX_SEEN keys; in a cooldown they are
+ *    held (not marked seen) and fire when it ends;
  *  - an error or a partial result never fires and never shrinks the baseline. */
 export const MAX_SEEN = 2000
 export function decideNewItems(keys: string[] | undefined, seen: string[] | null, opts: { error?: string; partial?: boolean; nowMs: number; lastAt: string | null; cooldownSec: number }):
@@ -96,7 +97,8 @@ export function decideNewItems(keys: string[] | undefined, seen: string[] | null
   const fresh = keys.filter(k => !had.has(k))
   const nextSeen = [...seen, ...fresh].slice(-MAX_SEEN)
   if (!fresh.length) return { fire: false, newKeys: [], nextSeen, reason: 'nothing_new' }
-  if (opts.cooldownSec > 0 && opts.lastAt && (opts.nowMs - new Date(opts.lastAt).getTime()) / 1000 < opts.cooldownSec) return { fire: false, newKeys: fresh, nextSeen, reason: 'cooldown' }
+  // In cooldown the new records are NOT marked seen: they start a run once the cooldown ends (held, not lost).
+  if (opts.cooldownSec > 0 && opts.lastAt && (opts.nowMs - new Date(opts.lastAt).getTime()) / 1000 < opts.cooldownSec) return { fire: false, newKeys: fresh, nextSeen: seen, reason: 'cooldown' }
   return { fire: true, newKeys: fresh, nextSeen, reason: 'new_items' }
 }
 

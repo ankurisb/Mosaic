@@ -60,12 +60,14 @@ describe('MCP event trigger: a new record appears', () => {
     expect(decideNewItems(bad.keys, seen, { error: bad.error, nowMs: 0, lastAt: null, cooldownSec: 0 })).toMatchObject({ fire: false, nextSeen: seen })
     expect(decideNewItems(undefined, null, { nowMs: 0, lastAt: null, cooldownSec: 0 })).toMatchObject({ fire: false, nextSeen: null })
   })
-  it('a record that drops out of the window and comes back is not news; cooldown holds a burst back but keeps the records as seen', () => {
+  it('a record that drops out of the window and comes back is not news; a cooldown holds new records back, never loses them', () => {
     const s1 = decideNewItems(['A', 'B', 'C'], null, { nowMs: 0, lastAt: null, cooldownSec: 0 }).nextSeen
     expect(decideNewItems(['B', 'C'], s1, { nowMs: 0, lastAt: null, cooldownSec: 0 }).fire).toBe(false)
     expect(decideNewItems(['A', 'B', 'C'], s1, { nowMs: 0, lastAt: null, cooldownSec: 0 }).fire).toBe(false)
     const cd = decideNewItems(['A', 'D'], s1, { nowMs: 60_000, lastAt: new Date(0).toISOString(), cooldownSec: 600 })
-    expect(cd).toMatchObject({ fire: false, reason: 'cooldown' }); expect(cd.nextSeen).toContain('D')
+    expect(cd).toMatchObject({ fire: false, reason: 'cooldown' }); expect(cd.nextSeen).not.toContain('D')
+    // After the cooldown the held record still starts a run.
+    expect(decideNewItems(['A', 'D'], cd.nextSeen, { nowMs: 700_000, lastAt: new Date(0).toISOString(), cooldownSec: 600 })).toMatchObject({ fire: true, newKeys: ['D'] })
   })
   it('the seen set is capped (a busy source cannot grow it without bound)', () => {
     const many = Array.from({ length: MAX_SEEN + 500 }, (_, i) => `K${i}`)

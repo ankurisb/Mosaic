@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.237] - 2027-01-01
+### Fixed
+- Agent triggers (new records): records that arrive during a cooldown are held for the next run instead of
+  being marked seen; records are marked seen only once their run has started, so a skipped or failed start
+  cannot lose them. Each trigger check and any trigger error is now logged (the scheduler self-call dropped them).
+- Agent builder: the trigger check no longer says "these become the starting point" when no record has the
+  key field.
+
 ## [1.6.236] - 2027-01-01
 ### Fixed
 - Asset graph: the build read only a preview of each page of MCP assets (a page of 1,000 is over the chat

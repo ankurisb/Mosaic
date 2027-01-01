@@ -658,7 +658,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                     <div><label style={small}>Record key field</label><input value={ev.key_field} onChange={e => setEv({ key_field: e.target.value })} placeholder="wonum" style={inp} list="trig-fields" /></div>
                     <div><label style={small}>Cooldown (min)</label><input type="number" min={0} value={ev.cooldown_min} onChange={e => setEv({ cooldown_min: Math.max(0, Number(e.target.value) || 0) })} style={inp} /></div>
                   </>) : (<>
-                    <div><label style={small}>Field</label><input value={ev.field} onChange={e => setEv({ field: e.target.value })} placeholder={isMcp ? 'count' : 'oee_pct'} style={inp} list="trig-fields" /></div>
+                    <div><label style={small}>Field</label><input value={ev.field} onChange={e => setEv({ field: e.target.value })} placeholder={isMcp ? 'total' : 'oee_pct'} style={inp} list="trig-fields" /></div>
                     <div><label style={small}>When</label><select value={ev.op} onChange={e => setEv({ op: e.target.value })} style={inp}>{['<', '<=', '>', '>=', '==', '!='].map(o => <option key={o} value={o}>{o}</option>)}</select></div>
                     <div><label style={small}>Value</label><input value={ev.value} onChange={e => setEv({ value: e.target.value })} placeholder="75" style={inp} /></div>
                     <div><label style={small}>Rows</label><select value={ev.match_mode} onChange={e => setEv({ match_mode: e.target.value === 'any' ? 'any' : 'first' })} style={inp}><option value="first">First row</option><option value="any">Any row</option></select></div>
@@ -671,7 +671,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                       {trigTest && (
                         <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: trigTest.ok ? 'var(--bg3)' : 'var(--red-bg)', color: trigTest.ok ? 'var(--text2)' : 'var(--red-t)' }}>
                           {!trigTest.ok ? trigTest.error : ev.mode === 'new_items'
-                            ? <>The tool returned {trigTest.rows} record{trigTest.rows === 1 ? '' : 's'}{ev.key_field ? <>; {trigTest.key_count || 0} with a <b>{ev.key_field}</b>{trigTest.keys?.length ? ` (e.g. ${trigTest.keys.slice(0, 5).join(', ')})` : ''}. These become the starting point: the agent runs when a record that is not among them appears.</> : '. Pick the field that identifies a record.'}{!trigTest.key_count && ev.key_field && trigTest.rows ? <> No record has that field{trigTest.fields?.length ? ` (fields: ${trigTest.fields.slice(0, 12).join(', ')})` : ''}.</> : null}</>
+                            ? <>The tool returned {trigTest.rows} record{trigTest.rows === 1 ? '' : 's'}{ev.key_field ? <>; {trigTest.key_count || 0} with a <b>{ev.key_field}</b>{trigTest.keys?.length ? ` (e.g. ${trigTest.keys.slice(0, 5).join(', ')})` : ''}.{trigTest.key_count ? ' These become the starting point: the agent runs when a record that is not among them appears.' : ''}</> : '. Pick the field that identifies a record.'}{!trigTest.key_count && ev.key_field && trigTest.rows ? <> No record has that field{trigTest.fields?.length ? ` (fields: ${trigTest.fields.slice(0, 12).join(', ')})` : ''}.</> : null}</>
                             : <>The tool returned {trigTest.rows} row{trigTest.rows === 1 ? '' : 's'}; the condition is <b>{trigTest.met ? 'true' : 'false'}</b> now{trigTest.value != null ? ` (value ${JSON.stringify(trigTest.value)})` : ''}.{!trigTest.met && trigTest.value == null && trigTest.fields?.length ? ` Fields: ${trigTest.fields.slice(0, 12).join(', ')}.` : ''}</>}
                           {trigTest.ok && trigTest.partial && <div style={{ marginTop: 4 }}>The source returned only part of the data: narrow the arguments (a filter or a shorter period) so new records are not missed.</div>}
                         </div>
@@ -680,7 +680,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                   )}
                   <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'var(--text3)' }}>
                     {isMcp && ev.mode === 'new_items'
-                      ? <>Checked every minute. The first check only notes the records already there; after that the agent runs once for each check that finds records it has not seen, and gets those records. Cooldown spaces runs out.</>
+                      ? <>Checked every minute. The first check only notes the records already there; after that the agent runs once for each check that finds records it has not seen, and gets those records. Cooldown spaces runs out; records that arrive meanwhile wait for the next run.</>
                       : <>Checked every minute. Fires once when <b>{ev.field || 'the value'} {ev.op} {ev.value || '…'}</b> becomes true (not every minute it stays true); re-arms when it goes back to normal. Cooldown prevents rapid re-fires.</>}
                   </div>
                 </div>
