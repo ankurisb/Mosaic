@@ -216,6 +216,17 @@ describe('MCP gateway — client hardening', () => {
     srv.handlers.list_tags = () => text([{ tag: 'PRESS-77.Count' }])
   })
 
+  it('a file the server hands over (embedded resource) arrives as text; base64 never reaches the result', async () => {
+    const blob = Buffer.from('Calibration certificate CC-881: gauge within 0.002 mm').toString('base64')
+    srv.handlers.read_history = () => ({ structuredContent: { attachment: { id: '7' } }, content: [{ type: 'text', text: '{}' }, { type: 'resource', resource: { uri: 'x:///cert.txt', mimeType: 'text/plain', blob } }] })
+    const r = await gw.callMcpTool('C1', 'read_history', {}, ctx) as Record<string, any>
+    expect(r.result.attachment).toEqual({ id: '7' })
+    expect(r.result.documents[0]).toMatchObject({ name: 'cert.txt', mime: 'text/plain', text: 'Calibration certificate CC-881: gauge within 0.002 mm' })
+    expect(JSON.stringify(r)).not.toContain(blob)
+    expect(r.omitted_content).toBeUndefined()
+    srv.handlers.read_history = (a) => text({ tag: a.tag, points: [] })
+  })
+
   it('a 5 MB history is saved in full for run_code instead of being silently truncated', async () => {
     const points = Array.from({ length: 120_000 }, (_, i) => ({ t: 1_700_000_000 + i, v: i % 97, q: 'Good' }))
     srv.handlers.read_history = () => text({ tag: 'PRESS-77.Count', points })

@@ -4004,7 +4004,13 @@ async function parseFileContent(
       const pdfParseMod = await import('pdf-parse/lib/pdf-parse.js').catch(() => null) as { default?: (b: Buffer) => Promise<{ text: string; numpages: number }> } | null
       const pdfParse = pdfParseMod?.default
       if (!pdfParse) throw new Error('pdf-parse not installed')
-      const result = await pdfParse(buf)
+      // pdf.js 1.10 (inside pdf-parse) can fail a valid, small PDF with "bad XRef entry" the first time it parses in a
+      // process and succeed on the next attempt (measured: every later attempt succeeds). Try twice more before failing.
+      let result: { text: string; numpages: number } | undefined
+      for (let attempt = 0; ; attempt++) {
+        try { result = await pdfParse(buf); break }
+        catch (e) { if (attempt >= 2 || !/XRef|Invalid number|xref/i.test(String((e as Error)?.message))) throw e }
+      }
       const text = (result.text || '').trim()
       if (!text) {
         return {

@@ -136,7 +136,8 @@ describe('tool contracts: Maximo connector end to end (simulator)', () => {
       const r = await fetch(u, { headers: { apikey: sim.key, Accept: 'application/json' } })
       const j = await r.json(); if (r.status !== 200) throw new Error(`HTTP ${r.status} ${JSON.stringify(j).slice(0, 200)}`); return j
     }
-    const tools = makeTools({ get, now: () => DATA.now })
+    const getFile = async (rel: string) => { const r = await fetch(new URL(rel, base), { headers: { apikey: sim.key } }); if (r.status !== 200) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`); return { buf: Buffer.from(await r.arrayBuffer()), mime: r.headers.get('content-type') || '' } }
+    const tools = makeTools({ get, getFile, now: () => DATA.now })
     // As the gateway does it: repair against the schema, then call.
     call = async (n, a) => {
       const schema = (MX_TOOLS as Array<{ name: string; inputSchema: S }>).find(t => t.name === n)!.inputSchema

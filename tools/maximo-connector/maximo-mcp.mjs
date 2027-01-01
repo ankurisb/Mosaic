@@ -103,9 +103,15 @@ async function get(rel, params = {}) {
   }
 }
 function getOnce(rel, params = {}) { return requestOnce('GET', rel, params).then(r => r.json) }
+// An attachment's bytes (doclinks). Capped by MAXIMO_ATTACHMENT_MAX_MB (default 20): larger files are not downloaded.
+const ATTACH_MAX_BYTES = Math.max(1, Number(process.env.MAXIMO_ATTACHMENT_MAX_MB) || 20) * 1024 * 1024
+async function getFile(rel) {
+  const r = await requestOnce('GET', rel, {}, {}, undefined, true)
+  return r.too_large ? { too_large: true, limit_mb: ATTACH_MAX_BYTES / 1048576 } : { buf: r.buf, mime: r.mime }
+}
 // One request to Maximo. GET answers 200 with JSON; a write (POST, optionally x-method-override: PATCH) answers
 // 200/201/204. Nothing else is ever sent: no DELETE, no other override (enforced here, not only in the tools).
-function requestOnce(method, rel, params = {}, extraHeaders = {}, payload) {
+function requestOnce(method, rel, params = {}, extraHeaders = {}, payload, raw = false) {
   if (method !== 'GET' && method !== 'POST') return Promise.reject(new Error(`refused: ${method} is never sent to Maximo`))
   const ov = String(extraHeaders['x-method-override'] || '')
   if (ov && ov.toUpperCase() !== 'PATCH') return Promise.reject(new Error(`refused: x-method-override ${ov} is never sent to Maximo`))
@@ -118,13 +124,20 @@ function requestOnce(method, rel, params = {}, extraHeaders = {}, payload) {
     const sockP = PIN && !PLAIN ? pinnedSocket(Math.min(TIMEOUT_MS, 30000)) : Promise.resolve(null)
     sockP.then(sock => {
     const data = payload === undefined ? null : Buffer.from(JSON.stringify(payload))
-    const base = { ...authHeaders(), Accept: 'application/json', ...extraHeaders, ...(data ? { 'Content-Type': 'application/json', 'Content-Length': String(data.length) } : {}) }
+    const base = { ...authHeaders(), Accept: raw ? '*/*' : 'application/json', ...extraHeaders, ...(data ? { 'Content-Type': 'application/json', 'Content-Length': String(data.length) } : {}) }
     const opts = sock ? { method, createConnection: () => sock, timeout: TIMEOUT_MS, headers: { ...base, Host: ROOT.host, Connection: 'close' } }
       : { method, agent, timeout: TIMEOUT_MS, headers: base }
     const onRes = res => {
       const chunks = []; let size = 0
-      res.on('data', c => { size += c.length; if (size > 64 * 1024 * 1024) { req.destroy(new Error('Maximo answer larger than 64 MB — narrow the query')); return } chunks.push(c) })
+      const cap = raw ? ATTACH_MAX_BYTES : 64 * 1024 * 1024
+      res.on('data', c => { size += c.length; if (size > cap) { if (raw && res.statusCode === 200) { tooLarge = true; res.destroy(); return } req.destroy(new Error('Maximo answer larger than 64 MB — narrow the query')); return } chunks.push(c) })
+      let tooLarge = false
+      res.on('close', () => { if (tooLarge) resolve({ status: 200, too_large: true }) })
       res.on('end', () => {
+        if (raw && res.statusCode === 200) {
+          console.log(JSON.stringify({ file: rel, ms: Date.now() - t0, bytes: size }))
+          return resolve({ status: 200, buf: Buffer.concat(chunks), mime: String(res.headers['content-type'] || '').split(';')[0].trim() })
+        }
         const body = Buffer.concat(chunks).toString('utf8')
         const sc = [].concat(res.headers['set-cookie'] || []).map(c => String(c).split(';')[0]).filter(c => /^(JSESSIONID|LtpaToken2?)=/i.test(c))
         if (sc.length) sessionCookie = sc.join('; ')
@@ -148,7 +161,7 @@ function requestOnce(method, rel, params = {}, extraHeaders = {}, payload) {
   }).finally(free))
 }
 
-const tools = makeTools({ get, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '', allowPeople: process.env.MAXIMO_ALLOW_PEOPLE !== '0' })
+const tools = makeTools({ get, getFile, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '', allowPeople: process.env.MAXIMO_ALLOW_PEOPLE !== '0' })
 // Writes: never retried automatically (a repeated POST could create a second work order); the writer itself
 // returns the first result for an identical call within 10 minutes.
 const writer = ALLOW_WRITE ? makeWriter({ send: ({ method, rel, params, headers, body }) => requestOnce(method, rel, params, headers, body), get, sites: SITES, extraOs: process.env.MAXIMO_EXTRA_OS || '' }) : null
@@ -170,7 +183,12 @@ async function rpc(msg) {
       if (isWrite && !writer) throw Object.assign(new Error('writing is not enabled on this connection (MAXIMO_ALLOW_WRITE)'), { code: -32602 })
       const out = isWrite ? await writer.call(params?.name, params?.arguments || {}) : await tools.call(params?.name, params?.arguments || {})
       console.log(JSON.stringify({ tool: params?.name, ms: Date.now() - t0, complete: out?.complete }))
-      return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out } }
+      // A file (get_attachment) goes as an MCP embedded resource next to the JSON, never inside it.
+      const file = out && typeof out === 'object' ? out.__file : null
+      if (file) delete out.__file
+      const content = [{ type: 'text', text: JSON.stringify(out) }]
+      if (file) content.push({ type: 'resource', resource: { uri: `maximo-attachment:///${encodeURIComponent(file.name)}`, mimeType: file.mime, blob: file.base64 } })
+      return { jsonrpc: '2.0', id, result: { content, structuredContent: out } }
     } catch (e) {
       if (e.code === -32602) return { jsonrpc: '2.0', id, error: { code: -32602, message: e.message } }
       console.log(JSON.stringify({ tool: params?.name, ms: Date.now() - t0, error: e.message }))

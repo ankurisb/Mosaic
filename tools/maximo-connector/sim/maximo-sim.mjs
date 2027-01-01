@@ -30,6 +30,7 @@ import http from 'node:http'
 import https from 'node:https'
 import fs from 'node:fs'
 
+import { docsOf, describedBy } from './maximo-sim-docs.mjs'
 import { addAreas, ORG_LEVEL, SITE_LEVEL } from './maximo-sim-areas.mjs'
 
 export function makeData({ wo = 250000, assets = 20000, locations = 3000, pms = 2000, srs = 20000, items = 5000, seed = 42, now = Date.parse('2026-12-15T12:00:00Z') } = {}) {
@@ -246,6 +247,23 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
       if (!rows0) return err(res, 404, 'BMXAA4216E', `Unknown Object named ${js[1].toUpperCase()} has been encountered.`)
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(schemaOf(js[1].toLowerCase(), rows0)))
       return
+    }
+    const dl = /^\/maximo\/(?:api|oslc)\/os\/([a-z0-9_]+)\/_([A-Za-z0-9_-]+)\/doclinks(?:\/([A-Za-z0-9_%-]+))?$/i.exec(u.pathname)
+    if (dl && req.method === 'GET') {
+      const os = dl[1].toLowerCase(), rec = byId(os, dl[2])
+      stats.doclinks = (stats.doclinks || 0) + 1
+      if (!rec) return err(res, 404, 'BMXAA8727E', 'The record was not found.')
+      if (Array.isArray(fault.not_authorised) && fault.not_authorised.includes(os)) return err(res, 400, 'BMXAA9301E', `The user of the transaction is not authorized for Object Structure ${os.toUpperCase()}.`)
+      const docs = docsOf(data, os, rec)
+      if (docs == null) return err(res, 400, 'BMXAA8781E', 'The attribute DOCLINKS was not found in the object structure.')
+      const origin = `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`
+      const base = `${origin}/maximo/api/os/${os}/_${dl[2]}/doclinks`
+      if (!dl[3]) return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ member: docs.map(d => describedBy(d, `${base}/${d.identifier}`)), href: base }))
+      const d = docs.find(x => x.identifier === decodeURIComponent(dl[3]))
+      if (!d) return err(res, 404, 'BMXAA8727E', 'The attachment was not found.')
+      stats.files = (stats.files || 0) + 1
+      const body = d.body()
+      return res.writeHead(200, { 'Content-Type': d.mime, 'Content-Length': String(body.length) }).end(body)
     }
     const m = /^\/maximo\/(?:api|oslc)\/(whoami|os\/([a-z0-9_]+))(?:\/_([A-Za-z0-9_-]+))?$/i.exec(u.pathname)
     if (!m) return err(res, 404, 'BMXAA8727E', `The OSLC resource ${u.pathname} was not found.`)

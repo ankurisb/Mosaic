@@ -299,6 +299,10 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: {} } },
   { name: 'list_assets', description: 'Every asset (assetnum@site, description, location, type, status), paged 1,000 at a time, for Mosaic\'s cross-system asset links. For questions use search_records or count_records instead.',
     inputSchema: { type: 'object', properties: { page: { type: 'integer', minimum: 1 }, limit: { type: 'integer', minimum: 1, maximum: 1000 }, siteid: { type: 'string' }, include_decommissioned: { type: 'boolean' } } } },
+  { name: 'list_attachments', description: 'Attachments (documents, photos, reports, permits, manuals) kept on one Maximo record: a work order by default, or an asset, location, service request, purchase order, job plan or any other object. Gives each attachment id, file name, type, size and description.',
+    inputSchema: { type: 'object', properties: { object: { type: 'string', description: 'Default work orders' }, key: { type: 'string', description: 'The record: wonum, assetnum, ticketid, ponum …' }, siteid: { type: 'string' }, key_field: { type: 'string', description: 'Only for objects without a known key' } }, required: ['key'] } },
+  { name: 'get_attachment', description: 'Reads one attachment from a Maximo record (id from list_attachments): Mosaic extracts the text of PDF, Word, PowerPoint, Excel, CSV and text files. Pictures have no text. Use it when the answer is in the document itself (an inspection report, a permit, a vendor quote).',
+    inputSchema: { type: 'object', properties: { object: { type: 'string' }, key: { type: 'string' }, siteid: { type: 'string' }, id: { type: 'string', description: 'Attachment id from list_attachments' }, key_field: { type: 'string' } }, required: ['key', 'id'] } },
   { name: 'list_objects', description: 'Every Maximo object structure this connection may read, grouped by business area (work, assets, plans, service desk, inventory, purchasing, labour, safety, finance, meters and inspections, failure codes, asset health, documents, KPIs, reference data). Use it to find the right object for a question outside work orders and assets, e.g. purchase orders (mxapipo), requisitions (mxapipr), receipts, invoices, vendors, contracts, labour, crafts, crews, hazards, incidents, problems, asset status history (downtime), meter readings, inspections, GL transactions, KPI history, asset health scores.',
     inputSchema: { type: 'object', properties: { area: { type: 'string', description: 'Optional: one area, e.g. purchasing, labour, safety, servicedesk, finance, condition, health' }, include_integration: { type: 'boolean', description: 'Also list IBM integration/reporting object structures (duplicates of the mxapi ones)' } } } },
   { name: 'describe_object', description: 'The fields of one Maximo object structure, from Maximo itself: name, type, label, length, whether it has a value list, a short description, and its child record lists (e.g. a purchase order\'s lines). No data. Call it before querying an object you have not used, so filters and fields use real names.',
@@ -700,6 +704,55 @@ export function makeTools(ctx) {
     return { assets: rows.map(r => ({ key: `${r.assetnum}@${r.siteid}`, label: r.description || r.assetnum, aliases: [String(r.assetnum)], site: r.siteid, location: r.location || undefined, type: r.assettype || undefined, status: r.status })),
       page, more: rows.length === limit }
   }
+  // Attachments (Maximo doclinks) on one record. The file itself travels to Mosaic as an MCP embedded resource;
+  // Mosaic reads its text (PDF, Word, Excel, text) and never stores it. People records' attachments follow the
+  // people-data rule (the object must be readable), and the size cap is the connection's.
+  async function restPathOf(a, what) {
+    const o = objOf(a.object || 'workorders')
+    if (!o.key && a.key_field) { if (!NAME.test(String(a.key_field))) throw usage(`key_field "${a.key_field}" is not a field name`); o.key = String(a.key_field) }
+    if (!o.key) throw usage(`${what} needs key_field for ${o.name} (the field that identifies the record)`)
+    if (a.key == null || a.key === '') throw usage(`${what} needs key: the ${o.key} of the record`)
+    const filters = { [o.key]: String(a.key), ...(a.siteid ? { siteid: String(a.siteid).toUpperCase() } : {}) }
+    const { rows } = await R.page(o.os, { filters, select: o.key + (o.os === 'mxapiwodetail' || o.os === 'mxapiasset' || o.os === 'mxapisr' ? ',siteid' : ''), limit: 2 })
+    if (!rows.length) return { o, missing: true, filters }
+    if (rows.length > 1 && !a.siteid) throw usage(`${o.key} ${a.key} exists in more than one site (${rows.map(r => r.siteid).filter(Boolean).join(', ')}); pass siteid`)
+    const m = /\/os\/([a-z0-9_]+\/_[A-Za-z0-9_=-]+)/i.exec(String(rows[0].href || ''))
+    if (!m) throw new Error(`Maximo did not give a link for ${o.key} ${a.key}, so its attachments cannot be read`)
+    return { o, path: `os/${m[1]}` }
+  }
+  const docOf = d => {
+    const b = d.describedBy || {}
+    const id = String(b.identifier ?? b.docinfoid ?? String(d.href || '').split('/').pop())
+    return { id, file_name: b.fileName || b.title || b.document || id, type: b.format?.label || b.format || undefined, doc_type: b.docType || undefined, description: b.description || undefined,
+      size_bytes: b.attachmentSize ?? undefined, changed: b.modified || b.changedate || b.created || undefined, link_type: b.urlType || undefined }
+  }
+  const noDocs = e => /BMXAA8781E|BMXAA4216E|BMXAA8727E|not found|HTTP 404/i.test(String(e?.message))
+  async function listAttachments(a) {
+    const r = await restPathOf(a, 'list_attachments')
+    if (r.missing) return { note: NOTE, found: false, object: r.o.name, where: R.where(r.filters, r.o.os) }
+    let j
+    try { j = await ctx.get(`${r.path}/doclinks`, {}) }
+    catch (e) { if (noDocs(e)) return { note: NOTE, found: true, object: r.o.name, key: String(a.key), attachments: [], count: 0, reason: `Maximo keeps no attachments on ${r.o.name} records (or this user cannot see them).` }; throw e }
+    const docs = (j?.member || []).map(docOf)
+    return { note: NOTE, found: true, object: r.o.name, key: String(a.key), count: docs.length, attachments: docs,
+      ...(docs.length ? { how_to_read: 'get_attachment with the same object and key and the attachment id reads its text (PDF, Word, Excel, text files; pictures have no text).' } : {}) }
+  }
+  async function getAttachment(a) {
+    if (a.id == null || a.id === '') throw usage('get_attachment needs id: an attachment id from list_attachments')
+    if (!ctx.getFile) throw new Error('reading attachment files is not available on this connection')
+    const r = await restPathOf(a, 'get_attachment')
+    if (r.missing) return { note: NOTE, found: false, object: r.o.name, where: R.where(r.filters, r.o.os) }
+    let list
+    try { list = (await ctx.get(`${r.path}/doclinks`, {}))?.member || [] } catch (e) { if (noDocs(e)) list = []; else throw e }
+    const hit = list.find(d => docOf(d).id === String(a.id))
+    if (!hit) return { note: NOTE, found: false, object: r.o.name, key: String(a.key), reason: `No attachment ${a.id} on ${r.o.key} ${a.key}. list_attachments gives the ids.`, attachments: list.map(docOf).slice(0, 20) }
+    const meta = docOf(hit)
+    if (meta.link_type && !/^FILE$/i.test(meta.link_type)) return { note: NOTE, found: true, attachment: meta, reason: `This attachment is a link (${meta.link_type}), not a file kept in Maximo; its target is not fetched.` }
+    const f = await ctx.getFile(`${r.path}/doclinks/${encodeURIComponent(meta.id)}`)
+    if (f.too_large) return { note: NOTE, found: true, attachment: meta, reason: `Not downloaded: the file is larger than this connection's ${f.limit_mb} MB limit for attachments.` }
+    return { note: NOTE, found: true, object: r.o.name, key: String(a.key), attachment: { ...meta, size_bytes: f.buf.length, type: f.mime || meta.type },
+      __file: { name: meta.file_name, mime: f.mime || meta.type || 'application/octet-stream', base64: f.buf.toString('base64') } }
+  }
   async function describeObject(a) {
     const os = osFor(a.object, R.allow)
     return { note: NOTE, ...(await describe(ctx.get, os, { allowPeople, app: apps.get(os) || '' })) }
@@ -710,6 +763,8 @@ export function makeTools(ctx) {
     switch (name) {
       case 'source_summary': return sourceSummary()
       case 'list_assets': return listAssets(a)
+      case 'list_attachments': return listAttachments(a)
+      case 'get_attachment': return getAttachment(a)
       case 'list_objects': return listObjects(a)
       case 'purchasing_status': return purchasing(a)
       case 'labour_summary': return labour(a)

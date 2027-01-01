@@ -694,6 +694,16 @@ export async function callMcpTool(id: string, toolName: string, args: Record<str
     return { error: 'MCP server returned no result' }
   }
   const norm = normalizeResult(result)
+  if (norm.nonText.some(t => t === 'resource' || t === 'image') && !norm.isError) {
+    // Files the server handed over (MCP embedded resources / images): read their text here, never pass base64 on.
+    const { readDocumentBlocks } = await import('./mcp-documents')
+    const documents = await readDocumentBlocks(result.content)
+    if (documents.length) {
+      const v = norm.value
+      norm.value = v && typeof v === 'object' && !Array.isArray(v) ? { ...(v as Record<string, unknown>), documents } : v == null ? { documents } : { result: v, documents }
+      norm.nonText = norm.nonText.filter(t => t !== 'resource' && t !== 'image')
+    }
+  }
   const serialized = typeof norm.value === 'string' ? norm.value : JSON.stringify(norm.value)
   const chars = serialized?.length || 0
   if (c.catalog_id === LITMUS_CATALOG_ID && tlsWarningIn(serialized || '')) {
