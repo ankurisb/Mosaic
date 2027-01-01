@@ -77,6 +77,46 @@ async function enumerateSources(): Promise<SourceRef[]> {
 // -- database adapter ---------------------------------------------------------
 // Reads the semantic model: identifier columns define asset nodes; dimension
 // columns define hierarchy nodes; co-occurrence in a row is the containment edge.
+// Which tables hold the *things* (assets, machines, equipment) and which column names them.
+// Every table with an identifier used to become an asset source, with its FIRST identifier as the
+// key: on a gold layer that made tenants (tenant_key), events and checksheet fields into "assets".
+// Now: entity tables are those named for a thing (dim_asset, assets, machines, equipment…); when a
+// source has none, tables whose identifier names a thing (machine_id) are used. The key prefers a
+// human-readable code (asset_code "P-204") over a surrogate id, and never a tenant/org/run column.
+const ENTITY_NOUN = '(asset|machine|equipment|device|meter|sensor|station|pump|tag|unit|instrument)'
+const ENTITY_TABLE = new RegExp(`(^|[._])(dim_)?${ENTITY_NOUN}s?$`, 'i')
+const ENTITY_ID = new RegExp(`^${ENTITY_NOUN}_?(code|tag|no|num|number|id|uuid|key)?$`, 'i')
+const NOT_ENTITY_ID = /^(tenant|org|organisation|organization|src|source|run|created|modified|updated|gateway|gridx|template|field|response|instance|event|row|downtime|assignment|segment|shift|date|hour|period)(_|$)/i
+export function pickEntityTables(raw: Map<string, { ids: string[]; dims: string[]; cols: string[] }>): Map<string, { ids: string[]; dims: string[]; label?: string }> {
+  const out = new Map<string, { ids: string[]; dims: string[]; label?: string }>()
+  const bareName = (t: string) => t.split('.').pop() || t
+  const keyFor = (table: string, t: { ids: string[]; cols: string[] }, entityTable: boolean): string | null => {
+    const cands = t.ids.filter(c => !NOT_ENTITY_ID.test(c))
+    const rank = (c: string) => {
+      const m = c.match(ENTITY_ID)
+      if (m) return /code|tag|no|num|number/i.test(m[2] || '') ? 0 : 1
+      if (entityTable && /^(id|code|uuid)$/i.test(c)) return 2
+      return 9
+    }
+    const best = cands.map(c => ({ c, r: rank(c) })).filter(x => x.r < 9).sort((a, b) => a.r - b.r)[0]
+    return best ? best.c : null
+  }
+  const labelFor = (t: { cols: string[] }, idCol: string): string | undefined => {
+    const stem = idCol.replace(/_?(code|tag|no|num|number|id|uuid|key)$/i, '')
+    const names = t.cols.filter(c => c !== idCol && /(name|label|title)$/i.test(c))
+    return names.find(c => stem && c.toLowerCase().startsWith(stem.toLowerCase())) || names[0] || t.cols.find(c => c !== idCol && looksLabelCol(c))
+  }
+  const entityTables = [...raw.keys()].filter(t => ENTITY_TABLE.test(bareName(t)))
+  const use = entityTables.length ? entityTables : [...raw.keys()]
+  for (const table of use) {
+    const t = raw.get(table)!
+    const idCol = keyFor(table, t, entityTables.length > 0)
+    if (!idCol) continue
+    out.set(table, { ids: [idCol], dims: t.dims.filter(d => d !== idCol), label: labelFor(t, idCol) })
+  }
+  return out
+}
+
 async function adaptDatabase(src: SourceRef): Promise<AdapterOut> {
   const nodes: GraphNode[] = []
   const edges: GraphEdge[] = []
@@ -84,17 +124,19 @@ async function adaptDatabase(src: SourceRef): Promise<AdapterOut> {
   if (!model.byKey.size) return { nodes, edges, note: 'no semantic model — run Describe first' }
 
   // group columns by table, classify
-  const tables = new Map<string, { ids: string[]; dims: string[]; label?: string }>()
+  const raw = new Map<string, { ids: string[]; dims: string[]; cols: string[] }>()
   for (const [key, f] of model.byKey) {
     const table = tableOf(key); if (!table) continue
     const col = colOf(key)
-    const t = tables.get(table) || { ids: [], dims: [] }
+    const t = raw.get(table) || { ids: [], dims: [], cols: [] }
     const role = f.role || null
+    t.cols.push(col)
     if (role === 'identifier' || (!role && isIdentifierName(col))) t.ids.push(col)
     else if (role === 'dimension') t.dims.push(col)
-    else if (!t.label && looksLabelCol(col)) t.label = col
-    tables.set(table, t)
+    raw.set(table, t)
   }
+  const tables = new Map<string, { ids: string[]; dims: string[]; label?: string }>()
+  for (const [table, t] of pickEntityTables(raw)) tables.set(table, t)
 
   const seen = new Set<string>()
   const addNode = (n: GraphNode) => { if (!seen.has(n.id)) { seen.add(n.id); nodes.push(n) } }

@@ -3,6 +3,12 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.254] - 2027-01-01
+### Fixed
+- Describe: draft keys are mapped back to the schema's own spelling. On Fabric the AI returned `dbo.t.col`, `t.col` and bare `col` in one draft, and about 40% of fields matched nothing. Keys that can't be mapped unambiguously are dropped, and duplicates keep the richer draft.
+- Describe: Save sends large drafts in chunks of 400 (the server takes 500 per call), so a wide lakehouse can be saved in one click.
+- Asset graph from databases: assets now come from tables named for a thing (dim_asset, assets, machines, equipment…), keyed by a readable code (asset_code) before a surrogate id, and labelled by the matching name column. Before, every table with an identifier became an asset source keyed by its first identifier: on a gold layer that made tenants (tenant_key), events and checksheet fields into "assets". Sources without such a table fall back to tables whose id names a thing (machine_id).
+
 ## [1.6.253] - 2027-01-01
 ### Fixed
 - Describe on wide schemas: the whole schema went to the AI in one call, and a 23-table lakehouse (~250 columns) was cut off mid-JSON, so no field was drafted. Tables are now drafted in batches of about 60 columns, 3 at a time, and merged. A failed batch only loses its own tables, and the warning says so. Up to 24 tables are sampled.

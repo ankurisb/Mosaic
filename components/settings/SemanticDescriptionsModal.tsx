@@ -103,13 +103,18 @@ export default function SemanticDescriptionsModal({
         status: r.status ?? null, confidence: r.confidence ?? null,
         source: r.source ?? null, tags: Array.isArray(r.tags) ? r.tags : null,
       }))
-      const r = await fetch('/api/semantic', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'upsert', source_type: sourceType, source_id: sourceId, items }),
-      })
-      const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Save failed')
-      setMsg(`Saved ${d.saved} field${d.saved === 1 ? '' : 's'}.`)
+      // The server takes at most 500 items per call; a wide lakehouse drafts more, so save in chunks.
+      let saved = 0
+      for (let i = 0; i < items.length; i += 400) {
+        const r = await fetch('/api/semantic', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'upsert', source_type: sourceType, source_id: sourceId, items: items.slice(i, i + 400) }),
+        })
+        const d = await r.json()
+        if (!r.ok) throw new Error(`${d.error || 'Save failed'}${saved ? ` (${saved} fields were saved before this)` : ''}`)
+        saved += Number(d.saved) || 0
+      }
+      setMsg(`Saved ${saved} field${saved === 1 ? '' : 's'}.`)
       await load()
     } catch (e) { setError(e instanceof Error ? e.message : 'Save failed') }
     finally { setSaving(false) }

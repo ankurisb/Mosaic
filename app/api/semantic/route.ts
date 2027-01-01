@@ -392,7 +392,11 @@ export async function POST(req: Request) {
       // introspectSchema's table cap can't inject fields the dictionary never saw.
       const knownKeys = new Set(extractSchemaFields(schema).map(f => f.object_key))
       const mergedCols = mergeCatalogColumns(columnItems, catalog, knownKeys)
-      const draft = [...tableItems, ...mergedCols]
+      // Map every key back to the schema's own spelling (the AI drops `dbo.` and the like).
+      const { normalizeDraftKeys } = await import('@/lib/semantic-keys')
+      const norm = normalizeDraftKeys([...tableItems, ...mergedCols] as Array<{ object_type: string; object_key: string; role?: string | null; description?: string | null }>, knownKeys)
+      if (norm.remapped || norm.dropped) log.info({ service: 'api_semantic', source_id, remapped: norm.remapped, dropped: norm.dropped }, 'draft keys normalised')
+      const draft = norm.items as typeof mergedCols
       if (draft.length === 0) {
         log.warn({ service: 'api_semantic', source_id, descOk: descRes.ok, structOk: structRes.ok,
           descItems: descRes.items?.length ?? 0, structItems: structRes.items?.length ?? 0, catalogItems: catalog.length },
