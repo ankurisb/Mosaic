@@ -80,6 +80,7 @@ describe('asset links: chat treats a confirmed pair as one machine', () => {
     const r = resolveEntities('show BOILER 77 work orders', [m2, i2])
     expect(r.matches[0].possible_links?.[0].label).toBe('Boiler_77')
     expect(catalogNote(r)).toMatch(/suggested link, not confirmed/)
+    expect(catalogNote(r)).toMatch(/record key there is "20001@NASHUA" \(identifier@site\)/)
   })
   it('a description shared by several assets in one source is not a name; a number-only alias is never matched in text', () => {
     const a = node('MX', '1@BEDFORD', 'Centrifugal Pump', { aliases: ['10001'] }), b = node('MX', '2@BEDFORD', 'Centrifugal Pump', { aliases: ['10002'] })

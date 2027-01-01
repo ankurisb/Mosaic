@@ -51,7 +51,7 @@ function layout(nodes: GNode[], edges: GEdge[]): { placed: Placed[]; width: numb
   const comps = new Map<string, GNode[]>()
   for (const n of nodes) { const r = find(n.id); (comps.get(r) || comps.set(r, []).get(r)!).push(n) }
 
-  const ROW_H = 118, COL_W = 150, COMP_GAP = 80, PAD = 48
+  const ROW_H = 118, COL_W = 150, COMP_GAP = 80, PAD = 48, PER_LINE = 14
   const placed: Placed[] = []
   // Groups are packed into shelves (left to right, wrapping at SHELF_W) so hundreds of small groups make a
   // readable block instead of one strip hundreds of times wider than tall.
@@ -59,18 +59,22 @@ function layout(nodes: GNode[], edges: GEdge[]): { placed: Placed[]; width: numb
   const measured = order.map(comp => {
     const rows = new Map<number, GNode[]>()
     for (const n of comp) { const r = RANK[n.kind] ?? 2; (rows.get(r) || rows.set(r, []).get(r)!).push(n) }
-    const rowKeys = [...rows.keys()].sort((a, b) => a - b)
-    let w = 0
-    rowKeys.forEach(rk => { rows.get(rk)!.sort((a, b) => a.label.localeCompare(b.label)); w = Math.max(w, rows.get(rk)!.length * COL_W) })
-    return { rows, rowKeys, w, h: rowKeys.length * ROW_H }
+    // A level with many nodes (a tenant's 240 machines) wraps every PER_LINE nodes instead of making one row
+    // tens of thousands of pixels wide.
+    const lines: GNode[][] = []
+    for (const rk of [...rows.keys()].sort((a, b) => a - b)) {
+      const row = rows.get(rk)!.sort((a, b) => a.label.localeCompare(b.label))
+      for (let i = 0; i < row.length; i += PER_LINE) lines.push(row.slice(i, i + PER_LINE))
+    }
+    const w = Math.max(...lines.map(l => l.length * COL_W))
+    return { lines, w, h: lines.length * ROW_H }
   })
   const total = measured.reduce((a, m) => a + m.w * m.h, 0)
   const SHELF_W = Math.max(1400, Math.max(...measured.map(m => m.w)), Math.sqrt(total * 1.8))
   let xCursor = PAD, yShelf = PAD, shelfH = 0, maxX = 0
   for (const m of measured) {
     if (xCursor > PAD && xCursor + m.w > SHELF_W) { xCursor = PAD; yShelf += shelfH + COMP_GAP; shelfH = 0 }
-    m.rowKeys.forEach((rk, ri) => {
-      const row = m.rows.get(rk)!
+    m.lines.forEach((row, ri) => {
       const startX = xCursor + (m.w - row.length * COL_W) / 2
       row.forEach((n, i) => { placed.push({ ...n, x: startX + i * COL_W + COL_W / 2, y: yShelf + ri * ROW_H + 30 }) })
     })
@@ -381,7 +385,7 @@ const AE_CSS = `
 .ae-search input{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size:12.5px}
 .ae-search input:focus{outline:none;border-color:var(--accent)}
 .ae-hits{margin-top:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-md);max-height:320px;overflow:auto}
-.ae-hits button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:7px 10px;border:0;background:transparent;color:var(--text);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.ae-hits button{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;width:100%;padding:7px 10px;border:0;background:transparent;color:var(--text);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .ae-hits button:hover{background:var(--bg3)}
 .ae-nlabel{font-family:var(--font-sans);font-size:11px;fill:var(--text)}
 .ae-nlabel.mono{font-family:var(--font-mono);font-size:10px}

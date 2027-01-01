@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.243] - 2027-01-01
+### Fixed
+- Chat routing note gives the record key as well as the system ("BOILER 13387" → 23387@NASHUA), so the first
+  lookup is the right one.
+- Asset Explorer: a level with many nodes wraps every 14 (one group of 240 machines was 37,000 px wide);
+  search results keep names on one line.
+
 ## [1.6.242] - 2027-01-01
 ### Fixed
 - Asset graph: every node's properties (aliases, system, site, type) were lost when the graph was read, because
