@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.242] - 2027-01-01
+### Fixed
+- Asset graph: every node's properties (aliases, system, site, type) were lost when the graph was read, because
+  the SQLite adapter already parses JSON text and it was parsed again. Chat now matches asset numbers given as
+  aliases, and the Explorer shows each node's system and properties.
+- Developer API keys: scopes stored as ["read","write"] fell back to read-only for the same reason.
+
 ## [1.6.241] - 2027-01-01
 ### Fixed
 - Asset Explorer: groups are packed into rows instead of one long strip (hundreds of groups made the map about

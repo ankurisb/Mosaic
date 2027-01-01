@@ -83,7 +83,9 @@ export async function validateDevApiKey(
 
   // Parse scopes
   let scopes: DevApiScope[] = ['read']
-  try { scopes = JSON.parse(row.scopes as string) } catch { }
+  // The SQLite adapter may hand the column back already parsed; parsing an array again failed and silently
+  // reduced every key to read-only.
+  { const v = Array.isArray(row.scopes) ? row.scopes : (() => { try { return JSON.parse(String(row.scopes ?? '')) } catch { return null } })(); if (Array.isArray(v) && v.length) scopes = v as DevApiScope[] }
 
   // Check required scopes
   for (const s of requiredScopes) {

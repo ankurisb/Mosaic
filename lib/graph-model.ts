@@ -137,8 +137,11 @@ export async function loadGraph(): Promise<Graph> {
   return { nodes, edges }
 }
 
-function safeJson(s: string): Record<string, unknown> {
-  try { const v = JSON.parse(s || '{}'); return v && typeof v === 'object' ? v as Record<string, unknown> : {} } catch { return {} }
+// The SQLite adapter already parses JSON-looking TEXT (lib/db.ts), Postgres returns text: accept both. (Parsing
+// an already-parsed object failed and silently emptied every node's props: aliases, system, site, type.)
+function safeJson(s: unknown): Record<string, unknown> {
+  if (s && typeof s === 'object' && !Array.isArray(s)) return s as Record<string, unknown>
+  try { const v = JSON.parse(String(s || '{}')); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {} } catch { return {} }
 }
 
 // Upsert a batch of nodes/edges in one transaction-ish pass. Deterministic ids

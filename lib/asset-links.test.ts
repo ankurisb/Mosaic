@@ -112,3 +112,20 @@ describe('asset links: MCP sources in the graph build', () => {
     vi.doUnmock('./db'); vi.doUnmock('./mcp-gateway'); vi.doUnmock('./mcp-oee')
   })
 })
+
+describe('graph props survive the database round trip', () => {
+  it('loadGraph keeps props whether the adapter returns them parsed (SQLite) or as text (Postgres)', async () => {
+    vi.resetModules()
+    const rows = [
+      { id: 'a', source_type: 'mcp', source_id: 'MX', kind: 'asset', natural_key: '1@S', label: 'PUMP 1', props: { system: 'Maximo', aliases: ['1'] }, status: 'active' },
+      { id: 'b', source_type: 'mcp', source_id: 'MX', kind: 'asset', natural_key: '2@S', label: 'PUMP 2', props: '{"system":"Maximo","aliases":["2"]}', status: 'active' },
+    ]
+    let call = 0
+    vi.doMock('./db', () => ({ getDb: () => (async () => (call++ === 0 ? rows : [])) as unknown, nowExpr: () => 'now' }))
+    const { loadGraph } = await import('./graph-model')
+    const g = await loadGraph()
+    expect(g.nodes.map(n => n.props.system)).toEqual(['Maximo', 'Maximo'])
+    expect(g.nodes[0].props.aliases).toEqual(['1'])
+    vi.doUnmock('./db')
+  })
+})
