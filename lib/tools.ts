@@ -4657,30 +4657,35 @@ export async function introspectSchema(connectionId: string): Promise<CachedSche
         : new mssql.ConnectionPool(config as ConstructorParameters<typeof mssql.ConnectionPool>[0])
       await pool.connect()
       try {
+        // Catalog views in UPPER CASE: Fabric warehouses and lakehouse SQL endpoints use a
+        // case-sensitive (BIN2) collation, where `information_schema.tables` is "Invalid object
+        // name". Views are included (a Fabric warehouse often exposes its gold layer as views).
+        // Columns come back in ONE query for the chosen tables, not one round trip per table.
         const tRes = await pool.request().query(
-          `SELECT TOP ${MAX_TABLES + 1} TABLE_SCHEMA, TABLE_NAME
-             FROM information_schema.tables
-            WHERE TABLE_TYPE='BASE TABLE'
-            ORDER BY TABLE_SCHEMA, TABLE_NAME`,
+          `SELECT TOP ${MAX_TABLES + 1} TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE
+             FROM INFORMATION_SCHEMA.TABLES
+            WHERE TABLE_TYPE IN ('BASE TABLE','VIEW')
+              AND TABLE_SCHEMA NOT IN ('sys','INFORMATION_SCHEMA','queryinsights')
+            ORDER BY CASE WHEN TABLE_TYPE='BASE TABLE' THEN 0 ELSE 1 END, TABLE_SCHEMA, TABLE_NAME`,
         )
         const tRows = tRes.recordset as Array<{ TABLE_SCHEMA: string; TABLE_NAME: string }>
         const truncated = tRows.length > MAX_TABLES
-        const out: CachedSchema['tables'] = []
-        for (const t of tRows.slice(0, MAX_TABLES)) {
-          const cRes = await pool.request()
-            .input('s', t.TABLE_SCHEMA).input('n', t.TABLE_NAME)
-            .query(
-              `SELECT TOP ${MAX_COLS_PER_TBL} COLUMN_NAME, DATA_TYPE
-                 FROM information_schema.columns
-                WHERE TABLE_SCHEMA=@s AND TABLE_NAME=@n
-                ORDER BY ORDINAL_POSITION`,
-            )
-          const cRows = cRes.recordset as Array<{ COLUMN_NAME: string; DATA_TYPE: string }>
-          out.push({
-            schema: t.TABLE_SCHEMA, name: t.TABLE_NAME,
-            columns: cRows.map(c => ({ name: c.COLUMN_NAME, type: c.DATA_TYPE })),
-          })
+        const chosen = tRows.slice(0, MAX_TABLES)
+        const byTable = new Map<string, Array<{ name: string; type: string }>>()
+        for (const t of chosen) byTable.set(`${t.TABLE_SCHEMA}\u0000${t.TABLE_NAME}`, [])
+        if (chosen.length) {
+          const cRes = await pool.request().query(
+            `SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE, ORDINAL_POSITION
+               FROM INFORMATION_SCHEMA.COLUMNS
+              WHERE TABLE_SCHEMA NOT IN ('sys','INFORMATION_SCHEMA','queryinsights')
+              ORDER BY TABLE_SCHEMA, TABLE_NAME, ORDINAL_POSITION`,
+          )
+          for (const c of cRes.recordset as Array<{ TABLE_SCHEMA: string; TABLE_NAME: string; COLUMN_NAME: string; DATA_TYPE: string }>) {
+            const list = byTable.get(`${c.TABLE_SCHEMA}\u0000${c.TABLE_NAME}`)
+            if (list && list.length < MAX_COLS_PER_TBL) list.push({ name: c.COLUMN_NAME, type: c.DATA_TYPE })
+          }
         }
+        const out: CachedSchema['tables'] = chosen.map(t => ({ schema: t.TABLE_SCHEMA, name: t.TABLE_NAME, columns: byTable.get(`${t.TABLE_SCHEMA}\u0000${t.TABLE_NAME}`) || [] }))
         return { connection_id: connectionId, dialect, fetched_at: stamp(), tables: out, truncated }
       } finally { await pool.close() }
     }

@@ -44,14 +44,28 @@ The Mosaic server must reach that host on **TCP 1433**, and `login.microsoftonli
 3. Fill in: Host (the connection string), Port 1433, Database name (the lakehouse/warehouse), Client ID, Client secret, Tenant ID, and a description of what the lakehouse holds (it helps Mosaic route questions).
 4. Click **Run setup checks**, fix anything marked **Fix**, then **Save**.
 
+## 6. Teach Mosaic what the lakehouse holds
+
+A connection alone lets Mosaic query the lakehouse when a question names it. To have questions like *"how much downtime did P-204 have?"* go there without naming it, do three things once:
+
+1. **Describe.** Settings → Data sources → Databases → the connection → **Describe** → **Analyze with AI**. Mosaic samples the tables (dimension tables such as `dim_asset` first) and proposes a meaning, role and unit for each column. Review the proposals and **Save**; correct anything wrong, such as a unit.
+2. **Rebuild the asset map.** **Asset Explorer** (in the left menu) → **Rebuild / Sync**. Identifier columns (for example the asset code in `dim_asset`) become assets Mosaic can find by name, and links to the same equipment in other systems (Maximo, Ignition) show up as suggestions to confirm.
+3. **Write a description** on the connection, in a sentence or two: the plant or customer, the main assets and what the tables cover, and anything to leave out. Example: *"FactoryOS gold layer for the CES demo plant: P-204 feed pump and STR-204 strainer, downtime, OEE by day/hour/shift, telemetry, and checksheets (strainer cleaning, job permits). Tables or rows flagged as test (cs_zz_test_*, qa_is_test) are not real."*
+
+Run Describe again after the lakehouse gains tables; Mosaic flags schema changes on its own.
+
+## Find it later
+
+**Settings → Data sources → Industrial connectors → Microsoft Fabric** lists every Fabric, Synapse and Azure SQL connection signed in with Entra. Click the card to see the SQL endpoint, lakehouse, workspace, client and tenant IDs (the secret stays hidden), read-only state and description; **Run setup checks** runs the checks below on the saved connection, and **Edit settings** opens its form.
+
 ## What the setup checks tell you
 
 | Check | Passes when | Common causes when it fails |
 |---|---|---|
-| Address | Host is a Fabric (or Azure SQL / Synapse) SQL endpoint | Pasted the web URL instead of the SQL connection string |
+| Address | Host is a Fabric (or Azure SQL / Synapse) SQL endpoint | Pasted the web address (app.fabric.microsoft.com) instead of the SQL connection string |
 | Network | The host resolves and port 1433 answers | Outbound firewall or proxy blocks 1433 |
 | Sign-in (Entra) | Entra issues a token for the app | Wrong or expired secret (AADSTS7000215 / 7000222), wrong tenant (AADSTS90002), app not in tenant (AADSTS700016), Conditional Access (AADSTS53003) |
-| Lakehouse / warehouse access | Fabric accepts the app for that item | App not added to the workspace, tenant setting off, wrong item name (case-sensitive), capacity paused or trial ended |
+| Lakehouse / warehouse access | Fabric accepts the app for that item | App not added to the workspace, tenant setting off, wrong item name (case does not matter), a mistyped workspace part of the connection string (the connection is closed before sign-in), capacity paused or trial ended |
 | Tables | Tables are visible | 0 tables: the SQL endpoint has not synced new Delta tables yet (open the SQL analytics endpoint once), or the item is empty |
 | Read-only access | The app has no write permissions | The app has Contributor, Member or Admin: change it to Viewer |
 | Workspaces | The app sees only the workspaces you intended | Access granted more widely than needed |
@@ -61,7 +75,8 @@ The Mosaic server must reach that host on **TCP 1433**, and `login.microsoftonli
 
 ## Operating notes
 
-- **Secret expiry.** Entra secrets expire. Put the expiry date in your calendar; when it is close, create a new secret, paste it into the connection (other fields can stay blank) and run the checks again.
+- **Secret expiry.** Entra secrets expire. Put the expiry date in your calendar; when it is close, create a new secret, paste it into the connection (other fields can stay blank) and run the checks again. An expired secret shows as **AADSTS7000222** in the checks and in chat.
+- **Time zones in the data.** Check what time zone the pipeline writes. Columns named for one zone can hold another (in one lakehouse, `*_ist` columns held Pacific time), and Mosaic reports what the value and its label say.
 - **Paused capacity / ended trial.** Queries fail with a capacity message; Mosaic says so instead of returning empty results. Resume the capacity or move the workspace to an active one.
 - **Throttling.** Trial and small capacities throttle under load (Fabric answers *too many requests*). Mosaic limits parallel queries per connection; heavy dashboards may take longer.
 - **New tables not visible.** The SQL analytics endpoint syncs lakehouse Delta tables in the background, usually within a minute; right after a load, a new table may be missing for a short time.

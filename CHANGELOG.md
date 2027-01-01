@@ -3,6 +3,13 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.252] - 2027-01-01
+### Fixed
+- SQL Server schema introspection failed on Fabric ("Invalid object name 'information_schema.tables'"): Fabric uses a case-sensitive collation, so catalog views are now written `INFORMATION_SCHEMA.*`. Views are included as well as tables, and all columns come back in one query rather than one round trip per table.
+- Fabric setup checks: pasting the Fabric web address stops at Address with a copy-the-SQL-connection-string fix, instead of timing out on 1433 as if a firewall were at fault. A dropped connection on a Fabric host now points first to a mistyped workspace part of the connection string. The wrong-lakehouse fix no longer says names are case-sensitive (they are not).
+### Docs
+- FABRIC.md: "Teach Mosaic what the lakehouse holds" (Describe, asset map, description), "Find it later" (Industrial connectors card), expired-secret code, a time-zone note, and updated check causes.
+
 ## [1.6.251] - 2027-01-01
 ### Fixed
 - SQL Server schema introspection built its own SQL-login config and ignored Entra service-principal sign-in, so the schema of every Fabric, Synapse and Azure SQL connection failed to load ("Authentication token is missing in the federated authentication message"). Chat then had no table list for the source, and Describe could not run. It now uses the same config as queries, with a 60 s introspection timeout.

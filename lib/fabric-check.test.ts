@@ -72,7 +72,7 @@ describe('fabric-check', () => {
     expect(step(await run('Cannot open database "lh_gld" requested by the login.'), 'database')?.detail).toMatch(/"lh_gold" was not found/)
     expect(step(await run('The capacity for this workspace is paused.'), 'database')?.fix).toMatch(/Resume the capacity/)
     expect(step(await run('Request was throttled: TooManyRequests for capacity'), 'database')?.detail).toMatch(/throttling/)
-    expect(step(await run('Connection lost - socket hang up'), 'database')?.detail).toMatch(/closed the connection during the encrypted handshake/)
+    expect(step(await run('Connection lost - socket hang up'), 'database')?.detail).toMatch(/closed the connection before sign-in finished/)
   })
   it('warns on an empty endpoint (metadata not synced) and on write permissions', async () => {
     const empty = await runFabricChecks(IN, deps({ sqlMap: { 'INFORMATION_SCHEMA.TABLES': [] } }))
@@ -98,5 +98,15 @@ describe('fabric-check', () => {
     const md = fabricReportMarkdown(r, 'CES')
     expect(md).not.toContain('s3cret')
     expect(md).toContain('| Sign-in (Entra) | PASS |')
+  })
+})
+
+describe('fabric-check address mistakes', () => {
+  it('stops at the web address with a copy-the-SQL-string fix', async () => {
+    const r = await runFabricChecks({ host: 'app.fabric.microsoft.com', port: 1433, database: 'lh_gold', tenantId: '00000000-0000-0000-0000-000000000000', clientId: '00000000-0000-0000-0000-000000000000', clientSecret: 'x' }, {} as never)
+    expect(r.ok).toBe(false)
+    expect(r.steps).toHaveLength(1)
+    expect(r.steps[0].detail).toMatch(/web address/)
+    expect(r.steps[0].fix).toMatch(/SQL connection string/)
   })
 })

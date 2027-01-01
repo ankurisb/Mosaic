@@ -64,11 +64,13 @@ export function explainSqlError(e: unknown, input: Pick<FabricInput, 'database'>
   const m = msg.toLowerCase()
   const item = kind === 'fabric' ? 'lakehouse or warehouse' : 'database'
   if (/aadsts\d+/i.test(msg)) return explainAadsts(msg)
-  if (/socket hang up|econnreset/.test(m)) return { cause: 'The SQL endpoint closed the connection during the encrypted handshake.', fix: 'Check that nothing between Mosaic and Azure inspects or rewrites TLS on port 1433 (proxy/firewall TLS inspection). Mosaic 1.6.224+ is required for Fabric.' }
+  // Fabric's gateway answers for ANY <tenant>-<workspace> host name and drops the connection when the
+  // workspace part is unknown, so a mistyped connection string is the usual cause, not TLS inspection.
+  if (/socket hang up|econnreset/.test(m)) return { cause: 'The SQL endpoint closed the connection before sign-in finished.', fix: kind === 'fabric' ? 'Most often the SQL connection string is wrong (the workspace part after the dash): copy it again from the item → Settings → SQL analytics endpoint. If it is right, check that nothing between Mosaic and Azure inspects or rewrites TLS on port 1433.' : 'Check that nothing between Mosaic and Azure inspects or rewrites TLS on port 1433 (proxy or firewall TLS inspection).' }
   if (/etimeout|timeout|failed to connect/.test(m) && !/login/.test(m)) return { cause: 'No answer from the SQL endpoint in time.', fix: 'Allow outbound TCP 1433 from the Mosaic server to *.datawarehouse.fabric.microsoft.com (and *.database.windows.net), or raise the connect timeout.' }
   if (/capacity/.test(m) && /(paused|suspend|not active|inactive|deactivat|expired)/.test(m)) return { cause: 'The Fabric capacity behind this workspace is paused, suspended or its trial has ended.', fix: 'Resume the capacity (Azure portal → Fabric capacity → Resume) or assign the workspace to an active capacity.' }
   if (/(too many requests|throttl|capacity limit|\b430\b|exceeded the .*limit)/.test(m)) return { cause: 'Fabric is throttling this capacity (too many requests or capacity limits reached).', fix: 'Try again shortly; reduce parallel queries, or move to a larger capacity. Trial capacities throttle early.' }
-  if (/cannot open database|database .* (does not exist|not found)|invalid object name/.test(m)) return { cause: `The ${item} "${input.database}" was not found on this endpoint.`, fix: `Use the exact ${item} name as shown in the workspace (case-sensitive), and the SQL connection string of the same workspace.` }
+  if (/cannot open database|database .* (does not exist|not found)|invalid object name/.test(m)) return { cause: `The ${item} "${input.database}" was not found on this endpoint.`, fix: `Check the ${item} name as shown in the workspace (spelling; case does not matter), and that the SQL connection string belongs to the same workspace.` }
   if (/login failed|token-identified principal|not authorized|permission/.test(m)) return {
     cause: kind === 'fabric'
       ? 'Fabric accepted the sign-in but refused access for this app.'
@@ -94,6 +96,12 @@ export async function runFabricChecks(input: FabricInput, deps: FabricDeps): Pro
 
   // address
   if (!host) { add({ id: 'address', title: 'Address', status: 'fail', detail: 'No host entered.', fix: 'Paste the SQL connection string from the lakehouse or warehouse settings (SQL analytics endpoint).' }); return finish() }
+  // The Fabric web portal (app.fabric.microsoft.com, or a browser link to the item) is the most common
+  // wrong paste: it is not a SQL endpoint and only times out on 1433, which reads like a firewall problem.
+  if (/(^|\.)(app\.)?(fabric|powerbi)\.(microsoft\.com|com)$/i.test(host) && !/\.datawarehouse\./i.test(host) || /^https?:\/\//i.test(String(input.host || '').trim())) {
+    add({ id: 'address', title: 'Address', status: 'fail', detail: `${host} is the Fabric web address, not the SQL endpoint.`, fix: 'Open the lakehouse or warehouse → Settings → SQL analytics endpoint → copy the SQL connection string (it ends in .datawarehouse.fabric.microsoft.com).' })
+    return finish()
+  }
   if (!input.database) add({ id: 'address', title: 'Address', status: 'fail', detail: 'No lakehouse or warehouse name entered.', fix: 'Enter the item name exactly as shown in the workspace (e.g. lh_gold).' })
   else add({ id: 'address', title: 'Address', status: kind === 'other' ? 'warn' : 'pass',
     detail: kind === 'fabric' ? `Fabric SQL endpoint ${host}, item "${input.database}".` : kind === 'other' ? `${host} is not a Fabric, Azure SQL or Synapse address; continuing as SQL Server with Entra sign-in.` : `${kind === 'synapse' ? 'Azure Synapse' : 'Azure SQL'} ${host}, database "${input.database}".`,
