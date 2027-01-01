@@ -1,18 +1,18 @@
 # Connector logos
 
-Official vendor logos for the Industrial connectors cards (Settings → Data sources → Industrial connectors).
-Mosaic serves them itself (no CDN), so they also work air-gapped.
+Vendor logos for the Industrial connectors cards (Settings → Data sources → Industrial connectors). Mosaic serves them
+itself (no CDN), so they also work air-gapped.
 
-File name = connector id, `.svg` preferred, `.png` accepted (square-ish, ≥ 128 px, transparent background):
+Two files per connector, named by connector id:
 
-| Connector | File |
+| File | Use |
 |---|---|
-| Ignition (Inductive Automation) | `ignition.svg` |
-| PTC Kepware | `kepware.svg` |
-| Litmus Edge | `litmus.svg` |
-| OPC UA (OPC Foundation) | `opcua.svg` |
-| IBM Maximo | `maximo.svg` |
-| Microsoft Fabric | `fabric.svg` |
+| `<id>.png` | light theme: the vendor's logo on a transparent background |
+| `<id>-dark.png` | dark theme: the same logo with its dark lettering turned light and its brand colours kept |
 
-Use the files from each vendor's official brand or partner kit and follow its usage rules (clear space, no recolouring
-or distortion). A missing file shows the connector's initials instead.
+PNG, transparent background, 96 px high (shown at 28–32 px, sharp on high-density screens), margins trimmed.
+Current set: ignition, kepware, litmus, opcua, maximo, pi (AVEVA), fabric, thingsboard.
+
+A missing `<id>.png` shows the connector's initials; a missing `-dark` file falls back to the light logo.
+Follow each vendor's brand rules (clear space, no recolouring beyond a light version for dark backgrounds, no
+distortion) and check partner-use terms before a customer-facing release.

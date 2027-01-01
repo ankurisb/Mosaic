@@ -108,7 +108,7 @@ export default function IndustrialDetail({ logoId, title, guide, conns, managerR
       <div className="idt-panel">
         <div className="idt-top">
           <div className="idt-titlewrap">
-          {logoId && <ConnectorLogo id={logoId} name={title} size={40} />}
+          {logoId && <ConnectorLogo id={logoId} name={title} height={32} />}
           <div style={{ minWidth: 0 }}>
             <div className="idt-kicker">Industrial connector</div>
             <h2 className="idt-h">{title}</h2>
@@ -253,7 +253,7 @@ export function FabricDetail({ conns, onClose, onConnect, onEdit }: { conns: DbC
       <div className="idt-panel">
         <div className="idt-top">
           <div className="idt-titlewrap">
-            <ConnectorLogo id="fabric" name="Microsoft Fabric" size={40} />
+            <ConnectorLogo id="fabric" name="Microsoft Fabric" height={32} />
             <div style={{ minWidth: 0 }}>
               <div className="idt-kicker">Data platform</div>
               <h2 className="idt-h">Microsoft Fabric</h2>

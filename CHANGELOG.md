@@ -3,6 +3,11 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.259] - 2027-01-01
+### Changed
+- Industrial connectors: the vendor logos (Ignition, Kepware, Litmus, OPC UA, IBM Maximo, AVEVA, Microsoft Fabric; ThingsBoard on file) are shown on the cards and in the detail panel. Each has a light version and a dark version (dark lettering turned light, brand colours kept); the theme picks one by CSS. Files are self-hosted, 96 px high, with transparent backgrounds and trimmed margins. The initials tile remains the fallback.
+- Industrial connectors: removed the introductory paragraph under the page title.
+
 ## [1.6.258] - 2027-01-01
 ### Fixed
 - The AVEVA PI connector image was missing from the MCP manager's default image allowlist (`MCP_ALLOWED_IMAGES`) and from the pre-pull list, so provisioning failed with "not on the manager allowlist". A new test fails if any catalog connector image is missing from either list. Existing installs: add `ghcr.io/ankurisb/mosaic-pi-mcp` to `MCP_ALLOWED_IMAGES` if you override it, then recreate `mcp-manager`.
