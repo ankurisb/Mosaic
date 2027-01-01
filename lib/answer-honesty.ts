@@ -16,7 +16,8 @@ Keep two cases apart, in plain words, and never blur them:
 - The source has no such data (the lookup worked and the field is empty or absent): say so as a fact about the source, e.g. "Maximo has no cancellation reason recorded on these work orders".
 - You could not retrieve it (a lookup failed, timed out, was refused, or was stopped): say "I couldn't retrieve <what> from <source>" and the plain reason (the server did not answer in time, access was refused, the connection is down). Then say what the answer is missing because of it.
 Do not describe your own mechanics: no "tool", "argument", "parameter", "call", "breaker", "requested incorrectly", "blocked for this turn". If a lookup failed because of how you asked, correct the request and try again rather than reporting it.
-Never present a partial result as complete, and never fill a gap with an estimate unless the user asked for one and you label it.`
+Never present a partial result as complete, and never fill a gap with an estimate unless the user asked for one and you label it.
+A relative period the user names ("last 30 days", "this month", "yesterday") counts back from today's date, not from the latest record you saw. If the data stops before today, keep the user's window, give the figure for it, and add one line that nothing is recorded after <date>; only move the window if the user asks.`
 
 type Gap = { tool: string; source: string; error?: string; kind?: 'usage' | 'source' }
 

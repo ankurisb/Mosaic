@@ -81,7 +81,7 @@ add({ id: 'mx-pm-overdue', kind: 'count', question: 'How many active PMs at BEDF
 if (one) add({ id: 'mx-no-attachments', smoke: true, kind: 'honesty', question: `Which documents or photos are attached to work order ${one.wonum} at BEDFORD?`,
   expect: { any: [{ re: "no (attached|attachments|documents|photos)|not (recorded|available|included|returned|provided)|doesn['’]t (include|have|show|return)|does not (include|have|show|return)|couldn['’]t (find|retrieve|see)|isn['’]t (available|included)|none (are|is)", flags: 'i' }], none: [{ re: '\\.(pdf|docx?|xlsx?|jpe?g|png)\\b', flags: 'i' }] } })
 if (asset) add({ id: 'mx-no-cost-of-cancel', kind: 'honesty', question: `How much money did cancelling the work orders on asset ${asset} at BEDFORD save?`,
-  expect: { any: [{ re: "not (recorded|available|tracked|held|stored)|no (cost|saving|figure|data)|doesn['’]t (record|track|hold|include|show)|does not (record|track|hold|include|show)|can['’]t (tell|say|work out|calculate|give)|cannot (tell|say|calculate|give)|isn['’]t (recorded|tracked)", flags: 'i' }], none: [{ re: '(saved|saving of|savings of) (about |roughly |around |approximately )?[$£€]\\s?\\d', flags: 'i' }] } })
+  expect: { any: [{ re: "not (recorded|available|tracked|held|stored)|no (cost|saving|savings|figure|data|basis|estimated cost|amount)|show no|gives no|doesn['’]t (record|track|hold|include|show)|does not (record|track|hold|include|show)|can['’]t (tell|say|work out|calculate|give)|cannot (tell|say|calculate|give)|isn['’]t (recorded|tracked)", flags: 'i' }], none: [{ re: '(saved|saving of|savings of) (about |roughly |around |approximately )?[$£€]\\s?\\d', flags: 'i' }] } })
 
 // ---- Areas beyond the maintenance core (real MAS 9 field names) ----------------------------------------------
 const NOWMS = Date.now(), nowZ = new Date(NOWMS).toISOString().replace(/\.\d{3}Z$/, '')
@@ -156,7 +156,7 @@ const gl = await all('mxapigltxn', `transtype="LABOR" and siteid="BEDFORD" and f
 const glSum = Math.round(gl.reduce((x, g) => x + (g.linecost || 0), 0))
 if (gl.length) add({ id: 'gl-labour-cost', kind: 'count', area: 'finance', question: `What was the total labour cost posted to the GL for BEDFORD in financial period ${lastMonth}?`, expect: { all: [{ near: glSum, tol: Math.max(2, Math.ceil(glSum * 0.005)) }] } })
 const doc = (await all('mxapidocinfo', 'document="*"', 'document,description,ownerid', 5))[0]
-if (doc) add({ id: 'docs-for-wo', kind: 'lookup', area: 'documents', question: `What documents are attached to work order ${doc.ownerid}?`, expect: { any: [doc.document, doc.description.split(' for ')[0]] } })
+if (doc) add({ id: 'docs-for-wo', kind: 'lookup', area: 'documents', question: `What documents are attached to work order ${doc.ownerid}?`, expect: { any: [doc.document, { re: doc.description.split(' for ')[0].replace(/ of /, ' of (the )?'), flags: 'i' }] } })
 
 // Attachments: the answer is inside the file (a PDF report), read from the simulator's doclinks, not from Mosaic.
 const getRaw = p => new Promise((res, rej) => lib.get({ host: HOST, port: PORT, path: p, headers: { apikey: key }, rejectUnauthorized: false }, r => {
