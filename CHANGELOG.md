@@ -3,6 +3,10 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.261] - 2027-01-01
+### Changed
+- Data sources: on screens narrower than 720 px the sub-tab strip (Browse, Industrial connectors, Databases …) is one row that scrolls sideways, with no scrollbar, snapping to tabs, and the selected tab scrolled into view. On wider screens it wraps as before. The tabs are now a proper tablist (role and aria-selected).
+
 ## [1.6.260] - 2027-01-01
 ### Changed
 - Industrial connectors: logos sit in a fixed-width slot (108 px, up to 30 px high), so the connector titles line up whatever the logo's proportions.

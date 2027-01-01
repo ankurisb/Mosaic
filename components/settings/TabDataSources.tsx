@@ -70,6 +70,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   // Sources tab entirely. We push a synthetic history entry on pick and intercept the matching
   // Back (popstate) to return to the grid, so the first Back lands on Browse as expected.
   const pushedRef = useRef(false)
+  const tabStripRef = useRef<HTMLDivElement>(null)
   const returnTabRef = useRef<SubTab>('browse')   // where Back returns: Browse, or Industrial connectors
   useEffect(() => {
     function onPop() {
@@ -120,22 +121,38 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
     { id: 'limits',    label: 'Limits' },
   ]
 
+  useEffect(() => {
+    const el = tabStripRef.current?.querySelector<HTMLElement>('[data-active]')
+    if (el && tabStripRef.current && tabStripRef.current.scrollWidth > tabStripRef.current.clientWidth) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeTab])
+
   return (
     <div>
       {/* Tab strip */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '1px solid var(--border)', marginBottom: 24 }}>
+      {/* On a phone the strip is one row that scrolls sideways (the selected tab is scrolled into view). */}
+      <div className="ds-tabs" role="tablist" aria-label="Data source types" ref={tabStripRef}>
         {tabs.map(tab => (
-          <button key={tab.id} onClick={() => {
+          <button key={tab.id} role="tab" aria-selected={activeTab === tab.id} data-active={activeTab === tab.id || undefined} className="ds-tab" onClick={() => {
             // Manual tab selection is not a catalogue deep-link: clear any pending presets so a
             // re-mount of the target tab doesn't re-trigger its add-form/wizard from a stale pick.
             setDbPreset(null); setApiPreset(null); setFilePreset(null); setPrismPreset(null); setAbPreset(null); setMcpPreset(null)
             setActiveTab(tab.id)
           }}
-            style={{ padding: '10px 16px', fontSize: 13, fontWeight: activeTab === tab.id ? 600 : 400, color: activeTab === tab.id ? 'var(--text)' : 'var(--text3)', background: 'none', border: 'none', borderBottom: activeTab === tab.id ? '2px solid var(--accent-fg)' : '2px solid transparent', cursor: 'pointer', fontFamily: 'inherit', marginBottom: -1 }}>
+            >
             {tab.label}
           </button>
         ))}
       </div>
+      <style>{`
+.ds-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+.ds-tab { padding: 10px 16px; font-size: 13px; font-weight: 400; color: var(--text3); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-family: inherit; margin-bottom: -1px; white-space: nowrap; }
+.ds-tab[data-active] { font-weight: 600; color: var(--text); border-bottom-color: var(--accent-fg); }
+@media (max-width: 720px) {
+  .ds-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; border-bottom: none; box-shadow: inset 0 -1px 0 var(--border); scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+  .ds-tabs::-webkit-scrollbar { display: none; }
+  .ds-tab { flex: none; margin-bottom: 0; padding: 10px 14px; scroll-snap-align: start; }
+}
+`}</style>
 
       {activeTab === 'browse'    && <TabDataSourceCatalog onPick={onPick} />}
       {activeTab === 'databases' && <TabDatabases user={user} preset={dbPreset} />}
