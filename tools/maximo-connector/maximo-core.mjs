@@ -15,7 +15,7 @@
 // when the match is small enough to read in full (ROW_CAP), else per-value counts from Maximo; when
 // neither is possible the answer says it is partial and why. Nothing is silently cut.
 
-import { DENY as CATALOG_DENY, PEOPLE, PERSONAL_FIELD, readable, discover, describe, areaOf, AREA_LABEL, stripPersonal } from './maximo-catalog.mjs'
+import { DENY as CATALOG_DENY, PEOPLE, PERSONAL_FIELD, readable, discoverDetailed, describe, areaOf, kindOf, isPeople, AREA_LABEL, stripPersonal } from './maximo-catalog.mjs'
 
 export const OS = {
   workorders: { os: 'mxapiwodetail', key: 'wonum', date: 'reportdate', text: ['description'],
@@ -53,7 +53,7 @@ const DISTINCT_CAP = 300              // values counted one by one with count=1
 
 export function allowedOs(extra = '', discovered = null, allowPeople = true) {
   const set = new Set(BASE_ALLOW)
-  for (const s of discovered || []) if (readable(s, { allowPeople })) set.add(s)
+  for (const d of discovered || []) { const name = typeof d === 'string' ? d : d.name, app = typeof d === 'string' ? '' : d.app; if (readable(name, { allowPeople, app })) set.add(name) }
   for (const s of String(extra || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) if (!DENY.test(s) && (allowPeople || !PEOPLE.test(s))) set.add(s)
   return set
 }
@@ -99,7 +99,7 @@ export function osFor(name, allow) {
 
 // --- values and filters ------------------------------------------------------------------------------
 // People objects (person, labour, craft, crew, shift) also lose personal fields (address, birth date …).
-const tidyFor = os => PEOPLE.test(String(os)) ? r => stripPersonal(clean(r)) : clean
+const tidyFor = (os, app = '') => isPeople(String(os), app) ? r => stripPersonal(clean(r)) : clean
 const UNIT = { m: 6e4, h: 3.6e6, d: 8.64e7, w: 6.048e8, M: 2.592e9, y: 3.1536e10 }
 /** ISO time with offset from ISO / epoch ms / relative ("now", "now-30d", "-7d", "-6M", "-1y"). */
 export function isoTime(v, now = Date.now()) {
@@ -295,8 +295,10 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { wonum: { type: 'string' }, assetnum: { type: 'string' }, hazardid: { type: 'string' }, siteid: { type: 'string' } } } },
   { name: 'asset_downtime', description: 'Downtime from Maximo\'s asset status history (when assets went down and came back up): downtime hours and events per asset and by downtime code over a period (default last 90 days), assets still down, and availability for a single asset. Give an assetnum, a site or filters.',
     inputSchema: { type: 'object', properties: { assetnum: { type: 'string' }, siteid: { type: 'string' }, start: { type: 'string', description: 'Default now-90d' }, end: { type: 'string' }, filters: { type: 'object' } } } },
+  { name: 'source_summary', description: 'What this Maximo holds, by business area, as discovered on the server. Used by Mosaic to describe the source; no arguments.',
+    inputSchema: { type: 'object', properties: {} } },
   { name: 'list_objects', description: 'Every Maximo object structure this connection may read, grouped by business area (work, assets, plans, service desk, inventory, purchasing, labour, safety, finance, meters and inspections, failure codes, asset health, documents, KPIs, reference data). Use it to find the right object for a question outside work orders and assets, e.g. purchase orders (mxapipo), requisitions (mxapipr), receipts, invoices, vendors, contracts, labour, crafts, crews, hazards, incidents, problems, asset status history (downtime), meter readings, inspections, GL transactions, KPI history, asset health scores.',
-    inputSchema: { type: 'object', properties: { area: { type: 'string', description: 'Optional: one area, e.g. purchasing, labour, safety, servicedesk, finance, condition, health' } } } },
+    inputSchema: { type: 'object', properties: { area: { type: 'string', description: 'Optional: one area, e.g. purchasing, labour, safety, servicedesk, finance, condition, health' }, include_integration: { type: 'boolean', description: 'Also list IBM integration/reporting object structures (duplicates of the mxapi ones)' } } } },
   { name: 'describe_object', description: 'The fields of one Maximo object structure, from Maximo itself: name, type, label, length, whether it has a value list, a short description, and its child record lists (e.g. a purchase order\'s lines). No data. Call it before querying an object you have not used, so filters and fields use real names.',
     inputSchema: { type: 'object', properties: { object: { type: 'string', description: 'An object name or object structure, e.g. purchase orders, mxapipo, labour, mxapihazard' } }, required: ['object'] } },
   { name: 'query_records', description: `Generic read of any Maximo object structure this connection may read (list_objects shows them by area: purchasing, labour, safety, service desk, finance, meters, inspections, asset health, documents, KPIs …). Same filters, fields, order and limit as search_records; read-only. Use describe_object first for field names. ${FILTER_DOC}`,
@@ -337,12 +339,14 @@ export function makeTools(ctx) {
   async function ensure() {
     if (ctx.discover === false) return
     if (discovered && Date.now() - discoveredAt < 3.6e6) return
-    discovering ||= (async () => { const list = await discover(ctx.get); if (list) { discovered = list; R.setDiscovered(list) } discoveredAt = Date.now() })().finally(() => { discovering = null })
+    discovering ||= (async () => { const list = await discoverDetailed(ctx.get); if (list) { discovered = list.map(x => x.name); for (const x of list) apps.set(x.name, x.app); R.setDiscovered(list) } discoveredAt = Date.now() })().finally(() => { discovering = null })
     await discovering
   }
-  const byArea = () => {
+  const apps = new Map()   // object structure → securing application (apimeta authApp), for custom types
+  // IBM's integration/reporting duplicates are left out unless asked (kindOf 'integration').
+  const byArea = (withIntegration = false) => {
     const out = {}
-    for (const os of [...R.allow].sort()) (out[areaOf(os)] ||= []).push(os)
+    for (const os of [...R.allow].sort()) { if (!withIntegration && kindOf(os) === 'integration') continue; (out[areaOf(os, apps.get(os))] ||= []).push(os) }
     return out
   }
   // "workorder", "work orders", "WO", "mxapiwodetail" … all resolve to the same catalog entry (key, date, fields).
@@ -376,7 +380,7 @@ export function makeTools(ctx) {
     const [{ rows }, total] = await Promise.all([R.page(o.os, { filters, select, order: orderBy(a.order), limit, pageno: Number(a.page) || 1 }), R.count(o.os, filters)])
     const pn = Number(a.page) || 1
     return { note: NOTE, object: o.name, object_structure: o.os, where: R.where(filters, o.os) || '(none)', total, returned: rows.length, page: pn,
-      more: total > (pn - 1) * limit + rows.length ? `call again with page:${pn + 1} for the next rows` : undefined, rows: rows.map(tidyFor(o.os)) }
+      more: total > (pn - 1) * limit + rows.length ? `call again with page:${pn + 1} for the next rows` : undefined, rows: rows.map(tidyFor(o.os, apps.get(o.os))) }
   }
 
   async function getRecord(a) {
@@ -391,7 +395,7 @@ export function makeTools(ctx) {
     try { rows = (await R.page(o.os, { filters, select: `*${child}`, limit: 5 })).rows }
     catch (e) { if (!child || !/BMXAA8781E|BMXAA4216E/.test(String(e?.message))) throw e; rows = (await R.page(o.os, { filters, select: '*', limit: 5 })).rows }
     if (!rows.length) return { note: NOTE, found: false, object: o.name, where: R.where(filters, o.os) }
-    const out = { note: NOTE, found: true, object: o.name, record: tidyFor(o.os)(rows[0]), ...(rows.length > 1 ? { other_sites: rows.slice(1).map(r => r.siteid), warning: `${o.key} ${a.key} exists in ${rows.length} sites; pass siteid to choose` } : {}) }
+    const out = { note: NOTE, found: true, object: o.name, record: tidyFor(o.os, apps.get(o.os))(rows[0]), ...(rows.length > 1 ? { other_sites: rows.slice(1).map(r => r.siteid), warning: `${o.key} ${a.key} exists in ${rows.length} sites; pass siteid to choose` } : {}) }
     if (o.name === 'assets') {
       const r = rows[0]
       out.open_work_orders = await R.count('mxapiwodetail', { assetnum: r.assetnum, siteid: r.siteid, status: { in: ['WAPPR', 'APPR', 'WSCH', 'WMATL', 'INPRG', 'WPCOND'] } }).catch(e => `unknown: ${e.message}`)
@@ -669,21 +673,31 @@ export function makeTools(ctx) {
   }
 
   async function listObjects(a) {
-    const areas = byArea()
+    const areas = byArea(a.include_integration === true)
     const want = a.area ? String(a.area).toLowerCase() : null
     const pick = want ? Object.fromEntries(Object.entries(areas).filter(([k]) => k === want || AREA_LABEL[k]?.toLowerCase().includes(want))) : areas
     return { note: NOTE, source: discovered ? 'this Maximo\'s own list (apimeta)' : 'built-in list', readable: R.allow.size, offered_by_server: discovered?.length,
       people_data: allowPeople, areas: Object.fromEntries(Object.entries(pick).map(([k, v]) => [k, { label: AREA_LABEL[k], object_structures: v }])),
-      how_to_use: 'Use a name with query_records (or search/count/get_record) as object; describe_object shows its fields first.' }
+      custom: [...R.allow].filter(o => kindOf(o) === 'custom').map(o => ({ object_structure: o, area: areaOf(o, apps.get(o)), secured_by_application: apps.get(o)?.toUpperCase() || undefined })),
+      ...(a.include_integration ? {} : { integration_hidden: [...R.allow].filter(o => kindOf(o) === 'integration').length }),
+      how_to_use: 'Use a name with query_records (or search/count/get_record) as object; describe_object shows its fields first. custom lists object structures this site built itself.' }
+  }
+  // What this Maximo holds, for Mosaic's source description ("Holds: …"), from the object structures this
+  // connection may read (discovered on the server), grouped by area.
+  async function sourceSummary() {
+    const areas = byArea()
+    const holds = Object.entries(areas).filter(([k]) => k !== 'other' && k !== 'reference').map(([k, v]) => ({ area: k, label: AREA_LABEL[k], object_structures: v.length }))
+    return { system: 'IBM Maximo', holds, people_data: allowPeople, writes: 'maintenance work only (create work orders and service requests, work logs, status, field updates), each with a person\'s approval', source: discovered ? 'this Maximo\'s own list' : 'built-in list' }
   }
   async function describeObject(a) {
     const os = osFor(a.object, R.allow)
-    return { note: NOTE, ...(await describe(ctx.get, os, { allowPeople })) }
+    return { note: NOTE, ...(await describe(ctx.get, os, { allowPeople, app: apps.get(os) || '' })) }
   }
 
   async function call(name, a = {}) {
     await ensure()
     switch (name) {
+      case 'source_summary': return sourceSummary()
       case 'list_objects': return listObjects(a)
       case 'purchasing_status': return purchasing(a)
       case 'labour_summary': return labour(a)

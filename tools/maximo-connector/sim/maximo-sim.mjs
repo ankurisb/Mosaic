@@ -219,8 +219,9 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
     // Self-description, as MAS 9: the list of object structures and each one's field definitions.
     if (/^\/maximo\/(?:api|oslc)\/apimeta\/?$/i.test(u.pathname)) {
       if (fault.no_apimeta) return err(res, 404, 'BMXAA8727E', 'The OSLC resource apimeta was not found.')
-      const names = Object.keys(data).filter(k => k.startsWith('mx'))
-      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(names.map(n => ({ osName: n.toUpperCase(), schema: `api/jsonschemas/${n}`, href: `api/apimeta/${n}`, defaultPageSize: 100, useWith: 'INTEGRATION' }))))
+      const apps = data.__apps || {}
+      const names = Object.keys(data).filter(k => !k.startsWith('__') && Array.isArray(data[k]))
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(names.map(n => ({ osName: n.toUpperCase(), authApp: (apps[n] || n).toUpperCase(), schema: `api/jsonschemas/${n}`, href: `api/apimeta/${n}`, defaultPageSize: 100, useWith: 'INTEGRATION' }))))
       return
     }
     const js = /^\/maximo\/(?:api|oslc)\/jsonschemas\/([a-z0-9_]+)$/i.exec(u.pathname)

@@ -345,6 +345,50 @@ export async function listToolsForPrompt(id: string): Promise<{ tools: Array<{ n
   return { tools: out, note }
 }
 
+// --- what a source holds ----------------------------------------------------------------------------
+// A server may offer a read-only tool named source_summary (no arguments) that says what it holds, e.g. the
+// Maximo connector's business areas as discovered on that customer's server. Shown to the model as a "Holds:"
+// line, so a question that doesn't name the system still reaches it (gate run 31 Dec 2026: "assets with a risk
+// score of 80 or more" never tried Maximo; tool descriptions are cut at 160 characters, losing the area list).
+// Used only when an administrator has allowed the tool; cached in memory and in the database for 6 hours.
+const SUMMARY_TTL_MS = 6 * 3600_000
+const summaryCache = new Map<string, { text: string | null; at: number }>()
+export function _resetSummaryCache() { summaryCache.clear() }
+
+export function summaryText(v: unknown): string | null {
+  const o = (v && typeof v === 'object' ? v : {}) as { holds?: unknown; summary?: unknown }
+  if (typeof o.summary === 'string' && o.summary.trim()) return sanitizeToolText(o.summary, 700)
+  if (Array.isArray(o.holds)) {
+    const parts = o.holds.map(h => typeof h === 'string' ? h : (h && typeof h === 'object') ? [(h as { label?: unknown }).label, (h as { examples?: unknown }).examples].filter(Boolean).map(String).join(': ') : '').filter(Boolean)
+    if (parts.length) return sanitizeToolText(parts.join('; '), 700)
+  }
+  return null
+}
+
+export async function sourceSummary(id: string, ctx?: McpCallCtx): Promise<string | null> {
+  const hit = summaryCache.get(id)
+  if (hit && Date.now() - hit.at < SUMMARY_TTL_MS) return hit.text
+  let conn: ConnRow & { source_summary?: string | null; source_summary_at?: string | null }
+  try { conn = await loadConn(id) } catch { return null }
+  try {
+    const rows = await getDb()`SELECT source_summary, source_summary_at FROM mcp_connections WHERE id=${id}` as Array<{ source_summary?: string | null; source_summary_at?: string | null }>
+    const at = rows[0]?.source_summary_at ? Date.parse(String(rows[0].source_summary_at)) : 0
+    if (rows[0] && at && Date.now() - at < SUMMARY_TTL_MS) { summaryCache.set(id, { text: rows[0].source_summary ?? null, at }); return rows[0].source_summary ?? null }
+  } catch { /* column not there yet: fetch live */ }
+  let text: string | null = null
+  try {
+    const inv = await refreshTools(id)
+    if (inv.snapshot['source_summary'] && inv.policy['source_summary'] === 'allow') {
+      const r = await callMcpTool(id, 'source_summary', {}, { ...(ctx || {}), userId: ctx?.userId || 'system', userEmail: ctx?.userEmail || 'system', userRole: ctx?.userRole || 'admin' } as McpCallCtx) as { result?: unknown; error?: unknown }
+      if (!r.error) text = summaryText(r.result)
+    }
+  } catch { text = null }
+  summaryCache.set(id, { text, at: Date.now() })
+  try { await getDb()`UPDATE mcp_connections SET source_summary=${text}, source_summary_at=${new Date().toISOString()} WHERE id=${id}` } catch { /* best effort */ }
+  void conn
+  return text
+}
+
 /** "node_id*, start_time, aggregate_function (Interpolative|Minimum|Maximum|Average)" — exact argument
  *  names (required marked *) so the model stops guessing names like "search" or "processing_interval_ms". */
 export function argSummary(schema: unknown): string | undefined {

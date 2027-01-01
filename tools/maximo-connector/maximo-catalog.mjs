@@ -22,7 +22,7 @@ export const DENY = new RegExp([
 // People and their work records: names, crafts, labour codes, crews, shifts, person groups, qualifications.
 export const PEOPLE = /person|^mxapilabor|craft|amcrew|crew|shift|pergroup|qualif/i
 // Fields removed from every row of a people object (and from person-like children elsewhere).
-export const PERSONAL_FIELD = /phone|email|sms|pcard|procurementcard|cardnum|cardverification|bankaccount|banknum|hiredate|terminationdate|lastevaldate|nextevaldate|vip|addressline|address[0-9]|^address$|city|postalcode|zip|county|stateprovince|birth|ssn|social|wage|salary|payrate|^pay|homephone|personal|emergency|driverlicense|licensenum|pager|imaddress|^im|wfmailelection|sendersysid|regioncode|country$/i
+export const PERSONAL_FIELD = /phone|email|sms|pcard|procurementcard|cardnum|cardverification|bankaccount|banknum|hiredate|terminationdate|lastevaldate|nextevaldate|vip|address|city|postalcode|zip|county|stateprovince|birth|ssn|social|wage|salary|payrate|^pay|homephone|personal|emergency|driverlicense|licensenum|pager|imaddress|^im|wfmailelection|sendersysid|regioncode|country$/i
 
 const AREA_RULES = [
   ['purchasing', /^mxapi(po|pr|receipt|rcvrotitm|invoice|vendor|vendormstr|contract|commodity|servitem|cntbook|invvendor|billtoshipto|shipment)/],
@@ -45,18 +45,49 @@ export const AREA_LABEL = {
   work: 'Work orders and work logs', assets: 'Assets and locations', plans: 'PMs, job plans, projects and schedules',
   servicedesk: 'Service desk (requests, incidents, problems)', inventory: 'Inventory, items, storerooms and tools',
   purchasing: 'Purchasing (requisitions, orders, receipts, invoices, vendors, contracts)', labour: 'Labour, crafts, people, crews and shifts',
-  safety: 'Safety (hazards, precautions)', finance: 'Finance (GL accounts and transactions)', condition: 'Meters, readings and inspections',
-  failure: 'Failure codes', health: 'Asset health and predict scores', documents: 'Attachments and documents', kpi: 'KPIs',
+  safety: 'Safety (hazards, precautions)', finance: 'Finance (GL accounts and transactions)', condition: 'Meters, readings, condition monitoring and inspections',
+  failure: 'Failure codes (problem, cause, remedy)', health: 'Asset health, predicted risk, criticality and end-of-life scores (Health and Predict)', documents: 'Attachments and documents', kpi: 'KPIs',
   reference: 'Sites, organisations, domains and classifications', other: 'Other',
 }
-export const areaOf = os => (AREA_RULES.find(([, re]) => re.test(String(os).toLowerCase())) || ['other'])[0]
+// Custom object structures (a customer's own, any name) are placed by the Maximo application that secures them
+// (apimeta's authApp), e.g. a pump checklist secured by WOTRACK is work, one secured by PERSON is people data.
+const APP_RULES = [
+  ['purchasing', /^(po|pr|receipts?|invoice|companies|company|contract|purchcont|labcont|warranty|rfq|mastpc|leasecont)/],
+  ['labour', /^(labor|person|craft|crew|amcrew|shift|qual|pergroup|persongr|labrep)/],
+  ['safety', /^(hazard|precaut|lockout|tagout|safety|permit|wpermit)/],
+  ['servicedesk', /^(sr|incident|problem|creatsr|solution|tkclass|ticket)/],
+  ['inventory', /^(inventor|item|storeloc|invissue|invuse|invbal|tool|condcode|conditem)/],
+  ['work', /^(wotrack|quickrep|woactivity|assignmgr|worklog|wo)/],
+  ['plans', /^(pm|jobplan|route|sched|skd|proj|graph)/],
+  ['assets', /^(asset|location|operloc|locs|lbs|linear|comp)/],
+  ['condition', /^(meter|condmon|measure|insp)/],
+  ['failure', /^(failure)/],
+  ['health', /^(health|predict|apm|aio|ah)/],
+  ['finance', /^(chartofa|gl|coa|budget|finan)/],
+  ['documents', /^(doc)/],
+  ['kpi', /^(kpi)/],
+]
+const PEOPLE_APP = /^(person|labor|craft|crew|amcrew|shift|qual|pergroup|persongr)/i
+// IBM's own non-API object structures (integration, reporting, mobile, Health loaders): readable, but left out
+// of list_objects by default because each duplicates an mxapi one.
+export const kindOf = os => { const n = String(os || '').toLowerCase(); return /^mxapi/.test(n) ? 'api' : /^(mx|rep_|mh|tamit|apptio|aheam|oslc)/.test(n) ? 'integration' : 'custom' }
 
-export function readable(os, { allowPeople = true } = {}) {
+export const areaOf = (os, app) => {
   const n = String(os || '').toLowerCase()
-  if (!/^mxapi[a-z0-9_]+$/.test(n) || DENY.test(n)) return false
-  if (!allowPeople && PEOPLE.test(n)) return false
+  const byName = AREA_RULES.find(([, re]) => re.test(n))
+  if (byName) return byName[0]
+  const a = String(app || '').toLowerCase().replace(/^mxapi/, '')
+  if (a) { const byApp = APP_RULES.find(([, re]) => re.test(a)); if (byApp) return byApp[0] }
+  return 'other'
+}
+
+export function readable(os, { allowPeople = true, app = '' } = {}) {
+  const n = String(os || '').toLowerCase(), a = String(app || '').toLowerCase()
+  if (!/^[a-z0-9_]{2,40}$/.test(n) || DENY.test(n) || (a && DENY.test(a))) return false
+  if (!allowPeople && (PEOPLE.test(n) || PEOPLE_APP.test(a))) return false
   return true
 }
+export const isPeople = (os, app = '') => PEOPLE.test(String(os || '')) || PEOPLE_APP.test(String(app || ''))
 
 // Remove personal contact fields from a row (and person-like child rows).
 export function stripPersonal(row) {
@@ -78,12 +109,22 @@ export async function discover(get) {
   if (!list) return null
   return [...new Set(list.map(x => String(x?.osName || x?.name || '').toLowerCase()).filter(Boolean))].sort()
 }
+// The same list with each object structure's securing application (authApp), for custom types.
+export async function discoverDetailed(get) {
+  let j
+  try { j = await get('apimeta', { lean: 1 }) } catch { return null }
+  const list = Array.isArray(j) ? j : Array.isArray(j?.member) ? j.member : null
+  if (!list) return null
+  const seen = new Map()
+  for (const x of list) { const name = String(x?.osName || x?.name || '').toLowerCase(); if (name && !seen.has(name)) seen.set(name, String(x?.authApp || '').toLowerCase()) }
+  return [...seen].sort((a, b) => a[0].localeCompare(b[0])).map(([name, app]) => ({ name, app }))
+}
 
 // Field definitions of one object structure (GET jsonschemas/<os>): name, type, label, length, list of values,
 // and child object lists. No data. People objects lose their personal contact fields here too.
-export async function describe(get, os, { allowPeople = true } = {}) {
+export async function describe(get, os, { allowPeople = true, app = '' } = {}) {
   const j = await get(`jsonschemas/${os}`, { 'oslc.select': '*' })
-  const people = PEOPLE.test(os)
+  const people = isPeople(os, app)
   const fields = [], children = []
   for (const [k, v] of Object.entries(j?.properties || {})) {
     if (k.startsWith('_') || k === 'href' || k === 'localref') continue
@@ -95,5 +136,5 @@ export async function describe(get, os, { allowPeople = true } = {}) {
     }
     fields.push(Object.fromEntries(Object.entries({ name: k, type: v?.type, title: v?.title, length: v?.maxLength, has_value_list: v?.hasList || undefined, description: v?.remarks ? String(v.remarks).slice(0, 160) : undefined }).filter(([, x]) => x != null)))
   }
-  return { object_structure: os, area: areaOf(os), title: j?.title || undefined, field_count: fields.length, fields, children }
+  return { object_structure: os, area: areaOf(os, app), kind: kindOf(os), ...(app ? { secured_by_application: app.toUpperCase() } : {}), title: j?.title || undefined, field_count: fields.length, fields, children }
 }

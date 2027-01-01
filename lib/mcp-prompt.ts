@@ -27,6 +27,9 @@ export async function mcpPromptSection(conns: McpConnRow[]): Promise<string> {
     let assets: string[] = []
     try { assets = (await getAssetMaps(String(m.id))).map(a => a.name) } catch { /* none */ }
     const descNote = m.description ? ` — ${String(m.description).slice(0, 160)}` : ''
+    let holds: string | null = null
+    try { const { sourceSummary } = await import('./mcp-gateway'); holds = await sourceSummary(String(m.id)) } catch { holds = null }
+    const holdsLine = holds ? `\n    Holds: ${holds}. Questions about any of this belong to this server, even when the user does not name it.` : ''
     const toolLines = listed.tools.length
       ? listed.tools.map(t => `    • ${t.name}${t.description ? `: ${t.description}` : ''}${t.args ? ` [args: ${t.args}]` : ''}${t.needs_approval ? ' (changes data — needs a person\'s approval; will not run from chat)' : ''}`).join('\n') + (listed.note ? `\n    (${listed.note})` : '')
       : unreachable ? '    (server unreachable right now)' : `    (${listed.note || 'no approved tools'})`
@@ -38,7 +41,7 @@ export async function mcpPromptSection(conns: McpConnRow[]): Promise<string> {
     const { LITMUS_CATALOG_ID, LITMUS_PROMPT } = await import('./mcp-litmus')
     const { KEPWARE_CATALOG_ID, KEPWARE_PROMPT } = await import('./mcp-kepware')
     const opcLine = m.catalog_id === KEPWARE_CATALOG_ID ? `\n    ${OPCUA_PROMPT}\n    ${KEPWARE_PROMPT} (connection_id "${m.id}")` : m.catalog_id === OPCUA_CATALOG_ID ? `\n    ${OPCUA_PROMPT}` : m.catalog_id === LITMUS_CATALOG_ID ? `\n    ${LITMUS_PROMPT}` : ''
-    return `- connection_id:"${m.id}" | "${m.label}"${descNote}\n${toolLines}${opcLine}${assetLine}`
+    return `- connection_id:"${m.id}" | "${m.label}"${descNote}${holdsLine}\n${toolLines}${opcLine}${assetLine}`
   }))
   return '\n\n## MCP servers (query_mcp tool — use connection_id + tool_name)\nThe tool names below are NOT tools you can call directly: always call query_mcp({ connection_id, tool_name, arguments }). Use exactly the argument names shown (* = required).\n' +
     'When a server reports its time zone (gateway.timezone / utc_offset), compute plant days and shifts in it and LABEL every clock time with the zone it is in (e.g. "04:10 IST") — never call plant-local times UTC. Copy plant, line and machine names exactly from the tag paths (the line is the path segment, not inferred from the machine number). If a path you asked for does not exist, say so before using any other folder. Tag providers marked remote (Gateway Network) belong to ANOTHER gateway: the machine counts and status of a gateway or site come from its local providers only; report mirrored machines separately. A duration measured from a timestamp (down since, stuck since, last change) is only as good as the data in between: when a server reports data gaps, Bad-quality periods inside that span, or that the start is only when data resumed (after a gateway restart or an outage the timestamp is the moment data came back, so the true duration is LONGER: say "at least"), say so and give the gap; never present it as a clean duration.\n' + blocks.join('\n')

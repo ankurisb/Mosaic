@@ -61,7 +61,7 @@ beforeAll(async () => {
   d.exec(`CREATE TABLE mcp_connections (id TEXT PRIMARY KEY, label TEXT NOT NULL, endpoint_url TEXT NOT NULL, transport TEXT NOT NULL DEFAULT 'http',
     token_enc TEXT, description TEXT, enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT, updated_at TEXT, managed INTEGER DEFAULT 0, catalog_id TEXT,
     sidecar_name TEXT, env_enc TEXT, tool_policy TEXT, tools_snapshot TEXT, tools_fingerprint TEXT, tools_checked_at TEXT, policy_state TEXT,
-    drift_detail TEXT, protocol_version TEXT, max_calls_per_min INTEGER, max_concurrency INTEGER, call_timeout_ms INTEGER, asset_map TEXT, oauth_enc TEXT)`)
+    drift_detail TEXT, protocol_version TEXT, max_calls_per_min INTEGER, max_concurrency INTEGER, call_timeout_ms INTEGER, asset_map TEXT, oauth_enc TEXT, source_summary TEXT, source_summary_at TEXT)`)
   d.exec(`CREATE TABLE guardrail_pending_actions (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, user_id TEXT NOT NULL, tool_name TEXT NOT NULL, tool_input TEXT NOT NULL,
     description TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), resolved_at TEXT);
     CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT); INSERT INTO users VALUES ('U1','u@x');`)
@@ -431,6 +431,49 @@ describe('MCP gateway — forgiving arguments (any MCP server)', () => {
       const ev = audits.filter(a => a.resource.startsWith('mcp:FX1')).map(a => a.detail)
       expect(ev.some(d => Array.isArray(d.arg_corrections) && d.tool_corrected === 'Read_History → read_history')).toBe(true)
     } finally { await s2.close() }
+  })
+})
+
+describe('MCP gateway — what a source holds (source_summary)', () => {
+  it('reads an allowed source_summary once, caches it, and shows it to the model as "Holds:"', async () => {
+    let calls = 0
+    const s3 = await startFakeMcp({
+      tools: [{ name: 'source_summary', description: 'What this source holds', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: {} } },
+        { name: 'query_records', description: 'Read records', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { object: { type: 'string' } } } }],
+      handlers: { source_summary: () => { calls++; return text({ holds: [{ area: 'health', label: 'Asset health, predicted risk, criticality and end-of-life scores' }, { area: 'purchasing', label: 'Purchasing' }] }) } },
+    })
+    try {
+      addConn('SS1', s3.url)
+      gw._resetSummaryCache()
+      const t1 = await gw.sourceSummary('SS1')
+      expect(t1).toBe('Asset health, predicted risk, criticality and end-of-life scores; Purchasing')
+      expect(await gw.sourceSummary('SS1')).toBe(t1)
+      gw._resetSummaryCache()
+      expect(await gw.sourceSummary('SS1')).toBe(t1)      // from the database, not the server
+      expect(calls).toBe(1)
+      expect(row('SS1').source_summary).toBe(t1)
+      const { mcpPromptSection } = await import('./mcp-prompt')
+      const section = await mcpPromptSection([{ id: 'SS1', label: 'Plant SS1' }])
+      expect(section).toMatch(/Holds: Asset health, predicted risk[\s\S]*even when the user does not name it/)
+    } finally { await s3.close() }
+  })
+  it('a blocked source_summary is never called; servers without one get no Holds line', async () => {
+    let calls = 0
+    const s4 = await startFakeMcp({ tools: [{ name: 'source_summary', description: 'x', annotations: { readOnlyHint: true } }], handlers: { source_summary: () => { calls++; return text({ summary: 'secret' }) } } })
+    try {
+      addConn('SS2', s4.url, { tool_policy: JSON.stringify({ source_summary: 'block' }), policy_state: 'reviewed' })
+      gw._resetSummaryCache()
+      expect(await gw.sourceSummary('SS2')).toBeNull()
+      expect(calls).toBe(0)
+      gw._resetSummaryCache()
+      expect(await gw.sourceSummary('L1')).toBeNull()
+    } finally { await s4.close() }
+  })
+  it('summaryText accepts holds as strings, objects or a summary string, and cleans it', () => {
+    expect(gw.summaryText({ holds: ['Work orders', { label: 'Purchasing', examples: 'POs, PRs' }] })).toBe('Work orders; Purchasing: POs, PRs')
+    expect(gw.summaryText({ summary: 'Tag history for 40 machines' })).toBe('Tag history for 40 machines')
+    expect(gw.summaryText({})).toBeNull()
+    expect(gw.summaryText(null)).toBeNull()
   })
 })
 

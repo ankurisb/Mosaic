@@ -169,6 +169,12 @@ export function addAreas(D) {
     mxapihazard: H, mxapiincident: INC, mxapiproblem: PRB, mxapisolution: SOL, mxapiassetstatus: AST,
     mxapimeterdata: MD, mxapiinspresult: IR, mxapigltxn: GL, mxapiinvissue: ISS, mxapiahhistory: AHH, mxapiaioassetscore: SCORE,
     mxapikpimain: KPI, mxapikpihistory: KPIH, mxapidocinfo: DOC, mxapiworklog: WL,
+    // A site's own object structures (any name), placed by their securing application (apimeta authApp)
+    ugxpumpcheck: W.filter(w => /PUMP/i.test(w.description || '')).slice(0, 300).map((w, i) => ({ checkid: 10000 + i, wonum: w.wonum, siteid: w.siteid, assetnum: w.assetnum, checkdate: w.reportdate, sealleak: i % 9 === 0, bearingtemp: 55 + (i % 30), result: i % 9 === 0 ? 'FAIL' : 'PASS', checkedby: at(P, i).personid })),
+    zzcontractor: Array.from({ length: 12 }, (_, i) => ({ contractorid: `CT${i}`, name: `Contractor ${i}`, company: at(VENDORS, i)[0], trade: at(CRAFTS, i)[0], email: `ct${i}@example.com`, mobilephone: `+1 555 07${i}0`, homeaddress: `${i} Elm St`, status: 'ACTIVE' })),
+    ugxsecrets: [{ name: 'X', value: 'do-not-read' }],
+    mxwodetail: W.slice(0, 50).map(w => ({ wonum: w.wonum, siteid: w.siteid, status: w.status })),
+    __apps: { ugxpumpcheck: 'WOTRACK', zzcontractor: 'PERSON', ugxsecrets: 'SECURITY', mxwodetail: 'WOTRACK' },
     // Present so tests can prove the connector never reads them
     mxapiperuser: [{ personid: 'MAXADMIN', loginid: 'maxadmin' }], mxapiapikey: [{ apikeyid: 1, userid: 'MAXADMIN', apikey: 'secret-do-not-read' }], mxapiautoscript: [{ autoscript: 'X', source: 'secret' }],
   })

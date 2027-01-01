@@ -180,3 +180,37 @@ describe('Maximo areas: refusals exactly as the IBM trial gives them', () => {
   })
 })
 
+describe('Maximo areas: a site\'s own (custom) object structures', () => {
+  it('lists custom types by the application that secures them; hides IBM integration duplicates unless asked', async () => {
+    const r = await tools().call('list_objects', {})
+    expect(r.custom).toEqual(expect.arrayContaining([expect.objectContaining({ object_structure: 'ugxpumpcheck', area: 'work', secured_by_application: 'WOTRACK' })]))
+    expect(r.areas.work.object_structures).toContain('ugxpumpcheck')
+    expect(deep(r)).not.toMatch(/ugxsecrets|mxwodetail"/)
+    expect(r.integration_hidden).toBeGreaterThan(0)
+    const all = await tools().call('list_objects', { include_integration: true })
+    expect(all.areas.work.object_structures).toContain('mxwodetail')
+  })
+  it('reads and describes a custom type; counts match', async () => {
+    const t = tools()
+    const d = await t.call('describe_object', { object: 'ugxpumpcheck' })
+    expect(d).toMatchObject({ kind: 'custom', area: 'work', secured_by_application: 'WOTRACK' })
+    expect(d.fields.map((f: Row) => f.name)).toEqual(expect.arrayContaining(['wonum', 'bearingtemp', 'result']))
+    const c = await t.call('count_records', { object: 'ugxpumpcheck', filters: { result: 'FAIL' } })
+    expect(c.total).toBe(DATA.ugxpumpcheck.filter((x: Row) => x.result === 'FAIL').length)
+  })
+  it('a custom type secured by a people application is people data: contact fields removed, refused when people data is off', async () => {
+    const r = await tools().call('query_records', { object: 'zzcontractor', limit: 20 })
+    expect(r.rows.length).toBe(12)
+    expect(deep(r)).not.toMatch(/email|mobilephone|homeaddress|@example|555 07/)
+    await expect(tools({ allowPeople: false }).call('query_records', { object: 'zzcontractor' })).rejects.toThrow(/not readable/)
+  })
+  it('a custom type secured by a security application is never read', async () => {
+    await expect(tools().call('query_records', { object: 'ugxsecrets' })).rejects.toThrow(/not readable|never read/)
+  })
+  it('source_summary lists the areas this Maximo holds, for Mosaic\'s source description', async () => {
+    const r = await tools().call('source_summary', {})
+    expect(r.holds.map((h: Row) => h.area)).toEqual(expect.arrayContaining(['work', 'purchasing', 'labour', 'safety', 'health']))
+    expect(r.holds.find((h: Row) => h.area === 'health').label).toMatch(/predicted risk/)
+  })
+})
+
