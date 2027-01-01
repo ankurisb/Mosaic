@@ -3,6 +3,12 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.258] - 2027-01-01
+### Fixed
+- The AVEVA PI connector image was missing from the MCP manager's default image allowlist (`MCP_ALLOWED_IMAGES`) and from the pre-pull list, so provisioning failed with "not on the manager allowlist". A new test fails if any catalog connector image is missing from either list. Existing installs: add `ghcr.io/ankurisb/mosaic-pi-mcp` to `MCP_ALLOWED_IMAGES` if you override it, then recreate `mcp-manager`.
+- Connector logo placeholders use a short acronym as it is, and skip vendor names ("AVEVA PI System" → PI, "Inductive Automation Ignition" → IG).
+- PI simulator: an account name that already has a domain is not prefixed again.
+
 ## [1.6.257] - 2027-01-01
 ### Added
 - **AVEVA PI System connector (beta)**: a managed connector (`ghcr.io/ankurisb/mosaic-pi-mcp`, `tools/pi-connector`) that reads PI through PI Web API, GET only.

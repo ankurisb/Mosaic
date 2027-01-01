@@ -263,7 +263,7 @@ export function createSim(opts = {}) {
 
     if (!a0) return ok({ Links: { DataServers: '/piwebapi/dataservers', AssetServers: '/piwebapi/assetservers' } })
     if (a0 === 'system' && !a1) return ok({ ProductTitle: 'PI Web API 2023 SP1 (simulator)', ProductVersion: '1.19.1.98' })
-    if (a0 === 'system' && a1 === 'userinfo') return ok({ IdentityType: basicOk ? 'WindowsIdentity' : 'ClaimsIdentity', Name: basicOk ? `PLANT\\${user}` : 'mosaic-client', IsAuthenticated: true, SID: 'S-1-5-21-0-0-0-1001', ImpersonationLevel: 'Impersonation' })
+    if (a0 === 'system' && a1 === 'userinfo') return ok({ IdentityType: basicOk ? 'WindowsIdentity' : 'ClaimsIdentity', Name: basicOk ? (user.includes('\\') || user.includes('@') ? user : `PLANT\\${user}`) : 'mosaic-client', IsAuthenticated: true, SID: 'S-1-5-21-0-0-0-1001', ImpersonationLevel: 'Impersonation' })
     if (a0 === 'dataservers' && !a1) return ok({ Items: [{ WebId: webId('DS', DS), Name: DS, Path: `\\\\${DS}`, IsConnected: true, ServerVersion: '3.4.445.688' }] })
     if (a0 === 'dataservers' && a2 === 'points') {
       if (fromWebId(a1)?.key !== DS) return err(404, `The specified data server was not found.`)
