@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.238] - 2027-01-01
+### Fixed
+- Chat: a relative period ("last 30 days") counts back from today, not from the latest record seen; if the
+  data stops earlier, the answer keeps the user's window and says so.
+- Release gate: documents case accepts the attachment's description; the cancelled-work-order savings case
+  accepts "no basis for a saving".
+
 ## [1.6.237] - 2027-01-01
 ### Fixed
 - Agent triggers (new records): records that arrive during a cooldown are held for the next run instead of
