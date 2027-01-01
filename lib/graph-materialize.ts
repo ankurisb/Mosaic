@@ -43,9 +43,15 @@ function looksLabelCol(col: string): boolean {
 }
 const CROSS_MATCH_THRESHOLD = 0.6
 
-function tableOf(key: string): string { return key.includes('.') ? key.split('.')[0] : '' }
-function colOf(key: string): string { const p = key.split('.'); return p[p.length - 1] }
-function ident(s: string): string { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? s : `"${s.replace(/"/g, '""')}"` }
+// Semantic keys are `<table>.<column>`, where the table may be schema-qualified
+// (`dbo.dim_asset.asset_name` on SQL Server/Fabric, `plant.sqlth_te.tagpath` on Postgres).
+// The table is everything before the last dot — never just the first segment, which is
+// the schema and would group a whole schema's columns under one bogus "table".
+export function tableOf(key: string): string { const i = key.lastIndexOf('.'); return i > 0 ? key.slice(0, i) : '' }
+export function colOf(key: string): string { const p = key.split('.'); return p[p.length - 1] }
+function identPart(s: string): string { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? s : `"${s.replace(/"/g, '""')}"` }
+/** Quote a possibly schema-qualified name part by part: dbo.dim_asset → dbo.dim_asset, my schema.t → "my schema".t */
+export function ident(s: string): string { return s.split('.').map(identPart).join('.') }
 
 interface SourceRef { source_type: string; source_id: string; label: string }
 interface AdapterOut { nodes: GraphNode[]; edges: GraphEdge[]; note?: string }

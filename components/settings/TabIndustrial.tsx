@@ -4,14 +4,14 @@
 // opens its setup guide; where the site needs preparing, the pre-visit pack is one click away.
 import { useEffect, useState } from 'react'
 import { PageTitle, PageSub, Btn, Badge, Alert, Spinner } from './ui'
-import IndustrialDetail from './IndustrialDetail'
+import IndustrialDetail, { FabricDetail } from './IndustrialDetail'
 
 interface CatalogEntry { id: string; name: string; color?: string }
 interface McpConn { id: string; label: string; catalog_id?: string | null; enabled?: number | boolean; created_at?: string }
 
 // What each card says. The connector itself (name, colour, form) comes from the managed catalogue,
 // so a card only shows when this install can actually provision that connector.
-const CARDS: Array<{ id: string; title: string; kind: string; what: string; versions?: string; guide: string; previsit?: string }> = [
+const CARDS: Array<{ id: string; title: string; kind: string; what: string; versions?: string; guide: string; previsit?: string; db?: boolean }> = [
   { id: 'ignition', title: 'Inductive Automation Ignition', kind: 'SCADA',
     what: 'Tags, live values, history and alarms from Ignition gateways, through a read-only module or WebDev project on the gateway.',
     versions: 'Ignition 8.1.20+, 8.3 and Edge', guide: 'ignition' },
@@ -27,22 +27,28 @@ const CARDS: Array<{ id: string; title: string; kind: string; what: string; vers
   { id: 'maximo', title: 'IBM Maximo', kind: 'CMMS / EAM',
     what: 'Work orders, assets, PMs, reliability, purchasing, labour, safety and attachments, with exact counts. Read-only unless you allow writes, and every write needs a person\'s approval.',
     versions: 'MAS Manage 8.x / 9.x, Maximo 7.6.1', guide: 'maximo', previsit: 'maximo-previsit' },
+  { id: 'fabric', title: 'Microsoft Fabric', kind: 'Data platform', db: true,
+    what: 'Lakehouses and warehouses in Fabric (e.g. a FactoryOS or MES gold layer) through their SQL analytics endpoint, signed in as an Entra app with Viewer access. Read-only.',
+    versions: 'Fabric lakehouse and warehouse; also Azure SQL and Synapse', guide: 'fabric' },
 ]
 
-export default function TabIndustrial({ onConnect, onEdit, onToolAccess }: { onConnect: (catalogId: string) => void; onEdit: (catalogId: string, id: string) => void; onToolAccess: (catalogId: string, id: string) => void }) {
+export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConnectDb, onEditDb }: { onConnect: (catalogId: string) => void; onEdit: (catalogId: string, id: string) => void; onToolAccess: (catalogId: string, id: string) => void; onConnectDb: (id: string) => void; onEditDb: (id: string) => void }) {
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null)
   const [managerReady, setManagerReady] = useState(false)
   const [conns, setConns] = useState<McpConn[]>([])
+  const [dbConns, setDbConns] = useState<Array<{ id: string; label: string; host: string; port: number; database_name: string; username: string; auth_mode?: string | null; tenant_id?: string | null; read_only?: boolean | number; description?: string | null; created_at?: string }>>([])
   const [error, setError] = useState('')
   const [open, setOpen] = useState<string | null>(null)   // catalog id whose detail view is open
 
   useEffect(() => {
     (async () => {
       try {
-        const [cr, lr] = await Promise.all([
+        const [cr, lr, dr] = await Promise.all([
           fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'catalog' }) }),
           fetch('/api/mcp-connections'),
+          fetch('/api/connections').catch(() => null),
         ])
+        try { const d = dr && dr.ok ? await dr.json() : null; setDbConns(Array.isArray(d?.connections) ? d.connections.filter((x: { dialect?: string; host?: string; auth_mode?: string }) => x.dialect === 'mssql' && (/\.(fabric\.microsoft\.com|database\.windows\.net|sql\.azuresynapse\.net)$/i.test(String(x.host || '')) || x.auth_mode === 'entra_sp')) : []) } catch { /* no databases */ }
         const c = await cr.json(), l = await lr.json()
         if (!cr.ok) throw new Error(c.error || 'Could not load the connectors')
         setCatalog(Array.isArray(c.catalog) ? c.catalog : [])
@@ -52,8 +58,8 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess }: { onC
     })()
   }, [])
 
-  const cards = CARDS.map(c => ({ ...c, entry: catalog?.find(e => e.id === c.id) })).filter(c => c.entry)
-  const countOf = (id: string) => conns.filter(c => c.catalog_id === id).length
+  const cards = CARDS.map(c => ({ ...c, entry: c.db ? { id: c.id, name: c.title, color: 'var(--blue-t)' } : catalog?.find(e => e.id === c.id) })).filter(c => c.entry)
+  const countOf = (id: string) => id === 'fabric' ? dbConns.length : conns.filter(c => c.catalog_id === id).length
 
   return (
     <div>
@@ -85,7 +91,7 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess }: { onC
                 <p className="ic-what">{c.what}</p>
                 {c.versions && <div className="ic-ver">{c.versions}</div>}
                 <div className="ic-actions">
-                  <Btn variant="primary" size="sm" onClick={() => onConnect(c.id)} disabled={!managerReady}>{n > 0 ? 'Connect another' : 'Connect'}</Btn>
+                  <Btn variant="primary" size="sm" onClick={() => c.db ? onConnectDb(c.id) : onConnect(c.id)} disabled={!c.db && !managerReady}>{n > 0 ? 'Connect another' : 'Connect'}</Btn>
                   <a className="ic-link" href={`/docs/${c.guide}`} target="_blank" rel="noopener noreferrer">Guide</a>
                   {c.previsit && <a className="ic-link ic-sub" href={`/docs/${c.previsit}`} target="_blank" rel="noopener noreferrer">Pre-visit pack</a>}
                   <button type="button" className="ic-more" onClick={() => setOpen(c.id)}>Details →</button>
@@ -96,7 +102,9 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess }: { onC
         </div>
       )}
 
-      {open && (() => {
+      {open === 'fabric' && <FabricDetail conns={dbConns} onClose={() => setOpen(null)}
+        onConnect={() => { setOpen(null); onConnectDb('fabric') }} onEdit={id => { setOpen(null); onEditDb(id) }} />}
+      {open && open !== 'fabric' && (() => {
         const c = CARDS.find(x => x.id === open)!
         return <IndustrialDetail key={open} title={c.title} guide={c.guide} managerReady={managerReady}
           conns={conns.filter(x => x.catalog_id === open)}

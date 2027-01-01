@@ -19,7 +19,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   // open even if the same source is picked twice.
   // `values` (non-secret only) is an optional pre-fill carried by a Copilot onboard
   // seed; the existing catalogue flow sets only dialect/label/transport (no values).
-  const [dbPreset, setDbPreset] = useState<{ dialect: string; values?: Record<string, unknown>; nonce: number } | null>(null)
+  const [dbPreset, setDbPreset] = useState<{ dialect: string; values?: Record<string, unknown>; editId?: string; nonce: number } | null>(null)
   const [apiPreset, setApiPreset] = useState<{ label: string; values?: Record<string, unknown>; resumeDraftId?: string; nonce: number } | null>(null)
   const [filePreset, setFilePreset] = useState<{ transport: string; values?: Record<string, unknown>; nonce: number } | null>(null)
   const [prismPreset, setPrismPreset] = useState<{ values?: Record<string, unknown>; nonce: number } | null>(null)
@@ -148,6 +148,14 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
         onEdit={(catalogId, id) => {
           if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
           setMcpPreset({ catalogId, editId: id, nonce: Date.now() }); setActiveTab('mcp')
+        }}
+        onConnectDb={() => {
+          if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
+          setDbPreset({ dialect: 'mssql', values: { auth_mode: 'entra_sp', read_only: true, port: '1433' }, nonce: Date.now() }); setActiveTab('databases')
+        }}
+        onEditDb={id => {
+          if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
+          setDbPreset({ dialect: 'mssql', editId: id, nonce: Date.now() }); setActiveTab('databases')
         }}
         onToolAccess={(catalogId, id) => {
           if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }

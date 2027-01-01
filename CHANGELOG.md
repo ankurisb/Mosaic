@@ -3,6 +3,15 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.250] - 2027-01-01
+### Fixed
+- Chat: a database connection's description was never shown to the model (the query that lists databases left it out), so a description could not steer questions to the right source. The FTS flag was also missing.
+- Asset graph: semantic keys of schema-qualified tables (`dbo.dim_asset.asset_name` on SQL Server/Fabric, `plant.t.col` on Postgres) were split at the first dot, so a whole schema became one bogus table and no assets were found. The table is now everything before the last dot, quoted part by part.
+- Describe: row samples used `LIMIT`, which SQL Server/Fabric reject, so drafts were written without sample values. Samples are now dialect-aware (TOP / LIMIT / FETCH FIRST), cover up to 10 tables with dimension/master tables first, and the schema text sent for drafting goes up to 16k characters instead of 6k.
+- Clarify chips: an option that is a source's internal id is shown as that source's name; an unknown bare id is dropped.
+### Added
+- Industrial connectors: Microsoft Fabric card. Its detail view shows the SQL analytics endpoint, lakehouse, workspace, how Mosaic signs in (client and tenant IDs, secret hidden), read-only state and description, and runs the setup checks in place. Edit opens the saved connection's form.
+
 ## [Unreleased]
 
 ## [1.6.249] - 2027-01-01

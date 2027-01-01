@@ -80,7 +80,7 @@ function parseConnStr(raw: string): Partial<typeof EMPTY> | null {
   return null
 }
 
-export default function TabDatabases({ user, preset }: { user: SessionUser; preset?: { dialect: string; values?: Record<string, unknown>; nonce: number } | null }) {
+export default function TabDatabases({ user, preset }: { user: SessionUser; preset?: { dialect: string; values?: Record<string, unknown>; editId?: string; nonce: number } | null }) {
   const [conns, setConns] = useState<DbConn[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -142,7 +142,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
   // Opened from the "Browse" catalog with a chosen data source: open a fresh form pre-selected to
   // that dialect (with its default port + the right auth mode), as if the user picked it by hand.
   useEffect(() => {
-    if (!preset?.dialect) return
+    if (!preset?.dialect || preset.editId) return
     if (user.role !== 'admin') return
     const d = preset.dialect
     const defaultPorts: Record<string, string> = { postgres: '5432', mysql: '3306', mssql: '1433', sqlite: '', mongodb: '27017', clickhouse: '8123', influxdb: '8086', elasticsearch: '9200', redshift: '5439', bigquery: '', snowflake: '', databricks: '' }
@@ -165,6 +165,19 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset?.nonce])
+  function editConn(c: DbConn) {
+    openForm(() => { setForm({ ...EMPTY, ...c, port: String(c.port), pool_min: String(c.pool_min), pool_max: String(c.pool_max), mcp_endpoint: c.mcp_endpoint || '', mcp_token: c.mcp_token || '', description: c.description || '', full_text_search: !!c.full_text_search, managed: !!c.managed, fts_airbyte_conn_id: c.fts_airbyte_conn_id || '', auth_mode: c.auth_mode || 'sql', tenant_id: c.tenant_id || '', warehouse: c.warehouse || '', role: c.role || '', http_path: c.http_path || '' }); setEditing(c.id); setParsedOk(false) })
+  }
+  // Opened from a connector's detail view (Industrial connectors): edit that saved connection.
+  const [editedNonce, setEditedNonce] = useState(0)
+  useEffect(() => {
+    if (!preset?.editId || preset.nonce === editedNonce || user.role !== 'admin') return
+    const c = conns.find(x => x.id === preset.editId)
+    if (!c) return
+    setEditedNonce(preset.nonce)
+    editConn(c)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset?.nonce, conns])
   // .env import state
   const envFileRef = useRef<HTMLInputElement>(null)
   const [envPreview, setEnvPreview] = useState<Array<{ key: string; value: string; selected: boolean; parsed: Partial<typeof EMPTY> | null }> | null>(null)
@@ -877,7 +890,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                   })()}
                   {user.role === 'admin' && <Btn size="sm" variant="ghost" onClick={() => refreshSchema(c.id)} disabled={!!refreshingSchema[c.id]} title="Re-read the live schema now and check for drift">{refreshingSchema[c.id] ? <Spinner size={11} /> : 'Refresh'}</Btn>}
                   {user.role === 'admin' && <Btn size="sm" variant="ghost" onClick={() => setDescribing(c)} title="Describe tables & columns so Mosaic's AI understands this source">Describe</Btn>}
-                  {user.role === 'admin' && !c.managed && <Btn size="sm" onClick={() => { openForm(() => { setForm({ ...EMPTY, ...c, port: String(c.port), pool_min: String(c.pool_min), pool_max: String(c.pool_max), mcp_endpoint: c.mcp_endpoint || '', mcp_token: c.mcp_token || '', description: c.description || '', full_text_search: !!c.full_text_search, managed: !!c.managed, fts_airbyte_conn_id: c.fts_airbyte_conn_id || '', auth_mode: c.auth_mode || 'sql', tenant_id: c.tenant_id || '', warehouse: c.warehouse || '', role: c.role || '', http_path: c.http_path || '' }); setEditing(c.id); setParsedOk(false) }) }}>Edit</Btn>}
+                  {user.role === 'admin' && !c.managed && <Btn size="sm" onClick={() => editConn(c)}>Edit</Btn>}
                   {user.role === 'admin' && !c.managed && <Btn size="sm" variant="danger" onClick={() => del(c.id, c.label)}>Delete</Btn>}
                 </div>
               </div>

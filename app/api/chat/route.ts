@@ -212,7 +212,7 @@ export async function POST(req: Request) {
   // Inject available connections into system prompt
   const sql = getDb()
   const [dbConns, apiConns, fileServers, prismInstances, mcpConns] = await Promise.all([
-    sql`SELECT id, label, dialect, host, database_name, mcp_endpoint FROM db_connections ORDER BY created_at ASC`.catch(() => []),
+    sql`SELECT id, label, dialect, host, database_name, mcp_endpoint, description, full_text_search FROM db_connections ORDER BY created_at ASC`.catch(() => []),
     sql`SELECT c.id, c.label, c.description, s.id as service_id, s.label as service_label, c.base_path FROM api_connections c JOIN api_services s ON s.id = c.service_id WHERE COALESCE(s.status,'published')='published' ORDER BY s.created_at ASC, c.created_at ASC`.catch(() => []),
     sql`SELECT id, label, transport, bucket, share_path, sub_path, file_types FROM file_servers ORDER BY created_at ASC`.catch(() => []),
     sql`SELECT id, label, base_url, environment FROM prism_instances WHERE active = true ORDER BY created_at ASC`.catch(() => []),
@@ -1264,6 +1264,17 @@ Output title template: ${(() => { try { return JSON.parse((matchedWorkflow.outpu
               // interrogates — past the cap it must proceed on stated assumptions.
               if (block.name === 'ask_user') {
                 const cq = normaliseClarify(block.input as Record<string, unknown>)
+                // A chip must be something a person recognises: the model sometimes offers a
+                // source's internal id ("F2C0FF…") as an answer. Show that source's name instead,
+                // and drop any bare id that names nothing the user can see.
+                {
+                  const idLabel = new Map<string, string>()
+                  for (const r of [...dbConns, ...apiConns, ...mcpConns, ...fileServers, ...prismInstances] as Record<string, unknown>[]) {
+                    if (r?.id && r?.label) idLabel.set(String(r.id).toUpperCase(), String(r.label))
+                  }
+                  const opts = (cq.options || []).map(o => { const k = String(o).trim().toUpperCase(); return /^[0-9A-F-]{24,}$/.test(k) ? (idLabel.get(k) ?? '') : o }).filter(Boolean)
+                  cq.options = Array.from(new Set(opts))
+                }
                 let rounds = 0
                 if (convId) {
                   try {

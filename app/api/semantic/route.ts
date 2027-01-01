@@ -293,16 +293,22 @@ export async function POST(req: Request) {
       // consistent with the background refresh path (lib/tools.ts).
       try { await recordSchemaState('database', source_id, extractSchemaFields(schema)) } catch { /* best-effort */ }
       // Sample a few rows from up to 6 tables — same approach as schema-preview.
-      const tables = (schema.tables || []).slice(0, 6)
+      // Dialect-aware (T-SQL has no LIMIT) and dimension tables first, so a wide schema's
+      // asset master is sampled even when it isn't among the first tables listed.
+      const { sampleRowsSql, pickSampleTables } = await import('@/lib/sql-sample')
+      let dialect = ''
+      try { const d = await sql`SELECT dialect FROM db_connections WHERE id = ${source_id}`; dialect = String((d[0] as { dialect?: string } | undefined)?.dialect || '') } catch { /* default dialect */ }
+      const tables = pickSampleTables(schema.tables || [], 10)
       const samples: Record<string, unknown[]> = {}
       await Promise.all(tables.map(async t => {
         try {
           const name = t.schema && t.schema !== 'public' ? `${t.schema}.${t.name}` : t.name
-          const r = await runTool('query_database', { connection_id: source_id, sql: `SELECT * FROM ${name} LIMIT 3` }) as { rows?: unknown[] } | null
+          const r = await runTool('query_database', { connection_id: source_id, sql: sampleRowsSql(dialect, name, 3) }) as { rows?: unknown[] } | null
           if (r?.rows?.length) samples[name] = r.rows
         } catch { /* skip tables that error */ }
       }))
-      const schemaText = formatSchemaForPrompt(schema, { maxChars: 6000 })
+      // 16k chars (~4k tokens): enough for a few dozen tables, so a lakehouse's later tables aren't cut.
+      const schemaText = formatSchemaForPrompt(schema, { maxChars: 16000 })
       // Tier 1 — harvest the catalog the customer already curated (column comments/tags).
       // Best-effort: [] when the engine has no catalog. Fed to the LLM as context so it
       // reuses existing descriptions and focuses on the analytical fields it must infer.
