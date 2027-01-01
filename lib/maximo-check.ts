@@ -18,7 +18,7 @@ import crypto from 'node:crypto'
 import { readTlsCert, certExpiryFinding } from './mcp-kepware'
 
 export interface MaximoStep { id: string; title: string; status: 'pass' | 'warn' | 'fail' | 'skip'; detail: string; fix?: string }
-export interface MaximoCheckResult { ok: boolean; at: string; steps: MaximoStep[]; coverage?: Record<string, AreaAccess>; cert?: { sha256: string; subject: string; issuer: string; valid_to: string; trusted: boolean }; user?: Record<string, unknown>; counts?: Record<string, number | string> }
+export interface MaximoCheckResult { ok: boolean; at: string; steps: MaximoStep[]; coverage?: Record<string, AreaAccess>; security_recipe?: SecurityRecipe; cert?: { sha256: string; subject: string; issuer: string; valid_to: string; trusted: boolean }; user?: Record<string, unknown>; counts?: Record<string, number | string> }
 export type MaximoAuth = 'apikey' | 'maxauth' | 'basic'
 export interface MaximoTarget { root: URL; apiPath: string; pin: string; caPem: string; apikey: string; allowHttp: boolean; auth?: MaximoAuth; user?: string; password?: string }
 export type MaximoGet = (t: MaximoTarget, rel: string, params?: Record<string, string>, timeoutMs?: number) => Promise<{ status: number; body: string; ms: number }>
@@ -173,6 +173,9 @@ export async function runMaximoChecks(vals: Record<string, string>, deps: Maximo
     const cov = await coverageByArea(t, get, vals.MAXIMO_ALLOW_PEOPLE !== '0')
     res.coverage = cov.areas
     add({ id: 'coverage', title: 'Coverage by area', status: cov.status, detail: cov.detail, ...(cov.fix ? { fix: cov.fix } : {}) })
+    const recipe = securityRecipe(cov.raw, cov.apps, { sites: String(vals.MAXIMO_SITES || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean), writes: vals.MAXIMO_ALLOW_WRITE === '1', people: vals.MAXIMO_ALLOW_PEOPLE !== '0' })
+    res.security_recipe = recipe
+    add({ id: 'security_recipe', title: 'Maximo security group for this connection', status: recipe.needed ? 'warn' : 'pass', detail: recipe.needed ? 'To read every area, the Maximo administrator needs to grant the following (read only):' : 'The user can read every area Mosaic checked. Keep its group read-only:', fix: recipe.text })
   } catch (e) { add({ id: 'coverage', title: 'Coverage by area', status: 'skip', detail: `Not checked: ${(e as Error).message}` }) }
 
   // 5. Least privilege: reading user/security records is more than the connector needs.
@@ -225,7 +228,10 @@ export function maximoReportMarkdown(r: MaximoCheckResult, meta: { site?: string
     `| Overall | ${r.ok ? 'Ready to connect' : 'Not ready: items marked FIX'} |`, '',
     '## Checks', '', '| Result | Check | Detail | What to do |', '|---|---|---|---|',
     ...r.steps.map(s => `| ${mark[s.status]} | ${s.title} | ${s.detail.replace(/\|/g, '/').replace(/\n/g, ' ')} | ${(s.fix || '').replace(/\|/g, '/').replace(/\n/g, ' ')} |`),
-    '', 'Mosaic reads Maximo only: GET requests on its REST API. Nothing in Maximo was changed by these checks. This record contains no credentials.',
+    ...(r.coverage ? ['', '## Coverage by area', '', '| Area | Access | Object structures tried |', '|---|---|---|',
+      ...Object.values(r.coverage).filter(a => a.access !== 'not_found').map(a => `| ${a.label} | ${a.access.replace('_', ' ')}${a.code ? ` (${a.code})` : ''} | ${Object.entries(a.objects).map(([k, v]) => `${k}: ${v}`).join('; ').replace(/\|/g, '/')} |`)] : []),
+    ...(r.security_recipe ? ['', '## For the Maximo administrator: security group for this connection', '', ...r.security_recipe.text.split('\n').map(l => `- ${l}`)] : []),
+    '', 'Mosaic reads Maximo with GET requests on its REST API (writes only if enabled, each approved by a person). Nothing in Maximo was changed by these checks. This record contains no credentials.',
   ]
   return lines.join('\n') + '\n'
 }
@@ -261,11 +267,12 @@ export function classifyAccess(status: number, body: string): { access: Access; 
 const RANK: Access[] = ['read', 'count', 'no_site', 'no_org', 'not_authorised', 'error', 'not_found']
 const WORDS: Record<Access, string> = { read: 'readable', count: 'count only', no_site: 'refused: no site access', no_org: 'refused: no organisation access', not_authorised: 'refused: not authorised', not_found: 'not in this Maximo', error: 'error' }
 
-export async function coverageByArea(t: MaximoTarget, get: MaximoGet, allowPeople = true): Promise<{ status: 'pass' | 'warn' | 'fail'; detail: string; fix?: string; areas: Record<string, AreaAccess> }> {
+export async function coverageByArea(t: MaximoTarget, get: MaximoGet, allowPeople = true): Promise<{ status: 'pass' | 'warn' | 'fail'; detail: string; fix?: string; areas: Record<string, AreaAccess>; apps: Record<string, string>; raw: Record<string, Record<string, { access: Access; code?: string; n?: number }>> }> {
   let offered: string[] | null = null
+  const apps: Record<string, string> = {}
   try {
     const r = await get(t, 'apimeta', { lean: '1' })
-    if (r.status === 200) { const j = JSON.parse(r.body); const list = Array.isArray(j) ? j : j?.member; if (Array.isArray(list)) offered = list.map((x: { osName?: string }) => String(x?.osName || '').toLowerCase()).filter(Boolean) }
+    if (r.status === 200) { const j = JSON.parse(r.body); const list = Array.isArray(j) ? j : j?.member; if (Array.isArray(list)) { offered = list.map((x: { osName?: string }) => String(x?.osName || '').toLowerCase()).filter(Boolean); for (const x of list as Array<{ osName?: string; authApp?: string }>) if (x?.osName && x.authApp) apps[String(x.osName).toLowerCase()] = String(x.authApp).toUpperCase() } }
   } catch { /* older Maximo: probe the list as is */ }
   const jobs: Array<[string, string]> = []
   for (const [area, list] of Object.entries(AREA_PROBES)) for (const os of list) {
@@ -310,6 +317,32 @@ export async function coverageByArea(t: MaximoTarget, get: MaximoGet, allowPeopl
   if (tried.some(a => a.access === 'no_org')) fixes.push('No organisation access (BMXAA9887E): authorise the group for the organisation (vendors, contracts, labour, crafts, hazards, failure codes and GL are organisation-level).')
   if (tried.some(a => a.access === 'count')) fixes.push('Count only (BMXAA0024E): the group may count but not read; give it read access to the application behind each object (Service Requests, Incidents, Job Plans …). Mosaic still answers counts and breakdowns.')
   if (tried.some(a => a.access === 'not_authorised')) fixes.push('Not authorised (BMXAA9301E): in Object Structures, set the authorisation application and grant the group read access.')
-  return { status: readN === 0 ? 'fail' : readN < tried.length ? 'warn' : 'pass', detail, ...(fixes.length ? { fix: fixes.join(' ') } : {}), areas }
+  return { status: readN === 0 ? 'fail' : readN < tried.length ? 'warn' : 'pass', detail, ...(fixes.length ? { fix: fixes.join(' ') } : {}), areas, apps, raw: result }
+}
+
+// --- least-privilege recipe ------------------------------------------------------------------------------
+// What the Maximo administrator should grant the connection's security group, derived from what the coverage
+// check saw refused and from Maximo's own list (each object structure's securing application, apimeta authApp).
+// Read access only; never the user, security or API key applications.
+export interface SecurityRecipe { needed: boolean; sites: string; organisation: boolean; read_applications: Array<{ application: string; for: string[] }>; object_structures: string[]; never: string[]; text: string }
+export function securityRecipe(raw: Record<string, Record<string, { access: Access }>>, apps: Record<string, string>, opts: { sites?: string[]; writes?: boolean; people?: boolean } = {}): SecurityRecipe {
+  const flat = Object.entries(raw).flatMap(([area, objs]) => Object.entries(objs).map(([os, o]) => ({ area, os, access: o.access })))
+  const noSite = flat.some(x => x.access === 'no_site'), noOrg = flat.some(x => x.access === 'no_org')
+  const appOf = (os: string) => apps[os] || os.toUpperCase()
+  const readApps = new Map<string, Set<string>>()
+  for (const x of flat) if (['no_site', 'no_org', 'count', 'not_authorised'].includes(x.access)) { const a = appOf(x.os); if (!readApps.has(a)) readApps.set(a, new Set()); readApps.get(a)!.add(AREA_LABEL[x.area] || x.area) }
+  const osAuth = flat.filter(x => x.access === 'not_authorised').map(x => x.os.toUpperCase())
+  const never = ['Users and Security Groups', 'API Keys', 'Object Structures / Integration administration', 'System properties and cron tasks', 'Database configuration']
+  const sitesText = opts.sites?.length ? opts.sites.join(', ') : 'every site Mosaic should answer for'
+  const lines: string[] = []
+  if (noSite) lines.push(`Security Groups → the connection's group → Sites: authorise ${sitesText} (the user has no site access, so site-level records are hidden).`)
+  if (noOrg) lines.push('Security Groups → the group → Sites/Organisations: authorise the organisation (vendors, contracts, labour, crafts, hazards, failure codes and GL accounts are organisation-level).')
+  if (readApps.size) lines.push(`Security Groups → the group → Applications: grant Read on ${[...readApps.keys()].sort().join(', ')}.`)
+  if (osAuth.length) lines.push(`Object Structures → ${osAuth.join(', ')}: these use their own authorisation; grant the group Read on the application named in "Authorization Application", or set one.`)
+  if (opts.people === false) lines.push('People data is off on this connection: leave Person, Labor and Crafts out of the group.')
+  lines.push(opts.writes ? 'Writes are on: add Insert and Save on Work Order Tracking and Service Requests only; no Delete anywhere.' : 'Writes are off: grant no Insert, Save, Delete or Change Status anywhere.')
+  lines.push(`Never grant: ${never.join('; ')}.`)
+  const needed = noSite || noOrg || readApps.size > 0 || osAuth.length > 0
+  return { needed, sites: noSite ? sitesText : 'already authorised', organisation: noOrg, read_applications: [...readApps].map(([application, f]) => ({ application, for: [...f] })).sort((a, b) => a.application.localeCompare(b.application)), object_structures: osAuth, never, text: lines.join('\n') }
 }
 

@@ -80,7 +80,9 @@ export default function MaximoChecks({ id, values, site }: { id?: string; values
                 <strong style={{ color: 'var(--text)' }}>{s.title}</strong>
               </div>
               <div style={{ marginTop: 4, wordBreak: 'break-word' }}>{s.detail}</div>
-              {s.fix && <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong> {s.fix}</div>}
+              {s.fix && (s.fix.includes('\n')
+                ? <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong><ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 2 }}>{s.fix.split('\n').map((l, i) => <li key={i} style={{ wordBreak: 'break-word' }}>{l}</li>)}</ul></div>
+                : <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong> {s.fix}</div>)}
             </div>
           ))}
           <div style={{ fontSize: 12, color: 'var(--text3)' }}>{result.ok ? 'Ready to connect. Items marked Check can be accepted or fixed later in Maximo.' : 'Fix the items marked Fix, then run the checks again.'}</div>

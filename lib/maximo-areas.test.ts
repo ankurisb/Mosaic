@@ -214,3 +214,34 @@ describe('Maximo areas: a site\'s own (custom) object structures', () => {
   })
 })
 
+
+describe('Maximo security recipe (least privilege) from the coverage check', () => {
+  it('names the sites, organisation and applications to grant, from Maximo\'s own securing applications', async () => {
+    await ctl({ fault: { no_org: true, no_site: true, count_only: ['mxapiincident', 'mxapisr', 'mxapiproblem'], not_authorised: ['mxapiassetstatus'] } })
+    try {
+      const { maximoReportMarkdown } = await import('./maximo-check')
+      const r = await runMaximoChecks({ MAXIMO_URL: `http://127.0.0.1:${sim.port}/maximo`, MAXIMO_APIKEY: sim.key, MAXIMO_ALLOW_HTTP: '1', MAXIMO_SITES: 'BEDFORD,NASHUA' })
+      const rec = r.security_recipe!
+      expect(rec.needed).toBe(true)
+      expect(rec.sites).toBe('BEDFORD, NASHUA')
+      expect(rec.organisation).toBe(true)
+      const apps = rec.read_applications.map(a => a.application)
+      expect(apps).toEqual(expect.arrayContaining(['MXAPIINCIDENT', 'MXAPIPO', 'MXAPIVENDOR', 'MXAPIHAZARD']))
+      expect(rec.object_structures).toEqual(['MXAPIASSETSTATUS'])
+      expect(rec.text).toMatch(/Writes are off: grant no Insert/)
+      expect(rec.text).toMatch(/Never grant: Users and Security Groups; API Keys/)
+      const step = r.steps.find(s => s.id === 'security_recipe')!
+      expect(step.status).toBe('warn'); expect(step.fix!.split('\n').length).toBeGreaterThan(4)
+      const md = maximoReportMarkdown(r)
+      expect(md).toMatch(/## For the Maximo administrator[\s\S]*- Security Groups → the connection's group → Sites: authorise BEDFORD, NASHUA/)
+      expect(md).toMatch(/## Coverage by area/)
+    } finally { await ctl({ reset: true }) }
+  })
+  it('full access: nothing to add, still says keep it read-only; writes and people settings change the advice', async () => {
+    const r = await runMaximoChecks({ MAXIMO_URL: `http://127.0.0.1:${sim.port}/maximo`, MAXIMO_APIKEY: sim.key, MAXIMO_ALLOW_HTTP: '1', MAXIMO_ALLOW_WRITE: '1', MAXIMO_ALLOW_PEOPLE: '0' })
+    expect(r.security_recipe!.needed).toBe(false)
+    expect(r.steps.find(s => s.id === 'security_recipe')!.status).toBe('pass')
+    expect(r.security_recipe!.text).toMatch(/Insert and Save on Work Order Tracking and Service Requests only; no Delete/)
+    expect(r.security_recipe!.text).toMatch(/People data is off/)
+  })
+})
