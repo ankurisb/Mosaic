@@ -4646,18 +4646,10 @@ export async function introspectSchema(connectionId: string): Promise<CachedSche
     // -- SQL Server ---------------------------------------------
     if (dialect === 'mssql') {
       const mssql = await import('mssql')
-      const pass = decrypt((conn.password_enc as string) || '')
-      const config = {
-        user: conn.username as string, password: pass,
-        server: conn.host as string, port: (conn.port as number) || 1433,
-        database: conn.database_name as string,
-        options: {
-          encrypt: (conn.ssl_mode as string) !== 'disable',
-          trustServerCertificate: (conn.ssl_mode as string) !== 'verify-full',
-        },
-        connectionTimeout: (conn.connect_timeout_ms as number) || 5000,
-        requestTimeout: (conn.query_timeout_ms as number) || 30000,
-      }
+      // Same config as queries (lib/mssql-config): a hand-built SQL-login config here ignored
+      // Entra service-principal sign-in, so Fabric/Synapse/Azure SQL schemas never loaded.
+      // Introspection on Fabric's first touch can be slow (capacity warm-up), so allow 60 s.
+      const config = { ...buildMssqlConfig(conn), requestTimeout: Math.max(Number(conn.query_timeout_ms) || 30000, 60000) }
       // Own pool, not the driver's global one (see mssqlPools): closing the global pool here
       // would tear down any other query running at the same moment.
       const pool = decryptConnStr(conn)

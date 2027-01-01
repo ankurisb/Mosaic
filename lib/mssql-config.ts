@@ -61,7 +61,9 @@ export function buildMssqlConfig(conn: MssqlConnRow): MssqlConfig {
       // SQL login we keep the prior permissive default unless verify-full.
       trustServerCertificate: isEntra ? false : sslMode !== 'verify-full',
     },
-    connectionTimeout: Number(conn.connect_timeout_ms) || 5000,
+    // Entra adds a token round-trip, and a Fabric capacity can take seconds to wake: the setup
+    // checks measured 4.4 s to first connect, so the 5 s SQL-login default is too tight there.
+    connectionTimeout: isEntra ? Math.max(Number(conn.connect_timeout_ms) || 0, 15000) : (Number(conn.connect_timeout_ms) || 5000),
     requestTimeout: Number(conn.query_timeout_ms) || 30000,
   }
 

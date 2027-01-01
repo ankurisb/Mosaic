@@ -55,3 +55,14 @@ describe('mssqlTop', () => {
     expect(mssqlTop('WITH x AS (SELECT 1 a) SELECT a FROM x', 500)).toBe('WITH x AS (SELECT 1 a) SELECT a FROM x')
   })
 })
+
+describe('buildMssqlConfig timeouts', () => {
+  it('gives Entra sign-in at least 15 s to connect', () => {
+    const c = buildMssqlConfig({ host: 'x.datawarehouse.fabric.microsoft.com', auth_mode: 'entra_sp', username: 'app', tenant_id: 't', password_enc: '' } as never)
+    expect(c.connectionTimeout).toBe(15000)
+    expect(c.authentication?.type).toBe('azure-active-directory-service-principal-secret')
+  })
+  it('keeps the SQL-login default', () => {
+    expect(buildMssqlConfig({ host: 'db', username: 'u', password_enc: '' } as never).connectionTimeout).toBe(5000)
+  })
+})

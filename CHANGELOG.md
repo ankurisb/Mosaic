@@ -3,6 +3,11 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.251] - 2027-01-01
+### Fixed
+- SQL Server schema introspection built its own SQL-login config and ignored Entra service-principal sign-in, so the schema of every Fabric, Synapse and Azure SQL connection failed to load ("Authentication token is missing in the federated authentication message"). Chat then had no table list for the source, and Describe could not run. It now uses the same config as queries, with a 60 s introspection timeout.
+- Entra sign-in gets at least 15 s to connect (a Fabric capacity's first connection measured 4.4 s against the 5 s default).
+
 ## [1.6.250] - 2027-01-01
 ### Fixed
 - Chat: a database connection's description was never shown to the model (the query that lists databases left it out), so a description could not steer questions to the right source. The FTS flag was also missing.
