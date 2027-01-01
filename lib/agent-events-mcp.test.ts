@@ -1,7 +1,7 @@
 // Agent event triggers on MCP sources, against the real Maximo connector tools and simulator:
 // "a new emergency work order appears" (new_items) and "open EM backlog above a limit" (threshold).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { evaluateEventCondition, decideNewItems, eventPrompt, MAX_SEEN, type EventCondition } from './agent-events'
+import { evaluateEventCondition, decideNewItems, eventPrompt, parseSeen, MAX_SEEN, type EventCondition } from './agent-events'
 import { makeTools } from '../tools/maximo-connector/maximo-core.mjs'
 import { startSim, makeData } from '../tools/maximo-connector/sim/maximo-sim.mjs'
 
@@ -68,6 +68,11 @@ describe('MCP event trigger: a new record appears', () => {
     expect(cd).toMatchObject({ fire: false, reason: 'cooldown' }); expect(cd.nextSeen).not.toContain('D')
     // After the cooldown the held record still starts a run.
     expect(decideNewItems(['A', 'D'], cd.nextSeen, { nowMs: 700_000, lastAt: new Date(0).toISOString(), cooldownSec: 600 })).toMatchObject({ fire: true, newKeys: ['D'] })
+  })
+  it('the stored seen list is read whether the database returns it parsed or as text (lab bug: re-baselined every minute)', () => {
+    expect(parseSeen(['1', 2])).toEqual(['1', '2'])
+    expect(parseSeen('["A","B"]')).toEqual(['A', 'B'])
+    expect(parseSeen(null)).toBeNull(); expect(parseSeen('')).toBeNull(); expect(parseSeen('not json')).toBeNull()
   })
   it('the seen set is capped (a busy source cannot grow it without bound)', () => {
     const many = Array.from({ length: MAX_SEEN + 500 }, (_, i) => `K${i}`)

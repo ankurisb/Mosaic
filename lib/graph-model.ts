@@ -88,9 +88,21 @@ export function matchScore(a: string, b: string): { score: number; reason: strin
   if (na === nb) return { score: 1, reason: `exact match on "${a}"` }
   const sa = stemKey(a), sb = stemKey(b)
   if (sa && sa === sb) return { score: 0.85, reason: `shared asset-tag stem "${sa}" (differing suffix)` }
-  // containment (one key fully inside the other, >=5 chars)
-  if (na.length >= 5 && nb.length >= 5 && (na.includes(nb) || nb.includes(na))) {
-    return { score: 0.7, reason: `one key contains the other ("${a}" / "${b}")` }
+  // Opaque ids (UUIDs, long hex) only ever match exactly: "a11739bf-…" must not "contain" asset 11739.
+  const opaque = (x: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x.trim()) || /^[0-9a-f]{16,}$/i.test(x.trim())
+  if (opaque(a) || opaque(b)) return { score: 0, reason: 'opaque id (exact match only)' }
+  // Numbers identify machines: two names whose numbers differ are different machines ("PUMP 101" / "PUMP 102",
+  // "CNC2" / "CNC 20"), however alike the words.
+  const numsA = String(a).match(/\d+/g) || [], numsB = String(b).match(/\d+/g) || []
+  if (numsA.length && numsB.length && !numsA.some(n => numsB.some(m => Number(n) === Number(m)))) return { score: 0, reason: 'different numbers' }
+  // containment on whole words/numbers: one name's words appear in order inside the other's ("CNC 140" in
+  // "PUN-CNC-140"), never inside a word or a number
+  const words = (x: string) => String(x).toLowerCase().split(/[^a-z0-9]+|(?<=[a-z])(?=[0-9])|(?<=[0-9])(?=[a-z])/).filter(Boolean).map(w => /^\d+$/.test(w) ? String(Number(w)) : w)
+  const wa = words(a), wb = words(b)
+  if (wa.length && wa.join(' ') === wb.join(' ')) return { score: 0.9, reason: `same words and numbers ("${a}" / "${b}")` }
+  const inside = (short: string[], long: string[]) => short.length > 0 && short.length < long.length && long.some((_, i) => short.every((w, k) => long[i + k] === w))
+  if (na.length >= 4 && nb.length >= 4 && (inside(wa, wb) || inside(wb, wa))) {
+    return { score: 0.7, reason: `one name contains the other ("${a}" / "${b}")` }
   }
   // trigram Jaccard
   const tri = (s: string) => { const g = new Set<string>(); for (let i = 0; i < s.length - 2; i++) g.add(s.slice(i, i + 3)); return g }

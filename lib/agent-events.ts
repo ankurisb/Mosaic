@@ -114,3 +114,11 @@ export function eventPrompt(cond: EventCondition, info: { newKeys?: string[]; it
   }
   return `Run now (event trigger): in ${where}, ${cond.field} ${cond.op || '<'} ${cond.value} became true (value ${JSON.stringify(info.value)}). Carry out your task against the available data and report the result.`
 }
+
+/** The records a 'new_items' trigger has seen. The database layer may hand a JSON column back already parsed
+ *  (an array) or as text; both are accepted. null = no baseline yet. */
+export function parseSeen(v: unknown): string[] | null {
+  if (v == null || v === '') return null
+  if (Array.isArray(v)) return v.map(String)
+  try { const p = JSON.parse(String(v)); return Array.isArray(p) ? p.map(String) : null } catch { return null }
+}

@@ -19,6 +19,7 @@ const PROCESS_STARTED = Date.now() - process.uptime() * 1000 - 5_000
 
 export const runtime = 'nodejs'
 
+
 export async function POST(req: Request) {
   // Fail CLOSED. Previously the guard was `if (CRON_SECRET && ...)`, so an
   // unset secret skipped verification entirely — and this route has no session
@@ -868,7 +869,7 @@ export async function POST(req: Request) {
   try {
     const eventAgents = await sql`SELECT * FROM agents WHERE status='active' AND trigger_type='event' AND event_condition IS NOT NULL AND event_condition != ''`.catch(() => [])
     if ((eventAgents as unknown[]).length) {
-      const { decideEventFire, evaluateEventCondition, decideNewItems, eventPrompt } = await import('@/lib/agent-events')
+      const { decideEventFire, evaluateEventCondition, decideNewItems, eventPrompt, parseSeen } = await import('@/lib/agent-events')
       const { runAgent } = await import('@/lib/agent-runner')
       const { rowToAgent } = await import('@/app/api/agents/[id]/route')
       const { attachCustomTools } = await import('@/lib/custom-tools-db')
@@ -903,7 +904,7 @@ export async function POST(req: Request) {
           let saveSeen: null | (() => Promise<void>) = null
           let decision: { fire: boolean; nextState: number; reason: string }
           if (cond.mode === 'new_items') {
-            const seen = (() => { try { const v = row.last_event_seen ? JSON.parse(String(row.last_event_seen)) : null; return Array.isArray(v) ? v.map(String) : null } catch { return null } })()
+            const seen = parseSeen(row.last_event_seen)
             const d = decideNewItems(ev.keys, seen, { error: ev.error, partial: ev.partial, nowMs, lastAt: state.lastAt, cooldownSec: Number(cond.cooldown_sec || 0) })
             // The new records are marked seen only once their run has started (below), or at once when nothing
             // fires (baseline, nothing new): a skipped or failed start must not lose them.

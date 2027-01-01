@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.239] - 2027-01-01
+### Fixed
+- Agent triggers (new records) re-took their baseline every minute and never fired: the database layer returns
+  the stored list already parsed, and it was parsed again. Found on the lab with a real trigger; both forms are
+  now read, and a save keeps the list.
+- Asset links: no suggestions from a UUID "containing" an asset number, or between names whose numbers differ
+  ("CNC2" / "CNC 20", "PUMP 101" / "PUMP 102"); containment is on whole words and numbers; same words and
+  numbers score 0.9.
+
 ## [1.6.238] - 2027-01-01
 ### Fixed
 - Chat: a relative period ("last 30 days") counts back from today, not from the latest record seen; if the
