@@ -53,25 +53,32 @@ function layout(nodes: GNode[], edges: GEdge[]): { placed: Placed[]; width: numb
 
   const ROW_H = 118, COL_W = 150, COMP_GAP = 80, PAD = 48
   const placed: Placed[] = []
-  let xCursor = PAD
-  let maxRow = 0
+  // Groups are packed into shelves (left to right, wrapping at SHELF_W) so hundreds of small groups make a
+  // readable block instead of one strip hundreds of times wider than tall.
   const order = [...comps.values()].sort((a, b) => b.length - a.length || (a[0].label).localeCompare(b[0].label))
-  for (const comp of order) {
+  const measured = order.map(comp => {
     const rows = new Map<number, GNode[]>()
     for (const n of comp) { const r = RANK[n.kind] ?? 2; (rows.get(r) || rows.set(r, []).get(r)!).push(n) }
     const rowKeys = [...rows.keys()].sort((a, b) => a - b)
-    let compWidth = 0
-    rowKeys.forEach(rk => { rows.get(rk)!.sort((a, b) => a.label.localeCompare(b.label)); compWidth = Math.max(compWidth, rows.get(rk)!.length * COL_W) })
-    rowKeys.forEach((rk, ri) => {
-      const row = rows.get(rk)!
-      const rowWidth = row.length * COL_W
-      const startX = xCursor + (compWidth - rowWidth) / 2
-      row.forEach((n, i) => { placed.push({ ...n, x: startX + i * COL_W + COL_W / 2, y: PAD + ri * ROW_H + 30 }) })
-      maxRow = Math.max(maxRow, ri)
+    let w = 0
+    rowKeys.forEach(rk => { rows.get(rk)!.sort((a, b) => a.label.localeCompare(b.label)); w = Math.max(w, rows.get(rk)!.length * COL_W) })
+    return { rows, rowKeys, w, h: rowKeys.length * ROW_H }
+  })
+  const total = measured.reduce((a, m) => a + m.w * m.h, 0)
+  const SHELF_W = Math.max(1400, Math.max(...measured.map(m => m.w)), Math.sqrt(total * 1.8))
+  let xCursor = PAD, yShelf = PAD, shelfH = 0, maxX = 0
+  for (const m of measured) {
+    if (xCursor > PAD && xCursor + m.w > SHELF_W) { xCursor = PAD; yShelf += shelfH + COMP_GAP; shelfH = 0 }
+    m.rowKeys.forEach((rk, ri) => {
+      const row = m.rows.get(rk)!
+      const startX = xCursor + (m.w - row.length * COL_W) / 2
+      row.forEach((n, i) => { placed.push({ ...n, x: startX + i * COL_W + COL_W / 2, y: yShelf + ri * ROW_H + 30 }) })
     })
-    xCursor += compWidth + COMP_GAP
+    shelfH = Math.max(shelfH, m.h)
+    xCursor += m.w + COMP_GAP
+    maxX = Math.max(maxX, xCursor - COMP_GAP)
   }
-  return { placed, width: Math.max(xCursor - COMP_GAP + PAD, 400), height: PAD + maxRow * ROW_H + 110 }
+  return { placed, width: Math.max(maxX + PAD, 400), height: yShelf + shelfH + 80 }
 }
 
 interface View { x: number; y: number; w: number; h: number }
@@ -355,11 +362,11 @@ const AE_CSS = `
 .ae-empty p{font-size:13px;margin:0 0 16px}
 .ae-muted{color:var(--text4);font-size:12px}
 .ae-stage{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:stretch;flex:1;min-height:0}
-@media (max-width:860px){.ae-stage{grid-template-columns:1fr;overflow:auto}}
-@media (max-width:760px){.ae-stage{gap:12px}.ae-canvas{min-height:58vh;flex:none}.ae-zoombar{top:8px;left:auto;right:8px;flex-direction:row}.ae-zoombar button{width:36px;height:36px}.ae-zoombar button.ae-fit{height:36px}.ae-legend{gap:6px 12px;padding:8px 12px;font-size:11px}.ae-hinttip{display:none}}
+@media (max-width:860px){.ae-stage{grid-template-columns:1fr;overflow:auto}.ae-canvas{min-height:420px}}
+@media (max-width:760px){.ae-stage{gap:12px}.ae-canvas{min-height:58vh;flex:none}.ae-zoombar{top:8px;left:auto;right:8px;flex-direction:row}.ae-zoombar button{width:36px;height:36px}.ae-zoombar button.ae-fit{height:36px}.ae-legend{gap:6px 12px;padding:8px 12px;font-size:11px}.ae-hinttip{display:none}.ae-search{left:8px;right:auto;width:calc(100% - 150px)}}
 .ae-card{background:var(--surface);border:1px solid var(--border);border-radius:14px}
 .ae-canvas{position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.ae-svg{flex:1;min-height:0;width:100%;display:block;cursor:grab;touch-action:none;
+.ae-svg{flex:1;min-height:320px;width:100%;display:block;cursor:grab;touch-action:none;
   background-color:var(--bg);
   background-image:radial-gradient(var(--border) 0.9px, transparent 0.9px);
   background-size:22px 22px}

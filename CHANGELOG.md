@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.241] - 2027-01-01
+### Fixed
+- Asset Explorer: groups are packed into rows instead of one long strip (hundreds of groups made the map about
+  150 times wider than tall, so it shrank to a few pixels high); the canvas keeps a usable height on narrow
+  screens; search and zoom no longer overlap there.
+
 ## [1.6.240] - 2027-01-01
 ### Changed
 - Asset Explorer at Maximo scale: a group with more than 40 items shows only the linked ones (and the selection)
