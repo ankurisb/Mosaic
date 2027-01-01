@@ -26,6 +26,8 @@ export interface MssqlConnRow {
   ssl_mode?: unknown
   connect_timeout_ms?: unknown
   query_timeout_ms?: unknown
+  /** Configured minimum for Entra sign-in (Settings → Limits); 15 s when absent. */
+  entra_connect_timeout_ms?: unknown
   auth_mode?: unknown
   tenant_id?: unknown
 }
@@ -63,7 +65,7 @@ export function buildMssqlConfig(conn: MssqlConnRow): MssqlConfig {
     },
     // Entra adds a token round-trip, and a Fabric capacity can take seconds to wake: the setup
     // checks measured 4.4 s to first connect, so the 5 s SQL-login default is too tight there.
-    connectionTimeout: isEntra ? Math.max(Number(conn.connect_timeout_ms) || 0, 15000) : (Number(conn.connect_timeout_ms) || 5000),
+    connectionTimeout: isEntra ? Math.max(Number(conn.connect_timeout_ms) || 0, Number(conn.entra_connect_timeout_ms) || 15000) : (Number(conn.connect_timeout_ms) || 5000),
     requestTimeout: Number(conn.query_timeout_ms) || 30000,
   }
 

@@ -5,8 +5,9 @@ import FabricChecks from './FabricChecks'
 import { PageTitle, PageSub, INP, SEL, Btn, Badge, StatusDot, Field, Grid, Alert, Spinner } from './ui'
 import { safeJson } from '@/lib/fetch'
 import SemanticDescriptionsModal from './SemanticDescriptionsModal'
+import ConnLimits from './ConnLimits'
 
-interface DbConn { id: string; label: string; dialect: string; environment: string; host: string; port: number; database_name: string; username: string; schema_name: string; ssl_mode: string; pool_min: number; pool_max: number; read_only: boolean; mcp_endpoint?: string; mcp_token?: string; full_text_search?: boolean | number; fts_airbyte_conn_id?: string; managed?: boolean | number; description?: string; auth_mode?: string | null; tenant_id?: string | null; warehouse?: string | null; role?: string | null; http_path?: string | null }
+interface DbConn { id: string; label: string; dialect: string; environment: string; host: string; port: number; database_name: string; username: string; schema_name: string; ssl_mode: string; pool_min: number; pool_max: number; read_only: boolean; mcp_endpoint?: string; mcp_token?: string; full_text_search?: boolean | number; fts_airbyte_conn_id?: string; managed?: boolean | number; description?: string; auth_mode?: string | null; tenant_id?: string | null; warehouse?: string | null; role?: string | null; http_path?: string | null; limits_json?: string | Record<string, unknown> | null }
 interface TestResult { ok: boolean; message?: string; latencyMs?: number; detail?: string }
 type SchemaDrift = { added: string[]; removed: string[]; retyped: string[]; at: string }
 type Cov = { needs_config: boolean; verified: number; cube_serving: string | null; cube_reason: string | null; drift: SchemaDrift | null }
@@ -80,8 +81,17 @@ function parseConnStr(raw: string): Partial<typeof EMPTY> | null {
   return null
 }
 
+function limitsToForm(v: unknown): Record<string, string> {
+  let o: Record<string, unknown> = {}
+  if (v && typeof v === 'object') o = v as Record<string, unknown>
+  else if (typeof v === 'string') { try { o = JSON.parse(v) || {} } catch { o = {} } }
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, String(x)]))
+}
+
 export default function TabDatabases({ user, preset }: { user: SessionUser; preset?: { dialect: string; values?: Record<string, unknown>; editId?: string; nonce: number } | null }) {
   const [conns, setConns] = useState<DbConn[]>([])
+  // Per-connection limit overrides (ConnLimits); kept apart from the string/boolean form fields.
+  const [connLimits, setConnLimits] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<Record<string, string | boolean>>(EMPTY)
@@ -125,6 +135,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
   // return to the list instead of leaving the Data Sources tab.
   const resetForm = () => { setShowForm(false); setEditing(null); setForm(EMPTY); setError(''); setParsedOk(false) }
   const openForm = (setup?: () => void) => {
+    setConnLimits({})
     if (setup) setup()
     if (!formPushedRef.current) { try { window.history.pushState({ mosaicDbForm: true }, '') ; formPushedRef.current = true } catch { /* no history */ } }
     setShowForm(true)
@@ -166,7 +177,8 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset?.nonce])
   function editConn(c: DbConn) {
-    openForm(() => { setForm({ ...EMPTY, ...c, port: String(c.port), pool_min: String(c.pool_min), pool_max: String(c.pool_max), mcp_endpoint: c.mcp_endpoint || '', mcp_token: c.mcp_token || '', description: c.description || '', full_text_search: !!c.full_text_search, managed: !!c.managed, fts_airbyte_conn_id: c.fts_airbyte_conn_id || '', auth_mode: c.auth_mode || 'sql', tenant_id: c.tenant_id || '', warehouse: c.warehouse || '', role: c.role || '', http_path: c.http_path || '' }); setEditing(c.id); setParsedOk(false) })
+    const { limits_json: _limitsJson, ...cf } = c; void _limitsJson
+    openForm(() => { setForm({ ...EMPTY, ...cf, port: String(c.port), pool_min: String(c.pool_min), pool_max: String(c.pool_max), mcp_endpoint: c.mcp_endpoint || '', mcp_token: c.mcp_token || '', description: c.description || '', full_text_search: !!c.full_text_search, managed: !!c.managed, fts_airbyte_conn_id: c.fts_airbyte_conn_id || '', auth_mode: c.auth_mode || 'sql', tenant_id: c.tenant_id || '', warehouse: c.warehouse || '', role: c.role || '', http_path: c.http_path || '' }); setConnLimits(limitsToForm(c.limits_json)); setEditing(c.id); setParsedOk(false) })
   }
   // Opened from a connector's detail view (Industrial connectors): edit that saved connection.
   const [editedNonce, setEditedNonce] = useState(0)
@@ -345,7 +357,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
     if (!form.label) { setError('Label is required'); return }
     setSaving(true)
     try {
-      const r = await fetch('/api/connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: editing ? 'update' : 'create', id: editing, ...form }) })
+      const r = await fetch('/api/connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: editing ? 'update' : 'create', id: editing, ...form, limits: connLimits }) })
       const { data, error: err } = await safeJson<{ id?: string }>(r)
       if (err) { setError(err); return }
       // The connection saved. Immediately verify it actually connects, so a
@@ -781,6 +793,8 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
               )}
             </div>
           )}
+
+          <ConnLimits value={connLimits} onChange={setConnLimits} />
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, borderTop: '1px solid var(--border)', marginTop: 8 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', color: 'var(--text2)' }}>

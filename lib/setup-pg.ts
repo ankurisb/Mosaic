@@ -833,6 +833,16 @@ export async function setupDatabasePostgres(): Promise<void> {
   await sql`ALTER TABLE report_deliveries ADD COLUMN IF NOT EXISTS detail TEXT`.catch(() => {})
   await sql`ALTER TABLE generated_files ADD COLUMN IF NOT EXISTS kind TEXT`.catch(() => {})
   await sql`ALTER TABLE generated_files ADD COLUMN IF NOT EXISTS note TEXT`.catch(() => {})
+  // 037: agent event triggers remember the records they have seen.
+  await sql`ALTER TABLE agents ADD COLUMN IF NOT EXISTS last_event_seen TEXT`.catch(() => {})
+  // 038: configurable data-source limits (lib/source-limits.ts).
+  await sql`CREATE TABLE IF NOT EXISTS source_limits (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_by TEXT,
+    updated_at TEXT DEFAULT (to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+  )`.catch(() => {})
+  await sql`ALTER TABLE db_connections ADD COLUMN IF NOT EXISTS limits_json TEXT`.catch(() => {})
 
   // NCR / 8D drafts (quality-report skill). Content is the structured input + computed facts;
   // status draft → approved | rejected by a person. Used for recurrence checks across reports.

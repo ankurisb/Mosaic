@@ -7,11 +7,12 @@ import TabFileServers from './TabFileServers'
 import TabPrism from './TabPrism'
 import TabMcp from './TabMcp'
 import TabIndustrial from './TabIndustrial'
+import TabLimits from './TabLimits'
 import TabAirbyte from './TabAirbyte'
 import TabDataSourceCatalog from './TabDataSourceCatalog'
 import { CATEGORY_TAB, type DsEntry } from '@/lib/datasource-catalog'
 
-type SubTab = 'browse' | 'industrial' | 'databases' | 'apis' | 'files' | 'mcp' | 'prism' | 'airbyte'
+type SubTab = 'browse' | 'industrial' | 'databases' | 'apis' | 'files' | 'mcp' | 'prism' | 'airbyte' | 'limits'
 
 export default function TabDataSources({ user }: { user: SessionUser }) {
   const [activeTab, setActiveTab] = useState<SubTab>('browse')
@@ -116,6 +117,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
     { id: 'files',     label: 'File servers' },
     { id: 'mcp',       label: 'MCP servers' },
     { id: 'prism',     label: 'Prism' },
+    { id: 'limits',    label: 'Limits' },
   ]
 
   return (
@@ -140,6 +142,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
       {activeTab === 'apis'      && <TabAPIs user={user} openPreset={apiPreset} />}
       {activeTab === 'airbyte'   && <TabAirbyte user={user} openConnector={abPreset} />}
       {activeTab === 'files'     && <TabFileServers user={user} openTransport={filePreset} />}
+      {activeTab === 'limits' && <TabLimits user={user} />}
       {activeTab === 'industrial' && <TabIndustrial
         onConnect={catalogId => {
           if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }

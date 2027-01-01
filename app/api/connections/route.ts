@@ -14,7 +14,7 @@ export async function GET() {
   const session = await getSession()
   if (!session) return Response.json({ error: 'Not signed in' }, { status: 401 })
   const sql = getDb()
-  const rows = await sql`SELECT id,label,dialect,environment,host,port,database_name,username,schema_name,ssl_mode,pool_min,pool_max,connect_timeout_ms,query_timeout_ms,read_only,mcp_endpoint,managed,full_text_search,fts_airbyte_conn_id,description,auth_mode,tenant_id,warehouse,role,http_path,created_at FROM db_connections ORDER BY created_at ASC`
+  const rows = await sql`SELECT id,label,dialect,environment,host,port,database_name,username,schema_name,ssl_mode,pool_min,pool_max,connect_timeout_ms,query_timeout_ms,read_only,mcp_endpoint,managed,full_text_search,fts_airbyte_conn_id,description,auth_mode,tenant_id,warehouse,role,http_path,limits_json,created_at FROM db_connections ORDER BY created_at ASC`
   return Response.json({ connections: rows })
 }
 
@@ -58,6 +58,9 @@ export async function POST(req: Request) {
 
   if (action === 'create' || action === 'update') {
     const { id, label, dialect, environment, host, port, database_name, username, password, connection_string, schema_name, ssl_mode, ssl_ca, pool_min, pool_max, connect_timeout_ms, query_timeout_ms, read_only, mcp_endpoint, mcp_token, auth_mode, tenant_id, warehouse, role, http_path, key_passphrase } = body
+    // Per-connection limit overrides (lib/source-limits): only known keys, clamped; undefined = leave as is.
+    const { cleanConnLimits } = await import('@/lib/source-limits')
+    const limitsJson = body.limits === undefined ? undefined : (() => { const c = cleanConnLimits(body.limits); return c ? JSON.stringify(c) : null })()
     const passwordEnc = password ? encrypt(password) : null
     const connStrEnc = connection_string ? encrypt(connection_string) : null
     const mcpTokenEnc = mcp_token ? encrypt(mcp_token) : null
@@ -85,6 +88,7 @@ export async function POST(req: Request) {
       refreshSchemaInBackground((rows[0] as { id: string }).id)
       syncDatasourceMap().catch(() => {})   // Phase 6: keep Cube's datasource map current
       const newId = (rows[0] as { id: string }).id
+      if (limitsJson !== undefined) await sql`UPDATE db_connections SET limits_json = ${limitsJson} WHERE id = ${newId}`
       audit(req, { id: session.id, email: session.email, role: session.role }, AUDIT.CONNECTION_CREATE, `connection:${newId}`, 'success', { label, dialect, environment, host, database_name })
       return Response.json({ id: newId })
     } else {
@@ -116,10 +120,11 @@ export async function POST(req: Request) {
           http_path          = COALESCE(${http_path || null}, http_path),
           key_passphrase_enc = COALESCE(${keyPassEnc}, key_passphrase_enc)
         WHERE id = ${id}`
+      if (limitsJson !== undefined) await sql`UPDATE db_connections SET limits_json = ${limitsJson} WHERE id = ${id}`
       invalidateSchema(id)
       refreshSchemaInBackground(id)
       syncDatasourceMap().catch(() => {})   // Phase 6: keep Cube's datasource map current
-      audit(req, { id: session.id, email: session.email, role: session.role }, AUDIT.CONNECTION_UPDATE, `connection:${id}`, 'success', { label, dialect })
+      audit(req, { id: session.id, email: session.email, role: session.role }, AUDIT.CONNECTION_UPDATE, `connection:${id}`, 'success', { label, dialect, ...(limitsJson !== undefined ? { limits: limitsJson } : {}) })
       return Response.json({ ok: true })
     }
   }

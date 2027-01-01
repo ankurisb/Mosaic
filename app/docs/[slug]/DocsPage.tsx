@@ -37,6 +37,8 @@ const NAV_ITEMS = [
     icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="3" y="2" width="8" height="10.5" rx="1.2"/><path d="M5 5.5h4M5 8h4M5 10.5h2"/></svg> },
   { slug: 'fabric',      label: 'Connect Microsoft Fabric',
     icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M2 4.5 7 2l5 2.5L7 7 2 4.5Z"/><path d="M2 7l5 2.5L12 7"/><path d="M2 9.5 7 12l5-2.5"/></svg> },
+  { slug: 'limits',      label: 'Data source limits',
+    icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M2 11h10"/><path d="M4 11V7M7 11V4M10 11V8"/><path d="M2.5 3h9" strokeDasharray="1.5 1.5"/></svg> },
   { slug: 'litmus-previsit', label: 'Litmus pre-visit pack',
     icon: <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="3" y="2" width="8" height="10.5" rx="1.2"/><path d="M5 5.5h4M5 8h4M5 10.5h2"/></svg> },
 ]

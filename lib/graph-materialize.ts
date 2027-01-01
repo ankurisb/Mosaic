@@ -153,7 +153,7 @@ async function adaptDatabase(src: SourceRef): Promise<AdapterOut> {
     const selectList = cols.map(ident).join(', ')
     let rows: Record<string, unknown>[] = []
     try {
-      const res = await queryDatabase(src.source_id, `SELECT DISTINCT ${selectList} FROM ${ident(table)}`, { maxRows: 1000 }) as { rows?: Record<string, unknown>[] }
+      const res = await queryDatabase(src.source_id, `SELECT DISTINCT ${selectList} FROM ${ident(table)}`, { maxRows: (await (await import('./source-limits')).getLimits()).graph_rows_per_table }) as { rows?: Record<string, unknown>[] }
       rows = res?.rows || []
     } catch (e) {
       log.warn({ table, err: (e as Error)?.message }, 'graph: table introspection failed')

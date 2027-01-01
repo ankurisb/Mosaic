@@ -240,7 +240,7 @@ export const TOOLS: Anthropic.Tool[] = [
       properties: {
         connection_id: { type: 'string', description: 'The database connection ID from settings' },
         sql: { type: 'string', description: 'For SQL: a SELECT/WITH/EXPLAIN query. For MongoDB: JSON like {"collection":"users","filter":{"active":true},"limit":20}' },
-        to_file: { type: 'boolean', description: 'Pull up to 100,000 rows and save them as a data file (you get a preview + data_file_id) for combine_sources / run_statistical_analysis / run_code. Use when the full detail is genuinely needed and can\'t be aggregated in SQL; otherwise GROUP BY in the query. Results are capped at 200 rows without it.' },
+        to_file: { type: 'boolean', description: 'Pull a large result (up to the source\'s file-row limit, 100,000 by default) and save it as a data file (you get a preview + data_file_id) for combine_sources / run_statistical_analysis / run_code. Use when the full detail is genuinely needed and can\'t be aggregated in SQL; otherwise GROUP BY in the query. Results are capped at 200 rows without it.' },
       },
       required: ['connection_id', 'sql']
     },
@@ -1170,7 +1170,7 @@ async function runToolInner(
       } catch { }
       // Execute (dashboards pass a higher max_rows than the chat default of 200)
       // to_file: fetch up to 100k rows; runToolForModel saves them whole and shows the model a preview.
-      const result = await queryDatabase(srcId, String(input.sql), { maxRows: input.to_file ? 100_000 : input.max_rows as number | undefined })
+      const result = await queryDatabase(srcId, String(input.sql), { maxRows: input.to_file ? (await (await import('./source-limits')).getLimitsForDb(srcId)).file_rows : input.max_rows as number | undefined })
       // Post-query: strip any blocked columns from returned results (defence-in-depth)
       try { return await stripBlockedColumnsFromResult(result, srcId, 'database', role) } catch { return result }
     }
@@ -2315,15 +2315,22 @@ function sanitiseRows(rows: Record<string, unknown>[], maxRows: number = MAX_RES
  * used to return everything or a silent first page; the cap and flag are enforced here.
  */
 export async function queryDatabase(connectionId: string, queryInput: string, opts: { maxRows?: number } = {}) {
-  const cap = Math.max(1, opts.maxRows ?? 200)
-  const r = await queryDatabaseEngine(connectionId, queryInput, opts) as { rows?: Record<string, unknown>[]; rowCount?: number; fields?: string[]; truncated?: boolean; total?: number }
+  // Configurable per source (Settings → Data sources → Limits, or the connection's own override).
+  const { getLimitsForDb } = await import('./source-limits')
+  const limits = await getLimitsForDb(connectionId)
+  const cap = Math.max(1, opts.maxRows ?? limits.chat_rows)
+  // Every engine takes a slot: at most queries_per_source queries on one source at a time, shared by
+  // chat, agents, digests, dashboards and Describe (used to pace only SQL Server/Fabric and APIs).
+  const release = await dbSourceSlots.acquire(`db:${String(connectionId)}`, limits.queries_per_source)
+  let r: { rows?: Record<string, unknown>[]; rowCount?: number; fields?: string[]; truncated?: boolean; total?: number }
+  try { r = await queryDatabaseEngine(connectionId, queryInput, { ...opts, maxRows: cap }, limits) as typeof r } finally { release() }
   if (r && Array.isArray(r.rows) && r.rows.length > cap) {
     return { ...r, rows: r.rows.slice(0, cap), rowCount: cap, truncated: true }
   }
   return r
 }
 
-async function queryDatabaseEngine(connectionId: string, queryInput: string, opts: { maxRows?: number } = {}) {
+async function queryDatabaseEngine(connectionId: string, queryInput: string, opts: { maxRows?: number } = {}, limits?: import('./source-limits').Limits) {
   // Row ceiling for the wrap. Default 200 (chat); dashboards pass a higher value so
   // multi-point charts aren't silently clipped. We fetch cap+1 to DETECT truncation
   // (more rows existed at the source) and report it, instead of capping invisibly.
@@ -2343,7 +2350,10 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
   const rows = await db`SELECT * FROM db_connections WHERE id=${connectionId}`
   if (!rows.length) throw new Error(`Database connection "${connectionId}" not found. Check Settings → Databases.`)
 
-  const conn = rows[0] as Record<string, unknown>
+  const conn = { ...(rows[0] as Record<string, unknown>) }
+  // The connection's own timeout wins; otherwise the configured one (every engine reads conn.query_timeout_ms).
+  if (limits) conn.query_timeout_ms = (await import('./source-limits')).effectiveQueryTimeoutMs(conn, limits)
+  if (limits) conn.entra_connect_timeout_ms = limits.entra_connect_timeout_s * 1000
   const dialect = (conn.dialect as string) || 'postgres'
   const upper = trimmed.toUpperCase()
 
@@ -2429,10 +2439,8 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
     const mssqlQuery = mssqlTop(trimmed, fetchN)
     const key = poolKey(connectionId, conn)
     const entra = conn.auth_mode === 'entra_sp'
-    // Per-connection concurrency: Fabric / Azure capacities throttle bursts, and one SQL Server should not get
-    // a dozen parallel scans from one chat. Same limit as API sources.
-    const release = await dbSourceSlots.acquire(`db:${String(connectionId)}`)
-    try {
+    // Concurrency is paced in queryDatabase (queries_per_source), for this and every other engine.
+    {
       let pool
       try {
         pool = await cachedPool(mssqlPools, key, async () => {
@@ -2449,7 +2457,7 @@ async function queryDatabaseEngine(connectionId: string, queryInput: string, opt
         if (!pool.connected) await dropPool(mssqlPools, key)
         throw entra ? explainEntraSqlError(e, conn) : e
       }
-    } finally { release() }
+    }
   }
 
   // -- SQLite ---------------------------------------------------
@@ -2868,7 +2876,7 @@ function explainEntraSqlError(e: unknown, conn: Record<string, unknown>): Error 
   return err
 }
 async function callApiWithRow(conn: Record<string, unknown>, method: string, path: string, body?: Record<string, unknown>, opts: { annotate?: boolean } = {}) {
-  const release = await apiSourceSlots.acquire(String(conn.service_id || conn.base_url || 'api'))
+  const release = await apiSourceSlots.acquire(String(conn.service_id || conn.base_url || 'api'), (await (await import('./source-limits')).getLimits()).queries_per_source)
   try {
     let r: unknown
     try { r = await callApiWithRowOnce(conn, method, path, body) }
@@ -4469,11 +4477,11 @@ export async function invalidateSchema(connectionId: string): Promise<void> {
   inFlight.delete(connectionId)
 }
 
-function isFresh(s: CachedSchema | null): boolean {
+function isFresh(s: CachedSchema | null, ttlMs: number = SCHEMA_TTL_MS): boolean {
   if (!s || !s.fetched_at) return false
   const ts = Date.parse(s.fetched_at)
   if (isNaN(ts)) return false
-  return Date.now() - ts < SCHEMA_TTL_MS
+  return Date.now() - ts < ttlMs
 }
 
 /**
@@ -4483,7 +4491,8 @@ function isFresh(s: CachedSchema | null): boolean {
  */
 export async function getOrFetchSchema(connectionId: string): Promise<CachedSchema | null> {
   const cached = await getCachedSchema(connectionId)
-  if (isFresh(cached)) return cached
+  const ttlMs = (await (await import('./source-limits')).getLimits()).schema_refresh_hours * 3_600_000
+  if (isFresh(cached, ttlMs)) return cached
 
   // Stale or missing — kick off background refresh (deduped).
   if (!inFlight.has(connectionId)) {
@@ -4549,9 +4558,16 @@ export async function introspectSchema(connectionId: string): Promise<CachedSche
       fetched_at: new Date().toISOString(), error: 'connection not found',
     }
   }
-  const conn = rows[0] as Record<string, unknown>
+  const conn = { ...(rows[0] as Record<string, unknown>) }
   const dialect = (conn.dialect as string) || 'postgres'
   const stamp = () => new Date().toISOString()
+  // Configurable caps (Settings → Data sources → Limits, or this connection's override). These local
+  // names shadow the module defaults so every engine below uses the source's own values.
+  const lim = await (await import('./source-limits')).getLimits(conn as { limits_json?: unknown })
+  const MAX_TABLES = lim.schema_max_tables
+  const MAX_COLS_PER_TBL = lim.schema_max_columns
+  conn.query_timeout_ms = (await import('./source-limits')).effectiveQueryTimeoutMs(conn, lim)
+  conn.entra_connect_timeout_ms = lim.entra_connect_timeout_s * 1000
 
   try {
     // -- PostgreSQL ---------------------------------------------

@@ -21,6 +21,7 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'maximo':       { file: 'MAXIMO.md',        title: 'Connect IBM Maximo' },
   'maximo-previsit': { file: 'MAXIMO_PREVISIT.md', title: 'Maximo: pre-visit pack' },
   'fabric':       { file: 'FABRIC.md',        title: 'Connect Microsoft Fabric' },
+  'limits':       { file: 'LIMITS.md',        title: 'Data source limits' },
 }
 
 export async function generateStaticParams() {

@@ -310,7 +310,8 @@ export async function POST(req: Request) {
       const { sampleRowsSql, pickSampleTables } = await import('@/lib/sql-sample')
       let dialect = ''
       try { const d = await sql`SELECT dialect FROM db_connections WHERE id = ${source_id}`; dialect = String((d[0] as { dialect?: string } | undefined)?.dialect || '') } catch { /* default dialect */ }
-      const tables = pickSampleTables(schema.tables || [], 24)
+      const dLim = await (await import('@/lib/source-limits')).getLimits()
+      const tables = pickSampleTables(schema.tables || [], dLim.describe_sample_tables)
       const samples: Record<string, unknown[]> = {}
       await Promise.all(tables.map(async t => {
         try {
@@ -337,7 +338,7 @@ export async function POST(req: Request) {
       // 23-table lakehouse (~250 columns) needs ~35k output tokens and was cut off mid-JSON,
       // losing every field. Batches run 3 at a time; results are merged, and a batch that
       // fails only costs its own tables.
-      const batches = batchTablesByColumns(schema.tables || [], 60)
+      const batches = batchTablesByColumns(schema.tables || [], dLim.describe_batch_columns)
       const runBatch = async (tbls: NonNullable<typeof schema.tables>) => {
         if (batches.length <= 1) return Promise.all([describeSchema(promptText, samples), proposeStructured(promptText, samples)])
         const sub = { ...schema, tables: tbls }
@@ -347,7 +348,8 @@ export async function POST(req: Request) {
         return Promise.all([describeSchema(subText, subSamples), proposeStructured(subText, subSamples)])
       }
       const results: Array<Awaited<ReturnType<typeof runBatch>>> = []
-      for (let i = 0; i < batches.length; i += 3) results.push(...await Promise.all(batches.slice(i, i + 3).map(runBatch)))
+      const par = dLim.describe_parallel
+      for (let i = 0; i < batches.length; i += par) results.push(...await Promise.all(batches.slice(i, i + par).map(runBatch)))
       const merge = <T extends { ok: boolean; reason?: string; items?: unknown[] }>(rs: T[]): T => {
         const ok = rs.filter(r => r.ok)
         return { ...(ok[0] || rs[0]), ok: ok.length > 0, items: ok.flatMap(r => r.items || []), reason: ok.length ? undefined : rs.find(r => r.reason)?.reason } as T

@@ -45,20 +45,26 @@ export const TOOL_FANOUT_CONCURRENCY: number = (() => {
  * source (FactoryOS) is not sent a burst it answers with timeouts.
  */
 export function keyedLimiter(limit: number) {
-  const state = new Map<string, { active: number; queue: Array<() => void> }>()
-  const acquire = async (key: string): Promise<() => void> => {
+  // `limit` is the default; acquire(key, n) may pass the key's current limit (configurable per source, so it
+  // can change while calls are queued: a raised limit lets waiting calls start at the next release or acquire).
+  const state = new Map<string, { active: number; limit: number; queue: Array<() => void> }>()
+  const wake = (s: { active: number; limit: number; queue: Array<() => void> }) => {
+    while (s.queue.length && s.active < s.limit) { s.active++; s.queue.shift()!() }
+  }
+  const acquire = async (key: string, keyLimit?: number): Promise<() => void> => {
     let s = state.get(key)
-    if (!s) { s = { active: 0, queue: [] }; state.set(key, s) }
-    if (s.active >= limit) await new Promise<void>(r => s!.queue.push(r))
-    s.active++
+    if (!s) { s = { active: 0, limit, queue: [] }; state.set(key, s) }
+    if (keyLimit != null && Number.isFinite(keyLimit)) s.limit = Math.max(1, Math.floor(keyLimit))
+    wake(s)
+    if (s.active >= s.limit) await new Promise<void>(r => s!.queue.push(r))   // the waker counted us in
+    else s.active++
     let released = false
     return () => {
       if (released) return
       released = true
       s!.active--
-      const next = s!.queue.shift()
-      if (next) next()
-      else if (s!.active === 0) state.delete(key)
+      wake(s!)
+      if (s!.active === 0 && !s!.queue.length) state.delete(key)
     }
   }
   const stats = (key: string) => { const s = state.get(key); return { active: s?.active ?? 0, waiting: s?.queue.length ?? 0 } }

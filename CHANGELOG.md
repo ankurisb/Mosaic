@@ -3,6 +3,14 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.255] - 2027-01-01
+### Added
+- Configurable data-source limits: Settings → Data sources → **Limits** (admin), with per-connection overrides under **Limits for this source** in a database connection's form. Covers queries at once per source, query and Entra connect timeouts, rows to the AI and to data files, tables and columns read from a schema, the schema re-read interval, Describe sampling/batching/parallelism, and asset-map rows per table. Resolution is default → environment variable → global → connection, every value is clamped to a safe range, changes apply within a minute with no restart, and every save is audited (`SOURCE_LIMITS_UPDATE`, old and new values). New: `lib/source-limits.ts`, `/api/source-limits`, migration 038 (`source_limits`, `db_connections.limits_json`), docs/LIMITS.md.
+### Changed
+- "Queries at once per source" now paces every database engine (Postgres, MySQL, Snowflake, BigQuery, Databricks, ClickHouse…), not only SQL Server/Fabric and APIs.
+- A connection's stored `query_timeout_ms` of 30000 (the default every row got) no longer masks the configured timeout; a deliberately changed value still applies.
+- Postgres deployments gain the `agents.last_event_seen` column (migration 037 had only reached SQLite).
+
 ## [1.6.254] - 2027-01-01
 ### Fixed
 - Describe: draft keys are mapped back to the schema's own spelling. On Fabric the AI returned `dbo.t.col`, `t.col` and bare `col` in one draft, and about 40% of fields matched nothing. Keys that can't be mapped unambiguously are dropped, and duplicates keep the richer draft.

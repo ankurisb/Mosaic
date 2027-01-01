@@ -40,7 +40,7 @@ export async function sourceDirectory(allowedSources?: string[]): Promise<string
       const sum = schemaSummary(schema)
       return sum ? `${head}\n${sum}` : head
     }))
-    parts.push(`Databases (query_database — aggregate in SQL; results are capped at 200 rows, to_file:true pulls up to 100k rows into a data file):\n${lines.join('\n')}${dbIn.length > 40 ? `\n(+${dbIn.length - 40} more — check_data_sources lists all)` : ''}`)
+    parts.push(`Databases (query_database — aggregate in SQL; results are capped per source (the result says when), to_file:true pulls a much larger set into a data file):\n${lines.join('\n')}${dbIn.length > 40 ? `\n(+${dbIn.length - 40} more — check_data_sources lists all)` : ''}`)
   }
 
   const apiIn = apis.filter(inScope)

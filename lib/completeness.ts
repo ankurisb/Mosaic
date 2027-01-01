@@ -31,7 +31,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 /** Per-tool advice on how to get the full set (falls back to generic advice). */
 const HOW: Record<string, string> = {
-  query_database: 'Aggregate in SQL (GROUP BY day/shift/machine, SUM/COUNT/AVG) so the answer fits, narrow with WHERE, or re-run with to_file:true to pull up to 100,000 rows into a data file for analysis.',
+  query_database: 'Aggregate in SQL (GROUP BY day/shift/machine, SUM/COUNT/AVG) so the answer fits, narrow with WHERE, or re-run with to_file:true to pull the full set (up to the file-row limit for the source) into a data file for analysis.',
   call_api: 'Narrow the request (date range, filters, a specific resource) or read the full data file if one is given.',
   query_prism: 'For trends use agg (AVG/SUM/MIN/MAX/COUNT) with interval (e.g. 3600000 for hourly, 86400000 for daily) so the server aggregates, or narrow startTs/endTs; read the full data file if one is given.',
   read_file_server: 'Read the full data file if one is given, or filter/aggregate with combine_sources.',
