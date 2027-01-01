@@ -7,7 +7,9 @@
 //
 // Configuration (Mosaic's MCP manager passes these; secrets are removed from the environment once read):
 //   MAXIMO_URL          https://manage.example.com/maximo   (the Manage application's /maximo root)
-//   MAXIMO_APIKEY       the API key of a read-only Maximo user                                 (secret)
+//   MAXIMO_AUTH         apikey (default) | maxauth | basic
+//   MAXIMO_APIKEY       the API key of a read-only Maximo user (apikey sign-in)                  (secret)
+//   MAXIMO_USER / MAXIMO_PASSWORD  user and password (maxauth / basic sign-in)             (secret)
 //   MAXIMO_API_PATH     /api (default; MAS and 7.6.1.2+) or /oslc
 //   MAXIMO_CERT_SHA256  SHA-256 of the server certificate to pin (optional; recommended for private CAs)
 //   MAXIMO_CA_PEM       CA or server certificate (PEM) to trust instead of the public CAs (optional)
@@ -32,6 +34,18 @@ const PORT = parseInt(process.env.PORT || '8812', 10)
 const take = k => { const v = process.env[k]; delete process.env[k]; return v == null ? '' : String(v).trim() }
 const MCP_TOKEN = take('MCP_TOKEN')
 const APIKEY = take('MAXIMO_APIKEY')
+// Sign-in: apikey (MAS, 7.6.1.2+ with API keys) · maxauth (Maximo native sign-in, the "maxauth" header with
+// base64 user:password, common on 7.6) · basic (HTTP Basic, for 7.6 behind LDAP / application-server security).
+// Credentials only ever go in headers, after the certificate check; never in the URL or the log.
+const MXUSER = take('MAXIMO_USER')
+const MXPASS = (() => { const v = process.env.MAXIMO_PASSWORD; delete process.env.MAXIMO_PASSWORD; return v == null ? '' : String(v) })()   // not trimmed: spaces can be part of a password
+export const AUTH_MODE = String(process.env.MAXIMO_AUTH || (!APIKEY && MXUSER ? 'maxauth' : 'apikey')).trim().toLowerCase()
+const CRED = MXUSER && MXPASS ? Buffer.from(`${MXUSER}:${MXPASS}`).toString('base64') : ''
+let sessionCookie = ''   // JSESSIONID / LtpaToken2 from Maximo, reused so each request does not open a new session
+function authHeaders() {
+  const h = AUTH_MODE === 'maxauth' ? { maxauth: CRED } : AUTH_MODE === 'basic' ? { Authorization: `Basic ${CRED}` } : { apikey: APIKEY }
+  return sessionCookie ? { ...h, Cookie: sessionCookie } : h
+}
 const CA_PEM = take('MAXIMO_CA_PEM')
 const PIN = take('MAXIMO_CERT_SHA256').replace(/[^0-9a-f]/gi, '').toUpperCase()
 const ROOT = new URL((process.env.MAXIMO_URL || '').replace(/\/+$/, '') || 'https://maximo.invalid/maximo')
@@ -42,7 +56,9 @@ const CONC = Math.max(1, Math.min(16, parseInt(process.env.MAXIMO_CONCURRENCY ||
 const SITES = String(process.env.MAXIMO_SITES || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
 const ALLOW_WRITE = process.env.MAXIMO_ALLOW_WRITE === '1'     // write tools listed and callable only with this
 if (MCP_TOKEN.length < 16) { console.error('maximo-mcp: MCP token missing or too short'); process.exit(1) }
-if (!APIKEY) { console.error('maximo-mcp: MAXIMO_APIKEY is required'); process.exit(1) }
+if (!['apikey', 'maxauth', 'basic'].includes(AUTH_MODE)) { console.error('maximo-mcp: MAXIMO_AUTH must be apikey, maxauth or basic'); process.exit(1) }
+if (AUTH_MODE === 'apikey' && !APIKEY) { console.error('maximo-mcp: MAXIMO_APIKEY is required'); process.exit(1) }
+if (AUTH_MODE !== 'apikey' && !CRED) { console.error(`maximo-mcp: MAXIMO_USER and MAXIMO_PASSWORD are required for ${AUTH_MODE} sign-in`); process.exit(1) }
 if (PLAIN && process.env.MAXIMO_ALLOW_HTTP !== '1') { console.error('maximo-mcp: MAXIMO_URL is http:// — set MAXIMO_ALLOW_HTTP=1 to accept an unencrypted connection on an isolated network'); process.exit(1) }
 
 const pem = t => String(t).replace(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/g, (_m, kind, body) =>
@@ -102,7 +118,7 @@ function requestOnce(method, rel, params = {}, extraHeaders = {}, payload) {
     const sockP = PIN && !PLAIN ? pinnedSocket(Math.min(TIMEOUT_MS, 30000)) : Promise.resolve(null)
     sockP.then(sock => {
     const data = payload === undefined ? null : Buffer.from(JSON.stringify(payload))
-    const base = { apikey: APIKEY, Accept: 'application/json', ...extraHeaders, ...(data ? { 'Content-Type': 'application/json', 'Content-Length': String(data.length) } : {}) }
+    const base = { ...authHeaders(), Accept: 'application/json', ...extraHeaders, ...(data ? { 'Content-Type': 'application/json', 'Content-Length': String(data.length) } : {}) }
     const opts = sock ? { method, createConnection: () => sock, timeout: TIMEOUT_MS, headers: { ...base, Host: ROOT.host, Connection: 'close' } }
       : { method, agent, timeout: TIMEOUT_MS, headers: base }
     const onRes = res => {
@@ -110,6 +126,9 @@ function requestOnce(method, rel, params = {}, extraHeaders = {}, payload) {
       res.on('data', c => { size += c.length; if (size > 64 * 1024 * 1024) { req.destroy(new Error('Maximo answer larger than 64 MB — narrow the query')); return } chunks.push(c) })
       res.on('end', () => {
         const body = Buffer.concat(chunks).toString('utf8')
+        const sc = [].concat(res.headers['set-cookie'] || []).map(c => String(c).split(';')[0]).filter(c => /^(JSESSIONID|LtpaToken2?)=/i.test(c))
+        if (sc.length) sessionCookie = sc.join('; ')
+        if (res.statusCode === 401) sessionCookie = ''
         const okCodes = method === 'GET' ? [200] : [200, 201, 204]
         if (!okCodes.includes(res.statusCode)) return reject(new Error(maximoError(res.statusCode, body, `${method === 'GET' ? '' : 'write to '}${rel.split('?')[0]}`)))
         console.log(JSON.stringify({ [method === 'GET' ? 'get' : 'write']: rel, ms: Date.now() - t0, bytes: size, status: res.statusCode }))

@@ -723,7 +723,7 @@ const dig = (o, path) => path.split('.').reduce((x, k) => (x == null ? x : x[k])
 export function maximoError(status, body, what) {
   let msg = ''
   try { const j = JSON.parse(body); const e = j?.Error || j?.error || j; msg = [e?.reasonCode, e?.message].filter(Boolean).join(' ') } catch { msg = String(body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300) }
-  const hint = status === 401 ? ' — the API key was rejected (wrong, revoked or expired). Create a new one for the Maximo user and update the connection.'
+  const hint = status === 401 ? ' — Maximo refused the sign-in: the API key is wrong, revoked or expired, or (user and password sign-in) the user or password is wrong or the user is blocked. Update the connection; Run setup checks says which.'
     : status === 403 ? ' — the Maximo user may not read this. Give its security group read access to the application behind this object structure.'
     : status === 404 && /BMXAA4216E/.test(msg) ? ' — this Maximo has no object structure by that name (it may be a different version or not installed).'
     : status === 404 ? ' — this object structure or record does not exist in this Maximo (check the version and that the object structure is enabled for the REST API).'

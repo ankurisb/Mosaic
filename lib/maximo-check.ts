@@ -19,7 +19,8 @@ import { readTlsCert, certExpiryFinding } from './mcp-kepware'
 
 export interface MaximoStep { id: string; title: string; status: 'pass' | 'warn' | 'fail' | 'skip'; detail: string; fix?: string }
 export interface MaximoCheckResult { ok: boolean; at: string; steps: MaximoStep[]; coverage?: Record<string, AreaAccess>; cert?: { sha256: string; subject: string; issuer: string; valid_to: string; trusted: boolean }; user?: Record<string, unknown>; counts?: Record<string, number | string> }
-export interface MaximoTarget { root: URL; apiPath: string; pin: string; caPem: string; apikey: string; allowHttp: boolean }
+export type MaximoAuth = 'apikey' | 'maxauth' | 'basic'
+export interface MaximoTarget { root: URL; apiPath: string; pin: string; caPem: string; apikey: string; allowHttp: boolean; auth?: MaximoAuth; user?: string; password?: string }
 export type MaximoGet = (t: MaximoTarget, rel: string, params?: Record<string, string>, timeoutMs?: number) => Promise<{ status: number; body: string; ms: number }>
 
 const OBJECTS: Array<[string, string]> = [['workorders', 'mxapiwodetail'], ['assets', 'mxapiasset'], ['locations', 'mxapioperloc'], ['pms', 'mxapipm'], ['srs', 'mxapisr'], ['inventory', 'mxapiinventory'], ['sites', 'mxapisite']]
@@ -33,7 +34,18 @@ export function maximoTarget(v: Record<string, string>): MaximoTarget {
   let root: URL
   try { root = new URL(raw) } catch { throw new Error(`Not a web address: ${raw}`) }
   if (root.protocol !== 'https:' && root.protocol !== 'http:') throw new Error('The Maximo address must start with https://')
-  return { root, apiPath: '/' + String(v.MAXIMO_API_PATH || '/api').replace(/^\/+|\/+$/g, ''), pin: normPin(v.MAXIMO_CERT_SHA256), caPem: String(v.MAXIMO_CA_PEM || '').trim(), apikey: String(v.MAXIMO_APIKEY || '').trim(), allowHttp: String(v.MAXIMO_ALLOW_HTTP || '').trim() === '1' }
+  return { root, apiPath: '/' + String(v.MAXIMO_API_PATH || '/api').replace(/^\/+|\/+$/g, ''), pin: normPin(v.MAXIMO_CERT_SHA256), caPem: String(v.MAXIMO_CA_PEM || '').trim(), apikey: String(v.MAXIMO_APIKEY || '').trim(), allowHttp: String(v.MAXIMO_ALLOW_HTTP || '').trim() === '1',
+    auth: authModeOf(v), user: String(v.MAXIMO_USER || '').trim(), password: v.MAXIMO_PASSWORD == null ? '' : String(v.MAXIMO_PASSWORD) }
+}
+export function authModeOf(v: Record<string, string>): MaximoAuth {
+  const m = String(v.MAXIMO_AUTH || '').trim().toLowerCase()
+  if (m === 'maxauth' || m === 'basic' || m === 'apikey') return m
+  return String(v.MAXIMO_APIKEY || '').trim() ? 'apikey' : (String(v.MAXIMO_USER || '').trim() ? 'maxauth' : 'apikey')
+}
+// The credential header for a target, as the connector sends it (never in the URL).
+export function authHeader(t: MaximoTarget): Record<string, string> {
+  const cred = Buffer.from(`${t.user || ''}:${t.password || ''}`).toString('base64')
+  return t.auth === 'maxauth' ? { maxauth: cred } : t.auth === 'basic' ? { Authorization: `Basic ${cred}` } : { apikey: t.apikey }
 }
 
 /** One GET to Maximo's REST API, with the same trust rules as the connector: pinned (TLS first, compare, then
@@ -45,7 +57,7 @@ export const maximoGet: MaximoGet = (t, rel, params = {}, timeoutMs = 20_000) =>
   let done = false
   const finish = (fn: () => void) => { if (!done) { done = true; clearTimeout(timer); fn() } }
   const timer = setTimeout(() => finish(() => reject(new Error(`no answer within ${Math.round(timeoutMs / 1000)} s`))), timeoutMs)
-  const headers = { apikey: t.apikey, Accept: 'application/json', Host: t.root.host, Connection: 'close' }
+  const headers = { ...authHeader(t), Accept: 'application/json', Host: t.root.host, Connection: 'close' }
   const onRes = (res: http.IncomingMessage) => {
     const chunks: Buffer[] = []
     res.on('data', c => chunks.push(c as Buffer))
@@ -117,22 +129,26 @@ export async function runMaximoChecks(vals: Record<string, string>, deps: Maximo
     if (res.steps.some(s => s.id === 'certificate' && s.status === 'fail')) return res
   }
 
-  // 3. API key
-  if (!t.apikey) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: 'No API key entered.', fix: 'Create an API key for the read-only Maximo user and paste it.' }); return res }
+  // 3. Sign-in (API key, Maximo native user/password, or HTTP Basic)
+  const mode = t.auth || 'apikey'
+  const signTitle = mode === 'apikey' ? 'API key' : mode === 'maxauth' ? 'Sign-in (Maximo user)' : 'Sign-in (HTTP Basic)'
+  if (mode === 'apikey' && !t.apikey) { add({ id: 'api_key', title: signTitle, status: 'fail', detail: 'No API key entered.', fix: 'Create an API key for the read-only Maximo user and paste it, or choose user and password sign-in (Maximo 7.6 without API keys).' }); return res }
+  if (mode !== 'apikey' && (!t.user || !t.password)) { add({ id: 'api_key', title: signTitle, status: 'fail', detail: 'User or password not entered.', fix: 'Enter the read-only Maximo user and its password.' }); return res }
+  if (mode !== 'apikey' && t.root.protocol === 'http:') add({ id: 'plain_http_password', title: 'Password over plain HTTP', status: 'warn', detail: 'The Maximo password crosses the network unencrypted on every request.', fix: 'Use https:// unless this network is isolated.' })
   let me: Record<string, unknown> = {}
   try {
     const r = await get(t, 'whoami')
     if (r.status === 200) {
-      try { me = JSON.parse(r.body) } catch { add({ id: 'api_key', title: 'API key', status: 'fail', detail: 'Maximo answered with a page that is not JSON (a login page or a proxy in between).', fix: 'Use the Manage address itself (…/maximo), not a portal or SSO page, and make sure nothing between Mosaic and Maximo rewrites requests.' }); return res }
+      try { me = JSON.parse(r.body) } catch { add({ id: 'api_key', title: signTitle, status: 'fail', detail: 'Maximo answered with a page that is not JSON (a login page or a proxy in between).', fix: 'Use the Manage address itself (…/maximo), not a portal or SSO page, and make sure nothing between Mosaic and Maximo rewrites requests.' }); return res }
       // MAS 8/9 whoami: loginID is the sign-in name (often an email), loginUserName the Maximo user id, personId the person.
       res.user = { userid: me.loginUserName ?? me.userId ?? me.userid ?? me.loginID, login: me.loginID, personid: me.personId ?? me.personid, name: me.displayName ?? me.displayname, default_site: me.insertSite ?? me.defaultSite, default_org: me.insertOrg ?? me.defaultOrg, language: me.langcode, time_zone: me.timezone }
-      add({ id: 'api_key', title: 'API key', status: 'pass', detail: `Accepted. Signed in as ${res.user.userid}${res.user.name ? ` (${res.user.name})` : ''}; default site ${res.user.default_site || 'none'}, language ${res.user.language || '?'}, time zone ${res.user.time_zone || '?'}. (${r.ms} ms)` })
-    } else if (r.status === 401 || r.status === 403) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `Refused (HTTP ${r.status}): ${errText(r.body)}`, fix: 'The key is wrong, revoked or expired. Create a new API key for the read-only user (Manage: user menu → Profile → API keys) and paste it.' }); return res }
-    else if (r.status === 404) { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `${t.apiPath}/whoami was not found (HTTP 404).`, fix: t.apiPath === '/api' ? 'Check the address ends with /maximo. Very old Maximo 7.6 systems need the API route /oslc instead of /api.' : 'Try the API route /api.' }); return res }
-    else { add({ id: 'api_key', title: 'API key', status: 'fail', detail: `HTTP ${r.status}: ${errText(r.body)}` }); return res }
+      add({ id: 'api_key', title: signTitle, status: 'pass', detail: `Accepted. Signed in as ${res.user.userid}${res.user.name ? ` (${res.user.name})` : ''}; default site ${res.user.default_site || 'none'}, language ${res.user.language || '?'}, time zone ${res.user.time_zone || '?'}. (${r.ms} ms)` })
+    } else if (r.status === 401 || r.status === 403) { add({ id: 'api_key', title: signTitle, status: 'fail', detail: `Refused (HTTP ${r.status}): ${errText(r.body)}`, fix: mode === 'apikey' ? 'The key is wrong, revoked or expired. Create a new API key for the read-only user (Manage: user menu → Profile → API keys) and paste it.' : mode === 'maxauth' ? 'The user or password is wrong, the user is blocked or inactive, or this Maximo does not use native sign-in (with LDAP or application-server security choose HTTP Basic).' : 'The user or password is wrong, or this Maximo uses native sign-in (choose Maximo user sign-in) or SSO (API key sign-in).' }); return res }
+    else if (r.status === 404) { add({ id: 'api_key', title: signTitle, status: 'fail', detail: `${t.apiPath}/whoami was not found (HTTP 404).`, fix: t.apiPath === '/api' ? 'Check the address ends with /maximo. Very old Maximo 7.6 systems need the API route /oslc instead of /api.' : 'Try the API route /api.' }); return res }
+    else { add({ id: 'api_key', title: signTitle, status: 'fail', detail: `HTTP ${r.status}: ${errText(r.body)}` }); return res }
   } catch (e) {
     const m = (e as Error).message
-    add({ id: 'api_key', title: 'API key', status: 'fail', detail: m.startsWith('CERT_CHANGED') ? 'The certificate changed between checks; the key was not sent.' : `Request failed: ${m}` }); return res
+    add({ id: 'api_key', title: signTitle, status: 'fail', detail: m.startsWith('CERT_CHANGED') ? `The certificate changed between checks; the ${mode === 'apikey' ? 'key' : 'password'} was not sent.` : `Request failed: ${m}` }); return res
   }
 
   // 4. Object access (counts only — no records read)

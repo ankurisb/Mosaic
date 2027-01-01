@@ -186,7 +186,7 @@ describe('site scoping', () => {
 describe('Maximo failures are explained, never hidden', () => {
   it('rejected key, forbidden object, server error, login page, paging loop', async () => {
     await fault({ auth_fail: true })
-    await expect(tools().call('search_records', { object: 'assets' })).rejects.toThrow(/HTTP 401 BMXAA7901E.*API key was rejected/)
+    await expect(tools().call('search_records', { object: 'assets' })).rejects.toThrow(/HTTP 401 BMXAA7901E.*API key is wrong, revoked or expired/)
     await reset(); await fault({ forbid: ['mxapisr'] })
     const ov = await tools().call('maximo_overview', {})
     expect(ov.record_counts.srs).toMatch(/not readable: .*HTTP 403.*may not read/)

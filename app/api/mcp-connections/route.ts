@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { encrypt, decrypt } from '@/lib/encrypt'
 import { setupDatabase } from '@/lib/setup'
 import { testMcpEndpoint, getMcpTools } from '@/lib/tools'
-import { catalogForClient, getCatalogEntry, sidecarEndpoint } from '@/lib/mcp-catalog'
+import { catalogForClient, getCatalogEntry, fieldActive, sidecarEndpoint } from '@/lib/mcp-catalog'
 import { managerConfigured, provisionSidecar, removeSidecar, sidecarStatus } from '@/lib/mcp-manager'
 export const runtime = 'nodejs'
 
@@ -209,7 +209,7 @@ export async function POST(req: Request) {
     if (!entry) return Response.json({ error: 'Unknown catalog entry' }, { status: 400 })
     const vals = trimCredentials((values && typeof values === 'object') ? { ...values } : {})
     // Required-field validation against the descriptor.
-    const missing = entry.fields.filter(f => f.required && String(vals[f.key] || '').trim() === '').map(f => f.label)
+    const missing = entry.fields.filter(f => f.required && fieldActive(f, vals) && String(vals[f.key] || '').trim() === '').map(f => f.label)
     if (missing.length) return Response.json({ error: `Missing required field(s): ${missing.join(', ')}` }, { status: 400 })
     if (entry.id === 'kepware' && String(vals.KEPWARE_CONFIG_URL || '').trim() && !String(vals.KEPWARE_CONFIG_CERT_SHA256 || '').trim())
       return Response.json({ error: 'Confirm the Configuration API certificate (Read certificate) before saving, or leave the Configuration API address blank.' }, { status: 400 })

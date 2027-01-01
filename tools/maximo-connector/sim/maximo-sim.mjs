@@ -193,9 +193,12 @@ const recId = (os, r) => Buffer.from(`${r.siteid || ''}/${r[KEY[os]]}`).toString
 const WO_NEXT = { WAPPR: ['APPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], APPR: ['WAPPR', 'WSCH', 'WMATL', 'INPRG', 'COMP', 'CAN'], WSCH: ['APPR', 'WMATL', 'INPRG', 'COMP', 'CAN'], WMATL: ['APPR', 'WSCH', 'INPRG', 'COMP', 'CAN'], INPRG: ['WMATL', 'COMP'], COMP: ['CLOSE'], CLOSE: [], CAN: [] }
 const SR_NEXT = { NEW: ['QUEUED', 'INPROG', 'RESOLVED', 'CLOSED'], QUEUED: ['INPROG', 'RESOLVED', 'CLOSED'], INPROG: ['RESOLVED', 'CLOSED'], RESOLVED: ['CLOSED', 'INPROG'], CLOSED: [] }
 
-export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-0123456789abcdef', data = makeData(), tls = null } = {}) {
+export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-0123456789abcdef', data = makeData(), tls = null, users = null, apikeys = true, auth = 'any' } = {}) {
+  // users: { name: password } for native (maxauth) and HTTP Basic sign-in; apikeys:false is a 7.6 without API keys;
+  // auth: 'any' | 'maxauth' | 'basic' limits which user/password form this Maximo accepts.
+  const sessions = new Set()
   const fault = { delay_ms: 0, error_rate: 0, auth_fail: false, forbid: [], loop: false, html: false, drop: false, slow_count_ms: 0, readonly_user: false, no_site: false, count_only: [], no_org: false, not_authorised: [], no_apimeta: false, no_distinct: [] }
-  const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0, writes: [], deletes: 0 }
+  const stats = { requests: 0, by_os: {}, max_concurrent: 0, concurrent: 0, writes: [], deletes: 0, logins: 0, session_reuse: 0, auth_seen: [] }
   const index = {}
   const byId = (os, id) => { if (!index[os]) { index[os] = new Map(); for (const r of data[os] || []) index[os].set(recId(os, r), r) } return index[os].get(id) }
   const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00')
@@ -214,7 +217,20 @@ export function startSim({ port = 0, host = '127.0.0.1', key = 'simkey-012345678
     if (fault.delay_ms) await new Promise(r => setTimeout(r, fault.delay_ms))
     if (fault.html) { res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html><body>Please log in</body></html>'); return }
     const k = req.headers.apikey || u.searchParams.get('apikey')
-    if (fault.auth_fail || k !== key) return err(res, 401, 'BMXAA7901E', 'You cannot log in at this time. Contact the system administrator.')
+    const dec = v => { try { const t = Buffer.from(String(v), 'base64').toString('utf8'); const i = t.indexOf(':'); return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : null } catch { return null } }
+    const mx = req.headers.maxauth ? dec(req.headers.maxauth) : null
+    const bs = /^Basic\s+/i.test(String(req.headers.authorization || '')) ? dec(String(req.headers.authorization).replace(/^Basic\s+/i, '')) : null
+    const cookie = /JSESSIONID=([A-Za-z0-9]+)/.exec(String(req.headers.cookie || ''))?.[1]
+    stats.auth_seen.push(req.headers.apikey ? 'apikey' : mx ? 'maxauth' : bs ? 'basic' : cookie ? 'cookie' : 'none')
+    if (u.searchParams.get('_lid') || u.searchParams.get('_lpwd') || u.searchParams.get('apikey')) stats.credentials_in_url = (stats.credentials_in_url || 0) + 1
+    const userOk = p => !!(p && users && Object.prototype.hasOwnProperty.call(users, p[0]) && users[p[0]] === p[1])
+    let authed = false
+    if (apikeys && k === key) authed = true
+    else if (mx && (auth === 'any' || auth === 'maxauth') && userOk(mx)) authed = true
+    else if (bs && (auth === 'any' || auth === 'basic') && userOk(bs)) authed = true
+    if (cookie && sessions.has(cookie)) { if (authed) stats.session_reuse++; authed = authed || !!cookie }
+    if (fault.auth_fail || !authed) return err(res, 401, 'BMXAA7901E', 'You cannot log in at this time. Contact the system administrator.')
+    if (!cookie || !sessions.has(cookie)) { const sid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessions.add(sid); stats.logins++; res.setHeader('Set-Cookie', `JSESSIONID=${sid}; Path=/maximo; HttpOnly`) }
     if (fault.error_rate && Math.random() < fault.error_rate) return err(res, 500, 'BMXAA4214E', 'An unknown error has occurred.')
     // Self-description, as MAS 9: the list of object structures and each one's field definitions.
     if (/^\/maximo\/(?:api|oslc)\/apimeta\/?$/i.test(u.pathname)) {

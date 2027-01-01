@@ -20,6 +20,15 @@ export interface McpCatalogField {
   // login, which Mosaic uses itself to open the session so the AI and the sidecar's env never hold it.
   sessionOnly?: boolean
   options?: string[]     // fixed choices (rendered as a select)
+  optionLabels?: Record<string, string>   // display text per option value
+  // Shown (and, if required, required) only when another field has one of these values ('' = left blank).
+  showWhen?: { key: string; in: string[] }
+}
+
+/** Is this field in play for these values (showWhen)? */
+export function fieldActive(f: McpCatalogField, vals: Record<string, string | undefined>): boolean {
+  if (!f.showWhen) return true
+  return f.showWhen.in.includes(String(vals[f.showWhen.key] ?? '').trim())
 }
 
 export interface McpCatalogEntry {
@@ -114,7 +123,10 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     authNote: 'Use an API key of a dedicated Maximo user: read-only for questions (no Save, Delete or status-change rights); with Allow writes, give it insert/update on Work Order Tracking and Service Requests only. The key stays encrypted in Mosaic and inside the connector container; the AI never sees it. Run the setup checks before saving.',
     fields: [
       { key: 'MAXIMO_URL', label: 'Maximo address', required: true, placeholder: 'https://main.manage.example.com/maximo', help: 'The Manage application root ending in /maximo: open Manage in a browser and copy the address up to and including /maximo.' },
-      { key: 'MAXIMO_APIKEY', label: 'API key', secret: true, required: true, group: 'auth', help: 'Created in Manage\'s API Keys application (search "API Keys" in the Manage menu) for the Maximo user Mosaic connects as. Paste it here; it is stored encrypted and never shown to the AI.' },
+      { key: 'MAXIMO_AUTH', label: 'Sign-in', options: ['apikey', 'maxauth', 'basic'], default: 'apikey', optionLabels: { apikey: 'API key (MAS 8/9, Maximo 7.6.1.2+)', maxauth: 'Maximo user and password (native sign-in, Maximo 7.6)', basic: 'User and password, HTTP Basic (7.6 with LDAP / application-server security)' }, help: 'API key is best where Maximo offers API keys. Maximo 7.6 without API keys: choose the user and password form its sign-in uses (native Maximo users: maxauth; LDAP or WebSphere security: HTTP Basic). Run setup checks tells you if the choice is wrong.' },
+      { key: 'MAXIMO_USER', label: 'Maximo user', required: true, group: 'auth', showWhen: { key: 'MAXIMO_AUTH', in: ['maxauth', 'basic'] }, placeholder: 'MXREADER', help: 'A dedicated read-only Maximo user.' },
+      { key: 'MAXIMO_PASSWORD', label: 'Password', secret: true, required: true, group: 'auth', showWhen: { key: 'MAXIMO_AUTH', in: ['maxauth', 'basic'] }, help: 'Stored encrypted and sent only in a request header after the certificate check; never in an address or a log, and never shown to the AI.' },
+      { key: 'MAXIMO_APIKEY', label: 'API key', secret: true, required: true, group: 'auth', showWhen: { key: 'MAXIMO_AUTH', in: ['apikey', ''] }, help: 'Created in Manage\'s API Keys application (search "API Keys" in the Manage menu) for the Maximo user Mosaic connects as. Paste it here; it is stored encrypted and never shown to the AI.' },
       { key: 'MAXIMO_CERT_SHA256', label: 'Certificate fingerprint (SHA-256)', placeholder: 'read it with the button; needed for private certificates', help: 'Required when Maximo uses a self-signed or company-CA certificate (most on-premises MAS installs). Optional for a publicly trusted certificate (IBM SaaS): pinning it still blocks a swapped certificate.' },
       { key: 'MAXIMO_SITES', label: 'Sites this connection may read', placeholder: 'BEDFORD,NASHUA (blank = all the user may read)', help: 'Optional. Mosaic adds these sites to every query and refuses others, on top of the Maximo user\'s own site access.' },
       { key: 'MAXIMO_API_PATH', label: 'API route', default: '/api', placeholder: '/api', help: 'Leave /api (MAS and Maximo 7.6.1.2+). Only very old 7.6 systems need /oslc.' },
@@ -251,6 +263,6 @@ export function catalogForClient() {
   return MCP_CATALOG.map(e => ({
     id: e.id, name: e.name, blurb: e.blurb, transport: e.transport, color: e.color,
     authNote: e.authNote, guide: e.guide, certPin: e.certPin, wizard: e.wizard,
-    fields: e.fields.map(f => ({ key: f.key, label: f.label, secret: !!f.secret, required: !!f.required, placeholder: f.placeholder, help: f.help, group: f.group, default: f.default, options: f.options })),
+    fields: e.fields.map(f => ({ key: f.key, label: f.label, secret: !!f.secret, required: !!f.required, placeholder: f.placeholder, help: f.help, group: f.group, default: f.default, options: f.options, optionLabels: f.optionLabels, showWhen: f.showWhen })),
   }))
 }

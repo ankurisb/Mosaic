@@ -39,7 +39,7 @@ const CLS_LABEL: Record<ReviewTool['cls'], { label: string; color: 'green' | 'am
   ot_write: { label: 'controls the process', color: 'red' },
 }
 
-interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string; options?: string[] }
+interface CatalogField { key: string; label: string; secret?: boolean; required?: boolean; placeholder?: string; help?: string; group?: string; options?: string[]; optionLabels?: Record<string, string>; showWhen?: { key: string; in: string[] }; default?: string }
 interface CatalogEntry { id: string; name: string; blurb: string; transport: string; color?: string; authNote?: string; guide?: string; certPin?: string; wizard?: string; fields: CatalogField[] }
 interface CertInfo { busy?: boolean; error?: string; application_name?: string; application_uri?: string; product_uri?: string; thumbprints?: string[]; endpoints?: Array<{ security_mode: string; security_policy: string; logins: string[]; thumbprint: string | null }> }
 
@@ -335,12 +335,18 @@ export default function TabMcp({ user }: { user: SessionUser }) {
             {entry.authNote && (
               <div style={{ fontSize: 12, color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 10px', marginBottom: 14 }}>{entry.authNote}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
             )}
-            {entry.fields.map(f => (
+            {entry.fields.filter(f => {
+              if (!f.showWhen) return true
+              const ctl = catForm.values[f.showWhen.key]
+              // Editing: the stored choice is not sent to the browser, so until one is picked show every option's fields (blank = keep).
+              if (catForm.id && (ctl == null || ctl === '')) return true
+              return f.showWhen.in.includes(String(ctl ?? entry.fields.find(x => x.key === f.showWhen!.key)?.default ?? '').trim())
+            }).map(f => (
               <Field key={f.key} label={f.label + (f.required ? ' *' : '')}>
                 {f.options ? (
-                  <select style={INP} value={catForm.values[f.key] ?? ''} onChange={e => setCatForm({ ...catForm, values: { ...catForm.values, [f.key]: e.target.value } })}>
+                  <select style={INP} value={catForm.values[f.key] ?? (catForm.id ? '' : (f.default ?? ''))} onChange={e => setCatForm({ ...catForm, values: { ...catForm.values, [f.key]: e.target.value } })}>
                     {catForm.id && <option value="">(keep current)</option>}
-                    {f.options.map(o => <option key={o} value={o}>{o || (f.placeholder || 'default')}</option>)}
+                    {f.options.map(o => <option key={o} value={o}>{f.optionLabels?.[o] || o || (f.placeholder || 'default')}</option>)}
                   </select>
                 ) : (
                   <input style={INP} type={f.secret ? 'password' : 'text'}
