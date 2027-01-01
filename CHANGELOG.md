@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.247] - 2027-01-01
+### Added
+- Industrial connectors: clicking a card opens its detail view. For each connection it shows:
+  - **Connects to:** every address the connector uses (gateway URL, Maximo address, OPC UA endpoint, Kepware
+    Configuration API…).
+  - **The connector Mosaic runs:** the address Mosaic reaches it at, protocol and authentication, container, image,
+    resource limits and running state.
+  - **Settings:** secret values never reach the browser; they show as "Set (hidden)".
+  - **Tools:** each tool with its access decision (allowed, needs approval, blocked) and description.
+  - **Activity:** calls and failures in the last 7 days, the most used tools, the last call and the last failure.
+  - **Actions:** Test connection, Edit settings, Tool access.
+- Connections API: `details` action (admin) with the above.
+### Changed
+- Editing a managed connection pre-fills its saved settings (non-secret values); secrets stay blank and blank keeps them.
+
 ## [1.6.246] - 2027-01-01
 ### Fixed
 - Data sources: Back after Connect from Industrial connectors returns to Industrial connectors (was Browse).

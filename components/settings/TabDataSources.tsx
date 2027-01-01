@@ -25,7 +25,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   const [prismPreset, setPrismPreset] = useState<{ values?: Record<string, unknown>; nonce: number } | null>(null)
   const [abPreset, setAbPreset] = useState<{ name: string; nonce: number } | null>(null)
   // Industrial connectors: Connect on a card opens that connector's managed form in MCP servers.
-  const [mcpPreset, setMcpPreset] = useState<{ catalogId: string; nonce: number } | null>(null)
+  const [mcpPreset, setMcpPreset] = useState<{ catalogId: string; editId?: string; reviewId?: string; nonce: number } | null>(null)
 
   // Copilot onboarding: when the panel's "Open form to finish" navigates here, it
   // leaves a NON-SECRET seed in sessionStorage. Read+consume it once on mount, open
@@ -145,7 +145,14 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
           if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
           setMcpPreset({ catalogId, nonce: Date.now() }); setActiveTab('mcp')
         }}
-        onShowConnections={() => { setMcpPreset(null); setActiveTab('mcp') }} />}
+        onEdit={(catalogId, id) => {
+          if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
+          setMcpPreset({ catalogId, editId: id, nonce: Date.now() }); setActiveTab('mcp')
+        }}
+        onToolAccess={(catalogId, id) => {
+          if (!pushedRef.current) { returnTabRef.current = 'industrial'; try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
+          setMcpPreset({ catalogId, reviewId: id, nonce: Date.now() }); setActiveTab('mcp')
+        }} />}
       {activeTab === 'mcp'       && <TabMcp user={user} openCatalog={mcpPreset} />}
       {activeTab === 'prism'     && <TabPrism user={user} openPreset={prismPreset} />}
     </div>

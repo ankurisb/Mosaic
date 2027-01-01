@@ -4,9 +4,10 @@
 // opens its setup guide; where the site needs preparing, the pre-visit pack is one click away.
 import { useEffect, useState } from 'react'
 import { PageTitle, PageSub, Btn, Badge, Alert, Spinner } from './ui'
+import IndustrialDetail from './IndustrialDetail'
 
 interface CatalogEntry { id: string; name: string; color?: string }
-interface McpConn { id: string; catalog_id?: string | null; enabled?: number | boolean }
+interface McpConn { id: string; label: string; catalog_id?: string | null; enabled?: number | boolean; created_at?: string }
 
 // What each card says. The connector itself (name, colour, form) comes from the managed catalogue,
 // so a card only shows when this install can actually provision that connector.
@@ -28,11 +29,12 @@ const CARDS: Array<{ id: string; title: string; kind: string; what: string; vers
     versions: 'MAS Manage 8.x / 9.x, Maximo 7.6.1', guide: 'maximo', previsit: 'maximo-previsit' },
 ]
 
-export default function TabIndustrial({ onConnect, onShowConnections }: { onConnect: (catalogId: string) => void; onShowConnections: () => void }) {
+export default function TabIndustrial({ onConnect, onEdit, onToolAccess }: { onConnect: (catalogId: string) => void; onEdit: (catalogId: string, id: string) => void; onToolAccess: (catalogId: string, id: string) => void }) {
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null)
   const [managerReady, setManagerReady] = useState(false)
   const [conns, setConns] = useState<McpConn[]>([])
   const [error, setError] = useState('')
+  const [open, setOpen] = useState<string | null>(null)   // catalog id whose detail view is open
 
   useEffect(() => {
     (async () => {
@@ -69,18 +71,16 @@ export default function TabIndustrial({ onConnect, onShowConnections }: { onConn
           {cards.map(c => {
             const n = countOf(c.id)
             return (
-              <div key={c.id} className="ic-card">
+              <div key={c.id} className="ic-card" role="button" tabIndex={0} aria-label={`${c.title}: show connections and details`}
+                onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) setOpen(c.id) }}
+                onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setOpen(c.id) } }}>
                 <div className="ic-head">
                   <span className="ic-dot" style={{ background: c.entry!.color || 'var(--accent)' }} aria-hidden />
                   <div style={{ minWidth: 0 }}>
                     <div className="ic-title">{c.title}</div>
                     <div className="ic-kind">{c.kind}</div>
                   </div>
-                  {n > 0 && (
-                    <button type="button" className="ic-count" onClick={onShowConnections} title="Show these connections in MCP servers">
-                      <Badge label={`${n} connected`} color="green" />
-                    </button>
-                  )}
+                  {n > 0 && <span className="ic-count"><Badge label={`${n} connected`} color="green" /></span>}
                 </div>
                 <p className="ic-what">{c.what}</p>
                 {c.versions && <div className="ic-ver">{c.versions}</div>}
@@ -88,6 +88,7 @@ export default function TabIndustrial({ onConnect, onShowConnections }: { onConn
                   <Btn variant="primary" size="sm" onClick={() => onConnect(c.id)} disabled={!managerReady}>{n > 0 ? 'Connect another' : 'Connect'}</Btn>
                   <a className="ic-link" href={`/docs/${c.guide}`} target="_blank" rel="noopener noreferrer">Guide</a>
                   {c.previsit && <a className="ic-link ic-sub" href={`/docs/${c.previsit}`} target="_blank" rel="noopener noreferrer">Pre-visit pack</a>}
+                  <button type="button" className="ic-more" onClick={() => setOpen(c.id)}>Details →</button>
                 </div>
               </div>
             )
@@ -95,14 +96,27 @@ export default function TabIndustrial({ onConnect, onShowConnections }: { onConn
         </div>
       )}
 
+      {open && (() => {
+        const c = CARDS.find(x => x.id === open)!
+        return <IndustrialDetail key={open} title={c.title} guide={c.guide} managerReady={managerReady}
+          conns={conns.filter(x => x.catalog_id === open)}
+          onClose={() => setOpen(null)}
+          onConnect={() => { setOpen(null); onConnect(open) }}
+          onEdit={id => { setOpen(null); onEdit(open, id) }}
+          onToolAccess={id => { setOpen(null); onToolAccess(open, id) }} />
+      })()}
+
       <style>{`
 .ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.ic-card{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-width:0}
+.ic-card{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-width:0;cursor:pointer;transition:border-color .15s}
+.ic-card:hover,.ic-card:focus-visible{border-color:var(--accent);outline:none}
 .ic-head{display:flex;align-items:flex-start;gap:10px}
 .ic-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;outline:1px solid var(--border);outline-offset:1px}
 .ic-title{font-size:14px;font-weight:600;color:var(--text)}
 .ic-kind{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-top:2px}
-.ic-count{margin-left:auto;background:none;border:0;padding:0;cursor:pointer;flex:none}
+.ic-count{margin-left:auto;flex:none}
+.ic-more{margin-left:auto;border:0;background:none;color:var(--text2);font:inherit;font-size:12.5px;cursor:pointer;padding:0}
+.ic-more:hover{color:var(--text)}
 .ic-what{margin:0;font-size:12.5px;line-height:1.5;color:var(--text2)}
 .ic-ver{font-size:12px;color:var(--text3)}
 .ic-actions{display:flex;align-items:center;gap:14px;margin-top:auto;padding-top:4px;flex-wrap:wrap}

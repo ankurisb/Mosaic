@@ -48,7 +48,7 @@ const EMPTY = { id: '', label: '', endpoint_url: '', transport: 'http', token: '
 // The managed (catalog-driven) form: the user fills descriptor fields; Mosaic provisions a sidecar.
 interface CatForm { id: string; catalog_id: string; name: string; label: string; values: Record<string, string> }
 
-export default function TabMcp({ user, openCatalog }: { user: SessionUser; openCatalog?: { catalogId: string; nonce: number } | null }) {
+export default function TabMcp({ user, openCatalog }: { user: SessionUser; openCatalog?: { catalogId: string; editId?: string; reviewId?: string; nonce: number } | null }) {
   const [conns, setConns] = useState<McpConn[] | null>(null)
   const [form, setForm] = useState<typeof EMPTY | null>(null)
   const [busy, setBusy] = useState(false)
@@ -144,13 +144,24 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
   // Opened from Data sources → Industrial connectors: go straight to that connector's form.
   const [openedNonce, setOpenedNonce] = useState(0)
   useEffect(() => {
-    if (!openCatalog || openCatalog.nonce === openedNonce || !catalog.length || !managerReady) return
+    if (!openCatalog || openCatalog.nonce === openedNonce || !catalog.length) return
+    const target = openCatalog.editId || openCatalog.reviewId
+    if (target) {
+      // Edit / Tool access for one existing connection (from its detail view).
+      const c = conns?.find(x => x.id === target)
+      if (!c) return                                  // wait for the list to load
+      setOpenedNonce(openCatalog.nonce)
+      if (openCatalog.reviewId) openReview(c)
+      else { startEditManaged(c); setTimeout(() => { try { document.getElementById('mcp-managed-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } catch { /* no DOM */ } }, 50) }
+      return
+    }
+    if (!managerReady) return
     const e = catEntry(openCatalog.catalogId)
     if (!e) return
     setOpenedNonce(openCatalog.nonce)
     pickEntry(e)
     setTimeout(() => { try { document.getElementById('mcp-managed-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } catch { /* no DOM */ } }, 50)
-  }, [openCatalog, catalog, managerReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openCatalog, catalog, managerReady, conns]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function startAdd() { setForm({ ...EMPTY }); setTestResult(null); setMsg(null); setPicking(false); setCatForm(null) }
   function startEdit(c: McpConn) {
@@ -176,6 +187,15 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
     const e = catEntry(c.catalog_id)
     setCatForm({ id: c.id, catalog_id: c.catalog_id || '', name: e?.name || c.label, label: c.label, values: {} })
     setForm(null); setPicking(false); setTestResult(null); setMsg(null)
+    // Show the saved settings (non-secret values only; secrets stay blank and blank keeps them).
+    void (async () => {
+      try {
+        const d = await (await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'details', id: c.id }) })).json()
+        const vals: Record<string, string> = {}
+        for (const f of (d.settings || []) as Array<{ key: string; secret: boolean; set: boolean; value: string | null }>) if (!f.secret && f.set && f.value != null) vals[f.key] = f.value
+        setCatForm(prev => prev && prev.id === c.id ? { ...prev, values: { ...vals, ...prev.values } } : prev)
+      } catch { /* the form still works blank: blank keeps the stored value */ }
+    })()
   }
 
   async function save() {
