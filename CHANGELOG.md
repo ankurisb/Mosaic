@@ -3,6 +3,16 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.257] - 2027-01-01
+### Added
+- **AVEVA PI System connector (beta)**: a managed connector (`ghcr.io/ankurisb/mosaic-pi-mcp`, `tools/pi-connector`) that reads PI through PI Web API, GET only.
+  - Tools: list_servers, search_points (name pattern and descriptor), browse_assets / find_assets / list_assets (AF hierarchy, templates, attributes and their PI points), get_current_values (quality and age), get_history (recorded paged exactly, interpolated, plot; partial reads say so), get_summary (PI-computed time-weighted average, min, max, total, count, std dev, range, percent good, delta, per interval) and search_event_frames (counts and hours grouped by element, template or an attribute such as Reason; open frames count to now).
+  - Bad values (system digital states such as I/O Timeout and Shutdown) are reported as states and never averaged. Tags are addressed by name, path or AF attribute path, never by WebId.
+  - Sign-in: Basic over HTTPS, bearer token, or OIDC client credentials (renewed automatically). The certificate is pinned (credentials are sent only after it matches), a CA can be given instead, and plain http only with an explicit flag. 4 parallel requests; transient failures are retried.
+  - Setup checks (`lib/pi-check.ts`): address; certificate; sign-in via /system/userinfo, recognising Windows-only (Kerberos) servers with the Basic fix; version; Data Archives; AF databases; read access; least privilege; response time. There is a downloadable commissioning record with no secrets.
+  - Industrial connectors card (Beta), Browse entry, guide (docs/PI.md) and pre-visit pack (docs/PI_PREVISIT.md).
+  - PI Web API simulator (`tools/pi-connector/sim/pi-sim.mjs`) written from the public reference, with deliberate data problems (I/O Timeout windows, a shutdown, a flat-lined sensor, a stale tag, downtime frames including an open one). There are 43 tests: values, summaries and event-frame totals checked against independently computed truths, paging without duplicates, partial reads, quality, errors, a Kerberos-only server, OIDC, the MCP process over HTTP and over pinned TLS, and a changed certificate.
+
 ## [1.6.256] - 2027-01-01
 ### Added
 - Industrial connectors: vendor logo tiles on each card and in the detail panel, replacing the coloured dot. Logos are self-hosted from `public/connectors/logos/<id>.svg|png` (no CDN, works air-gapped) and sit on a light tile in both themes (new tokens `--logo-tile`, `--logo-tile-border`). Without a file, the tile shows the connector's initials. See `public/connectors/logos/README.md` for file names.

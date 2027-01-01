@@ -230,6 +230,21 @@ export async function POST(req: Request) {
         if (!tr.trusted) return Response.json({ error: `Maximo's certificate is not publicly trusted (${tr.reason || 'unknown issuer'}). Read the certificate, compare it, and pin it before saving.` }, { status: 400 })
       }
     }
+    // AVEVA PI: same rule as Maximo (PI Web API installs with a self-signed certificate: it must be pinned or a CA given).
+    if (entry.id === 'pi') {
+      const { piTarget } = await import('@/lib/pi-check')
+      const { publiclyTrusted } = await import('@/lib/maximo-check')
+      let t
+      try { t = piTarget(vals) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+      const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+      const safe = await assertUrlSafe(t.root.origin + '/', 'lan')
+      if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+      if (t.root.protocol === 'http:' && !t.allowHttp) return Response.json({ error: 'The PI Web API address is http://. Use https://, or set "Allow plain HTTP" on an isolated network only.' }, { status: 400 })
+      if (t.root.protocol === 'https:' && !t.pin && !t.caPem) {
+        const tr = await publiclyTrusted(t.root.hostname, Number(t.root.port || 443))
+        if (!tr.trusted) return Response.json({ error: `PI Web API's certificate is not publicly trusted (${tr.reason || 'unknown issuer'}). Read the certificate, compare it, and pin it before saving.` }, { status: 400 })
+      }
+    }
     // Litmus: the certificate is checked and the sidecar's trust file built BEFORE anything starts.
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
     if (entry.certPin === 'litmus') {
@@ -365,6 +380,40 @@ export async function POST(req: Request) {
     let mosaicVersion = ''
     try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
     return Response.json({ ok: true, result, report_md: maximoReportMarkdown(result, { site: (body as { site?: string }).site, by: session.email, mosaicVersion, url: `${target.root.origin}${target.root.pathname}`, sites: vals.MAXIMO_SITES }) })
+  }
+
+  // -- AVEVA PI -- read the certificate to pin, and the setup checks (lib/pi-check). GET requests only.
+  if (action === 'pi-cert' || action === 'pi-check') {
+    const { values, id } = body as { values?: Record<string, string>; id?: string }
+    let vals: Record<string, string> = {}
+    if (id) {   // editing: blank fields (secrets) keep the stored values
+      const rows = await sql`SELECT env_enc, catalog_id FROM mcp_connections WHERE id=${id}`
+      const row = rows[0] as { env_enc: string | null; catalog_id: string | null } | undefined
+      if (!row || row.catalog_id !== 'pi') return Response.json({ error: 'Not an AVEVA PI connection' }, { status: 400 })
+      try { vals = row.env_enc ? JSON.parse(decrypt(row.env_enc)) : {} } catch { /* corrupt */ }
+    }
+    for (const [k, v] of Object.entries(trimCredentials(values || {}))) if (v != null && String(v).trim() !== '') vals[k] = String(v)
+    const { piTarget, runPiChecks, piReportMarkdown } = await import('@/lib/pi-check')
+    let target
+    try { target = piTarget(vals) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+    const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+    const safe = await assertUrlSafe(target.root.origin + '/', 'lan')
+    if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+    if (action === 'pi-cert') {
+      if (target.root.protocol !== 'https:') return Response.json({ error: 'Plain http has no certificate.' }, { status: 400 })
+      const { readTlsCert } = await import('@/lib/mcp-kepware')
+      const { publiclyTrusted } = await import('@/lib/maximo-check')
+      try {
+        const port = Number(target.root.port || 443)
+        const [c, tr] = await Promise.all([readTlsCert(target.root.hostname, port), publiclyTrusted(target.root.hostname, port)])
+        return Response.json({ ok: true, sha256: c.sha256, subject: c.subject, issuer: c.issuer, names: c.names, valid_to: c.validTo, self_signed: c.selfSigned, trusted: tr.trusted })
+      } catch (e) { return Response.json({ error: `Could not read the certificate: ${(e as Error).message}` }, { status: 502 }) }
+    }
+    const result = await runPiChecks(vals)
+    try { const { audit } = await import('@/lib/audit'); await audit(req, { id: session.id, email: session.email, role: session.role }, 'MCP_SETUP_CHECK', `mcp:${id || 'new-pi'}`, result.ok ? 'success' : 'failure', { steps: result.steps.map(s => `${s.id}:${s.status}`) }) } catch { /* audit best-effort */ }
+    let mosaicVersion = ''
+    try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
+    return Response.json({ ok: true, result, report_md: piReportMarkdown(result, { site: (body as { site?: string }).site, by: session.email, mosaicVersion, url: `${target.root.origin}${target.root.pathname}` }) })
   }
 
   // -- MANAGED STATUS -- inspect a managed sidecar (running state + log tail) --

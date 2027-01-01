@@ -385,6 +385,9 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                     placeholder={(f.secret || catForm.id) && catForm.id ? 'Leave blank to keep existing' : (f.placeholder || '')} />
                 )}
                 {f.help && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{f.help}</div>}
+                {entry.certPin === 'pi' && f.key === 'PI_CERT_SHA256' && (
+                  <MaximoCertButton kind="pi" id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, PI_CERT_SHA256: t } })} />
+                )}
                 {entry.certPin === 'maximo' && f.key === 'MAXIMO_CERT_SHA256' && (
                   <MaximoCertButton id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, MAXIMO_CERT_SHA256: t } })} />
                 )}
@@ -425,6 +428,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
 
             {entry.wizard === 'kepware' && <KepwareChecks id={catForm.id} values={catForm.values} site={catForm.label} />}
             {entry.wizard === 'maximo' && <MaximoChecks id={catForm.id} values={catForm.values} site={catForm.label} />}
+            {entry.wizard === 'pi' && <MaximoChecks kind="pi" id={catForm.id} values={catForm.values} site={catForm.label} />}
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
               <Btn variant="primary" onClick={saveManaged} disabled={busy || !catForm.label}>{busy ? (catForm.id ? 'Updating…' : 'Provisioning…') : (catForm.id ? 'Update & restart' : 'Provision & connect')}</Btn>
               <Btn onClick={() => { setCatForm(null); setTestResult(null) }}>Cancel</Btn>

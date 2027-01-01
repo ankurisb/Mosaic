@@ -14,6 +14,12 @@ const STATUS: Record<Step['status'], { label: string; color: 'green' | 'amber' |
 }
 const card: React.CSSProperties = { fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
 const fmt = (h: string) => (h.match(/.{2}/g) || []).join(':')
+// The same helpers serve IBM Maximo and AVEVA PI: same trust rules (pin a self-signed certificate), same checks UI.
+type Kind = 'maximo' | 'pi'
+const KIND: Record<Kind, { urlKey: string; product: string; secret: string; file: string }> = {
+  maximo: { urlKey: 'MAXIMO_URL', product: 'Maximo', secret: 'the API key', file: 'maximo' },
+  pi: { urlKey: 'PI_URL', product: 'PI Web API', secret: 'the credentials', file: 'pi' },
+}
 
 async function post(body: Record<string, unknown>) {
   const r = await fetch('/api/mcp-connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -21,11 +27,12 @@ async function post(body: Record<string, unknown>) {
   return { ok: r.ok, d }
 }
 
-export function MaximoCertButton({ id, values, onUse }: { id?: string; values: Record<string, string>; onUse: (sha256: string) => void }) {
+export function MaximoCertButton({ id, values, onUse, kind = 'maximo' }: { id?: string; values: Record<string, string>; onUse: (sha256: string) => void; kind?: Kind }) {
+  const K = KIND[kind]
   const [c, setC] = useState<Cert | null>(null)
   async function read() {
     setC({ busy: true })
-    try { const { ok, d } = await post({ action: 'maximo-cert', id: id || undefined, values: { MAXIMO_URL: values.MAXIMO_URL || '' } }); setC(ok ? d : { error: d.error || 'Could not read the certificate' }) }
+    try { const { ok, d } = await post({ action: `${kind}-cert`, id: id || undefined, values: { [K.urlKey]: values[K.urlKey] || '' } }); setC(ok ? d : { error: d.error || 'Could not read the certificate' }) }
     catch (e) { setC({ error: (e as Error).message }) }
   }
   return (
@@ -39,14 +46,15 @@ export function MaximoCertButton({ id, values, onUse }: { id?: string; values: R
             <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--text)' }}>{fmt(c.sha256)}</code>
             <Btn size="sm" variant="primary" onClick={() => onUse(c.sha256!)}>Use this certificate</Btn>
           </div>
-          <div style={{ marginTop: 8, color: 'var(--text3)' }}>Check the fingerprint with whoever runs Maximo before using it. Mosaic sends the API key only to this certificate.</div>
+          <div style={{ marginTop: 8, color: 'var(--text3)' }}>Check the fingerprint with whoever runs {K.product} before using it. Mosaic sends {K.secret} only to this certificate.</div>
         </div>
       )}
     </div>
   )
 }
 
-export default function MaximoChecks({ id, values, site }: { id?: string; values: Record<string, string>; site?: string }) {
+export default function MaximoChecks({ id, values, site, kind = 'maximo' }: { id?: string; values: Record<string, string>; site?: string; kind?: Kind }) {
+  const K = KIND[kind]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
@@ -55,12 +63,12 @@ export default function MaximoChecks({ id, values, site }: { id?: string; values
     const blob = new Blob([report], { type: 'text/markdown' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `maximo-commissioning-${(site || 'site').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-')}-${new Date().toISOString().slice(0, 10)}.md`
+    a.download = `${K.file}-commissioning-${(site || 'site').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-')}-${new Date().toISOString().slice(0, 10)}.md`
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
   async function run() {
     setBusy(true); setError('')
-    try { const { ok, d } = await post({ action: 'maximo-check', id: id || undefined, values, site }); if (ok) { setResult(d.result); setReport(d.report_md || '') } else { setError(d.error || 'Checks failed to run'); setResult(null) } }
+    try { const { ok, d } = await post({ action: `${kind}-check`, id: id || undefined, values, site }); if (ok) { setResult(d.result); setReport(d.report_md || '') } else { setError(d.error || 'Checks failed to run'); setResult(null) } }
     catch (e) { setError((e as Error).message) }
     setBusy(false)
   }
@@ -85,7 +93,7 @@ export default function MaximoChecks({ id, values, site }: { id?: string; values
                 : <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong> {s.fix}</div>)}
             </div>
           ))}
-          <div style={{ fontSize: 12, color: 'var(--text3)' }}>{result.ok ? 'Ready to connect. Items marked Check can be accepted or fixed later in Maximo.' : 'Fix the items marked Fix, then run the checks again.'}</div>
+          <div style={{ fontSize: 12, color: 'var(--text3)' }}>{result.ok ? `Ready to connect. Items marked Check can be accepted or fixed later in ${K.product === 'PI Web API' ? 'PI' : K.product}.` : 'Fix the items marked Fix, then run the checks again.'}</div>
         </div>
       )}
     </div>

@@ -69,6 +69,10 @@ jobs:
           - service: mosaic-maximo-mcp
             context: ./tools/maximo-connector
             dockerfile: Dockerfile
+          # AVEVA PI connector (MCP server, PI Web API) — run by Mosaic's mcp-manager as a managed sidecar.
+          - service: mosaic-pi-mcp
+            context: ./tools/pi-connector
+            dockerfile: Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v4

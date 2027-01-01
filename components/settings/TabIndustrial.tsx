@@ -12,7 +12,7 @@ interface McpConn { id: string; label: string; catalog_id?: string | null; enabl
 
 // What each card says. The connector itself (name, colour, form) comes from the managed catalogue,
 // so a card only shows when this install can actually provision that connector.
-const CARDS: Array<{ id: string; title: string; kind: string; what: string; versions?: string; guide: string; previsit?: string; db?: boolean }> = [
+const CARDS: Array<{ id: string; title: string; kind: string; what: string; versions?: string; guide: string; previsit?: string; db?: boolean; beta?: string }> = [
   { id: 'ignition', title: 'Inductive Automation Ignition', kind: 'SCADA',
     what: 'Tags, live values, history and alarms from Ignition gateways, through a read-only module or WebDev project on the gateway.',
     versions: 'Ignition 8.1.20+, 8.3 and Edge', guide: 'ignition' },
@@ -28,6 +28,10 @@ const CARDS: Array<{ id: string; title: string; kind: string; what: string; vers
   { id: 'maximo', title: 'IBM Maximo', kind: 'CMMS / EAM',
     what: 'Work orders, assets, PMs, reliability, purchasing, labour, safety and attachments, with exact counts. Read-only unless you allow writes, and every write needs a person\'s approval.',
     versions: 'MAS Manage 8.x / 9.x, Maximo 7.6.1', guide: 'maximo', previsit: 'maximo-previsit' },
+  { id: 'pi', title: 'AVEVA PI System', kind: 'Historian',
+    what: 'Tags, current values and history, PI-computed averages, totals and minimum/maximum (time-weighted), the AF asset hierarchy and event frames such as downtime. Bad values are reported, never averaged. Read-only.',
+    versions: 'PI Web API 2018 SP1 and later; PI Data Archive and AF 2018+', guide: 'pi', previsit: 'pi-previsit',
+    beta: 'Built and tested against the PI Web API specification; confirmed on a live PI System at the first site.' },
   { id: 'fabric', title: 'Microsoft Fabric', kind: 'Data platform', db: true,
     what: 'Lakehouses and warehouses in Fabric (e.g. a FactoryOS or MES gold layer) through their SQL analytics endpoint, signed in as an Entra app with Viewer access. Read-only.',
     versions: 'Fabric lakehouse and warehouse; also Azure SQL and Synapse', guide: 'fabric' },
@@ -87,10 +91,11 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConne
                     <div className="ic-title">{c.title}</div>
                     <div className="ic-kind">{c.kind}</div>
                   </div>
-                  {n > 0 && <span className="ic-count"><Badge label={`${n} connected`} color="green" /></span>}
+                  {(n > 0 || c.beta) && <span className="ic-count">{c.beta && <span title={c.beta}><Badge label="Beta" color="amber" /></span>}{n > 0 && <Badge label={`${n} connected`} color="green" />}</span>}
                 </div>
                 <p className="ic-what">{c.what}</p>
                 {c.versions && <div className="ic-ver">{c.versions}</div>}
+                {c.beta && <div className="ic-ver">Beta: {c.beta.charAt(0).toLowerCase() + c.beta.slice(1)}</div>}
                 <div className="ic-actions">
                   <Btn variant="primary" size="sm" onClick={() => c.db ? onConnectDb(c.id) : onConnect(c.id)} disabled={!c.db && !managerReady}>{n > 0 ? 'Connect another' : 'Connect'}</Btn>
                   <a className="ic-link" href={`/docs/${c.guide}`} target="_blank" rel="noopener noreferrer">Guide</a>
@@ -122,7 +127,7 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConne
 .ic-head{display:flex;align-items:center;gap:12px}
 .ic-title{font-size:14px;font-weight:600;color:var(--text)}
 .ic-kind{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-top:2px}
-.ic-count{margin-left:auto;flex:none}
+.ic-count{margin-left:auto;flex:none;display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ic-more{margin-left:auto;border:0;background:none;color:var(--text2);font:inherit;font-size:12.5px;cursor:pointer;padding:0}
 .ic-more:hover{color:var(--text)}
 .ic-what{margin:0;font-size:12.5px;line-height:1.5;color:var(--text2)}

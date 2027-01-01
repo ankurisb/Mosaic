@@ -54,8 +54,8 @@ export interface McpCatalogEntry {
   dataDir?: string           // a private persistent volume mounted here (e.g. a certificate store that must survive restarts)
   cmd?: string[]             // arguments appended to the image's entrypoint (plain tokens, no shell)
   // fixedEnv values may use {{SIDECAR_NAME}} (the container's name on the Mosaic network).
-  certPin?: 'opcua' | 'litmus' | 'kepware' | 'maximo'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
-  wizard?: 'litmus' | 'kepware' | 'maximo'        // guided setup with live checks (Settings → MCP servers)
+  certPin?: 'opcua' | 'litmus' | 'kepware' | 'maximo' | 'pi'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
+  wizard?: 'litmus' | 'kepware' | 'maximo' | 'pi'        // guided setup with live checks (Settings → MCP servers)
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -136,6 +136,40 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'MAXIMO_ATTACHMENT_MAX_MB', label: 'Largest attachment to read (MB, optional)', placeholder: '20', help: 'Mosaic reads the text of attachments on Maximo records (inspection reports, permits, quotes: PDF, Word, Excel, text) when a question needs it, and keeps nothing. Larger files are not downloaded.' },
       { key: 'MAXIMO_ALLOW_PEOPLE', label: 'People data (0 = off)', placeholder: 'leave blank: on', help: 'Lets Mosaic read labour, crafts, crews, shifts and person records (who did the work, hours by technician), read-only. Phone numbers, e-mail and home addresses, birth dates, pay rates, card and bank numbers are never passed on, whatever this setting. Set 0 to keep all people records out.' },
       { key: 'MAXIMO_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated network: with http:// the API key crosses the network unencrypted.' },
+    ],
+  },
+  {
+    id: 'pi',
+    name: 'AVEVA PI System (PI Web API)',
+    blurb: 'Tags, current values, history, PI-computed summaries (time-weighted averages, totals, minimum/maximum, percent good), the AF asset hierarchy and event frames (downtime, excursions) from an AVEVA PI System, through its PI Web API and Mosaic\'s own PI connector. Read-only: the connector only sends GET requests. Bad values (I/O Timeout, Shutdown, Comm Fail) are reported as such, never averaged.',
+    image: `ghcr.io/ankurisb/mosaic-pi-mcp:${process.env.MOSAIC_VERSION || 'latest'}`,   // same release as Mosaic
+    port: 8813,
+    transport: 'http',
+    path: '/mcp',
+    color: '#00A3E0',
+    memoryMb: 256,            // small Node bridge; read-only filesystem
+    fixedEnv: {},
+    generatedToken: { env: 'MCP_TOKEN' },
+    guide: '/docs/pi',
+    certPin: 'pi',
+    wizard: 'pi',
+    authNote: 'Use a dedicated service account that is read-only in PI (a PI mapping with Read on the points) and in AF (Read on the database). PI Web API must accept Basic sign-in over HTTPS for it (the guide shows the one setting), or use bearer / OIDC. The password stays encrypted in Mosaic and inside the connector container; the AI never sees it. Run the setup checks before saving.',
+    fields: [
+      { key: 'PI_URL', label: 'PI Web API address', required: true, placeholder: 'https://pisrv01.plant.local/piwebapi', help: 'The PI Web API root, ending in /piwebapi. Open it in a browser on the PI network: it answers with a list of links.' },
+      { key: 'PI_AUTH', label: 'Sign-in', options: ['basic', 'bearer', 'oidc'], default: 'basic', optionLabels: { basic: 'User and password (Basic, over HTTPS)', bearer: 'Bearer token', oidc: 'OIDC client credentials (AVEVA Identity or your IdP)' }, help: 'Basic is the usual choice for a service account. Windows-only (Kerberos) PI Web API servers need Basic added to their authentication methods; Run setup checks tells you.' },
+      { key: 'PI_USER', label: 'Service account', required: true, group: 'auth', showWhen: { key: 'PI_AUTH', in: ['basic', ''] }, placeholder: 'PLANT\\svc-mosaic-pi', help: 'DOMAIN\\user or user@domain. A dedicated read-only account, never piadmin.' },
+      { key: 'PI_PASSWORD', label: 'Password', secret: true, required: true, group: 'auth', showWhen: { key: 'PI_AUTH', in: ['basic', ''] }, help: 'Stored encrypted and sent only in a request header after the certificate check; never in an address or a log, and never shown to the AI.' },
+      { key: 'PI_TOKEN', label: 'Bearer token', secret: true, required: true, group: 'auth', showWhen: { key: 'PI_AUTH', in: ['bearer'] }, help: 'A token PI Web API accepts. Tokens expire: prefer OIDC client credentials, which Mosaic renews itself.' },
+      { key: 'PI_OIDC_TOKEN_URL', label: 'Token address', required: true, group: 'auth', showWhen: { key: 'PI_AUTH', in: ['oidc'] }, placeholder: 'https://identity.plant.local/identitymanager/connect/token', help: 'The OAuth token endpoint of AVEVA Identity (or the IdP PI Web API trusts).' },
+      { key: 'PI_OIDC_CLIENT_ID', label: 'Client ID', required: true, group: 'auth', showWhen: { key: 'PI_AUTH', in: ['oidc'] } },
+      { key: 'PI_OIDC_CLIENT_SECRET', label: 'Client secret', secret: true, required: true, group: 'auth', showWhen: { key: 'PI_AUTH', in: ['oidc'] } },
+      { key: 'PI_OIDC_SCOPE', label: 'Scope (optional)', group: 'auth', showWhen: { key: 'PI_AUTH', in: ['oidc'] }, placeholder: 'e.g. piwebapi', help: 'Only if the identity provider needs one for PI Web API.' },
+      { key: 'PI_CERT_SHA256', label: 'Certificate fingerprint (SHA-256)', placeholder: 'read it with the button; needed for self-signed certificates', help: 'PI Web API installs with a self-signed certificate by default: read it, compare it with the server, and pin it. Optional for a publicly trusted certificate.' },
+      { key: 'PI_DATA_SERVER', label: 'Default PI Data Archive', placeholder: 'PISRV01 (blank when there is only one)', help: 'Tags given by name are read from this server. The AI can still use full paths (\\\\SERVER\\tag) for others.' },
+      { key: 'PI_AF_DATABASE', label: 'Default AF database', placeholder: '\\\\AFSRV01\\Plant (blank when there is only one)', help: 'Assets and event frames come from this database. Copy the path the setup checks list.' },
+      { key: 'PI_CA_PEM', label: 'Company CA certificate (PEM, optional)', secret: true, group: 'auth', placeholder: '-----BEGIN CERTIFICATE----- …', help: 'Only if you prefer to trust your company CA instead of pinning one certificate. Pasted as text.' },
+      { key: 'PI_TIMEOUT_MS', label: 'Request timeout (ms, optional)', placeholder: '60000', help: 'How long one PI Web API request may take. Raise it only for a slow server or very long history reads.' },
+      { key: 'PI_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated network: with http:// the credentials cross the network unencrypted.' },
     ],
   },
   {

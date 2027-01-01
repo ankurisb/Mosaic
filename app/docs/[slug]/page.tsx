@@ -22,6 +22,8 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'maximo-previsit': { file: 'MAXIMO_PREVISIT.md', title: 'Maximo: pre-visit pack' },
   'fabric':       { file: 'FABRIC.md',        title: 'Connect Microsoft Fabric' },
   'limits':       { file: 'LIMITS.md',        title: 'Data source limits' },
+  'pi':           { file: 'PI.md',            title: 'Connect AVEVA PI System' },
+  'pi-previsit':  { file: 'PI_PREVISIT.md',   title: 'AVEVA PI: pre-visit pack' },
 }
 
 export async function generateStaticParams() {
