@@ -3,6 +3,7 @@
 // selected, what it connects to, the connector Mosaic runs (its address, container, image, state), its saved
 // settings (secret values are never sent to the browser, only whether they are set), its tools with their
 // access decision, and recent calls.
+import ConnectorLogo from './ConnectorLogo'
 import { useEffect, useState } from 'react'
 import { Btn, Badge, Alert, Spinner } from './ui'
 
@@ -22,6 +23,7 @@ export const IDT_CSS = `
 .idt-overlay{position:fixed;inset:0;z-index:60;background:var(--overlay);display:flex;justify-content:flex-end}
 .idt-panel{width:min(720px,100%);height:100%;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;box-shadow:var(--shadow-lg)}
 .idt-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px;border-bottom:1px solid var(--border)}
+.idt-titlewrap{display:flex;align-items:center;gap:12px;min-width:0}
 .idt-kicker{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
 .idt-h{margin:2px 0 0;font-size:18px;font-weight:600;color:var(--text)}
 .idt-topactions{display:flex;align-items:center;gap:12px;flex:none}
@@ -64,8 +66,8 @@ const when = (t?: string | null) => {
   return isNaN(+d) ? String(t) : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-export default function IndustrialDetail({ title, guide, conns, managerReady, onClose, onConnect, onEdit, onToolAccess }: {
-  title: string; guide: string; conns: Conn[]; managerReady: boolean
+export default function IndustrialDetail({ logoId, title, guide, conns, managerReady, onClose, onConnect, onEdit, onToolAccess }: {
+  logoId?: string; title: string; guide: string; conns: Conn[]; managerReady: boolean
   onClose: () => void; onConnect: () => void; onEdit: (id: string) => void; onToolAccess: (id: string) => void
 }) {
   const [sel, setSel] = useState<string | null>(conns[0]?.id || null)
@@ -105,9 +107,12 @@ export default function IndustrialDetail({ title, guide, conns, managerReady, on
     <div className="idt-overlay" role="dialog" aria-modal="true" aria-label={`${title} connections`} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="idt-panel">
         <div className="idt-top">
+          <div className="idt-titlewrap">
+          {logoId && <ConnectorLogo id={logoId} name={title} size={40} />}
           <div style={{ minWidth: 0 }}>
             <div className="idt-kicker">Industrial connector</div>
             <h2 className="idt-h">{title}</h2>
+          </div>
           </div>
           <div className="idt-topactions">
             <a className="idt-link" href={`/docs/${guide}`} target="_blank" rel="noopener noreferrer">Guide</a>
@@ -247,9 +252,12 @@ export function FabricDetail({ conns, onClose, onConnect, onEdit }: { conns: DbC
     <div className="idt-overlay" role="dialog" aria-modal="true" aria-label="Microsoft Fabric connections" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="idt-panel">
         <div className="idt-top">
-          <div style={{ minWidth: 0 }}>
-            <div className="idt-kicker">Data platform</div>
-            <h2 className="idt-h">Microsoft Fabric</h2>
+          <div className="idt-titlewrap">
+            <ConnectorLogo id="fabric" name="Microsoft Fabric" size={40} />
+            <div style={{ minWidth: 0 }}>
+              <div className="idt-kicker">Data platform</div>
+              <h2 className="idt-h">Microsoft Fabric</h2>
+            </div>
           </div>
           <div className="idt-topactions">
             <a className="idt-link" href="/docs/fabric" target="_blank" rel="noopener noreferrer">Guide</a>

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { PageTitle, PageSub, Btn, Badge, Alert, Spinner } from './ui'
 import IndustrialDetail, { FabricDetail } from './IndustrialDetail'
+import ConnectorLogo from './ConnectorLogo'
 
 interface CatalogEntry { id: string; name: string; color?: string }
 interface McpConn { id: string; label: string; catalog_id?: string | null; enabled?: number | boolean; created_at?: string }
@@ -81,7 +82,7 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConne
                 onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) setOpen(c.id) }}
                 onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setOpen(c.id) } }}>
                 <div className="ic-head">
-                  <span className="ic-dot" style={{ background: c.entry!.color || 'var(--accent)' }} aria-hidden />
+                  <ConnectorLogo id={c.id} name={c.title} size={36} />
                   <div style={{ minWidth: 0 }}>
                     <div className="ic-title">{c.title}</div>
                     <div className="ic-kind">{c.kind}</div>
@@ -106,7 +107,7 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConne
         onConnect={() => { setOpen(null); onConnectDb('fabric') }} onEdit={id => { setOpen(null); onEditDb(id) }} />}
       {open && open !== 'fabric' && (() => {
         const c = CARDS.find(x => x.id === open)!
-        return <IndustrialDetail key={open} title={c.title} guide={c.guide} managerReady={managerReady}
+        return <IndustrialDetail key={open} logoId={c.id} title={c.title} guide={c.guide} managerReady={managerReady}
           conns={conns.filter(x => x.catalog_id === open)}
           onClose={() => setOpen(null)}
           onConnect={() => { setOpen(null); onConnect(open) }}
@@ -118,8 +119,7 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConne
 .ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .ic-card{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-width:0;cursor:pointer;transition:border-color .15s}
 .ic-card:hover,.ic-card:focus-visible{border-color:var(--accent);outline:none}
-.ic-head{display:flex;align-items:flex-start;gap:10px}
-.ic-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;outline:1px solid var(--border);outline-offset:1px}
+.ic-head{display:flex;align-items:center;gap:12px}
 .ic-title{font-size:14px;font-weight:600;color:var(--text)}
 .ic-kind{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-top:2px}
 .ic-count{margin-left:auto;flex:none}

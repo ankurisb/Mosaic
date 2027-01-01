@@ -3,6 +3,10 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.256] - 2027-01-01
+### Added
+- Industrial connectors: vendor logo tiles on each card and in the detail panel, replacing the coloured dot. Logos are self-hosted from `public/connectors/logos/<id>.svg|png` (no CDN, works air-gapped) and sit on a light tile in both themes (new tokens `--logo-tile`, `--logo-tile-border`). Without a file, the tile shows the connector's initials. See `public/connectors/logos/README.md` for file names.
+
 ## [1.6.255] - 2027-01-01
 ### Added
 - Configurable data-source limits: Settings → Data sources → **Limits** (admin), with per-connection overrides under **Limits for this source** in a database connection's form. Covers queries at once per source, query and Entra connect timeouts, rows to the AI and to data files, tables and columns read from a schema, the schema re-read interval, Describe sampling/batching/parallelism, and asset-map rows per table. Resolution is default → environment variable → global → connection, every value is clamped to a safe range, changes apply within a minute with no restart, and every save is audited (`SOURCE_LIMITS_UPDATE`, old and new values). New: `lib/source-limits.ts`, `/api/source-limits`, migration 038 (`source_limits`, `db_connections.limits_json`), docs/LIMITS.md.

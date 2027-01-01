@@ -46,6 +46,9 @@ body {
 /* ── Light mode (default) ── */
 :root {
   color-scheme: light;
+  /* Vendor logo tile: third-party logos are drawn for light backgrounds, so they sit on a light tile in both themes. */
+  --logo-tile: #FFFFFF;
+  --logo-tile-border: var(--border);
   /* ── Atlassian Design System — light (Mosaic default theme) ──
      Neutral canvas, white surfaces, ADS "Blue" brand (#0052CC), crisp hairline
      borders and the ADS two-part elevation shadow. Status colours use ADS
@@ -150,6 +153,8 @@ body {
 /* ── Dark mode ── */
 [data-theme="dark"] {
   color-scheme: dark;
+  --logo-tile: #F1F2F4;
+  --logo-tile-border: transparent;
   /* ── Atlassian Design System — dark (Mosaic default theme) ──
      ADS dark neutrals (#161A1D canvas / #1D2125 surface), brand #579DFF with a
      dark navy label colour on filled buttons, and lightened status families. */
