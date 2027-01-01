@@ -12,7 +12,7 @@ interface Details {
   targets: Array<{ label: string; address: string }>
   connector: { endpoint: string; transport: string; auth: string; container: string | null; image: string | null; port: number | null; memory_mb: number | null; read_only_fs: boolean | null }
   status: { exists?: boolean; running?: boolean; status?: string; started_at?: string; error?: string } | null
-  settings: Array<{ key: string; label: string; secret: boolean; set: boolean; value: string | null }>
+  settings: Array<{ key: string; label: string; secret: boolean; set: boolean; value: string | null; value_label?: string | null; default?: string | null }>
   tools: Array<{ name: string; cls: string; description: string; decision: string }>
   tools_checked_at: string | null
   usage: { last_call_at?: string | null; last_tool?: string | null; calls_7d?: number; failures_7d?: number; top_tools_7d?: Array<{ tool: string; calls: number }>; last_failure?: { at: string; tool: string; error: string } | null }
@@ -136,11 +136,13 @@ export default function IndustrialDetail({ title, guide, conns, managerReady, on
                 <section className="idt-sec">
                   <h3>Settings</h3>
                   <dl className="idt-dl">
-                    {d.settings.filter(f => f.set || f.value).map(f => (
-                      <div key={f.key}><dt>{f.label}</dt><dd>{f.secret ? <span className="idt-muted">Set (hidden)</span> : <code className="idt-wrap">{f.value}</code>}</dd></div>
+                    {d.settings.filter(f => f.set || f.default).map(f => (
+                      <div key={f.key}><dt>{f.label}</dt><dd>{f.secret ? <span className="idt-muted">Set (hidden)</span>
+                        : f.set ? (f.value_label ? <>{f.value_label} <span className="idt-muted">({f.value})</span></> : <code className="idt-wrap">{f.value}</code>)
+                        : <span className="idt-muted">Default: {f.default}</span>}</dd></div>
                     ))}
                   </dl>
-                  {d.settings.some(f => !f.set && !f.value) && <p className="idt-muted">Not set: {d.settings.filter(f => !f.set && !f.value).map(f => f.label).join(', ')}.</p>}
+                  {d.settings.some(f => !f.set && !f.default) && <p className="idt-muted">Not set: {d.settings.filter(f => !f.set && !f.default).map(f => f.label).join(', ')}.</p>}
                 </section>
 
                 <section className="idt-sec">

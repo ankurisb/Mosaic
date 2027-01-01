@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.248] - 2027-01-01
+### Fixed
+- Connector detail view:
+  - Activity counts every call of the last 7 days in the database. It stopped at 500 before, and a trigger
+    polling every minute passes that quickly.
+  - The last failure shows its reason.
+  - Unset settings show as "Default: …" instead of looking saved.
+  - Options show their labels, e.g. "API key (MAS 8/9…)" instead of "apikey".
+
 ## [1.6.247] - 2027-01-01
 ### Added
 - Industrial connectors: clicking a card opens its detail view. For each connection it shows:

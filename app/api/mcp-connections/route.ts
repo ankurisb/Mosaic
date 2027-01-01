@@ -386,7 +386,10 @@ export async function POST(req: Request) {
     const settings = (entry?.fields || []).map(f => {
       const v = stored[f.key]
       const set = v != null && String(v).trim() !== ''
-      return { key: f.key, label: f.label, secret: !!f.secret, set, value: f.secret ? null : (set ? String(v) : (f.default ?? null)) }
+      const shown = f.secret || !set ? null : String(v)
+      return { key: f.key, label: f.label, secret: !!f.secret, set, value: shown,
+        value_label: shown != null && f.optionLabels?.[shown] ? f.optionLabels[shown] : null,
+        default: !set && f.default ? (f.optionLabels?.[f.default] || f.default) : null }
     })
     // What the connector talks to: the first non-secret address-like field (gateway URL, Maximo address, OPC UA endpoint…).
     const targets = settings.filter(x => !x.secret && x.set && /^(https?|opc\.tcp|wss?):\/\//i.test(String(x.value))).map(x => ({ label: x.label, address: String(x.value) }))
@@ -396,21 +399,22 @@ export async function POST(req: Request) {
     const policy = j<Record<string, string>>(r.tool_policy, {})
     const tools = Object.entries(snap).map(([name, t]) => ({ name, cls: t.cls || 'unknown', description: String(t.description || '').slice(0, 200), decision: policy[name] || 'block' }))
       .sort((a, b) => a.name.localeCompare(b.name))
-    // Recent use: the newest 500 calls to this connection (audit trail), summarised.
+    // Recent use from the audit trail: counted in the database (a busy trigger makes thousands of calls a week).
     let usage: Record<string, unknown> = {}
     try {
-      const ev = await sql`SELECT timestamp, resource, outcome, detail FROM audit_events WHERE action='MCP_CALL' AND resource LIKE ${`mcp:${id}:%`} ORDER BY timestamp DESC LIMIT 500` as Array<{ timestamp: string; resource: string; outcome: string; detail: unknown }>
-      const weekAgo = Date.now() - 7 * 864e5
-      const tsOf = (t: string) => Date.parse(String(t).includes('T') ? t : String(t).replace(' ', 'T') + 'Z')
-      const week = ev.filter(e => tsOf(e.timestamp) >= weekAgo)
-      const fail = ev.find(e => e.outcome !== 'success')
-      const byTool: Record<string, number> = {}
-      for (const e of week) { const t = e.resource.split(':').slice(2).join(':'); byTool[t] = (byTool[t] || 0) + 1 }
+      const like = `mcp:${id}:%`
+      const since = new Date(Date.now() - 7 * 864e5).toISOString()
+      const tool = (res: string) => res.split(':').slice(2).join(':')
+      const [tot] = await sql`SELECT COUNT(*) AS n, SUM(CASE WHEN outcome <> 'success' THEN 1 ELSE 0 END) AS f FROM audit_events WHERE action='MCP_CALL' AND resource LIKE ${like} AND timestamp >= ${since}` as Array<{ n: number | string; f: number | string | null }>
+      const top = await sql`SELECT resource, COUNT(*) AS n FROM audit_events WHERE action='MCP_CALL' AND resource LIKE ${like} AND timestamp >= ${since} GROUP BY resource ORDER BY COUNT(*) DESC LIMIT 5` as Array<{ resource: string; n: number | string }>
+      const [last] = await sql`SELECT timestamp, resource FROM audit_events WHERE action='MCP_CALL' AND resource LIKE ${like} ORDER BY timestamp DESC LIMIT 1` as Array<{ timestamp: string; resource: string }>
+      const [fail] = await sql`SELECT timestamp, resource, detail FROM audit_events WHERE action='MCP_CALL' AND resource LIKE ${like} AND outcome <> 'success' ORDER BY timestamp DESC LIMIT 1` as Array<{ timestamp: string; resource: string; detail: unknown }>
+      const fd = fail ? j<Record<string, unknown>>(fail.detail, {}) : {}
       usage = {
-        last_call_at: ev[0]?.timestamp || null, last_tool: ev[0] ? ev[0].resource.split(':').slice(2).join(':') : null,
-        calls_7d: week.length, failures_7d: week.filter(e => e.outcome !== 'success').length,
-        top_tools_7d: Object.entries(byTool).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([tool, n]) => ({ tool, calls: n })),
-        last_failure: fail ? { at: fail.timestamp, tool: fail.resource.split(':').slice(2).join(':'), error: String(j<{ error?: string }>(fail.detail, {}).error || '').slice(0, 240) } : null,
+        last_call_at: last?.timestamp || null, last_tool: last ? tool(last.resource) : null,
+        calls_7d: Number(tot?.n || 0), failures_7d: Number(tot?.f || 0),
+        top_tools_7d: top.map(t => ({ tool: tool(t.resource), calls: Number(t.n) })),
+        last_failure: fail ? { at: fail.timestamp, tool: tool(fail.resource), error: String(fd.error || fd.reason || fd.error_kind || fd.stage || fd.rule || '').slice(0, 240) } : null,
       }
     } catch { /* audit unavailable: leave usage empty */ }
     return Response.json({ ok: true,
