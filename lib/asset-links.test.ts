@@ -83,7 +83,8 @@ describe('asset links: MCP sources in the graph build', () => {
     vi.doMock('./db', () => ({ getDb: () => Object.assign(async () => [{ id: 'MX', label: 'Maximo' }, { id: 'IG', label: 'Ignition' }, { id: 'NO', label: 'Not allowed' }], {}), nowExpr: () => 'now' }))
     vi.doMock('./mcp-gateway', () => ({
       refreshTools: async (id: string) => ({ snapshot: id === 'IG' ? {} : { list_assets: {} }, policy: id === 'MX' ? { list_assets: 'allow' } : { list_assets: 'confirm' } }),
-      callMcpTool: async (id: string, _t: string, a: { page: number }) => { calls.push({ id, page: a.page }); return { result: { assets: a.page <= 2 ? Array.from({ length: a.page === 1 ? 1000 : 3 }, (_, i) => ({ key: `${a.page}-${i}@S`, label: `A ${a.page}-${i}`, aliases: [`${a.page}-${i}`], site: 'S' })) : [], more: a.page === 1 } } },
+      // As the real gateway: a big result without { raw: true } comes back as a preview only.
+      callMcpTool: async (id: string, _t: string, a: { page: number }, _c: unknown, internal?: { raw?: boolean }) => { calls.push({ id, page: a.page }); if (!internal?.raw) return { preview: 'first rows only', spilled: true }; return { result: { assets: a.page <= 2 ? Array.from({ length: a.page === 1 ? 1000 : 3 }, (_, i) => ({ key: `${a.page}-${i}@S`, label: `A ${a.page}-${i}`, aliases: [`${a.page}-${i}`], site: 'S' })) : [], more: a.page === 1 } } },
     }))
     vi.doMock('./mcp-oee', () => ({ getAssetMaps: async (id: string) => id === 'IG' ? [{ name: 'Robot_5754' }, { name: 'Press_3' }] : [] }))
     const { adaptMcpSources } = await import('./graph-materialize')

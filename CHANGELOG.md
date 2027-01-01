@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.236] - 2027-01-01
+### Fixed
+- Asset graph: the build read only a preview of each page of MCP assets (a page of 1,000 is over the chat
+  inline limit), so Maximo showed 369 of 19,312 assets. The build now takes the full result.
+
 ## [1.6.235] - 2027-01-01
 Maximo made first-class beyond work orders: routing, the site's own objects, every sign-in, a least-privilege
 recipe, assets linked to machine data, attachments, and agent triggers. The last three are generic (any MCP source).

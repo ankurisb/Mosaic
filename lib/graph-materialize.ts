@@ -323,9 +323,11 @@ export async function adaptMcpSources(): Promise<Array<{ id: string; label: stri
     const nodes: GraphNode[] = [], edges: GraphEdge[] = []
     const srcId = nodeId('mcp', c.id, 'source', c.id)
     nodes.push({ id: srcId, source_type: 'mcp', source_id: c.id, kind: 'source', natural_key: c.id, label: c.label, props: {}, status: 'active' } as GraphNode)
+    const have = new Set<string>()
     const add = (key: string, label: string, props: Record<string, unknown>) => {
       const id = nodeId('mcp', c.id, 'asset', key)
-      if (nodes.some(n => n.id === id)) return
+      if (have.has(id)) return
+      have.add(id)
       nodes.push({ id, source_type: 'mcp', source_id: c.id, kind: 'asset', natural_key: key, label: label || key, props: { system: c.label, ...props }, status: 'active' } as GraphNode)
       edges.push({ id: edgeId(srcId, id, 'contains'), src: srcId, dst: id, type: 'contains', provenance: 'data', confidence: null, status: 'verified', evidence: props.from === 'asset_map' ? 'asset map' : 'list_assets' })
     }
@@ -336,9 +338,11 @@ export async function adaptMcpSources(): Promise<Array<{ id: string; label: stri
       if (inv.snapshot['list_assets'] && inv.policy['list_assets'] === 'allow') {
         let page = 1, got = 0
         for (; page <= 100 && got < MCP_ASSET_CAP; page++) {
-          const r = await callMcpTool(c.id, 'list_assets', { page, limit: 1000 }, { userId: 'system', userEmail: 'system', userRole: 'admin' } as never) as { result?: { assets?: Array<Record<string, unknown>>; more?: unknown }; error?: unknown }
+          const r = await callMcpTool(c.id, 'list_assets', { page, limit: 1000 }, { userId: 'system', userEmail: 'system', userRole: 'admin' } as never, { raw: true }) as { result?: { assets?: Array<Record<string, unknown>>; more?: unknown }; error?: unknown }
           if (r.error) { note = `list_assets: ${String(r.error).slice(0, 160)}`; break }
+          // raw: a page of 1,000 is ~200 KB, over the inline limit a chat answer gets (that would be a preview only).
           const list = Array.isArray(r.result?.assets) ? r.result!.assets! : []
+          if (!list.length && page === 1 && r.result && !('assets' in (r.result as object))) { note = 'list_assets answered without an asset list'; break }
           for (const a of list) {
             const key = String(a.key ?? '').trim(); if (!key) continue
             add(key, String(a.label ?? key), { from: 'list_assets', ...(Array.isArray(a.aliases) ? { aliases: a.aliases.map(String).slice(0, 5) } : {}), ...(a.site ? { site: String(a.site) } : {}), ...(a.location ? { location: String(a.location) } : {}), ...(a.type ? { type: String(a.type) } : {}) })
