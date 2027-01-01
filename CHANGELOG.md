@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.245] - 2027-01-01
+### Added
+- Settings → Data sources → **Industrial connectors**: a card for each industrial connector (Ignition, PTC Kepware,
+  Litmus Edge, OPC UA, IBM Maximo) with what it connects, the versions it supports and how many are connected.
+  **Connect** opens that connector's form, **Guide** opens its setup guide, and **Pre-visit pack** the site checklist.
+- Browse finds the same connectors (search "Maximo", "Kepware", "SCADA", "CMMS"…) and opens their forms.
+- Every managed connector's form links its setup guide (before: only those with a setup wizard).
+
 ## [1.6.244] - 2027-01-01
 ### Changed
 - Connect IBM Maximo guide (Docs → Connect IBM Maximo) rewritten end to end for the site's Maximo administrator and the

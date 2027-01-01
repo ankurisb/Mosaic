@@ -13,6 +13,7 @@ export interface DsEntry {
   dbDefaults?: Record<string, string | boolean>  // non-secret form defaults for this entry (auth mode, read-only, port …)
   apiPreset?: string        // for category 'api' — pre-selects this built-in API template (PRESETS label)
   fileTransport?: string    // for category 'file' — pre-selects the file-server transport (smb/sftp/s3/sharepoint/local)
+  mcpCatalog?: string       // for category 'mcp' — opens this managed connector's form (lib/mcp-catalog id)
   icon?: string             // key into BRAND_ICONS; omit for a monogram fallback
   color?: string            // brand colour (data) for the icon tile
   group: string             // section heading in the catalog
@@ -65,6 +66,11 @@ export const DATA_SOURCES: DsEntry[] = [
   { id: 'local', name: 'Local path', category: 'file', fileTransport: 'local', color: '#5B6472', group: 'Files', keywords: ['folder', 'directory', 'disk'], blurb: 'A path on the Mosaic host' },
 
   // ---- Industrial ----
+  { id: 'ignition', name: 'Ignition', category: 'mcp', mcpCatalog: 'ignition', color: '#F18A00', group: 'Industrial', keywords: ['scada', 'inductive automation', 'tags', 'historian', 'alarms', 'edge'], blurb: 'Inductive Automation SCADA' },
+  { id: 'kepware', name: 'PTC Kepware', category: 'mcp', mcpCatalog: 'kepware', color: '#0B5394', group: 'Industrial', keywords: ['kepserverex', 'opc', 'modbus', 's7', 'plc', 'gateway'], blurb: 'OT gateway for every PLC protocol' },
+  { id: 'litmus', name: 'Litmus Edge', category: 'mcp', mcpCatalog: 'litmus', color: '#12302E', group: 'Industrial', keywords: ['edge', 'devices', 'tags', 'iiot'], blurb: 'Industrial edge platform' },
+  { id: 'opcua', name: 'OPC UA', category: 'mcp', mcpCatalog: 'opcua', color: '#1A4C8B', group: 'Industrial', keywords: ['opc', 'plc', 'historian', 'ua'], blurb: 'Any OPC UA server' },
+  { id: 'maximo', name: 'IBM Maximo', category: 'mcp', mcpCatalog: 'maximo', color: '#0F62FE', group: 'Industrial', keywords: ['cmms', 'eam', 'mas', 'manage', 'work orders', 'maintenance', 'assets'], blurb: 'Maintenance and assets (CMMS / EAM)' },
   { id: 'prism', name: 'Prism (IIoT)', category: 'prism', color: '#0E9F9F', group: 'Industrial', keywords: ['iiot', 'energy', 'sensors', 'opc', 'historian'], blurb: 'Mosaic PRISM energy / IIoT' },
 ]
 

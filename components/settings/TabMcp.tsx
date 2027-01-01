@@ -48,7 +48,7 @@ const EMPTY = { id: '', label: '', endpoint_url: '', transport: 'http', token: '
 // The managed (catalog-driven) form: the user fills descriptor fields; Mosaic provisions a sidecar.
 interface CatForm { id: string; catalog_id: string; name: string; label: string; values: Record<string, string> }
 
-export default function TabMcp({ user }: { user: SessionUser }) {
+export default function TabMcp({ user, openCatalog }: { user: SessionUser; openCatalog?: { catalogId: string; nonce: number } | null }) {
   const [conns, setConns] = useState<McpConn[] | null>(null)
   const [form, setForm] = useState<typeof EMPTY | null>(null)
   const [busy, setBusy] = useState(false)
@@ -141,6 +141,16 @@ export default function TabMcp({ user }: { user: SessionUser }) {
   useEffect(() => { load(); loadCatalog() }, [])
 
   function catEntry(id?: string | null) { return catalog.find(c => c.id === id) }
+  // Opened from Data sources → Industrial connectors: go straight to that connector's form.
+  const [openedNonce, setOpenedNonce] = useState(0)
+  useEffect(() => {
+    if (!openCatalog || openCatalog.nonce === openedNonce || !catalog.length || !managerReady) return
+    const e = catEntry(openCatalog.catalogId)
+    if (!e) return
+    setOpenedNonce(openCatalog.nonce)
+    pickEntry(e)
+    setTimeout(() => { try { document.getElementById('mcp-managed-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } catch { /* no DOM */ } }, 50)
+  }, [openCatalog, catalog, managerReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function startAdd() { setForm({ ...EMPTY }); setTestResult(null); setMsg(null); setPicking(false); setCatForm(null) }
   function startEdit(c: McpConn) {
@@ -323,9 +333,9 @@ export default function TabMcp({ user }: { user: SessionUser }) {
         const entry = catEntry(catForm.catalog_id)
         if (!entry) return null
         return (
-          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow)' }}>
+          <div id="mcp-managed-form" style={{ scrollMarginTop: 16, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow)' }}>
             <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>{catForm.id ? `Edit ${entry.name}` : `Set up ${entry.name}`}</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>{entry.blurb}{entry.wizard && entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>{entry.blurb}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
             {entry.wizard === 'litmus' ? (
               <LitmusWizard form={catForm} setForm={setCatForm} onSave={saveManaged} saving={busy} testResult={testResult} onCancel={() => { setCatForm(null); setTestResult(null) }} />
             ) : (<>

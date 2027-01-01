@@ -6,11 +6,12 @@ import TabAPIs from './TabAPIs'
 import TabFileServers from './TabFileServers'
 import TabPrism from './TabPrism'
 import TabMcp from './TabMcp'
+import TabIndustrial from './TabIndustrial'
 import TabAirbyte from './TabAirbyte'
 import TabDataSourceCatalog from './TabDataSourceCatalog'
 import { CATEGORY_TAB, type DsEntry } from '@/lib/datasource-catalog'
 
-type SubTab = 'browse' | 'databases' | 'apis' | 'files' | 'mcp' | 'prism' | 'airbyte'
+type SubTab = 'browse' | 'industrial' | 'databases' | 'apis' | 'files' | 'mcp' | 'prism' | 'airbyte'
 
 export default function TabDataSources({ user }: { user: SessionUser }) {
   const [activeTab, setActiveTab] = useState<SubTab>('browse')
@@ -23,6 +24,8 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
   const [filePreset, setFilePreset] = useState<{ transport: string; values?: Record<string, unknown>; nonce: number } | null>(null)
   const [prismPreset, setPrismPreset] = useState<{ values?: Record<string, unknown>; nonce: number } | null>(null)
   const [abPreset, setAbPreset] = useState<{ name: string; nonce: number } | null>(null)
+  // Industrial connectors: Connect on a card opens that connector's managed form in MCP servers.
+  const [mcpPreset, setMcpPreset] = useState<{ catalogId: string; nonce: number } | null>(null)
 
   // Copilot onboarding: when the panel's "Open form to finish" navigates here, it
   // leaves a NON-SECRET seed in sessionStorage. Read+consume it once on mount, open
@@ -87,6 +90,8 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
       setApiPreset({ label: entry.apiPreset || 'Custom', nonce: Date.now() })
     } else if (entry.category === 'file' && entry.fileTransport) {
       setFilePreset({ transport: entry.fileTransport, nonce: Date.now() })
+    } else if (entry.category === 'mcp' && entry.mcpCatalog) {
+      setMcpPreset({ catalogId: entry.mcpCatalog, nonce: Date.now() })
     } else if (entry.category === 'airbyte') {
       // Carry the chosen connector into the connector tab so it opens its add-wizard pre-selected,
       // skipping the duplicate "choose connector" search.
@@ -102,6 +107,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
 
   const tabs: { id: SubTab; label: string }[] = [
     { id: 'browse',    label: 'Browse' },
+    { id: 'industrial', label: 'Industrial connectors' },
     { id: 'databases', label: 'Databases' },
     { id: 'apis',      label: 'API' },
     { id: 'airbyte',   label: '3rd party connectors' },
@@ -118,7 +124,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
           <button key={tab.id} onClick={() => {
             // Manual tab selection is not a catalogue deep-link: clear any pending presets so a
             // re-mount of the target tab doesn't re-trigger its add-form/wizard from a stale pick.
-            setDbPreset(null); setApiPreset(null); setFilePreset(null); setPrismPreset(null); setAbPreset(null)
+            setDbPreset(null); setApiPreset(null); setFilePreset(null); setPrismPreset(null); setAbPreset(null); setMcpPreset(null)
             setActiveTab(tab.id)
           }}
             style={{ padding: '10px 16px', fontSize: 13, fontWeight: activeTab === tab.id ? 600 : 400, color: activeTab === tab.id ? 'var(--text)' : 'var(--text3)', background: 'none', border: 'none', borderBottom: activeTab === tab.id ? '2px solid var(--accent-fg)' : '2px solid transparent', cursor: 'pointer', fontFamily: 'inherit', marginBottom: -1 }}>
@@ -132,7 +138,13 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
       {activeTab === 'apis'      && <TabAPIs user={user} openPreset={apiPreset} />}
       {activeTab === 'airbyte'   && <TabAirbyte user={user} openConnector={abPreset} />}
       {activeTab === 'files'     && <TabFileServers user={user} openTransport={filePreset} />}
-      {activeTab === 'mcp'       && <TabMcp user={user} />}
+      {activeTab === 'industrial' && <TabIndustrial
+        onConnect={catalogId => {
+          if (!pushedRef.current) { try { window.history.pushState({ mosaicDsBrowseReturn: true }, ''); pushedRef.current = true } catch { /* history unavailable */ } }
+          setMcpPreset({ catalogId, nonce: Date.now() }); setActiveTab('mcp')
+        }}
+        onShowConnections={() => { setMcpPreset(null); setActiveTab('mcp') }} />}
+      {activeTab === 'mcp'       && <TabMcp user={user} openCatalog={mcpPreset} />}
       {activeTab === 'prism'     && <TabPrism user={user} openPreset={prismPreset} />}
     </div>
   )
