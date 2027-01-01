@@ -81,7 +81,7 @@ const OT_OBJECTS = new Set(['tag', 'tags', 'node', 'nodes', 'setpoint', 'setpoin
 const OT_VERBS = new Set(['write', 'set', 'put', 'force', 'publish', 'download', 'deploy', 'flash', 'start', 'stop',
   'run', 'halt', 'reset', 'jog', 'move', 'command', 'actuate', 'toggle', 'trip', 'arm', 'disarm', 'override', 'call', 'invoke', 'execute'])
 // Generic mutation verbs (IT systems: CMMS, ERP, the platform's own config).
-const WRITE_VERBS = new Set(['create', 'update', 'delete', 'remove', 'add', 'set', 'write', 'put', 'post', 'patch',
+const WRITE_VERBS = new Set(['create', 'change', 'update', 'delete', 'remove', 'add', 'set', 'write', 'put', 'post', 'patch',
   'insert', 'upsert', 'modify', 'edit', 'configure', 'config', 'deploy', 'restart', 'start', 'stop', 'enable', 'disable',
   'ack', 'acknowledge', 'clear', 'reset', 'upload', 'install', 'uninstall', 'send', 'trigger', 'execute', 'exec', 'run',
   'assign', 'close', 'approve', 'reject', 'cancel', 'import', 'provision', 'register', 'unregister', 'rename', 'move',

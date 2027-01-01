@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.244] - 2027-01-01
+### Changed
+- Connect IBM Maximo guide (Docs → Connect IBM Maximo) rewritten end to end for the site's Maximo administrator and the
+  Mosaic administrator: what Mosaic answers, the Maximo side (group, user, sign-in choice, certificate, network), the
+  form field by field, every setup check, tool access, attachments, asset links, agent triggers, writes, rotation and
+  updates, a manual path without managed servers, and troubleshooting by Maximo error code. Pre-visit pack updated.
+### Fixed
+- Tool access: a tool named "change_…" is classed as a write even when a server doesn't mark it, so it is never
+  pre-approved.
+
 ## [1.6.243] - 2027-01-01
 ### Fixed
 - Chat routing note gives the record key as well as the system ("BOILER 13387" → 23387@NASHUA), so the first
