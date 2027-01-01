@@ -28,8 +28,14 @@ Send the site the [Maximo pre-visit pack](MAXIMO_PREVISIT.md) ahead of the visit
    - If the API object structures (`MXAPIWODETAIL`, `MXAPIASSET`, `MXAPIOPERLOC`, `MXAPIPM`, `MXAPISR`, `MXAPIINVENTORY`, `MXAPISITE`) use object structure security, grant **Read** on them for this group.
    - Do **not** grant access to Users, Security Groups, API Keys or system configuration.
 2. **A user** in that group only, e.g. `MOSAIC_RO`. In MAS this is a suite user with access to Manage; check the entitlement with whoever manages your IBM licences.
-3. **An API key for that user**: Manage's **API Keys** application (search "API Keys" in the menu), choose the user, and create the key. Keys can be created without an expiry date; whoever owns the user should record where the key is used, so it can be revoked if needed.
-4. **The certificate**: if Maximo uses a company CA or a self-signed certificate (common on-premises), note its SHA-256 fingerprint (open Manage in a browser and view the certificate). The Mosaic engineer will compare it with what Mosaic reads.
+   *Run setup checks* (section 2) writes the exact security-group recipe for this Maximo: the applications and object structures to grant Read on, derived from what the key could and could not read, for the Maximo administrator to apply.
+3. **How Mosaic signs in** (choose one in the Mosaic form):
+   - **API key** (recommended; MAS 8/9 and 7.6.1.x): the `apikey` header.
+   - **Maximo user and password** (native Maximo security, 7.6): the `maxauth` header.
+   - **User and password over HTTP Basic** (Maximo behind LDAP / application-server security).
+   The password is only ever sent in a header, never in the address, and Mosaic reuses Maximo's session cookie so it does not sign in on every request.
+4. **An API key for that user** (API key sign-in): Manage's **API Keys** application (search "API Keys" in the menu), choose the user, and create the key. Keys can be created without an expiry date; whoever owns the user should record where the key is used, so it can be revoked if needed.
+5. **The certificate**: if Maximo uses a company CA or a self-signed certificate (common on-premises), note its SHA-256 fingerprint (open Manage in a browser and view the certificate). The Mosaic engineer will compare it with what Mosaic reads.
 
 ## 2. In Mosaic (Mosaic administrator)
 
@@ -37,7 +43,7 @@ Settings → MCP servers → Add from catalogue → **IBM Maximo**.
 
 1. **Maximo address**: the Manage address up to and including `/maximo`, e.g. `https://main.manage.example.com/maximo`.
 2. **API key**: paste it. It is stored encrypted in Mosaic and passed only to the connector container; the AI never sees it.
-3. **Certificate**: press **Read certificate**. If it is not publicly trusted, compare the fingerprint with the one from step 1.4 and press **Use this certificate**. Mosaic then sends the key only to that exact certificate. Optional but recommended for a public certificate too.
+3. **Certificate**: press **Read certificate**. If it is not publicly trusted, compare the fingerprint with the one from step 1.5 and press **Use this certificate**. Mosaic then sends the key only to that exact certificate. Optional but recommended for a public certificate too.
 4. **Sites this connection may read** (optional): e.g. `BEDFORD,NASHUA`. Mosaic adds them to every query and refuses others, on top of the Maximo user's own site access.
 5. Press **Run setup checks**:
 
@@ -73,6 +79,10 @@ Mosaic states the filters it used, the exact totals, and the definitions behind 
 - **People data**: labour and person records are read (names, crafts, hours) unless *People data* is set to 0. Phone numbers, e-mail and home addresses, birth dates, pay rates, card and bank numbers are never passed on, on any object.
 - **Coverage check**: *Run setup checks* shows, for each area, whether the key's user can read it, only count it, or is refused, with Maximo's reason and the fix (site access, organisation access, read access, object structure authorisation).
 - **Safe queries**: values are checked before they reach Maximo's query language, so a question or a record's text cannot widen a query.
+- **Your own object structures**: structures the site created (e.g. a custom inspection record) are found by discovery and placed in the right area by the application that secures them. IBM's integration copies of the standard structures are hidden unless asked for.
+- **Attachments**: Mosaic lists the attachments on any record (work orders, assets, locations, service requests, purchase orders …) and, when a question needs what is inside, reads the text of PDF, Word, PowerPoint, Excel, CSV and text files. Nothing is stored. Pictures and scanned PDFs have no text, and Mosaic says so instead of guessing. Link attachments (URLs) are not fetched. Files larger than *Largest attachment to read* (default 20 MB) are not downloaded.
+- **Assets linked to machine data**: Maximo's assets join Mosaic's asset graph. Mosaic suggests links to the same machine in other systems (Ignition, Kepware, Litmus, FactoryOS …) by name and number; an administrator confirms or rejects each link in *Assets*. A confirmed link lets one question use both systems: work history and purchasing from Maximo, signals, OEE and downtime from the machine-data system. Unconfirmed suggestions are never treated as fact.
+- **Agent triggers**: an agent can run when something happens in Maximo, e.g. *a new emergency work order appears* (new records by key) or *open emergency work orders above 5* (a value crossing a limit). Triggers use only read tools allowed without approval; the first check only notes what is already there.
 - **Paced**: at most 4 requests to Maximo at a time, 60 s per request.
 - **Pinned**: the TLS session is opened and the certificate compared with the pin before the request carrying the API key is written.
 
@@ -118,8 +128,11 @@ Settings → MCP servers → Edit → paste the new key → **Run setup checks**
 | *BMXAA9887E* no access to any org | organisation-level records (vendors, contracts, labour, crafts, hazards, failure codes, GL) need org authorisation | Security Groups: authorise the organisation |
 | *BMXAA0024E* READ not allowed | the group may count but not read | give read access to the application behind the object; counts still work meanwhile |
 | *BMXAA9301E* not authorised for object structure | the object structure has its own authorisation | Object Structures: set the authorisation application and grant the group read |
+| Sign-in *refused* with user and password | wrong user or password, the user is blocked, or the wrong sign-in choice (native vs LDAP) | check the user in Maximo; try *HTTP Basic* if Maximo uses LDAP |
+| An attachment *is not read* | a picture or scan (no text), a link, or a file above the size limit | open it in Maximo; raise *Largest attachment to read* if needed |
+| An agent trigger *never fires* | the tool needs approval, or the key field is not in the tool's result | allow the tool without approval; use *Check now* in the agent builder to see the real fields |
 | A breakdown says Maximo *will not list distinct values* | Maximo refuses `distinct` on that object or field (seen on asset scores, commodities) | read access lets Mosaic count rows itself |
 
 ## 7. Versions
 
-Validated against a Maximo REST API simulator (250,000 work orders) and, once available, a MAS trial. Works with any Maximo exposing the JSON REST API (`/maximo/api`, MAS 8.x and 9.x, Maximo 7.6.1.2+). IBM's own MCP server in MAS 9.2 is a separate option; this connector needs no Maximo-side install.
+Validated against a Maximo REST API simulator (250,000 work orders) and the IBM MAS 9 trial (request shapes, field names and refusals; the trial holds IBM's demo data only). Works with any Maximo exposing the JSON REST API (`/maximo/api`, MAS 8.x and 9.x, Maximo 7.6.1.2+). IBM's own MCP server in MAS 9.2 is a separate option; this connector needs no Maximo-side install.

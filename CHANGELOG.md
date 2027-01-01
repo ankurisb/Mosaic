@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.235] - 2027-01-01
+Maximo made first-class beyond work orders: routing, the site's own objects, every sign-in, a least-privilege
+recipe, assets linked to machine data, attachments, and agent triggers. The last three are generic (any MCP source).
+### Added
+- Routing: each MCP server's own summary of what it holds (source_summary, refreshed every 6 h) goes into the
+  prompt, so a question about asset health, purchasing or safety goes to Maximo without naming it.
+- Maximo: the site's own object structures found by discovery and placed by their securing application; IBM
+  integration copies hidden unless asked.
+- Maximo sign-in: API key, native user/password (maxauth) or HTTP Basic (LDAP); session cookie reuse;
+  credentials only in headers; the form shows the fields of the chosen sign-in.
+- Setup checks: the security-group recipe for the customer's Maximo administrator, from the coverage result.
+- Asset graph: MCP sources and their assets (Maximo list_assets, asset maps) join the graph; same-as links are
+  suggested across systems at scale and confirmed in Assets; a confirmed pair resolves as one machine in chat.
+- Attachments: list_attachments / get_attachment on any Maximo record. Files returned by ANY MCP server
+  (embedded resources) are read as text on the Mosaic side (PDF, Word, PowerPoint, Excel, CSV, text); base64
+  never reaches the model; pictures and scans say they have no text.
+- Agents: event triggers on any MCP source, either "a new record appears" (baseline first, once per new key) or
+  "a value crosses a limit"; only tools allowed without approval; builder with Check now.
+### Fixed
+- PDF text extraction retries pdf.js's first-parse "bad XRef entry" on valid small PDFs (chat uploads too).
+- NCR numbering test assumed the year 2026.
+
 ## [1.6.234] - 2026-12-31
 Fixes from the first release-gate run over the new Maximo areas (22/33 on 1.6.233).
 ### Fixed
