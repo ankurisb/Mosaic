@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.240] - 2027-01-01
+### Changed
+- Asset Explorer at Maximo scale: a group with more than 40 items shows only the linked ones (and the selection)
+  plus one "N more" node; opening it shows the first 200. Search finds any asset by name or number. The server
+  sends only what is drawn (the lab graph went from 11.7 MB per visit to the visible map).
+
 ## [1.6.239] - 2027-01-01
 ### Fixed
 - Agent triggers (new records) re-took their baseline every minute and never fired: the database layer returns

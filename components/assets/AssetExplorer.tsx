@@ -9,7 +9,7 @@ type NodeKind = 'plant' | 'tenant' | 'line' | 'asset' | 'sensor' | 'gateway' | '
 type EdgeType = 'contains' | 'measured_on' | 'same_as' | 'related'
 interface GNode { id: string; source_type: string; source_id: string; kind: NodeKind; natural_key: string; label: string; props: Record<string, unknown>; status: string }
 interface GEdge { id: string; src: string; dst: string; type: EdgeType; provenance: string; confidence: number | null; status: string; evidence: string }
-interface GraphResp { nodes: GNode[]; edges: GEdge[]; run: Record<string, unknown> | null }
+interface GraphResp { nodes: GNode[]; edges: GEdge[]; run: Record<string, unknown> | null; pending?: number; total?: { nodes: number; edges: number } }
 
 // -- visual grammar -----------------------------------------------------------
 const KIND: Record<NodeKind, { c: string; label: string; r: number; mono?: boolean }> = {
@@ -84,20 +84,31 @@ export default function AssetExplorer({ user }: { user: SessionUser }) {
   const [sel, setSel] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
-  const refetch = useCallback(async () => {
+  // The server sends only what is drawn (big groups collapsed); expanding a group or jumping to a search hit
+  // asks for that part of the map.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const mapArgs = useRef<{ expand: Set<string>; sel: string | null }>({ expand: new Set(), sel: null })
+  const refetch = useCallback(async (opts: { expand?: Set<string>; sel?: string | null } = {}) => {
+    if (opts.expand) mapArgs.current.expand = opts.expand
+    if (opts.sel !== undefined) mapArgs.current.sel = opts.sel
     try {
-      const r = await fetch('/api/graph', { credentials: 'same-origin' })
+      const qs = new URLSearchParams({ view: 'map' })
+      if (mapArgs.current.expand.size) qs.set('expand', [...mapArgs.current.expand].join(','))
+      if (mapArgs.current.sel) qs.set('sel', mapArgs.current.sel)
+      const r = await fetch(`/api/graph?${qs}`, { credentials: 'same-origin' })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error || 'Failed to load graph')
       setData(j); setErr(null)
-      if (!sel && j.nodes?.length) {
+      if (!mapArgs.current.sel && j.nodes?.length) {
         const firstPending = j.edges?.find((e: GEdge) => e.type === 'same_as' && e.status === 'pending')
-        setSel(firstPending ? firstPending.src : j.nodes[0].id)
+        const first = firstPending ? firstPending.src : j.nodes[0].id
+        mapArgs.current.sel = first; setSel(first)
       }
     } catch (e) { setErr((e as Error).message) } finally { setLoading(false) }
-  }, [sel])
-
+  }, [])
+  const toggleGroup = (pid: string, open: boolean) => { const x = new Set(expanded); if (open) x.add(pid); else x.delete(pid); setExpanded(x); void refetch({ expand: x }) }
   useEffect(() => { refetch() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { mapArgs.current.sel = sel }, [sel])
 
   async function rebuild() {
     setBusy(true); setErr(null)
@@ -119,9 +130,18 @@ export default function AssetExplorer({ user }: { user: SessionUser }) {
 
   const nodes = data?.nodes || []
   const edges = data?.edges || []
+  const [query, setQuery] = useState('')
+  const [hits, setHits] = useState<Array<{ id: string; label: string; kind: NodeKind; source_type: string; system: string | null }>>([])
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < 2) { setHits([]); return }
+    const t = setTimeout(async () => { try { const j = await (await fetch(`/api/graph?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' })).json(); setHits(j.hits || []) } catch { setHits([]) } }, 200)
+    return () => clearTimeout(t)
+  }, [query])
+  const pendingIds = useMemo(() => { const s = new Set<string>(); for (const e of edges) if (e.type === 'same_as' && e.status === 'pending') { s.add(e.src); s.add(e.dst) } return s }, [edges])
   const { placed, width, height } = useMemo(() => layout(nodes, edges), [nodes, edges])
   const posById = useMemo(() => new Map(placed.map(p => [p.id, p])), [placed])
-  const pendingCount = edges.filter(e => e.type === 'same_as' && e.status === 'pending').length
+  const pendingCount = typeof data?.pending === 'number' ? data.pending : edges.filter(e => e.type === 'same_as' && e.status === 'pending').length
   const run = data?.run
 
   // -- pan / zoom (viewBox-based) ---------------------------------------------
@@ -174,14 +194,14 @@ export default function AssetExplorer({ user }: { user: SessionUser }) {
 
   const selNode = sel ? nodes.find(n => n.id === sel) || null : null
   const selNeighbours = useMemo(() => {
-    if (!selNode) return []
+    if (!selNode || selNode.id.startsWith('cluster:')) return []
     const byId = new Map(nodes.map(n => [n.id, n]))
     const out: Array<{ node: GNode; edge: GEdge }> = []
     for (const e of edges) {
       if (e.src === selNode.id && byId.has(e.dst)) out.push({ node: byId.get(e.dst)!, edge: e })
       else if (e.dst === selNode.id && byId.has(e.src)) out.push({ node: byId.get(e.src)!, edge: e })
     }
-    return out
+    return out.slice(0, 60)
   }, [selNode, nodes, edges])
   const selPending = selNeighbours.find(x => x.edge.type === 'same_as' && x.edge.status === 'pending')
 
@@ -214,6 +234,15 @@ export default function AssetExplorer({ user }: { user: SessionUser }) {
         ) : (
           <div className="ae-stage">
             <div className="ae-card ae-canvas">
+              <div className="ae-search">
+                <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find an asset by name or number…" aria-label="Find an asset" />
+                {hits.length > 0 && <div className="ae-hits">{hits.map(h => (
+                  <button key={h.id} onClick={() => { setSel(h.id); setQuery(''); void refetch({ sel: h.id }) }}>
+                    <span className={KIND[h.kind]?.mono ? 'mono' : ''}>{trunc(h.label, 28)}</span>
+                    <span className="ae-et">{KIND[h.kind]?.label || 'Node'} · {String(h.system || h.source_type)}</span>
+                  </button>
+                ))}</div>}
+              </div>
               <div className="ae-zoombar">
                 <button onClick={() => scaleAround(0.8)} title="Zoom in" aria-label="Zoom in">+</button>
                 <button onClick={() => scaleAround(1.25)} title="Zoom out" aria-label="Zoom out">−</button>
@@ -229,10 +258,11 @@ export default function AssetExplorer({ user }: { user: SessionUser }) {
                 })}</g>
                 <g>{placed.map(n => {
                   const k = KIND[n.kind]; const selected = n.id === sel
-                  const hasPending = edges.some(e => e.type === 'same_as' && e.status === 'pending' && (e.src === n.id || e.dst === n.id))
+                  const hasPending = pendingIds.has(n.id)
+                  const open = () => { if (n.id.startsWith('cluster:')) toggleGroup(String(n.props.cluster_of), true); setSel(n.id) }
                   return (
                     <g key={n.id} className="ae-node" tabIndex={0} role="button" aria-label={`${n.label}, ${k.label}`}
-                       onClick={() => setSel(n.id)} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSel(n.id) } }}>
+                       onClick={open} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open() } }}>
                       {selected && <circle cx={n.x} cy={n.y} r={k.r + 6} fill="none" stroke="var(--accent)" strokeWidth={2} />}
                       <circle cx={n.x} cy={n.y} r={k.r} fill={k.c} stroke="var(--surface)" strokeWidth={2.5} />
                       {hasPending && <><circle cx={n.x + k.r - 3} cy={n.y - k.r + 3} r={7} fill="var(--amber)" stroke="var(--surface)" strokeWidth={2} /><text x={n.x + k.r - 3} y={n.y - k.r + 6.5} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">!</text></>}
@@ -254,7 +284,13 @@ export default function AssetExplorer({ user }: { user: SessionUser }) {
             </div>
 
             <div className="ae-card ae-insp" aria-live="polite">
-              {!selNode ? <p className="ae-muted">Select a node to inspect it.</p> : (
+              {selNode && selNode.id.startsWith('cluster:') ? (
+                <>
+                  <h2 className="ae-h2">{selNode.label}</h2>
+                  <p className="ae-muted">{Number(selNode.props.count).toLocaleString()} more items under this source are hidden to keep the map readable. Items with a cross-system link are always shown. Use the search box to find any item by name or number.</p>
+                  {expanded.has(String(selNode.props.cluster_of)) && <button className="ae-btn" onClick={() => toggleGroup(String(selNode.props.cluster_of), false)}>Collapse</button>}
+                </>
+              ) : !selNode ? <p className="ae-muted">Select a node to inspect it.</p> : (
                 <>
                   <div className="ae-khead"><span className="ae-kdot" style={{ background: KIND[selNode.kind].c }} /><span className="ae-section">{KIND[selNode.kind].label}</span></div>
                   <h2 className={'ae-h2' + (KIND[selNode.kind].mono ? ' mono' : '')}>{selNode.label}</h2>
@@ -334,6 +370,12 @@ const AE_CSS = `
 .ae-zoombar button:hover{border-color:var(--border2)}
 .ae-node{cursor:pointer}
 .ae-node:focus-visible{outline:none}
+.ae-search{position:absolute;top:10px;right:10px;z-index:3;width:min(320px,60%)}
+.ae-search input{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size:12.5px}
+.ae-search input:focus{outline:none;border-color:var(--accent)}
+.ae-hits{margin-top:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-md);max-height:320px;overflow:auto}
+.ae-hits button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:7px 10px;border:0;background:transparent;color:var(--text);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.ae-hits button:hover{background:var(--bg3)}
 .ae-nlabel{font-family:var(--font-sans);font-size:11px;fill:var(--text)}
 .ae-nlabel.mono{font-family:var(--font-mono);font-size:10px}
 .ae-nsub{font-family:var(--font-sans);font-size:8.5px;fill:var(--text4);letter-spacing:.04em;text-transform:uppercase}

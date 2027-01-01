@@ -2,6 +2,8 @@
 // Knowledge graph read + curation API.
 //   GET                      -> full graph { nodes, edges, run } (reads allowed to any signed-in user)
 //   GET ?scope=<nodeId>&depth=2  -> connected subgraph around a seed node
+//   GET ?view=map[&expand=a,b][&sel=id] -> the map the Asset Explorer draws: big groups collapsed (lib/graph-cluster)
+//   GET ?q=<text>            -> up to 12 nodes whose name or key contains the text (find any asset)
 //   POST { action:'rebuild' }                         -> re-materialise (admin)
 //   POST { action:'confirm'|'reject', edge_id }        -> resolve a pending same_as (admin)
 //   POST { action:'manual_edge', src, dst, type?, note? } -> admin-asserted edge (admin)
@@ -23,6 +25,19 @@ export async function GET(req: Request) {
   const g = await loadGraph()
   const scope = searchParams.get('scope')
   const run = await lastRun()
+  const q = searchParams.get('q')
+  if (q != null) {
+    const t = q.trim().toLowerCase(), hits = []
+    if (t.length >= 2) for (const n of g.nodes) { if (n.label.toLowerCase().includes(t) || n.natural_key.toLowerCase().includes(t)) { hits.push({ id: n.id, label: n.label, kind: n.kind, source_type: n.source_type, system: (n.props as Record<string, unknown>)?.system ?? (n.props as Record<string, unknown>)?.source ?? null }); if (hits.length >= 12) break } }
+    return Response.json({ hits })
+  }
+  if (searchParams.get('view') === 'map') {
+    const { clusterGraph } = await import('@/lib/graph-cluster')
+    const expand = new Set((searchParams.get('expand') || '').split(',').filter(Boolean))
+    const m = clusterGraph(g.nodes, g.edges, expand, searchParams.get('sel'))
+    const pending = g.edges.filter(e => e.type === 'same_as' && e.status === 'pending').length
+    return Response.json({ ...m, run, pending, total: { nodes: g.nodes.length, edges: g.edges.length } })
+  }
   if (scope) {
     const depth = Math.max(1, Math.min(5, Number(searchParams.get('depth') || 2)))
     const sub = subgraph(g, [scope], depth)
