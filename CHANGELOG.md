@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.6.249] - 2027-01-01
+### Fixed
+- Connector detail view: a failed call shows what happened ("the tool answered with an error", or the reason) and
+  the arguments sent (as recorded in the audit trail, secrets redacted).
+
 ## [1.6.248] - 2027-01-01
 ### Fixed
 - Connector detail view:

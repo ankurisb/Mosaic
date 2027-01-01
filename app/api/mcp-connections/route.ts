@@ -414,7 +414,10 @@ export async function POST(req: Request) {
         last_call_at: last?.timestamp || null, last_tool: last ? tool(last.resource) : null,
         calls_7d: Number(tot?.n || 0), failures_7d: Number(tot?.f || 0),
         top_tools_7d: top.map(t => ({ tool: tool(t.resource), calls: Number(t.n) })),
-        last_failure: fail ? { at: fail.timestamp, tool: tool(fail.resource), error: String(fd.error || fd.reason || fd.error_kind || fd.stage || fd.rule || '').slice(0, 240) } : null,
+        // The audit keeps the (redacted) arguments and the kind of failure, not the tool's reply text.
+        last_failure: fail ? { at: fail.timestamp, tool: tool(fail.resource),
+          error: String(fd.error || fd.reason || (fd.tool_error ? 'the tool answered with an error' : '') || fd.error_kind || fd.stage || fd.rule || '').slice(0, 240),
+          args: fd.args && typeof fd.args === 'object' ? JSON.stringify(fd.args).slice(0, 200) : null } : null,
       }
     } catch { /* audit unavailable: leave usage empty */ }
     return Response.json({ ok: true,

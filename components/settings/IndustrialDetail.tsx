@@ -15,7 +15,7 @@ interface Details {
   settings: Array<{ key: string; label: string; secret: boolean; set: boolean; value: string | null; value_label?: string | null; default?: string | null }>
   tools: Array<{ name: string; cls: string; description: string; decision: string }>
   tools_checked_at: string | null
-  usage: { last_call_at?: string | null; last_tool?: string | null; calls_7d?: number; failures_7d?: number; top_tools_7d?: Array<{ tool: string; calls: number }>; last_failure?: { at: string; tool: string; error: string } | null }
+  usage: { last_call_at?: string | null; last_tool?: string | null; calls_7d?: number; failures_7d?: number; top_tools_7d?: Array<{ tool: string; calls: number }>; last_failure?: { at: string; tool: string; error: string; args?: string | null } | null }
 }
 
 const DECISION: Record<string, { label: string; color: 'green' | 'amber' | 'gray' | 'red' }> = {
@@ -168,7 +168,7 @@ export default function IndustrialDetail({ title, guide, conns, managerReady, on
                   <dl className="idt-dl">
                     <div><dt>Last 7 days</dt><dd>{d.usage.calls_7d ?? 0} calls{d.usage.failures_7d ? `, ${d.usage.failures_7d} failed` : ''}{d.usage.top_tools_7d?.length ? ` · most used: ${d.usage.top_tools_7d.map(t => `${t.tool} (${t.calls})`).join(', ')}` : ''}</dd></div>
                     <div><dt>Last call</dt><dd>{d.usage.last_call_at ? `${when(d.usage.last_call_at)} · ${d.usage.last_tool}` : 'none yet'}</dd></div>
-                    {d.usage.last_failure && <div><dt>Last failure</dt><dd>{when(d.usage.last_failure.at)} · {d.usage.last_failure.tool}{d.usage.last_failure.error ? `: ${d.usage.last_failure.error}` : ''}</dd></div>}
+                    {d.usage.last_failure && <div><dt>Last failure</dt><dd>{when(d.usage.last_failure.at)} · {d.usage.last_failure.tool}{d.usage.last_failure.error ? `: ${d.usage.last_failure.error}` : ''}{d.usage.last_failure.args ? <> <code className="idt-wrap">{d.usage.last_failure.args}</code></> : null}</dd></div>}
                   </dl>
                 </section>
               </>
