@@ -13,8 +13,22 @@ import { useIsMobile } from '@/lib/useIsMobile'
 // centralised fleet Report. Backed by the real /api/agents* endpoints + headless runner.
 
 interface Agent { id: string; name: string; goal: string; tools: string | string[]; trigger_type: string; status: string; guardrails: string | object; sources?: string | string[]; learnings?: string; schedule?: string | null; execution?: string; max_subagents?: number; event_condition?: string | object | null; custom_tool_ids?: string | string[] }
-interface EventDraft { source_id: string; query: string; field: string; op: string; value: string; cooldown_min: number; match_mode: 'first' | 'any' }
-const EMPTY_EVENT: EventDraft = { source_id: '', query: '', field: '', op: '<', value: '', cooldown_min: 60, match_mode: 'first' }
+interface EventDraft { source_type: 'database' | 'mcp'; source_id: string; query: string; field: string; op: string; value: string; cooldown_min: number; match_mode: 'first' | 'any'; tool_name: string; args: string; mode: 'threshold' | 'new_items'; key_field: string }
+const EMPTY_EVENT: EventDraft = { source_type: 'database', source_id: '', query: '', field: '', op: '<', value: '', cooldown_min: 60, match_mode: 'first', tool_name: '', args: '{}', mode: 'threshold', key_field: '' }
+interface TriggerTool { name: string; description: string; args: { name: string; type: string; required: boolean; description: string }[] }
+interface TriggerTest { ok: boolean; error?: string; rows?: number; partial?: boolean; fields?: string[]; keys?: string[]; key_count?: number; met?: boolean; value?: unknown }
+/** The saved condition for a draft (database or MCP source; threshold or new-records mode). */
+function eventConditionOf(e: EventDraft): Record<string, unknown> {
+  const cooldown_sec = Math.max(0, Math.round(e.cooldown_min * 60))
+  if (e.source_type === 'mcp') {
+    let args: Record<string, unknown> = {}
+    try { const v = JSON.parse(e.args || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) args = v } catch { /* validated before save */ }
+    return e.mode === 'new_items'
+      ? { source_type: 'mcp', source_id: e.source_id, tool_name: e.tool_name, arguments: args, mode: 'new_items', key_field: e.key_field, cooldown_sec }
+      : { source_type: 'mcp', source_id: e.source_id, tool_name: e.tool_name, arguments: args, mode: 'threshold', field: e.field, op: e.op, value: Number(e.value), match_mode: e.match_mode, cooldown_sec }
+  }
+  return { source_type: 'database', source_id: e.source_id, query: e.query, field: e.field, op: e.op, value: Number(e.value), match_mode: e.match_mode, cooldown_sec }
+}
 function parseEventCondition(raw: unknown): EventDraft {
   const o = (typeof raw === 'string' ? (() => { try { return JSON.parse(raw) } catch { return {} } })() : raw || {}) as Record<string, unknown>
   return {
@@ -22,6 +36,9 @@ function parseEventCondition(raw: unknown): EventDraft {
     op: String(o.op || '<'), value: o.value == null ? '' : String(o.value),
     cooldown_min: Number.isFinite(Number(o.cooldown_sec)) ? Math.round(Number(o.cooldown_sec) / 60) : 60,
     match_mode: o.match_mode === 'any' ? 'any' : 'first',
+    source_type: o.source_type === 'mcp' ? 'mcp' : 'database', tool_name: String(o.tool_name || ''),
+    args: o.arguments && typeof o.arguments === 'object' ? JSON.stringify(o.arguments, null, 0) : '{}',
+    mode: o.mode === 'new_items' ? 'new_items' : 'threshold', key_field: String(o.key_field || ''),
   }
 }
 interface RunRow { id: string; agent_name: string; status: string; trigger_source: string; cost_usd: number; stop_reason: string; result: string; started_at: string }
@@ -151,6 +168,26 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
   const [conns, setConns] = useState<Conn[]>([])
   const [apiSvcs, setApiSvcs] = useState<{ id: string; label: string }[]>([])
   const [mcpConns, setMcpConns] = useState<{ id: string; label: string }[]>([])
+  const [trigTools, setTrigTools] = useState<{ id: string; tools: TriggerTool[]; blocked: string[]; error?: string } | null>(null)
+  const [trigTest, setTrigTest] = useState<TriggerTest | null>(null)
+  const [trigTesting, setTrigTesting] = useState(false)
+  async function loadTriggerTools(id: string) {
+    setTrigTest(null)
+    if (!id) { setTrigTools(null); return }
+    setTrigTools({ id, tools: [], blocked: [] })
+    try {
+      const d = await (await fetch(`/api/agents/trigger-tools?connection_id=${encodeURIComponent(id)}`)).json()
+      setTrigTools({ id, tools: d.tools || [], blocked: (d.not_allowed || []).map((t: { name: string }) => t.name), error: d.error })
+    } catch (e) { setTrigTools({ id, tools: [], blocked: [], error: String(e) }) }
+  }
+  async function testTrigger(e: EventDraft) {
+    setTrigTesting(true); setTrigTest(null)
+    try {
+      try { JSON.parse(e.args || '{}') } catch { setTrigTest({ ok: false, error: 'Tool arguments are not valid JSON.' }); return }
+      const r = await fetch('/api/agents/trigger-tools', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ condition: eventConditionOf(e) }) })
+      setTrigTest(await r.json())
+    } catch (err) { setTrigTest({ ok: false, error: String(err) }) } finally { setTrigTesting(false) }
+  }
   const [customTools, setCustomTools] = useState<CTool[]>([])
   const [ctForm, setCtForm] = useState<{ open: boolean; name: string; description: string; url_template: string; method: 'GET' | 'POST'; read_only: boolean; inputs: string }>({ open: false, name: '', description: '', url_template: '', method: 'GET', read_only: true, inputs: '' })
   const [ctMsg, setCtMsg] = useState('')
@@ -164,6 +201,9 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
 
   // Builder / Detail
   const [draft, setDraft] = useState<Draft | null>(null)
+  // Opening a saved MCP-triggered agent loads that connection's trigger tools.
+  const trigSrc = draft?.trigger_type === 'event' && draft.event.source_type === 'mcp' ? draft.event.source_id : ''
+  useEffect(() => { if (trigSrc && trigTools?.id !== trigSrc) void loadTriggerTools(trigSrc) }, [trigSrc]) // eslint-disable-line react-hooks/exhaustive-deps
   const [suggesting, setSuggesting] = useState(false)
   const [rationale, setRationale] = useState('')
   const [preview, setPreview] = useState<{ status: string; result: string; steps: Step[]; cost: number; evidence?: { data_sources_checked?: unknown; queries?: unknown[]; note?: string } } | null>(null)
@@ -284,7 +324,13 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
     try {
       const body: Record<string, unknown> = { name: d.name, goal: d.goal, tools: d.tools, guardrails: d.guardrails, sources: d.sources, learnings: d.learnings, trigger_type: d.trigger_type, schedule: d.trigger_type === 'schedule' ? d.schedule : '', execution: d.execution, max_subagents: d.max_subagents, custom_tool_ids: d.custom_tool_ids }
       if (d.trigger_type === 'event') {
-        body.event_condition = JSON.stringify({ source_type: 'database', source_id: d.event.source_id, query: d.event.query, field: d.event.field, op: d.event.op, value: Number(d.event.value), match_mode: d.event.match_mode, cooldown_sec: Math.max(0, Math.round(d.event.cooldown_min * 60)) })
+        if (d.event.source_type === 'mcp') {
+          const bad = !d.event.source_id ? 'Choose the MCP server to watch.' : !d.event.tool_name ? 'Choose the tool that reads the data to watch.'
+            : (() => { try { const v = JSON.parse(d.event.args || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? '' : 'Tool arguments must be a JSON object.' } catch { return 'Tool arguments are not valid JSON.' } })()
+            || (d.event.mode === 'new_items' ? (!d.event.key_field ? 'Name the field that identifies a record (e.g. wonum).' : '') : (!d.event.field ? 'Name the field to compare.' : d.event.value === '' || !Number.isFinite(Number(d.event.value)) ? 'Give a number to compare with.' : ''))
+          if (bad) { setMsg(bad); setSaving(false); return }
+        }
+        body.event_condition = JSON.stringify(eventConditionOf(d.event))
       } else if (d.id) {
         body.event_condition = '' // clear when switching away from event
       }
@@ -558,29 +604,88 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                     style={{ border: '1px solid ' + (draft.trigger_type === t ? 'var(--border)' : 'transparent'), background: draft.trigger_type === t ? 'var(--surface)' : 'transparent', color: draft.trigger_type === t ? 'var(--text)' : 'var(--text2)', fontSize: 12.5, fontWeight: 600, padding: '7px 16px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>{t === 'manual' ? 'Manual' : t === 'schedule' ? 'Scheduled' : 'On event'}</button>
                 ))}
               </div>
-              {draft.trigger_type === 'event' && (
+              {draft.trigger_type === 'event' && (() => {
+                const ev = draft.event
+                const setEv = (p: Partial<EventDraft>) => setDraft({ ...draft, event: { ...ev, ...p } })
+                const isMcp = ev.source_type === 'mcp'
+                const tools = trigTools && trigTools.id === ev.source_id ? trigTools : null
+                const tool = tools?.tools.find(t => t.name === ev.tool_name)
+                const small = { ...lbl, fontSize: 10, marginBottom: 4 }
+                return (
                 <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
                   <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Watch this data source</label>
-                    <select value={draft.event.source_id} onChange={e => setDraft({ ...draft, event: { ...draft.event, source_id: e.target.value } })} style={inp}>
-                      <option value="">Select a database…</option>
-                      {conns.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    <label style={small}>Watch this data source</label>
+                    <select value={ev.source_id ? `${ev.source_type}:${ev.source_id}` : ''} style={inp}
+                      onChange={e => { const [t, ...rest] = e.target.value.split(':'); const id = rest.join(':'); setEv({ source_type: t === 'mcp' ? 'mcp' : 'database', source_id: id, tool_name: '', field: '', key_field: '' }); setTrigTest(null); if (t === 'mcp') void loadTriggerTools(id) }}>
+                      <option value="">Select a data source…</option>
+                      {conns.length > 0 && <optgroup label="Databases">{conns.map(c => <option key={c.id} value={`database:${c.id}`}>{c.label}</option>)}</optgroup>}
+                      {mcpConns.length > 0 && <optgroup label="Connected systems (MCP)">{mcpConns.map(c => <option key={c.id} value={`mcp:${c.id}`}>{c.label}</option>)}</optgroup>}
                     </select>
                   </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Query (returns the value to watch)</label>
-                    <input value={draft.event.query} onChange={e => setDraft({ ...draft, event: { ...draft.event, query: e.target.value } })} placeholder="SELECT oee_pct FROM production_logs ORDER BY shift_date DESC LIMIT 1" style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 11.5 }} />
-                  </div>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Field</label><input value={draft.event.field} onChange={e => setDraft({ ...draft, event: { ...draft.event, field: e.target.value } })} placeholder="oee_pct" style={inp} /></div>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>When</label><select value={draft.event.op} onChange={e => setDraft({ ...draft, event: { ...draft.event, op: e.target.value } })} style={inp}>{['<', '<=', '>', '>=', '==', '!='].map(o => <option key={o} value={o}>{o}</option>)}</select></div>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Value</label><input value={draft.event.value} onChange={e => setDraft({ ...draft, event: { ...draft.event, value: e.target.value } })} placeholder="75" style={inp} /></div>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Rows</label><select value={draft.event.match_mode} onChange={e => setDraft({ ...draft, event: { ...draft.event, match_mode: e.target.value === 'any' ? 'any' : 'first' } })} style={inp}><option value="first">First row</option><option value="any">Any row</option></select></div>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Cooldown (min)</label><input type="number" min={0} value={draft.event.cooldown_min} onChange={e => setDraft({ ...draft, event: { ...draft.event, cooldown_min: Math.max(0, Number(e.target.value) || 0) } })} style={inp} /></div>
+                  {!isMcp && (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={small}>Query (returns the value to watch)</label>
+                      <input value={ev.query} onChange={e => setEv({ query: e.target.value })} placeholder="SELECT oee_pct FROM production_logs ORDER BY shift_date DESC LIMIT 1" style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 11.5 }} />
+                    </div>
+                  )}
+                  {isMcp && ev.source_id && (<>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={small}>Tool that reads the data</label>
+                      <select value={ev.tool_name} onChange={e => { setEv({ tool_name: e.target.value }); setTrigTest(null) }} style={inp} disabled={!tools || !tools.tools.length}>
+                        <option value="">{!tools ? 'Loading tools…' : tools.error ? 'Could not load tools' : tools.tools.length ? 'Select a tool…' : 'No tool is allowed without approval'}</option>
+                        {(tools?.tools || []).map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
+                      </select>
+                      {tools?.error && <div style={{ fontSize: 11.5, color: 'var(--red-t)', marginTop: 4 }}>{tools.error}</div>}
+                      {tool && <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 4 }}>{tool.description}</div>}
+                      {tools && tools.blocked.length > 0 && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Only tools allowed without approval can trigger an agent ({tools.blocked.length} other tool{tools.blocked.length === 1 ? '' : 's'} need approval or are blocked).</div>}
+                    </div>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={small}>Tool arguments (JSON)</label>
+                      <textarea value={ev.args} onChange={e => setEv({ args: e.target.value })} rows={2} spellCheck={false}
+                        placeholder={'{"object": "workorders", "filters": {"worktype": "EM", "status": "WAPPR"}, "order": "-reportdate", "limit": 50}'}
+                        style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 11.5, resize: 'vertical' }} />
+                      {tool && tool.args.length > 0 && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Arguments: {tool.args.map(a => `${a.name}${a.required ? '*' : ''} (${a.type})`).join(', ')}</div>}
+                    </div>
+                    <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 4, padding: 4, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', width: 'fit-content' }}>
+                      {(['new_items', 'threshold'] as const).map(m => (
+                        <button key={m} type="button" onClick={() => setEv({ mode: m })}
+                          style={{ border: '1px solid ' + (ev.mode === m ? 'var(--border)' : 'transparent'), background: ev.mode === m ? 'var(--surface)' : 'transparent', color: ev.mode === m ? 'var(--text)' : 'var(--text2)', fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                          {m === 'new_items' ? 'A new record appears' : 'A value crosses a limit'}</button>
+                      ))}
+                    </div>
+                  </>)}
+                  {isMcp && ev.mode === 'new_items' ? (<>
+                    <div><label style={small}>Record key field</label><input value={ev.key_field} onChange={e => setEv({ key_field: e.target.value })} placeholder="wonum" style={inp} list="trig-fields" /></div>
+                    <div><label style={small}>Cooldown (min)</label><input type="number" min={0} value={ev.cooldown_min} onChange={e => setEv({ cooldown_min: Math.max(0, Number(e.target.value) || 0) })} style={inp} /></div>
+                  </>) : (<>
+                    <div><label style={small}>Field</label><input value={ev.field} onChange={e => setEv({ field: e.target.value })} placeholder={isMcp ? 'count' : 'oee_pct'} style={inp} list="trig-fields" /></div>
+                    <div><label style={small}>When</label><select value={ev.op} onChange={e => setEv({ op: e.target.value })} style={inp}>{['<', '<=', '>', '>=', '==', '!='].map(o => <option key={o} value={o}>{o}</option>)}</select></div>
+                    <div><label style={small}>Value</label><input value={ev.value} onChange={e => setEv({ value: e.target.value })} placeholder="75" style={inp} /></div>
+                    <div><label style={small}>Rows</label><select value={ev.match_mode} onChange={e => setEv({ match_mode: e.target.value === 'any' ? 'any' : 'first' })} style={inp}><option value="first">First row</option><option value="any">Any row</option></select></div>
+                    <div><label style={small}>Cooldown (min)</label><input type="number" min={0} value={ev.cooldown_min} onChange={e => setEv({ cooldown_min: Math.max(0, Number(e.target.value) || 0) })} style={inp} /></div>
+                  </>)}
+                  <datalist id="trig-fields">{(trigTest?.fields || []).map(f => <option key={f} value={f} />)}</datalist>
+                  {isMcp && ev.tool_name && (
+                    <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div><button type="button" style={btn} disabled={trigTesting} onClick={() => testTrigger(ev)}>{trigTesting ? 'Checking…' : 'Check now'}</button></div>
+                      {trigTest && (
+                        <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: trigTest.ok ? 'var(--bg3)' : 'var(--red-bg)', color: trigTest.ok ? 'var(--text2)' : 'var(--red-t)' }}>
+                          {!trigTest.ok ? trigTest.error : ev.mode === 'new_items'
+                            ? <>The tool returned {trigTest.rows} record{trigTest.rows === 1 ? '' : 's'}{ev.key_field ? <>; {trigTest.key_count || 0} with a <b>{ev.key_field}</b>{trigTest.keys?.length ? ` (e.g. ${trigTest.keys.slice(0, 5).join(', ')})` : ''}. These become the starting point: the agent runs when a record that is not among them appears.</> : '. Pick the field that identifies a record.'}{!trigTest.key_count && ev.key_field && trigTest.rows ? <> No record has that field{trigTest.fields?.length ? ` (fields: ${trigTest.fields.slice(0, 12).join(', ')})` : ''}.</> : null}</>
+                            : <>The tool returned {trigTest.rows} row{trigTest.rows === 1 ? '' : 's'}; the condition is <b>{trigTest.met ? 'true' : 'false'}</b> now{trigTest.value != null ? ` (value ${JSON.stringify(trigTest.value)})` : ''}.{!trigTest.met && trigTest.value == null && trigTest.fields?.length ? ` Fields: ${trigTest.fields.slice(0, 12).join(', ')}.` : ''}</>}
+                          {trigTest.ok && trigTest.partial && <div style={{ marginTop: 4 }}>The source returned only part of the data: narrow the arguments (a filter or a shorter period) so new records are not missed.</div>}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'var(--text3)' }}>
-                    Checked every minute. Fires once when <b>{draft.event.field || 'the value'} {draft.event.op} {draft.event.value || '…'}</b> becomes true (not every minute it stays true); re-arms when it goes back to normal. Cooldown prevents rapid re-fires.
+                    {isMcp && ev.mode === 'new_items'
+                      ? <>Checked every minute. The first check only notes the records already there; after that the agent runs once for each check that finds records it has not seen, and gets those records. Cooldown spaces runs out.</>
+                      : <>Checked every minute. Fires once when <b>{ev.field || 'the value'} {ev.op} {ev.value || '…'}</b> becomes true (not every minute it stays true); re-arms when it goes back to normal. Cooldown prevents rapid re-fires.</>}
                   </div>
                 </div>
-              )}
+                )
+              })()}
               {draft.trigger_type === 'schedule' && (
                 <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 10 }}>
                   <div>
@@ -646,7 +751,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
                 {detail.execution === 'orchestrated' ? `Orchestrated · up to ${Number(detail.max_subagents) || 4} parallel sub-agents` : 'Single agent'}
                 {detail.trigger_type === 'schedule' && detail.schedule ? ` · scheduled, runs ${describeCron(String(detail.schedule))}` : ''}
-                {detail.trigger_type === 'event' ? (() => { const e = parseEventCondition(detail.event_condition); return ` · on event: ${e.field || 'value'} ${e.op} ${e.value}` })() : ''}
+                {detail.trigger_type === 'event' ? (() => { const e = parseEventCondition(detail.event_condition); return e.source_type === 'mcp' && e.mode === 'new_items' ? ` · on event: new record (${e.key_field}) from ${e.tool_name}` : ` · on event: ${e.field || 'value'} ${e.op} ${e.value}` })() : ''}
               </div>
             </div>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>

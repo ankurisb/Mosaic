@@ -868,7 +868,7 @@ export async function POST(req: Request) {
   try {
     const eventAgents = await sql`SELECT * FROM agents WHERE status='active' AND trigger_type='event' AND event_condition IS NOT NULL AND event_condition != ''`.catch(() => [])
     if ((eventAgents as unknown[]).length) {
-      const { decideEventFire, evaluateEventCondition } = await import('@/lib/agent-events')
+      const { decideEventFire, evaluateEventCondition, decideNewItems, eventPrompt } = await import('@/lib/agent-events')
       const { runAgent } = await import('@/lib/agent-runner')
       const { rowToAgent } = await import('@/app/api/agents/[id]/route')
       const { attachCustomTools } = await import('@/lib/custom-tools-db')
@@ -886,16 +886,38 @@ export async function POST(req: Request) {
             }
             return c.query
           }
+          // MCP sources: only a read tool the administrator allowed without approval may be polled (a 'confirm'
+          // tool would raise an approval card every minute; a 'block' tool must never run).
+          let sourceLabel = ''
+          if (cond.source_type === 'mcp') {
+            const { refreshTools } = await import('@/lib/mcp-gateway')
+            const inv = await refreshTools(String(cond.source_id || ''))
+            const rule = inv.policy[String(cond.tool_name || '')]
+            if (rule !== 'allow') { eventErrors.push(`${aid}: trigger tool ${cond.tool_name} is ${rule || 'unknown'} on this connection; only tools allowed without approval can trigger agents`); continue }
+            const lr = await sql`SELECT label FROM mcp_connections WHERE id = ${String(cond.source_id)}`.catch(() => []) as Array<{ label: string }>
+            sourceLabel = lr[0]?.label || ''
+          }
           const ev = await evaluateEventCondition(cond, (name, input) => runTool(name, input), resolveQuery)
           const state = { lastState: Number(row.last_event_state || 0), lastAt: (row.last_event_at as string | null) || null }
-          const decision = decideEventFire(ev.met, state, nowMs, Number(cond.cooldown_sec || 0))
+          let prompt: string | undefined
+          let decision: { fire: boolean; nextState: number; reason: string }
+          if (cond.mode === 'new_items') {
+            const seen = (() => { try { const v = row.last_event_seen ? JSON.parse(String(row.last_event_seen)) : null; return Array.isArray(v) ? v.map(String) : null } catch { return null } })()
+            const d = decideNewItems(ev.keys, seen, { error: ev.error, partial: ev.partial, nowMs, lastAt: state.lastAt, cooldownSec: Number(cond.cooldown_sec || 0) })
+            if (d.nextSeen !== seen) await sql`UPDATE agents SET last_event_seen = ${d.nextSeen ? JSON.stringify(d.nextSeen) : null} WHERE id = ${aid}`.catch(() => {})
+            decision = { fire: d.fire, nextState: d.fire ? 1 : 0, reason: d.reason }
+            if (d.fire) prompt = eventPrompt(cond, { newKeys: d.newKeys, items: ev.items, sourceLabel })
+          } else {
+            decision = decideEventFire(ev.met, state, nowMs, Number(cond.cooldown_sec || 0))
+            if (decision.fire) prompt = eventPrompt(cond, { value: ev.value, sourceLabel })
+          }
 
           if (decision.fire && await agentBusy(aid)) {
             eventErrors.push(`${aid}: event met, skipped, previous run still in progress`)
           } else if (decision.fire) {
             // Record the edge first, so a slow run cannot be fired again on the next tick.
             await sql`UPDATE agents SET last_event_state = ${decision.nextState}, last_event_at = ${now.toISOString()} WHERE id = ${aid}`.catch(() => {})
-            const runOpts: { triggerSource: string; userId?: string; userEmail?: string; userRole?: string } = { triggerSource: 'event' }
+            const runOpts: { triggerSource: string; prompt?: string; userId?: string; userEmail?: string; userRole?: string } = { triggerSource: 'event', ...(prompt ? { prompt } : {}) }
             const createdBy = row.created_by as string | null
             if (createdBy) {
               const urows = await sql`SELECT id, email, role FROM users WHERE id = ${createdBy} AND COALESCE(banned,0) = 0`.catch(() => [])

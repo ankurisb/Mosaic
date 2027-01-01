@@ -700,6 +700,7 @@ export async function setupDatabase() {
   // Event-trigger edge state (Phase C): fire once on false→true, re-arm on false.
   await sql`ALTER TABLE agents ADD COLUMN last_event_state INTEGER NOT NULL DEFAULT 0`.catch(() => {})
   await sql`ALTER TABLE agents ADD COLUMN last_event_at TEXT`.catch(() => {})
+  await sql`ALTER TABLE agents ADD COLUMN last_event_seen TEXT`.catch(() => {})
 
   await sql`CREATE TABLE IF NOT EXISTS agent_runs (
     id              TEXT PRIMARY KEY DEFAULT (hex(randomblob(16))),

@@ -68,8 +68,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   // Re-arm the edge state when the condition/trigger changes; otherwise preserve it.
   const evState = evChanged ? 0 : Number(cur.last_event_state || 0)
   const evAt = evChanged ? null : (typeof cur.last_event_at === 'string' ? cur.last_event_at : null)
+  // 'new_items' triggers: keep the records already seen unless WHAT is watched changed (a save of the same
+  // condition must not retake the baseline and miss records that arrived meanwhile).
+  const curCond = typeof cur.event_condition === 'string' ? cur.event_condition : (cur.event_condition != null ? JSON.stringify(cur.event_condition) : null)
+  const watchOf = (c: string | null) => { try { const o = c ? JSON.parse(c) : null; return o ? JSON.stringify([o.source_type, o.source_id, o.tool_name, o.arguments, o.query, o.mode, o.key_field]) : '' } catch { return '' } }
+  const seen = watchOf(eventCondition) === watchOf(curCond) && trigger === String(cur.trigger_type) ? (typeof cur.last_event_seen === 'string' ? cur.last_event_seen : null) : null
   const customToolIds = b.custom_tool_ids != null ? JSON.stringify((b.custom_tool_ids as unknown[]).map(String).slice(0, 50)) : jstr(cur.custom_tool_ids, '[]')
-  const rows = await sql`UPDATE agents SET name=${name}, goal=${goal}, tools=${tools}, guardrails=${guardrails}, status=${status}, trigger_type=${trigger}, schedule=${schedule}, event_condition=${eventCondition}, sources=${sources}, learnings=${learnings}, execution=${execution}, max_subagents=${maxSub}, custom_tool_ids=${customToolIds}, last_event_state=${evState}, last_event_at=${evAt}, updated_at=${nowExpr()} WHERE id=${id} RETURNING *`
+  const rows = await sql`UPDATE agents SET name=${name}, goal=${goal}, tools=${tools}, guardrails=${guardrails}, status=${status}, trigger_type=${trigger}, schedule=${schedule}, event_condition=${eventCondition}, sources=${sources}, learnings=${learnings}, execution=${execution}, max_subagents=${maxSub}, custom_tool_ids=${customToolIds}, last_event_state=${evState}, last_event_at=${evAt}, last_event_seen=${seen}, updated_at=${nowExpr()} WHERE id=${id} RETURNING *`
   const agent = (rows as Record<string, unknown>[])[0]
   if (agent?.id) {
     // Attribution: accepting an AI evolution proposal records 'ai-proposed-accepted'.

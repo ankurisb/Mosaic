@@ -12,7 +12,7 @@
 import { extractRows, evaluateCondition, type CompareOp } from './condition-eval'
 
 export interface EventCondition {
-  source_type?: string        // 'database' | 'api'
+  source_type?: string        // 'database' | 'api' | 'mcp'
   source_id?: string
   query?: string
   saved_query_id?: string
@@ -21,6 +21,13 @@ export interface EventCondition {
   value?: number
   match_mode?: 'any' | 'first'
   cooldown_sec?: number
+  // MCP sources (any connector: Maximo, Ignition, Litmus, OPC UA …): a read tool allowed without approval.
+  tool_name?: string
+  arguments?: Record<string, unknown>
+  // 'threshold' (default): field op value. 'new_items': fires when the result holds records (by key_field) that
+  // were not there at the previous check, e.g. a new emergency work order; the first check only takes a baseline.
+  mode?: 'threshold' | 'new_items'
+  key_field?: string
 }
 
 export interface EventState { lastState: number; lastAt: string | null }
@@ -44,22 +51,64 @@ export async function evaluateEventCondition(
   cond: EventCondition,
   exec: (name: string, input: Record<string, unknown>) => Promise<unknown>,
   resolveQuery?: (c: EventCondition) => Promise<string | undefined>,
-): Promise<{ met: boolean; value: unknown; rows: number; error?: string }> {
+): Promise<{ met: boolean; value: unknown; rows: number; error?: string; keys?: string[]; items?: Record<string, unknown>[]; partial?: boolean }> {
+  let partial = false
   try {
     const srcType = cond.source_type || 'database'
     const srcId = cond.source_id
-    const field = cond.field
-    if (!srcId || !field) return { met: false, value: null, rows: 0, error: 'missing source_id or field' }
+    const field = cond.mode === 'new_items' ? (cond.key_field || cond.field) : cond.field
+    if (!srcId || !field) return { met: false, value: null, rows: 0, error: cond.mode === 'new_items' ? 'missing source_id or key_field' : 'missing source_id or field' }
     const query = (resolveQuery ? await resolveQuery(cond) : cond.query) || cond.query
     let data: unknown
     if (srcType === 'database') data = await exec('query_database', { connection_id: srcId, sql: query || `SELECT avg(${field}) AS ${field} FROM ${field}` })
     else if (srcType === 'api') data = await exec('call_api', { connection_id: srcId, method: 'GET', path: query || '' })
+    else if (srcType === 'mcp') {
+      if (!cond.tool_name) return { met: false, value: null, rows: 0, error: 'missing tool_name' }
+      const r = await exec('query_mcp', { connection_id: srcId, tool_name: cond.tool_name, arguments: cond.arguments || {} }) as Record<string, unknown> | null
+      if (r && typeof r === 'object' && (r.error || r.pending_approval || r.requires_approval)) return { met: false, value: null, rows: 0, error: String(r.error || 'the tool needs approval; triggers may only use read tools allowed without approval') }
+      data = r && typeof r === 'object' && 'result' in r ? r.result : r
+      if (r && typeof r === 'object' && r.incomplete_result) partial = true
+    }
     else return { met: false, value: null, rows: 0, error: 'unsupported source_type: ' + srcType }
     const rows = extractRows(data)
+    if (cond.mode === 'new_items') {
+      const keys = [...new Set(rows.map(r => r?.[field]).filter(v => v != null && v !== '').map(String))]
+      return { met: false, value: null, rows: rows.length, keys, items: rows, ...(partial ? { partial } : {}) }
+    }
     const mode = cond.match_mode === 'any' ? 'any' : 'first'
     const res = evaluateCondition(rows, field, (cond.op || '<') as CompareOp, Number(cond.value), mode)
-    return { met: res.met, value: res.matchedValue, rows: rows.length }
+    return { met: res.met, value: res.matchedValue, rows: rows.length, items: rows.slice(0, 50), ...(partial ? { partial } : {}) }
   } catch (e) {
     return { met: false, value: null, rows: 0, error: e instanceof Error ? e.message : String(e) }
   }
+}
+
+/** 'new_items' mode: compare the keys now against the keys seen before. Pure.
+ *  - no baseline yet (seen === null): take one, do not fire (the records already there are not news);
+ *  - keys not seen before: fire with those; the seen set keeps the newest MAX_SEEN keys;
+ *  - an error or a partial result never fires and never shrinks the baseline. */
+export const MAX_SEEN = 2000
+export function decideNewItems(keys: string[] | undefined, seen: string[] | null, opts: { error?: string; partial?: boolean; nowMs: number; lastAt: string | null; cooldownSec: number }):
+  { fire: boolean; newKeys: string[]; nextSeen: string[] | null; reason: string } {
+  if (opts.error || !keys) return { fire: false, newKeys: [], nextSeen: seen, reason: 'error' }
+  if (seen === null) return { fire: false, newKeys: [], nextSeen: keys.slice(-MAX_SEEN), reason: 'baseline' }
+  const had = new Set(seen)
+  const fresh = keys.filter(k => !had.has(k))
+  const nextSeen = [...seen, ...fresh].slice(-MAX_SEEN)
+  if (!fresh.length) return { fire: false, newKeys: [], nextSeen, reason: 'nothing_new' }
+  if (opts.cooldownSec > 0 && opts.lastAt && (opts.nowMs - new Date(opts.lastAt).getTime()) / 1000 < opts.cooldownSec) return { fire: false, newKeys: fresh, nextSeen, reason: 'cooldown' }
+  return { fire: true, newKeys: fresh, nextSeen, reason: 'new_items' }
+}
+
+/** The run prompt for an event that fired: what happened and the records that triggered it (capped). */
+export function eventPrompt(cond: EventCondition, info: { newKeys?: string[]; items?: Record<string, unknown>[]; value?: unknown; sourceLabel?: string }): string {
+  const where = `${info.sourceLabel || cond.source_id}${cond.tool_name ? ` (${cond.tool_name})` : ''}`
+  if (cond.mode === 'new_items') {
+    const k = cond.key_field || cond.field || 'key'
+    const keys = new Set(info.newKeys || [])
+    const recs = (info.items || []).filter(r => keys.has(String(r?.[k]))).slice(0, 20)
+    const body = JSON.stringify(recs).slice(0, 6000)
+    return `Run now (event trigger): ${keys.size} new record(s) appeared in ${where}: ${[...keys].slice(0, 20).join(', ')}${keys.size > 20 ? ' …' : ''}. The records as the source gave them: ${body}. Carry out your task for these records and report the result.`
+  }
+  return `Run now (event trigger): in ${where}, ${cond.field} ${cond.op || '<'} ${cond.value} became true (value ${JSON.stringify(info.value)}). Carry out your task against the available data and report the result.`
 }
