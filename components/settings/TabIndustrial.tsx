@@ -85,7 +85,7 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConne
                 onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) setOpen(c.id) }}
                 onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setOpen(c.id) } }}>
                 <div className="ic-head">
-                  <ConnectorLogo id={c.id} name={c.title} height={28} />
+                  <ConnectorLogo id={c.id} name={c.title} height={30} slot={108} />
                   <div style={{ minWidth: 0 }}>
                     <div className="ic-title">{c.title}</div>
                     <div className="ic-kind">{c.kind}</div>

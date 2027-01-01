@@ -3,6 +3,10 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.260] - 2027-01-01
+### Changed
+- Industrial connectors: logos sit in a fixed-width slot (108 px, up to 30 px high), so the connector titles line up whatever the logo's proportions.
+
 ## [1.6.259] - 2027-01-01
 ### Changed
 - Industrial connectors: the vendor logos (Ignition, Kepware, Litmus, OPC UA, IBM Maximo, AVEVA, Microsoft Fabric; ThingsBoard on file) are shown on the cards and in the detail panel. Each has a light version and a dark version (dark lettering turned light, brand colours kept); the theme picks one by CSS. Files are self-hosted, 96 px high, with transparent backgrounds and trimmed margins. The initials tile remains the fallback.

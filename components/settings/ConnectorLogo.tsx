@@ -6,19 +6,22 @@
 import { useState } from 'react'
 import { initialsOf } from '@/lib/connector-initials'
 
-export default function ConnectorLogo({ id, name, height = 28 }: { id: string; name: string; height?: number }) {
+export default function ConnectorLogo({ id, name, height = 28, slot }: { id: string; name: string; height?: number; slot?: number }) {
+  // slot: a fixed width for the logo area, so titles next to logos of different widths line up.
   const [missing, setMissing] = useState(false)
   const [darkMissing, setDarkMissing] = useState(false)
   if (missing) {
-    return (
+    const tile = (
       <span aria-hidden style={{ width: height + 8, height: height + 8, flex: 'none', borderRadius: 'var(--radius-sm)', background: 'var(--surface2)', border: '1px solid var(--border)', color: 'var(--text2)', fontSize: Math.round(height * 0.42), fontWeight: 600, letterSpacing: '.02em', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
         {initialsOf(name)}
       </span>
     )
+    return slot ? <span style={{ width: slot, flex: 'none', display: 'inline-flex', alignItems: 'center' }}>{tile}</span> : tile
   }
-  const img: React.CSSProperties = { height, width: 'auto', maxWidth: height * 4.2, objectFit: 'contain', display: 'block' }
+  const maxW = slot ?? height * 4.2
+  const img: React.CSSProperties = { maxHeight: height, maxWidth: maxW, width: 'auto', height: 'auto', objectFit: 'contain', display: 'block' }
   return (
-    <span className="cnl" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', minHeight: height }}>
+    <span className="cnl" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', minHeight: height, ...(slot ? { width: slot } : {}) }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- static self-hosted asset */}
       <img className={darkMissing ? '' : 'cnl-light'} src={`/connectors/logos/${id}.png`} alt={`${name} logo`} style={img} onError={() => setMissing(true)} />
       {!darkMissing && (
