@@ -16,7 +16,9 @@ pre-visit pack (Settings → Data sources → Industrial connectors → Guide).
 | Ignition | — | Yes | Yes | HTTPS to the gateway module or WebDev project |
 | OPC UA | — | — | Yes | opc.tcp to any OPC UA server |
 | Microsoft Fabric | Yes (Microsoft) | — | — | SQL analytics endpoint, signed in as an Entra app |
-| Rockwell FactoryTalk Historian | — | — | Yes | Its main edition runs on AVEVA PI, so the PI connector applies when PI Web API is installed and licensed (to be confirmed at a Rockwell site) |
+| Rockwell FactoryTalk DataMosaix | Yes (Rockwell SaaS on Cognite clusters) | — | — | HTTPS to `<cluster>.cognitedata.com`, signed in through FactoryTalk Hub (DataMosaix credentials) |
+| Cognite Data Fusion | Yes (Cognite clusters) | Dedicated clusters | — | HTTPS to `<cluster>.cognitedata.com`, signed in as an Entra (or other OIDC) app |
+| Rockwell FactoryTalk Historian | — | — | Yes | Its main edition runs on AVEVA PI, so the PI connector applies when PI Web API is installed and licensed (to be confirmed at a Rockwell site). Historian SE's own WebAPI is not supported by Rockwell for third-party software. |
 
 **What this means for the deployment:**
 
@@ -46,6 +48,8 @@ administrator account.
 | Kepware | A user in a read-only group; the Configuration API enabled |
 | Litmus | An API token with read scopes |
 | Fabric | An Entra app registration with Viewer on the workspace |
+| DataMosaix | Credentials from the DataMosaix Management Console, in a group with READ capabilities |
+| Cognite | An Entra app in a CDF group with READ capabilities |
 
 **2. Network.** HTTPS (or opc.tcp for OPC UA) from the Mosaic server to the system, and the proxy address if the site
 uses one.

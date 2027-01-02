@@ -27,6 +27,10 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'insights-hub': { file: 'INSIGHTS_HUB.md',  title: 'Connect Siemens Insights Hub' },
   'insights-hub-previsit': { file: 'INSIGHTS_HUB_PREVISIT.md', title: 'Siemens Insights Hub: pre-visit pack' },
   'connectors':   { file: 'CONNECTORS.md',    title: 'Industrial connectors: deployment guide' },
+  'datamosaix':   { file: 'DATAMOSAIX.md',    title: 'Connect Rockwell FactoryTalk DataMosaix' },
+  'datamosaix-previsit': { file: 'DATAMOSAIX_PREVISIT.md', title: 'Rockwell FactoryTalk DataMosaix: pre-visit pack' },
+  'cognite':      { file: 'COGNITE.md',       title: 'Connect Cognite Data Fusion' },
+  'cognite-previsit': { file: 'COGNITE_PREVISIT.md', title: 'Cognite Data Fusion: pre-visit pack' },
 }
 
 export async function generateStaticParams() {

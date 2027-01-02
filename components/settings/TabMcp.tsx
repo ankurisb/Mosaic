@@ -386,6 +386,9 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                     placeholder={(f.secret || catForm.id) && catForm.id ? 'Leave blank to keep existing' : (f.placeholder || '')} />
                 )}
                 {f.help && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>{f.help}</div>}
+                {entry.certPin === 'cdf' && f.key === 'CDF_CERT_SHA256' && (
+                  <MaximoCertButton kind="cdf" id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, CDF_CERT_SHA256: t } })} />
+                )}
                 {entry.certPin === 'ih' && f.key === 'IH_CERT_SHA256' && (
                   <MaximoCertButton kind="ih" id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, IH_CERT_SHA256: t } })} />
                 )}
@@ -444,6 +447,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
             {entry.wizard === 'kepware' && <KepwareChecks id={catForm.id} values={catForm.values} site={catForm.label} />}
             {entry.wizard === 'maximo' && <MaximoChecks id={catForm.id} values={catForm.values} site={catForm.label} />}
             {entry.wizard === 'pi' && <MaximoChecks kind="pi" id={catForm.id} values={catForm.values} site={catForm.label} />}
+            {entry.wizard === 'cdf' && <MaximoChecks kind="cdf" catalogId={entry.id} id={catForm.id} values={catForm.values} site={catForm.label} />}
             {entry.wizard === 'ih' && <MaximoChecks kind="ih" id={catForm.id} values={catForm.values} site={catForm.label} onApply={v => setCatForm({ ...catForm, values: { ...catForm.values, ...v } })} />}
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
               <Btn variant="primary" onClick={saveManaged} disabled={busy || !catForm.label}>{busy ? (catForm.id ? 'Updating…' : 'Provisioning…') : (catForm.id ? 'Update & restart' : 'Provision & connect')}</Btn>

@@ -15,11 +15,12 @@ const STATUS: Record<Step['status'], { label: string; color: 'green' | 'amber' |
 const card: React.CSSProperties = { fontSize: 'var(--fs-sm)', color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
 const fmt = (h: string) => (h.match(/.{2}/g) || []).join(':')
 // The same helpers serve IBM Maximo and AVEVA PI: same trust rules (pin a self-signed certificate), same checks UI.
-type Kind = 'maximo' | 'pi' | 'ih'
+type Kind = 'maximo' | 'pi' | 'ih' | 'cdf'
 const KIND: Record<Kind, { urlKeys: string[]; product: string; short: string; secret: string; file: string }> = {
   maximo: { urlKeys: ['MAXIMO_URL'], product: 'Maximo', short: 'Maximo', secret: 'the API key', file: 'maximo' },
   pi: { urlKeys: ['PI_URL'], product: 'PI Web API', short: 'PI', secret: 'the credentials', file: 'pi' },
   ih: { urlKeys: ['IH_REGION', 'IH_TENANT', 'IH_API_BASE', 'IH_PATH_STYLE'], product: 'the Insights Hub private cloud', short: 'Insights Hub', secret: 'the client secret', file: 'insights-hub' },
+  cdf: { urlKeys: ['CDF_CLUSTER', 'CDF_BASE_URL', 'CDF_PROJECT'], product: 'the Cognite cluster', short: 'Cognite / DataMosaix', secret: 'the client secret', file: 'cognite' },
 }
 
 async function post(body: Record<string, unknown>) {
@@ -54,7 +55,7 @@ export function MaximoCertButton({ id, values, onUse, kind = 'maximo' }: { id?: 
   )
 }
 
-export default function MaximoChecks({ id, values, site, kind = 'maximo', onApply }: { id?: string; values: Record<string, string>; site?: string; kind?: Kind; onApply?: (v: Record<string, string>) => void }) {
+export default function MaximoChecks({ id, values, site, kind = 'maximo', onApply, catalogId }: { id?: string; values: Record<string, string>; site?: string; kind?: Kind; onApply?: (v: Record<string, string>) => void; catalogId?: string }) {
   const K = KIND[kind]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -69,7 +70,7 @@ export default function MaximoChecks({ id, values, site, kind = 'maximo', onAppl
   }
   async function run() {
     setBusy(true); setError('')
-    try { const { ok, d } = await post({ action: `${kind}-check`, id: id || undefined, values, site }); if (ok) { setResult(d.result); setReport(d.report_md || '') } else { setError(d.error || 'Checks failed to run'); setResult(null) } }
+    try { const { ok, d } = await post({ action: `${kind}-check`, id: id || undefined, values, site, ...(catalogId ? { catalog_id: catalogId } : {}) }); if (ok) { setResult(d.result); setReport(d.report_md || '') } else { setError(d.error || 'Checks failed to run'); setResult(null) } }
     catch (e) { setError((e as Error).message) }
     setBusy(false)
   }

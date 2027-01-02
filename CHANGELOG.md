@@ -3,6 +3,15 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.267] - 2027-01-02
+### Added
+- Rockwell FactoryTalk DataMosaix and Cognite Data Fusion connectors (beta): two cards in Industrial connectors, one engine (`mosaic-cdf-mcp`). DataMosaix signs in through FactoryTalk Hub with Management Console credentials; Cognite through Entra ID (or another OIDC provider, or a token).
+- Works with classic (asset-centric) and Cognite Core Data Model projects, detected automatically: asset tree and search with full paths, time series, current values with status and age, raw data points paged past Cognite's limits, time-weighted aggregates in the plant's time zone, events with subtype counts and durations, files, relationships, data-model views.
+- Every documented Cognite read endpoint (480 operations in the spec index) through `call_api`; read/write comes from the permission Cognite documents for each operation, so POST list/search/aggregate calls are reads. Writes only for operations listed under Advanced settings; organisation administration (auth.cognite.com) refused.
+- Setup checks: address, certificate, sign-in (Entra AADSTS and DataMosaix audience errors explained), project access, organisation, capabilities (required vs recommended, named), live data, least privilege, response time; commissioning record without secrets.
+- Guides and pre-visit packs for both (/docs/datamosaix, /docs/cognite); the connectors deployment guide lists both.
+- Simulator (Riverside bottling plant, classic and data-model modes, both sign-ins, rate limits, missing capabilities) and 31 tests.
+
 ## [1.6.266] - 2027-01-02
 ### Fixed
 - Siemens Insights Hub connector: aggregate intervals also accept words (hour, day, daily, "2 hours"), which the AI used in the first live run (each cost a retry).
