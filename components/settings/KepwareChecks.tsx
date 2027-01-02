@@ -12,7 +12,7 @@ interface Cert { sha256?: string; subject?: string; valid_to?: string; self_sign
 const STATUS: Record<Step['status'], { label: string; color: 'green' | 'amber' | 'red' | 'gray' }> = {
   pass: { label: 'Pass', color: 'green' }, warn: { label: 'Check', color: 'amber' }, fail: { label: 'Fix', color: 'red' }, skip: { label: 'Later', color: 'gray' },
 }
-const card: React.CSSProperties = { fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
+const card: React.CSSProperties = { fontSize: 'var(--fs-sm)', color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
 const fmt = (h: string) => (h.match(/.{2}/g) || []).join(':')
 
 async function post(body: Record<string, unknown>) {
@@ -36,7 +36,7 @@ export function KepwareCertButton({ id, values, onUse }: { id?: string; values: 
         <div style={{ ...card, marginTop: 8 }}>
           <div>{c.subject}{c.self_signed ? ' (self-signed)' : ''}; valid to {c.valid_to}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--text)' }}>{fmt(c.sha256)}</code>
+            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', wordBreak: 'break-all', color: 'var(--text)' }}>{fmt(c.sha256)}</code>
             <Btn size="sm" variant="primary" onClick={() => onUse(c.sha256!)}>Use this certificate</Btn>
           </div>
           <div style={{ marginTop: 8, color: 'var(--text3)' }}>Check it against the Configuration API certificate on the Kepware server before using it. Mosaic sends the login only to this certificate.</div>
@@ -84,7 +84,7 @@ export default function KepwareChecks({ id, values, site }: { id?: string; value
               {s.fix && <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong> {s.fix}</div>}
             </div>
           ))}
-          <div style={{ fontSize: 12, color: 'var(--text3)' }}>{result.ok ? 'Ready to connect. Items marked Check can be accepted; device findings can be fixed later in Kepware.' : 'Fix the connection items marked Fix, then run the checks again.'}</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{result.ok ? 'Ready to connect. Items marked Check can be accepted; device findings can be fixed later in Kepware.' : 'Fix the connection items marked Fix, then run the checks again.'}</div>
         </div>
       )}
     </div>

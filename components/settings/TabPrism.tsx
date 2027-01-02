@@ -126,7 +126,7 @@ export default function TabPrism({ user, openPreset }: { user: SessionUser; open
 
       {showForm && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '20px 24px', marginBottom: 24 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 20 }}>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 20 }}>
             {editId ? 'Edit Prism instance' : 'Connect Prism instance'}
           </div>
 
@@ -144,7 +144,7 @@ export default function TabPrism({ user, openPreset }: { user: SessionUser; open
                   <button
                     type="button"
                     onClick={() => window.open(form.ui_url.trim(), '_blank', 'noopener,noreferrer')}
-                    style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 500, color: 'var(--blue-t)', background: 'rgba(59,130,246,.07)', border: '1px solid rgba(59,130,246,.2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                    style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--blue-t)', background: 'rgba(59,130,246,.07)', border: '1px solid rgba(59,130,246,.2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                     Open ↗
                   </button>
                 )}
@@ -191,11 +191,11 @@ export default function TabPrism({ user, openPreset }: { user: SessionUser; open
       )}
 
       {loading ? (
-        <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>Loading…</div>
+        <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Loading…</div>
       ) : instances.length === 0 && !showForm ? (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '40px 24px', textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 4 }}>No Prism instances connected</div>
-          <div style={{ fontSize: 12, color: 'var(--text4)' }}>Add an instance to query IoT devices, assets, and telemetry in chat.</div>
+          <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginBottom: 4 }}>No Prism instances connected</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text4)' }}>Add an instance to query IoT devices, assets, and telemetry in chat.</div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -203,8 +203,8 @@ export default function TabPrism({ user, openPreset }: { user: SessionUser; open
             <div key={inst.id} className="ds-row" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', background: inst.active ? 'var(--green)' : 'var(--text4)', flexShrink: 0 }} />
               <div className="ds-main" style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{inst.label}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{inst.label}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                   <span>{inst.base_url}</span>
                   <span>·</span>
                   <span>{inst.username}</span>
@@ -215,7 +215,7 @@ export default function TabPrism({ user, openPreset }: { user: SessionUser; open
                       <span>·</span>
                       <button
                         onClick={() => window.open(inst.ui_url!, '_blank', 'noopener,noreferrer')}
-                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue-t)', fontWeight: 500, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue-t)', fontWeight: 500, fontSize: 'var(--fs-xs)', cursor: 'pointer', fontFamily: 'inherit' }}>
                         Open Prism ↗
                       </button>
                     </>

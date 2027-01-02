@@ -407,9 +407,9 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
       {/* Sandbox test DB */}
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}> Test sandbox database</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)' }}>Creates a built-in SQLite DB pre-loaded with sample machines, OEE, downtime, and quality data. Use it to verify the full chatquery flow without a real DB.</div>
-          {sandboxMsg && <div style={{ fontSize: 12, marginTop: 6, color: sandboxMsg.startsWith('ok') ? 'var(--green-t)' : 'var(--red-t)' }}>{sandboxMsg}</div>}
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}> Test sandbox database</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Creates a built-in SQLite DB pre-loaded with sample machines, OEE, downtime, and quality data. Use it to verify the full chatquery flow without a real DB.</div>
+          {sandboxMsg && <div style={{ fontSize: 'var(--fs-sm)', marginTop: 6, color: sandboxMsg.startsWith('ok') ? 'var(--green-t)' : 'var(--red-t)' }}>{sandboxMsg}</div>}
         </div>
         <Btn onClick={createSandbox} disabled={sandboxing}>{sandboxing ? 'Creating...' : 'Add sandbox DB'}</Btn>
       </div>
@@ -425,12 +425,12 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
                   Test data harness
                   <Badge color={isReg ? 'green' : 'gray'} label={isReg ? `Registered · ${reg}/${total}` : 'Not registered'} />
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text3)' }}>The full demo estate — Postgres plant ops, MySQL ERP, SQL Server CMMS, InfluxDB telemetry, MongoDB event logs, Elasticsearch, plus SFTP and S3 file drops. Registering adds them as connections; deregistering removes them so their data is no longer used once you have real sources. Health (green/red) for each shows in the list below.</div>
-                {harnessMsg && <div style={{ fontSize: 12, marginTop: 6, color: harnessMsg.startsWith('Error') ? 'var(--red-t)' : 'var(--green-t)' }}>{harnessMsg}</div>}
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>The full demo estate — Postgres plant ops, MySQL ERP, SQL Server CMMS, InfluxDB telemetry, MongoDB event logs, Elasticsearch, plus SFTP and S3 file drops. Registering adds them as connections; deregistering removes them so their data is no longer used once you have real sources. Health (green/red) for each shows in the list below.</div>
+                {harnessMsg && <div style={{ fontSize: 'var(--fs-sm)', marginTop: 6, color: harnessMsg.startsWith('Error') ? 'var(--red-t)' : 'var(--green-t)' }}>{harnessMsg}</div>}
               </div>
               <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                 <Btn onClick={createHarness} disabled={harnessing}>{harnessing ? 'Working…' : (isReg ? 'Re-add missing' : 'Add test harness')}</Btn>
@@ -440,12 +440,12 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
 
             {/* Guided container on/off — Mosaic intentionally does not control Docker. */}
             <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }}>Harness containers (run on the host)</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 8 }}>Registering connections does not start the data stores — run these on the server (adds ~3&nbsp;GB RAM when all nine are up). On hosted boxes include <code style={{ fontFamily: 'var(--font-mono)' }}>-f docker-compose.override.yml</code> before the demo file.</div>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }}>Harness containers (run on the host)</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 8 }}>Registering connections does not start the data stores — run these on the server (adds ~3&nbsp;GB RAM when all nine are up). On hosted boxes include <code style={{ fontFamily: 'var(--font-mono)' }}>-f docker-compose.override.yml</code> before the demo file.</div>
               {[{ k: 'up', verb: 'Start', cmd: upCmd }, { k: 'down', verb: 'Stop', cmd: downCmd }].map(c => (
                 <div key={c.k} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 11, color: 'var(--text2)', width: 40, flexShrink: 0 }}>{c.verb}</span>
-                  <code style={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: 11, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '6px 9px', color: 'var(--text2)', overflowX: 'auto', whiteSpace: 'nowrap' }}>{c.cmd}</code>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text2)', width: 40, flexShrink: 0 }}>{c.verb}</span>
+                  <code style={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '6px 9px', color: 'var(--text2)', overflowX: 'auto', whiteSpace: 'nowrap' }}>{c.cmd}</code>
                   <Btn size="sm" onClick={() => copyHarnessCmd(c.cmd, c.k)}>{harnessCmdCopied === c.k ? 'Copied' : 'Copy'}</Btn>
                 </div>
               ))}
@@ -469,20 +469,20 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
               onDragLeave={() => setEnvDragOver(false)}
               onDrop={e => { e.preventDefault(); setEnvDragOver(false); const f = e.dataTransfer.files[0]; if (f) handleEnvFile(f) }}
               style={{ border: `2px dashed ${envDragOver ? 'var(--blue)' : 'var(--border2)'}`, borderRadius: 'var(--radius)', padding: '14px 20px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', background: envDragOver ? 'var(--blue-bg)' : 'var(--bg)', transition: 'all .15s' }}>
-              <div style={{ fontSize: 22 }}></div>
+              <div style={{ fontSize: 'var(--fs-2xl)' }}></div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>Import from .env file</div>
-                <div style={{ fontSize: 12, color: 'var(--text3)' }}>Drop your .env here or click to browse -- parsed client-side, never uploaded. Extracts DATABASE_URL, MYSQL_URL, MONGODB_URI, and similar keys.</div>
+                <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>Import from .env file</div>
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Drop your .env here or click to browse -- parsed client-side, never uploaded. Extracts DATABASE_URL, MYSQL_URL, MONGODB_URI, and similar keys.</div>
               </div>
             </div>
           ) : (
             <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 16, boxShadow: 'var(--shadow)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>Found {envPreview.length} connection string{envPreview.length !== 1 ? 's' : ''}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Review and deselect any you don't want to import. Credentials are stored encrypted.</div>
+                  <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)' }}>Found {envPreview.length} connection string{envPreview.length !== 1 ? 's' : ''}</div>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2 }}>Review and deselect any you don't want to import. Credentials are stored encrypted.</div>
                 </div>
-                <button onClick={() => setEnvPreview(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 18, lineHeight: 1 }}></button>
+                <button onClick={() => setEnvPreview(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-xl)', lineHeight: 1 }}></button>
               </div>
               <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', marginBottom: 14 }}>
                 {envPreview.map((item, idx) => (
@@ -492,16 +492,16 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                       style={{ width: 14, height: 14, cursor: 'pointer', flexShrink: 0, marginTop: 2 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-mono)' }}>{item.key}</span>
+                        <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-mono)' }}>{item.key}</span>
                         {item.parsed
-                          ? <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', color: 'var(--blue-t)', fontWeight: 600 }}>{item.parsed.dialect?.toUpperCase()}</span>
-                          : <span style={{ fontSize: 10, color: 'var(--red-t)' }}> unrecognised format</span>}
+                          ? <span style={{ fontSize: 'var(--fs-2xs)', padding: '1px 6px', borderRadius: 99, background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', color: 'var(--blue-t)', fontWeight: 600 }}>{item.parsed.dialect?.toUpperCase()}</span>
+                          : <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--red-t)' }}> unrecognised format</span>}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {item.value.replace(/:\/\/([^:@]+):([^@]+)@/, '://$1:@')}
                       </div>
                       {item.parsed && (
-                        <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 2 }}>
                           {[item.parsed.host, item.parsed.database_name].filter(Boolean).join(' / ')}
                           {item.parsed.ssl_mode && item.parsed.ssl_mode !== 'prefer' && ` . SSL: ${item.parsed.ssl_mode}`}
                         </div>
@@ -527,19 +527,19 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
 
       {showForm && (
         <div ref={formRef} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 24, marginBottom: 20 }}>
-          <button onClick={closeForm} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 13, fontFamily: 'inherit', padding: 0, marginBottom: 16 }}>
+          <button onClick={closeForm} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-md)', fontFamily: 'inherit', padding: 0, marginBottom: 16 }}>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2L4 7l5 5"/></svg>
             Back to data sources
           </button>
-          <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>{editing ? 'Edit connection' : 'New database connection'}</div>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 20 }}>{editing ? 'Update this database connection.' : 'Connect a database for live querying from chat.'}</div>
+          <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>{editing ? 'Edit connection' : 'New database connection'}</div>
+          <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginBottom: 20 }}>{editing ? 'Update this database connection.' : 'Connect a database for live querying from chat.'}</div>
           {error && <div style={{ marginBottom: 16 }}><Alert variant="error">{error}</Alert></div>}
 
           {/* -- Connection string -- primary input -- */}
           <Field label="Connection string" hint="Paste from your DB dashboard -- fields below will fill automatically">
             <div style={{ position: 'relative' }}>
               <input
-                style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12, paddingRight: parsedOk ? 32 : undefined }}
+                style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', paddingRight: parsedOk ? 32 : undefined }}
                 type="password"
                 placeholder="postgresql://user:pass@host:5432/db?sslmode=require"
                 value={String(form.connection_string)}
@@ -547,17 +547,17 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                 onPaste={e => { const v = e.clipboardData.getData('text'); setTimeout(() => applyConnStr(v), 0) }}
               />
               {parsedOk && (
-                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--green-t)', fontSize: 14 }}>ok</span>
+                <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--green-t)', fontSize: 'var(--fs-lg)' }}>ok</span>
               )}
             </div>
             {parsedOk && (
-              <div style={{ fontSize: 11, color: 'var(--green-t)', marginTop: 4 }}>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--green-t)', marginTop: 4 }}>
                 ok Parsed as <strong>{String(form.dialect).toUpperCase()}</strong> -- fields below filled automatically. Review and adjust if needed.
               </div>
             )}
           </Field>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0', color: 'var(--text4)', fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0', color: 'var(--text4)', fontSize: 'var(--fs-sm)' }}>
             <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
             <span>or fill manually</span>
             <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
@@ -580,7 +580,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                 const defaultPorts: Record<string,string> = {postgres:'5432',mysql:'3306',mssql:'1433',sqlite:'',mongodb:'27017',clickhouse:'8123',influxdb:'8086',elasticsearch:'9200',redshift:'5439',bigquery:'',snowflake:'',databricks:''}
                 return (
                   <button key={v} onClick={() => { set('dialect', v); set('port', defaultPorts[v] || ''); if (v === 'bigquery') set('auth_mode', 'service_account'); if (v === 'snowflake') set('auth_mode', 'password') }}
-                    style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.dialect === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.dialect === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.dialect === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 13, fontWeight: form.dialect === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s' }}>
+                    style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.dialect === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.dialect === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.dialect === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-md)', fontWeight: form.dialect === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s' }}>
                     {l}
                   </button>
                 )
@@ -594,7 +594,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                 <div style={{ display: 'flex', gap: 6 }}>
                   {[['service_account','Service account key'],['none','Emulator (no auth)']].map(([v,l]) => (
                     <button key={v} type="button" onClick={() => set('auth_mode', v)}
-                      style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.auth_mode === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.auth_mode === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.auth_mode === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 13, fontWeight: form.auth_mode === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+                      style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.auth_mode === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.auth_mode === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.auth_mode === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-md)', fontWeight: form.auth_mode === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
                   ))}
                 </div>
               </Field>
@@ -604,7 +604,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
               </Grid>
               {form.auth_mode === 'none'
                 ? <Field label="API endpoint" hint="Emulator URL, e.g. http://bq-emulator:9050"><input style={INP} placeholder="http://localhost:9050" value={String(form.host)} onChange={e => set('host', e.target.value)} /></Field>
-                : <Field label="Service account JSON" hint="Stored encrypted"><textarea style={{ ...INP, minHeight: 90, fontFamily: 'var(--font-mono)', fontSize: 11 }} placeholder='{ "type": "service_account", "project_id": "...", "client_email": "...", "private_key": "..." }' value={String(form.password)} onChange={e => set('password', e.target.value)} /></Field>}
+                : <Field label="Service account JSON" hint="Stored encrypted"><textarea style={{ ...INP, minHeight: 90, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} placeholder='{ "type": "service_account", "project_id": "...", "client_email": "...", "private_key": "..." }' value={String(form.password)} onChange={e => set('password', e.target.value)} /></Field>}
             </div>
           ) : form.dialect === 'snowflake' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -612,7 +612,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                 <div style={{ display: 'flex', gap: 6 }}>
                   {[['password','Password'],['keypair','Key pair (JWT)'],['oauth','OAuth token']].map(([v,l]) => (
                     <button key={v} type="button" onClick={() => set('auth_mode', v)}
-                      style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.auth_mode === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.auth_mode === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.auth_mode === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 13, fontWeight: form.auth_mode === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+                      style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.auth_mode === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.auth_mode === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.auth_mode === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-md)', fontWeight: form.auth_mode === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
                   ))}
                 </div>
               </Field>
@@ -622,11 +622,11 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
               </Grid>
               {form.auth_mode === 'keypair'
                 ? <>
-                    <Field label="Private key (PEM)" hint="Stored encrypted"><textarea style={{ ...INP, minHeight: 80, fontFamily: 'var(--font-mono)', fontSize: 11 }} placeholder="-----BEGIN PRIVATE KEY-----" value={String(form.password)} onChange={e => set('password', e.target.value)} /></Field>
+                    <Field label="Private key (PEM)" hint="Stored encrypted"><textarea style={{ ...INP, minHeight: 80, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} placeholder="-----BEGIN PRIVATE KEY-----" value={String(form.password)} onChange={e => set('password', e.target.value)} /></Field>
                     <Field label="Key passphrase" hint="Only if the private key is encrypted — stored encrypted"><input style={INP} type="password" placeholder="Leave blank for an unencrypted key" value={String(form.key_passphrase)} onChange={e => set('key_passphrase', e.target.value)} /></Field>
                   </>
                 : form.auth_mode === 'oauth'
-                ? <Field label="OAuth access token" hint="From your IdP via a Snowflake OAuth security integration — stored encrypted"><textarea style={{ ...INP, minHeight: 60, fontFamily: 'var(--font-mono)', fontSize: 11 }} placeholder="eyJ…" value={String(form.password)} onChange={e => set('password', e.target.value)} /></Field>
+                ? <Field label="OAuth access token" hint="From your IdP via a Snowflake OAuth security integration — stored encrypted"><textarea style={{ ...INP, minHeight: 60, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} placeholder="eyJ…" value={String(form.password)} onChange={e => set('password', e.target.value)} /></Field>
                 : <Field label="Password" hint="Stored encrypted"><input style={INP} type="password" value={String(form.password)} onChange={e => set('password', e.target.value)} /></Field>}
               <Grid cols={2}>
                 <Field label="Database"><input style={INP} placeholder="ANALYTICS" value={String(form.database_name)} onChange={e => set('database_name', e.target.value)} /></Field>
@@ -663,7 +663,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                 <div style={{ display: 'flex', gap: 6 }}>
                   {[['sql','SQL login'],['entra_sp','Microsoft Entra service principal']].map(([v,l]) => (
                     <button key={v} type="button" onClick={() => set('auth_mode', v)}
-                      style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.auth_mode === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.auth_mode === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.auth_mode === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 13, fontWeight: form.auth_mode === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+                      style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${form.auth_mode === v ? 'var(--blue)' : 'var(--border2)'}`, background: form.auth_mode === v ? 'var(--blue-bg)' : 'var(--bg)', color: form.auth_mode === v ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-md)', fontWeight: form.auth_mode === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
                   ))}
                 </div>
               </Field>
@@ -692,7 +692,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
 
           <Field label="Description" hint="Optional — tell Mosaic what this connection contains and how it relates to other sources. Improves query routing and cross-source analysis.">
             <textarea
-              style={{ ...INP, resize: 'vertical', minHeight: 64, fontSize: 12, fontFamily: 'inherit' }}
+              style={{ ...INP, resize: 'vertical', minHeight: 64, fontSize: 'var(--fs-sm)', fontFamily: 'inherit' }}
               placeholder="e.g. Primary CMMS — work orders, asset registry, PM schedules. Asset IDs match sensor_telemetry.asset_id in InfluxDB."
               value={String(form.description || '')}
               onChange={e => set('description', e.target.value)}
@@ -704,7 +704,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
               <input style={INP} type="password" placeholder="base64-encoded Elasticsearch API key"
                 value={String((form as Record<string,unknown>).es_api_key || '')}
                 onChange={e => set('es_api_key' as never, e.target.value as never)} />
-              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>
                 If set, API Key auth is used instead of username/password. Leave username blank.
               </div>
             </Field>
@@ -726,30 +726,30 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
 
           {(form.ssl_mode === 'verify-ca' || form.ssl_mode === 'verify-full') && (
             <Field label="CA Certificate (PEM)" hint="Paste the contents of your CA cert. Required for cloud DBs like AWS RDS.">
-              <textarea style={{ ...INP, resize: 'vertical', minHeight: 80, fontSize: 12, fontFamily: 'var(--font-mono)' }} placeholder="-----BEGIN CERTIFICATE-----" value={String(form.ssl_ca)} onChange={e => set('ssl_ca', e.target.value)} />
+              <textarea style={{ ...INP, resize: 'vertical', minHeight: 80, fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)' }} placeholder="-----BEGIN CERTIFICATE-----" value={String(form.ssl_ca)} onChange={e => set('ssl_ca', e.target.value)} />
             </Field>
           )}
 
           {/* MCP connector -- only for SQL dialects that have MCP server support */}
           {(form.dialect === 'postgres' || form.dialect === 'mysql' || form.dialect === 'mssql') && (
             <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '12px 16px', marginBottom: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 7 }}>
                 <span> MCP connector</span>
-                <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', color: 'var(--blue-t)', fontWeight: 600 }}>optional</span>
+                <span style={{ fontSize: 'var(--fs-2xs)', padding: '1px 6px', borderRadius: 99, background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', color: 'var(--blue-t)', fontWeight: 600 }}>optional</span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 12 }}>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 12 }}>
                 If you have an MCP server for this database, Mosaic will use it for schema-aware queries -- it can browse tables and columns before writing SQL. Leave blank to use direct SQL (default).
                 <br />Compatible with: <strong>Neon remote MCP</strong> (mcp.neon.tech), <strong>postgres-mcp</strong>, <strong>pg-mcp-server</strong>, <strong>Google MCP Toolbox</strong> (--prebuilt=postgres/mysql/mssql).
               </div>
               <Grid cols={2}>
                 <Field label="MCP endpoint URL" hint="e.g. https://mcp.neon.tech/mcp or http://localhost:3100/mcp">
-                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }}
+                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }}
                     placeholder="https://mcp.neon.tech/mcp"
                     value={String(form.mcp_endpoint || '')}
                     onChange={e => set('mcp_endpoint', e.target.value)} />
                 </Field>
                 <Field label="MCP auth token" hint="Bearer token if your MCP server requires auth. Leave blank for unauthenticated.">
-                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password"
+                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password"
                     placeholder="Optional -- leave blank for Neon OAuth"
                     value={String(form.mcp_token || '')}
                     onChange={e => set('mcp_token', e.target.value)} />
@@ -761,10 +761,10 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
           {/* -- MCP connector -- only shown for SQL dialects -- */}
           {(form.dialect === 'postgres' || form.dialect === 'mysql' || form.dialect === 'mssql') && (
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16, marginTop: 8 }}>
-              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>
-                MCP connector <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text3)' }}>(optional)</span>
+              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>
+                MCP connector <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 400, color: 'var(--text3)' }}>(optional)</span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 12 }}>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 12 }}>
                 Point Mosaic at an MCP server for schema-aware queries -- Mosaic can browse tables and columns before writing SQL.
                 Compatible with{' '}
                 <a href="https://mcp.neon.tech/mcp" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--blue-t)' }}>Neon remote MCP</a>,{' '}
@@ -773,13 +773,13 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
               </div>
               <Grid cols={2}>
                 <Field label="MCP endpoint URL" hint="e.g. https://mcp.neon.tech/mcp">
-                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }}
+                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }}
                     placeholder="https://mcp.neon.tech/mcp"
                     value={String(form.mcp_endpoint || '')}
                     onChange={e => set('mcp_endpoint', e.target.value)} />
                 </Field>
                 <Field label="MCP auth token" hint="Bearer token if the server requires auth">
-                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }}
+                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }}
                     type="password"
                     placeholder="optional -- leave blank for unauthenticated servers"
                     value={String(form.mcp_token || '')}
@@ -787,7 +787,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                 </Field>
               </Grid>
               {form.mcp_endpoint && (
-                <div style={{ fontSize: 11, color: 'var(--green-t)', marginTop: 4 }}>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--green-t)', marginTop: 4 }}>
                   ok MCP active -- Mosaic will route queries through this server and can browse schema before querying.
                 </div>
               )}
@@ -797,7 +797,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
           <ConnLimits value={connLimits} onChange={setConnLimits} />
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, borderTop: '1px solid var(--border)', marginTop: 8 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', color: 'var(--text2)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-md)', cursor: 'pointer', color: 'var(--text2)' }}>
               <input type="checkbox" checked={Boolean(form.read_only)} onChange={e => set('read_only', e.target.checked)} style={{ width: 15, height: 15, cursor: 'pointer' }} />
               Read-only mode (block INSERT / UPDATE / DELETE)
             </label>
@@ -812,12 +812,12 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
       {!showForm && (loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={24} /></div>
       ) : conns.length === 0 ? (
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '48px 24px', textAlign: 'center', fontSize: 14, color: 'var(--text3)' }}>
+        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '48px 24px', textAlign: 'center', fontSize: 'var(--fs-lg)', color: 'var(--text3)' }}>
           No database connections yet. Add one above to start querying from chat.
         </div>
       ) : (
         <>
-          <input style={{ width: '100%', padding: '8px 12px', marginBottom: 10, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+          <input style={{ width: '100%', padding: '8px 12px', marginBottom: 10, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-md)', outline: 'none', boxSizing: 'border-box' }}
             placeholder="Search databases..." value={dbSearch} onChange={e => { setDbSearch(e.target.value); setDbPage(1) }} />
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
             {dbPaged.map((c, i) => {
@@ -825,11 +825,11 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
             return (
               <div key={c.id} className="ds-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: i < conns.length - 1 ? '1px solid var(--border)' : 'none' }}>
                 <StatusDot status={tr ? (tr.ok ? 'healthy' : 'down') : 'unknown'} />
-                <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 'var(--radius-sm)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{c.dialect.toUpperCase()}</span>
+                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, padding: '2px 7px', borderRadius: 'var(--radius-sm)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{c.dialect.toUpperCase()}</span>
                 <div className="ds-main" style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>{c.label} <Badge label={c.environment} color={envColor(c.environment)} /></div>
-                  <div style={{ fontSize: 11, color: 'var(--text3)' }}>{c.host}:{c.port}/{c.database_name} . SSL: {c.ssl_mode} . pool {c.pool_min}-{c.pool_max}{c.read_only ? ' . read-only' : ''}{c.mcp_endpoint ? ' .  MCP' : ''}</div>
-                  {tr && <div style={{ fontSize: 11, color: tr.ok ? 'var(--green-t)' : 'var(--red-t)', marginTop: 3 }}>{tr.ok ? `ok Connected . ${tr.latencyMs}ms${tr.detail ? ' . ' + tr.detail : ''}` : `x ${tr.message}`}</div>}
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>{c.label} <Badge label={c.environment} color={envColor(c.environment)} /></div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{c.host}:{c.port}/{c.database_name} . SSL: {c.ssl_mode} . pool {c.pool_min}-{c.pool_max}{c.read_only ? ' . read-only' : ''}{c.mcp_endpoint ? ' .  MCP' : ''}</div>
+                  {tr && <div style={{ fontSize: 'var(--fs-xs)', color: tr.ok ? 'var(--green-t)' : 'var(--red-t)', marginTop: 3 }}>{tr.ok ? `ok Connected . ${tr.latencyMs}ms${tr.detail ? ' . ' + tr.detail : ''}` : `x ${tr.message}`}</div>}
                 </div>
                 <div className="ds-actions" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   {user.role === 'admin' && c.dialect !== 'elasticsearch' && !c.managed && (
@@ -843,7 +843,7 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                         border: `1.5px solid ${c.full_text_search ? 'var(--green)' : 'var(--border2)'}`,
                         background: c.full_text_search ? 'var(--green-bg)' : 'var(--bg)',
                         color: c.full_text_search ? 'var(--green-t)' : 'var(--text3)',
-                        fontSize: 11, fontWeight: 600, cursor: ftsLoading[c.id] ? 'wait' : 'pointer',
+                        fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: ftsLoading[c.id] ? 'wait' : 'pointer',
                         transition: 'all .15s', whiteSpace: 'nowrap', fontFamily: 'inherit',
                       }}>
                       {ftsLoading[c.id] ? <Spinner size={10} /> : <>{c.full_text_search ? '⚡ FTS on' : '⚡ FTS'}</>}
@@ -854,17 +854,17 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
                     const dr = coverage[c.id].drift!
                     const parts = [dr.added.length ? `${dr.added.length} added` : '', dr.removed.length ? `${dr.removed.length} removed` : '', dr.retyped.length ? `${dr.retyped.length} retyped` : ''].filter(Boolean).join(', ')
                     const detail = [...dr.added.map(k => '+' + k), ...dr.removed.map(k => '−' + k), ...dr.retyped.map(k => '~' + k)].slice(0, 12).join(', ')
-                    const red: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 'var(--radius-pill)', border: '1.5px solid var(--red)', background: 'var(--red-bg)', color: 'var(--red-t)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'inherit', cursor: 'pointer' }
+                    const red: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 'var(--radius-pill)', border: '1.5px solid var(--red)', background: 'var(--red-bg)', color: 'var(--red-t)', fontSize: 'var(--fs-xs)', fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'inherit', cursor: 'pointer' }
                     return (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                         <button onClick={() => setDescribing(c)} title={`Schema changed since last review — ${detail}. Click to review in the dictionary.`} style={red}>⚠ Schema changed · {parts}</button>
-                        <button onClick={() => ackDrift(c.id)} title="Acknowledge — I've reviewed this change" style={{ padding: '2px 7px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text3)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }}>Ack</button>
+                        <button onClick={() => ackDrift(c.id)} title="Acknowledge — I've reviewed this change" style={{ padding: '2px 7px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text3)', fontSize: 'var(--fs-xs)', cursor: 'pointer', fontFamily: 'inherit' }}>Ack</button>
                       </span>
                     )
                   })()}
                   {user.role === 'admin' && c.dialect !== 'elasticsearch' && coverage[c.id] && (() => {
                     const cov = coverage[c.id]
-                    const pill = (bg: string, bd: string, fg: string): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${bd}`, background: bg, color: fg, fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'inherit' })
+                    const pill = (bg: string, bd: string, fg: string): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${bd}`, background: bg, color: fg, fontSize: 'var(--fs-xs)', fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'inherit' })
                     const amber = pill('color-mix(in srgb, var(--warning,var(--amber-t)) 12%, transparent)', 'var(--warning,var(--amber-t))', 'var(--warning,var(--amber-t))')
                     const green = pill('var(--green-bg)', 'var(--green)', 'var(--green-t)')
                     const neutral = pill('transparent', 'var(--border2)', 'var(--text3)')
@@ -921,9 +921,9 @@ export default function TabDatabases({ user, preset }: { user: SessionUser; pres
           )}
           {(
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 0 4px' }}>
-              <button onClick={() => setDbPage(p => Math.max(1, p - 1))} disabled={dbPage === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: dbPage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>←</button>
-              <span style={{ fontSize: 12, color: 'var(--text3)' }}>Page {dbPage} of {dbTotalPages}</span>
-              <button onClick={() => setDbPage(p => Math.min(dbTotalPages, p + 1))} disabled={dbPage === dbTotalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: dbPage === dbTotalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>→</button>
+              <button onClick={() => setDbPage(p => Math.max(1, p - 1))} disabled={dbPage === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: dbPage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>←</button>
+              <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Page {dbPage} of {dbTotalPages}</span>
+              <button onClick={() => setDbPage(p => Math.min(dbTotalPages, p + 1))} disabled={dbPage === dbTotalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: dbPage === dbTotalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>→</button>
             </div>
           )}
         </>

@@ -53,7 +53,7 @@ export default function SetupBanner({ isAdmin }: { isAdmin: boolean }) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 16,
-      fontSize: 13,
+      fontSize: 'var(--fs-md)',
       color: 'var(--amber-t)',
       flexShrink: 0,
     }}>
@@ -66,7 +66,7 @@ export default function SetupBanner({ isAdmin }: { isAdmin: boolean }) {
           style={{
             background: 'none', border: '1px solid rgba(217,119,6,.4)',
             borderRadius: 'var(--radius-pill)', padding: '4px 12px',
-            fontSize: 12, fontWeight: 500, color: 'var(--amber-t)',
+            fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--amber-t)',
             cursor: 'pointer', fontFamily: 'inherit',
           }}
           onMouseEnter={e => { e.currentTarget.style.background = 'rgba(217,119,6,.08)' }}
@@ -79,7 +79,7 @@ export default function SetupBanner({ isAdmin }: { isAdmin: boolean }) {
           style={{
             background: 'none', border: 'none', cursor: 'pointer',
             color: 'var(--amber-t)', opacity: 0.6, padding: '2px 4px',
-            fontSize: 16, lineHeight: 1, fontFamily: 'inherit',
+            fontSize: 'var(--fs-xl)', lineHeight: 1, fontFamily: 'inherit',
           }}
           onMouseEnter={e => { e.currentTarget.style.opacity = '1' }}
           onMouseLeave={e => { e.currentTarget.style.opacity = '0.6' }}

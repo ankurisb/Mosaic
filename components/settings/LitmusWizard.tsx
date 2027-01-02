@@ -60,7 +60,7 @@ export default function LitmusWizard({ form, setForm, onSave, saving, testResult
   const allRun = steps.some(s => s.id === 'data' && s.status !== 'skip')
   const suggestedName = certStep?.status === 'fail' && Array.isArray(certStep.data?.names) ? (certStep.data!.names as string[]).find(n => !/^[\d.:]+$/.test(n)) : undefined
 
-  const card: React.CSSProperties = { background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px', fontSize: 12, color: 'var(--text2)' }
+  const card: React.CSSProperties = { background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text2)' }
 
   return (
     <div>
@@ -81,7 +81,7 @@ export default function LitmusWizard({ form, setForm, onSave, saving, testResult
             <input style={INP} value={v.LITMUS_TLS_NAME || ''} onChange={e => set('LITMUS_TLS_NAME', e.target.value)} placeholder="le-pune-01" />
           </Field>
           <Field label="Company root CA (PEM)" hint="Only if Litmus Edge has a company-CA certificate and does not send the full chain.">
-            <textarea style={{ ...INP, minHeight: 80, fontFamily: 'var(--font-mono)', fontSize: 11 }} value={v.LITMUS_CA_PEM || ''} onChange={e => set('LITMUS_CA_PEM', e.target.value)} placeholder="-----BEGIN CERTIFICATE-----" />
+            <textarea style={{ ...INP, minHeight: 80, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} value={v.LITMUS_CA_PEM || ''} onChange={e => set('LITMUS_CA_PEM', e.target.value)} placeholder="-----BEGIN CERTIFICATE-----" />
           </Field>
         </>)}
         <Btn variant="primary" disabled={busy || !v.LITMUS_URL} onClick={() => check('certificate')}>{busy ? 'Checking…' : 'Check address and certificate'}</Btn>
@@ -89,7 +89,7 @@ export default function LitmusWizard({ form, setForm, onSave, saving, testResult
           <div style={{ ...card, marginTop: 12 }}>
             <div><strong style={{ color: 'var(--text)' }}>Certificate</strong>: issued to {result.cert.names.join(', ') || result.cert.subject}; {result.cert.self_signed ? 'self-signed' : `issued by ${result.cert.issuer}`}; valid to {result.cert.valid_to}</div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-              <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--text)' }}>SHA-256 {result.cert.sha256_display}</code>
+              <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', wordBreak: 'break-all', color: 'var(--text)' }}>SHA-256 {result.cert.sha256_display}</code>
               {confirmed ? <Badge label="Confirmed" color="green" /> : <Btn size="sm" variant="primary" onClick={() => set('LITMUS_CERT_SHA256', result.cert!.sha256)}>Use this certificate</Btn>}
             </div>
             <div style={{ marginTop: 8, color: 'var(--text3)' }}>Compare this fingerprint with the one shown on Litmus Edge, or confirm it with the site's Litmus administrator, before using it. Mosaic stops if it ever changes.</div>
@@ -133,7 +133,7 @@ export default function LitmusWizard({ form, setForm, onSave, saving, testResult
       {stage === 2 && result?.devices && result.devices.length > 0 && (
         <div style={{ ...card, marginTop: 8, overflowX: 'auto' }}>
           <strong style={{ color: 'var(--text)' }}>Devices</strong>
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6, fontSize: 12 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6, fontSize: 'var(--fs-sm)' }}>
             <thead><tr>{['Device', 'History from', 'Latest'].map(h => <th key={h} style={{ textAlign: 'left', padding: '4px 6px', color: 'var(--text3)', fontWeight: 500, borderBottom: '1px solid var(--border)' }}>{h}</th>)}</tr></thead>
             <tbody>{result.devices.map(d => (
               <tr key={d.name}><td style={{ padding: '4px 6px', color: 'var(--text)' }}>{d.name}</td><td style={{ padding: '4px 6px' }}>{d.first || '—'}</td><td style={{ padding: '4px 6px' }}>{d.last || '—'}</td></tr>
@@ -162,7 +162,7 @@ export default function LitmusWizard({ form, setForm, onSave, saving, testResult
         {report && stage >= 2 && <Btn onClick={downloadReport}>Download commissioning report</Btn>}
         <Btn variant="ghost" onClick={onCancel}>Cancel</Btn>
       </div>
-      {stage === 2 && allRun && anyFail && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text3)' }}>Fix the items marked Fix, then run the checks again. Items marked Check can be accepted.</div>}
+      {stage === 2 && allRun && anyFail && <div style={{ marginTop: 8, fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Fix the items marked Fix, then run the checks again. Items marked Check can be accepted.</div>}
     </div>
   )
 }

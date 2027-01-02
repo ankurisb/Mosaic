@@ -7,7 +7,7 @@ Guidance for Claude Code when working in this repository.
 - Mosaic's UI follows the **Atlassian Design System** language. The full spec,
   token tables, and component patterns are in **`DESIGN_SYSTEM.md`** — read it
   before building or changing any UI.
-- **Style from tokens, never literals.** All colours, radii, and shadows come from
+- **Style from tokens, never literals.** All colours, radii, shadows and font sizes (`--fs-*` type scale) come from
   the CSS custom properties defined in `app/globals.css` (consumed as
   `var(--token)` in inline styles). Do not hardcode hex colours, `rgba()`,
   `borderRadius: <number>`, or drop shadows in components. If a value you need

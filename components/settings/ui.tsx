@@ -2,13 +2,13 @@ import React from 'react'
 
 // -- Typography ----------------------------------------------
 export const PageTitle = ({ children }: { children: React.ReactNode }) => (
-  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 400, color: 'var(--text)', marginBottom: 4 }}>{children}</h1>
+  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-2xl)', fontWeight: 400, color: 'var(--text)', marginBottom: 4 }}>{children}</h1>
 )
 export const PageSub = ({ children }: { children: React.ReactNode }) => (
-  <p style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 28, lineHeight: 1.5 }}>{children}</p>
+  <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginBottom: 28, lineHeight: 1.5 }}>{children}</p>
 )
 export const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.08em', marginBottom: 10 }}>{children}</div>
+  <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.08em', marginBottom: 10 }}>{children}</div>
 )
 
 // -- Card -----------------------------------------------------
@@ -35,7 +35,7 @@ export const INP: React.CSSProperties = {
   border: '1px solid var(--border2)',
   borderRadius: 'var(--radius-sm)',
   padding: '9px 12px',
-  fontSize: 13,
+  fontSize: 'var(--fs-md)',
   color: 'var(--text)',
   outline: 'none',
   transition: 'border-color .15s',
@@ -57,7 +57,7 @@ export function Btn({ children, onClick, variant = 'secondary', disabled, style,
   const base: React.CSSProperties = {
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
     border: 'none', borderRadius: 'var(--radius-pill)',
-    fontSize: size === 'sm' ? 12 : 13,
+    fontSize: size === 'sm' ? 'var(--fs-sm)' : 'var(--fs-md)',
     padding: size === 'sm' ? '5px 12px' : '8px 16px',
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? .45 : 1,
@@ -87,7 +87,7 @@ export function Badge({ label, color = 'gray' }: { label: string; color?: BadgeC
     purple: { background: 'var(--purple-bg)', color: 'var(--purple-t)' },
     gray:   { background: 'var(--bg3)',       color: 'var(--text3)', border: '1px solid var(--border)' },
   }
-  return <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 11, fontWeight: 500, padding: '2px 8px', borderRadius: 'var(--radius-pill)', ...colors[color] }}>{label}</span>
+  return <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 'var(--fs-xs)', fontWeight: 500, padding: '2px 8px', borderRadius: 'var(--radius-pill)', ...colors[color] }}>{label}</span>
 }
 
 // -- Status dot ------------------------------------------------
@@ -100,11 +100,11 @@ export function StatusDot({ status }: { status: string }) {
 export function Field({ label, hint, children, required }: { label: string; hint?: string; children: React.ReactNode; required?: boolean }) {
   return (
     <div style={{ marginBottom: 14 }}>
-      <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }}>
+      <label style={{ display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }}>
         {label}{required && <span style={{ color: 'var(--red-t)', marginLeft: 3 }}>*</span>}
       </label>
       {children}
-      {hint && <p style={{ fontSize: 11, color: 'var(--text3)', marginTop: 5, lineHeight: 1.5 }}>{hint}</p>}
+      {hint && <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 5, lineHeight: 1.5 }}>{hint}</p>}
     </div>
   )
 }
@@ -127,7 +127,7 @@ export function Alert({ children, variant = 'info' }: { children: React.ReactNod
     error:   { bg: 'var(--red-bg)',    border: 'rgba(220,38,38,.2)',    color: 'var(--red-t)' },
     success: { bg: 'var(--green-bg)',  border: 'rgba(22,163,74,.2)',    color: 'var(--green-t)' },
   }[variant]
-  return <div style={{ background: v.bg, border: `1px solid ${v.border}`, borderRadius: 'var(--radius-sm)', padding: '10px 14px', fontSize: 13, color: v.color, lineHeight: 1.5, marginBottom: 16 }}>{children}</div>
+  return <div style={{ background: v.bg, border: `1px solid ${v.border}`, borderRadius: 'var(--radius-sm)', padding: '10px 14px', fontSize: 'var(--fs-md)', color: v.color, lineHeight: 1.5, marginBottom: 16 }}>{children}</div>
 }
 
 // -- Divider ---------------------------------------------------

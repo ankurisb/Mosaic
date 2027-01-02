@@ -33,8 +33,8 @@ export type Schema = {
   format?: string
 }
 
-const lbl: React.CSSProperties = { display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }
-const inp: React.CSSProperties = { width: '100%', padding: '8px 11px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 13, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
+const lbl: React.CSSProperties = { display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }
+const inp: React.CSSProperties = { width: '100%', padding: '8px 11px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
 const grp: React.CSSProperties = { border: '1px solid var(--border)', borderRadius: 10, padding: 14, marginBottom: 14, background: 'var(--bg)' }
 
 function isSecret(key: string, s: Schema) {
@@ -77,7 +77,7 @@ function Leaf({ name, schema, value, required, onChange }: {
           style={inp}
         />
       )}
-      {schema.description && <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 3 }}>{schema.description.slice(0, 120)}</div>}
+      {schema.description && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 3 }}>{schema.description.slice(0, 120)}</div>}
     </div>
   )
 }
@@ -96,8 +96,8 @@ export function SpecField({ name, schema, value, required, onChange }: {
   if (t === 'object' && schema.properties) {
     return (
       <div style={grp}>
-        {schema.title && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{schema.title}</div>}
-        {schema.description && <div style={{ fontSize: 11, color: 'var(--text4)', marginBottom: 10 }}>{schema.description.slice(0, 120)}</div>}
+        {schema.title && <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{schema.title}</div>}
+        {schema.description && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginBottom: 10 }}>{schema.description.slice(0, 120)}</div>}
         <ObjectFields schema={schema} value={(value as Record<string, unknown>) || {}} onChange={onChange as (v: Record<string, unknown>) => void} />
       </div>
     )
@@ -170,7 +170,7 @@ function OneOf({ name, variants, value, onChange, title, description }: {
   return (
     <div style={grp}>
       <label style={lbl}>{title || name}</label>
-      {description && <div style={{ fontSize: 11, color: 'var(--text4)', marginBottom: 8 }}>{description.slice(0, 120)}</div>}
+      {description && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginBottom: 8 }}>{description.slice(0, 120)}</div>}
       <select value={idx} onChange={e => selectVariant(Number(e.target.value))} style={{ ...inp, marginBottom: 12 }}>
         {variants.map((v, i) => <option key={i} value={i}>{labelFor(v, i)}</option>)}
       </select>
@@ -189,7 +189,7 @@ function ArrayField({ name, schema, value, onChange }: {
   return (
     <div style={grp}>
       <label style={lbl}>{schema.title || name}</label>
-      {schema.description && <div style={{ fontSize: 11, color: 'var(--text4)', marginBottom: 8 }}>{schema.description.slice(0, 120)}</div>}
+      {schema.description && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginBottom: 8 }}>{schema.description.slice(0, 120)}</div>}
       {value.map((row, i) => (
         <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginBottom: 8 }}>
           <div style={{ flex: 1 }}>
@@ -202,7 +202,7 @@ function ArrayField({ name, schema, value, onChange }: {
         </div>
       ))}
       <button type="button" onClick={() => onChange([...value, isScalar ? '' : {}])}
-        style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--border2)', background: 'transparent', cursor: 'pointer', color: 'var(--text2)' }}>+ Add</button>
+        style={{ fontSize: 'var(--fs-sm)', padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--border2)', background: 'transparent', cursor: 'pointer', color: 'var(--text2)' }}>+ Add</button>
     </div>
   )
 }

@@ -29,8 +29,8 @@ function formatNumber(v: unknown, format?: string): string {
 
 const CardWrap: React.FC<{ title: string; subtitle?: string; children: React.ReactNode }> = ({ title, subtitle, children }) => (
   <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 16, marginTop: 8, marginBottom: 8 }}>
-    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{title}</div>
-    {subtitle && <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 12 }}>{subtitle}</div>}
+    <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{title}</div>
+    {subtitle && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 12 }}>{subtitle}</div>}
     {children}
   </div>
 )
@@ -41,10 +41,10 @@ export default function ChartArtifact({ spec }: { spec: ChartSpec }) {
     const dirColor = spec.delta?.direction === 'up' ? 'var(--green-t)' : 'var(--red-t)'
     return (
       <CardWrap title={spec.title} subtitle={spec.subtitle}>
-        <div style={{ fontSize: 32, fontWeight: 600, color: 'var(--text)', lineHeight: 1.1 }}>{spec.value}</div>
-        {spec.label && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>{spec.label}</div>}
+        <div style={{ fontSize: 'var(--fs-4xl)', fontWeight: 600, color: 'var(--text)', lineHeight: 1.1 }}>{spec.value}</div>
+        {spec.label && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 4 }}>{spec.label}</div>}
         {spec.delta && (
-          <div style={{ fontSize: 11, color: dirColor, marginTop: 4 }}>
+          <div style={{ fontSize: 'var(--fs-xs)', color: dirColor, marginTop: 4 }}>
             {spec.delta.direction === 'up' ? '↑' : '↓'} {Math.abs(spec.delta.value)}{typeof spec.delta.value === 'number' && spec.delta.value <= 1 ? '' : '%'} {spec.delta.label || ''}
           </div>
         )}
@@ -58,7 +58,7 @@ export default function ChartArtifact({ spec }: { spec: ChartSpec }) {
     return (
       <CardWrap title={spec.title} subtitle={spec.subtitle}>
         <div data-xscroll style={{ overflowX: 'auto', maxWidth: '100%' }}>
-          <table data-ctable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <table data-ctable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-md)' }}>
             <thead>
               <tr>
                 {cols.map(c => (
@@ -90,7 +90,7 @@ export default function ChartArtifact({ spec }: { spec: ChartSpec }) {
 
   return (
     <CardWrap title={spec.title} subtitle={`Unsupported chart type: ${spec.type}`}>
-      <div style={{ fontSize: 12, color: 'var(--text3)' }}>This chart type is not implemented yet.</div>
+      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>This chart type is not implemented yet.</div>
     </CardWrap>
   )
 }

@@ -59,12 +59,12 @@ export default function MapArtifact({ data }: { data: MapData }) {
     // Graceful fallback: a plain, scrollable location list.
     return (
       <div style={{ height: '100%', overflow: 'auto', padding: 14 }}>
-        <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>Map view unavailable — showing locations as a list.</div>
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 10 }}>Map view unavailable — showing locations as a list.</div>
         {points.map((p, i) => (
-          <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
+          <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-md)' }}>
             <div style={{ fontWeight: 600, color: 'var(--text)' }}>{p.label || `Point ${i + 1}`}</div>
             {p.detail && <div style={{ color: 'var(--text2)' }}>{p.detail}</div>}
-            <div style={{ color: 'var(--text3)', fontFamily: 'var(--font-mono)', fontSize: 11 }}>{p.lat.toFixed(5)}, {p.lng.toFixed(5)}{p.value != null ? ` · ${p.value}` : ''}</div>
+            <div style={{ color: 'var(--text3)', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>{p.lat.toFixed(5)}, {p.lng.toFixed(5)}{p.value != null ? ` · ${p.value}` : ''}</div>
           </div>
         ))}
       </div>
@@ -75,7 +75,7 @@ export default function MapArtifact({ data }: { data: MapData }) {
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
       <div ref={ref} style={{ height: '100%', width: '100%', background: 'var(--bg3)' }} />
       {offline && (
-        <div style={{ position: 'absolute', bottom: 8, left: 8, zIndex: 500, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 8px', fontSize: 11, color: 'var(--text3)' }}>
+        <div style={{ position: 'absolute', bottom: 8, left: 8, zIndex: 500, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 8px', fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
           Offline — basemap unavailable; markers shown.
         </div>
       )}

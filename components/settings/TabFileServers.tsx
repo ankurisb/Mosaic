@@ -152,11 +152,11 @@ export default function TabFileServers({ user, openTransport }: { user: SessionU
 
       {showForm && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginTop: 16, marginBottom: 16 }}>
-          <button onClick={closeForm} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 13, fontFamily: 'inherit', padding: 0, marginBottom: 16 }}>
+          <button onClick={closeForm} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-md)', fontFamily: 'inherit', padding: 0, marginBottom: 16 }}>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2L4 7l5 5"/></svg>
             Back to file servers
           </button>
-          <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 16 }}>{editing ? 'Edit file server' : 'Add file server'}</div>
+          <div style={{ fontWeight: 600, fontSize: 'var(--fs-xl)', marginBottom: 16 }}>{editing ? 'Edit file server' : 'Add file server'}</div>
           {error && <div style={{ marginBottom: 16 }}><Alert variant="error">{error}</Alert></div>}
           <Grid cols={2}>
             <Field label="Label *"><input style={INP} type="text" value={form.label} onChange={e => f('label', e.target.value)} placeholder="Plant A SMB Share" /></Field>
@@ -235,12 +235,12 @@ export default function TabFileServers({ user, openTransport }: { user: SessionU
       {!showForm && (loading ? (
         <div style={{ padding: 24, textAlign: 'center' }}><Spinner size={18} /></div>
       ) : servers.length === 0 ? (
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '48px 24px', textAlign: 'center', fontSize: 14, color: 'var(--text3)' }}>
+        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '48px 24px', textAlign: 'center', fontSize: 'var(--fs-lg)', color: 'var(--text3)' }}>
           No file servers configured. Add one above to let Mosaic read files from your network shares, SFTP servers, or S3 buckets.
         </div>
       ) : (
         <>
-          <input style={{ width: '100%', padding: '8px 12px', marginBottom: 10, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+          <input style={{ width: '100%', padding: '8px 12px', marginBottom: 10, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-md)', outline: 'none', boxSizing: 'border-box' }}
             placeholder="Search file servers..." value={fsSearch} onChange={e => { setFsSearch(e.target.value); setFsPage(1) }} />
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
             {fsPaged.map((s, i) => {
@@ -248,15 +248,15 @@ export default function TabFileServers({ user, openTransport }: { user: SessionU
             return (
               <div key={s.id} className="ds-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: i < servers.length - 1 ? '1px solid var(--border)' : 'none' }}>
                 <StatusDot status={tr ? (tr.ok ? 'healthy' : 'down') : 'unknown'} />
-                <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 'var(--radius-sm)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{s.transport.toUpperCase()}</span>
+                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, padding: '2px 7px', borderRadius: 'var(--radius-sm)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{s.transport.toUpperCase()}</span>
                 <div className="ds-main" style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>
                     {s.label} <Badge label={s.environment} color={ENV_COLOR(s.environment)} />
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text3)' }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                     {s.transport === 's3' ? (s.endpoint_url ? `${s.endpoint_url}/${s.bucket || ''}` : (s.bucket || '—')) : s.transport === 'sharepoint' ? (s.endpoint_url || '—') : s.host ? `${s.host}${s.share_path ? '/' + s.share_path : ''}` : (s.share_path || '—')} · {s.file_types}
                   </div>
-                  {tr && <div style={{ fontSize: 11, color: tr.ok ? 'var(--green-t)' : 'var(--red-t)', marginTop: 3 }}>{tr.ok ? (tr.latencyMs != null ? `✓ Connected · ${tr.latencyMs}ms` : '✓ Connected') : `✗ ${tr.message}`}</div>}
+                  {tr && <div style={{ fontSize: 'var(--fs-xs)', color: tr.ok ? 'var(--green-t)' : 'var(--red-t)', marginTop: 3 }}>{tr.ok ? (tr.latencyMs != null ? `✓ Connected · ${tr.latencyMs}ms` : '✓ Connected') : `✗ ${tr.message}`}</div>}
                 </div>
                 <div className="ds-actions" style={{ display: 'flex', gap: 6 }}>
                   <Btn size="sm" onClick={() => test(s.id)} disabled={testing === s.id}>{testing === s.id ? <Spinner size={11} /> : 'Test'}</Btn>
@@ -269,9 +269,9 @@ export default function TabFileServers({ user, openTransport }: { user: SessionU
           </div>
           {(
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 0 4px' }}>
-              <button onClick={() => setFsPage(p => Math.max(1, p - 1))} disabled={fsPage === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: fsPage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>←</button>
-              <span style={{ fontSize: 12, color: 'var(--text3)' }}>Page {fsPage} of {fsTotalPages}</span>
-              <button onClick={() => setFsPage(p => Math.min(fsTotalPages, p + 1))} disabled={fsPage === fsTotalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: fsPage === fsTotalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>→</button>
+              <button onClick={() => setFsPage(p => Math.max(1, p - 1))} disabled={fsPage === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: fsPage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>←</button>
+              <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Page {fsPage} of {fsTotalPages}</span>
+              <button onClick={() => setFsPage(p => Math.min(fsTotalPages, p + 1))} disabled={fsPage === fsTotalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: fsPage === fsTotalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>→</button>
             </div>
           )}
         </>

@@ -153,57 +153,57 @@ export default function DashboardsPage({ user }: { user: SessionUser }) {
         {/* Create form */}
         {showForm && (
           <div className="fade-in" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow-md)' }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 14 }}>New dashboard</div>
+            <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 14 }}>New dashboard</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
               <div>
-                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text2)', marginBottom: 5 }}>Name *</div>
+                <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text2)', marginBottom: 5 }}>Name *</div>
                 <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. OEE overview -- Line A"
-                  style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }} />
+                  style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }} />
               </div>
               <div>
-                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text2)', marginBottom: 5 }}>Auto-refresh</div>
+                <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text2)', marginBottom: 5 }}>Auto-refresh</div>
                 <select value={form.refresh_sec} onChange={e => setForm(p => ({ ...p, refresh_sec: Number(e.target.value) }))}
-                  style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit', cursor: 'pointer' }}>
+                  style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit', cursor: 'pointer' }}>
                   {REFRESH_OPTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
             </div>
             <div style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text2)', marginBottom: 5 }}>Description</div>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text2)', marginBottom: 5 }}>Description</div>
               <input value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
                 placeholder="What does this dashboard show?"
-                style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }} />
+                style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text2)', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-md)', color: 'var(--text2)', cursor: 'pointer' }}>
                 <input type="checkbox" checked={form.is_public} onChange={e => setForm(p => ({ ...p, is_public: e.target.checked }))} />
                 Visible to all users
               </label>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={create} disabled={saving || !form.name.trim()}
-                style={{ padding: '8px 16px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, cursor: saving || !form.name.trim() ? 'not-allowed' : 'pointer', opacity: saving || !form.name.trim() ? 0.5 : 1, fontFamily: 'inherit' }}>
+                style={{ padding: '8px 16px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, cursor: saving || !form.name.trim() ? 'not-allowed' : 'pointer', opacity: saving || !form.name.trim() ? 0.5 : 1, fontFamily: 'inherit' }}>
                 {saving ? 'Creating...' : 'Create & open'}
               </button>
-              <button onClick={() => setShowForm(false)} style={{ padding: '8px 16px', background: 'var(--surface)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+              <button onClick={() => setShowForm(false)} style={{ padding: '8px 16px', background: 'var(--surface)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
             </div>
           </div>
         )}
 
         {/* Dashboard grid */}
         {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 60, color: 'var(--text3)', fontSize: 13 }}>Loading dashboards...</div>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 60, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Loading dashboards...</div>
         ) : dashboards.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-            <div style={{ fontSize: 32, marginBottom: 12, opacity: 0.3 }}>
+            <div style={{ fontSize: 'var(--fs-4xl)', marginBottom: 12, opacity: 0.3 }}>
               <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" style={{ display: 'inline-block' }}>
                 <rect x="4" y="20" width="12" height="24" rx="2"/><rect x="18" y="12" width="12" height="32" rx="2"/><rect x="32" y="4" width="12" height="40" rx="2"/>
               </svg>
             </div>
-            <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }}>No dashboards yet</div>
-            <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 20 }}>Create your first dashboard to start visualising data from your connected sources.</div>
-            <button onClick={() => setShowForm(true)} style={{ padding: '8px 20px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Create dashboard</button>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }}>No dashboards yet</div>
+            <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginBottom: 20 }}>Create your first dashboard to start visualising data from your connected sources.</div>
+            <button onClick={() => setShowForm(true)} style={{ padding: '8px 20px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Create dashboard</button>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
@@ -220,28 +220,28 @@ export default function DashboardsPage({ user }: { user: SessionUser }) {
                 onMouseEnter={e => { e.currentTarget.style.boxShadow = 'var(--shadow-md)'; e.currentTarget.style.transform = 'translateY(-1px)' }}
                 onMouseLeave={e => { e.currentTarget.style.boxShadow = 'var(--shadow)'; e.currentTarget.style.transform = 'none' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.4, flex: 1, marginRight: 8 }}>{d.name}</div>
+                  <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', lineHeight: 1.4, flex: 1, marginRight: 8 }}>{d.name}</div>
                   <button onClick={e => { e.stopPropagation(); deleteDash(d.id, d.name) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 16, padding: '0 2px', lineHeight: 1, flexShrink: 0 }}></button>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 'var(--fs-xl)', padding: '0 2px', lineHeight: 1, flexShrink: 0 }}></button>
                 </div>
-                {d.description && <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10, lineHeight: 1.5 }}>{d.description}</div>}
+                {d.description && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 10, lineHeight: 1.5 }}>{d.description}</div>}
 
                 {/* Query-built dashboards: a clean badge + connection. The full SQL,
                     created date and link live in the "Queries" table (header button),
                     not crammed into the card. */}
                 {d.source_kind === 'superset_query' && (
                   <div onClick={e => e.stopPropagation()} style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
+                    <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
                       Built from query
                     </span>
                     {d.source_connection && (
-                      <span style={{ fontSize: 11, color: 'var(--text3)' }}>on {d.source_connection}</span>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>on {d.source_connection}</span>
                     )}
                     {supersetStatus?.url && d.superset_dashboard_id != null && (
                       <a
                         href={`${supersetStatus.url.replace(/\/$/, '')}/superset/dashboard/${d.superset_dashboard_id}/`}
                         target="_blank" rel="noopener noreferrer"
-                        style={{ fontSize: 11, color: 'var(--blue-t)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, marginLeft: 'auto' }}
+                        style={{ fontSize: 'var(--fs-xs)', color: 'var(--blue-t)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, marginLeft: 'auto' }}
                       >
                         open in Superset
                         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14L21 3"/></svg>
@@ -250,18 +250,18 @@ export default function DashboardsPage({ user }: { user: SessionUser }) {
                   </div>
                 )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" style={{ marginRight: 3, verticalAlign: 'middle' }}><rect x="1" y="2" width="4" height="3" rx=".5"/><rect x="5.5" y="5" width="3.5" height="3" rx=".5"/><rect x="1" y="6" width="3" height="2" rx=".5"/></svg>
                     {d.panel_count} panel{d.panel_count !== 1 ? 's' : ''}
                   </span>
-                  <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" style={{ marginRight: 3, verticalAlign: 'middle' }}><circle cx="5" cy="5" r="4"/><path d="M5 3v2.5l1.5 1"/></svg>
                     {fmt(d.refresh_sec)}
                   </span>
                   {d.is_public && (
-                    <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg)', color: 'var(--blue-t)', border: '1px solid rgba(37,99,235,.2)' }}>Public</span>
+                    <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, padding: '1px 6px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg)', color: 'var(--blue-t)', border: '1px solid rgba(37,99,235,.2)' }}>Public</span>
                   )}
-                  <span style={{ fontSize: 11, color: 'var(--text4)', marginLeft: 'auto' }}>{timeAgo(d.updated_at)}</span>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginLeft: 'auto' }}>{timeAgo(d.updated_at)}</span>
                 </div>
 
                 {/* Superset link row — only for native/embed dashboards, not query-built
@@ -270,19 +270,19 @@ export default function DashboardsPage({ user }: { user: SessionUser }) {
                 <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }} onClick={e => e.stopPropagation()}>
                   {d.superset_embed_uuid ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                         <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" style={{ marginRight: 3, verticalAlign: 'middle', color: 'var(--green)' }}><polyline points="1.5 5 4 7.5 8.5 2.5"/></svg>
                         Mosaic Analytics linked
                       </span>
                       {isAdmin && (
-                        <button onClick={() => unlinkSuperset(d.id)} style={{ fontSize: 10, color: 'var(--text4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>unlink</button>
+                        <button onClick={() => unlinkSuperset(d.id)} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>unlink</button>
                       )}
                     </div>
                   ) : isAdmin ? (
                     linkingId === d.id ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
                         <select
-                          style={{ flex: 1, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '3px 6px', fontSize: 11, color: 'var(--text)', fontFamily: 'inherit', outline: 'none' }}
+                          style={{ flex: 1, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '3px 6px', fontSize: 'var(--fs-xs)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none' }}
                           defaultValue=""
                           onChange={e => { if (e.target.value) linkSuperset(d.id, Number(e.target.value)) }}
                           disabled={linkLoading}
@@ -292,12 +292,12 @@ export default function DashboardsPage({ user }: { user: SessionUser }) {
                             <option key={s.id} value={s.id}>{s.title}</option>
                           ))}
                         </select>
-                        <button onClick={() => setLinkingId(null)} style={{ fontSize: 10, color: 'var(--text4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>cancel</button>
+                        <button onClick={() => setLinkingId(null)} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>cancel</button>
                       </div>
                     ) : (
                       <button
                         onClick={() => { setLinkingId(d.id); if (supersetDashboards.length === 0) fetchSupersetDashboards() }}
-                        style={{ fontSize: 11, color: 'var(--text3)', background: 'none', border: '1px dashed var(--border2)', borderRadius: 'var(--radius-sm)', padding: '2px 8px', cursor: 'pointer', fontFamily: 'inherit' }}
+                        style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', background: 'none', border: '1px dashed var(--border2)', borderRadius: 'var(--radius-sm)', padding: '2px 8px', cursor: 'pointer', fontFamily: 'inherit' }}
                       >
                         + Link Mosaic Analytics
                       </button>
@@ -330,7 +330,7 @@ export default function DashboardsPage({ user }: { user: SessionUser }) {
 
       {/* Toast */}
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: 'var(--text)', color: 'var(--bg)', padding: '9px 18px', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 999 }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: 'var(--text)', color: 'var(--bg)', padding: '9px 18px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 999 }}>{toast}</div>
       )}
     </div>
     </AppShell>

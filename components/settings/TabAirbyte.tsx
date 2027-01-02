@@ -50,14 +50,14 @@ export default function TabAirbyte({ user, openConnector }: { user: SessionUser;
       {user.role === 'admin' && (
         <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
           {!airbyteIsCloud && (
-            <a href="/connectors" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: 'var(--text)', textDecoration: 'none', fontWeight: 500 }}>
+            <a href="/connectors" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 'var(--fs-sm)', cursor: 'pointer', whiteSpace: 'nowrap', color: 'var(--text)', textDecoration: 'none', fontWeight: 500 }}>
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="3.5" cy="7" r="2"/><circle cx="10.5" cy="3.5" r="2"/><circle cx="10.5" cy="10.5" r="2"/><path d="M5.3 6.1l3.4-1.6M5.3 7.9l3.4 1.6"/></svg>
               Build one with AI
             </a>
           )}
           {airbyteCount === 0 && (
             <button onClick={() => setShowAirbyteForm(true)}
-              style={{ padding: '7px 14px', borderRadius: 999, border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit' }}>
+              style={{ padding: '7px 14px', borderRadius: 999, border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 'var(--fs-sm)', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit' }}>
               + Connect engine
             </button>
           )}
@@ -69,10 +69,10 @@ export default function TabAirbyte({ user, openConnector }: { user: SessionUser;
             <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, borderRadius: 6, background: 'color-mix(in srgb, var(--accent-fg) 12%, transparent)' }}>
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--accent-fg)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2.5" y="6.5" width="9" height="6" rx="1.2"/><path d="M4.5 6.5V4.5a2.5 2.5 0 0 1 5 0v2"/></svg>
             </span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>AI custom connectors</span>
-            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--accent-fg)', background: 'color-mix(in srgb, var(--accent-fg) 10%, transparent)', padding: '2px 7px', borderRadius: 999 }}>Enterprise</span>
+            <span style={{ fontSize: 'var(--fs-md)', fontWeight: 700, color: 'var(--text)' }}>AI custom connectors</span>
+            <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--accent-fg)', background: 'color-mix(in srgb, var(--accent-fg) 10%, transparent)', padding: '2px 7px', borderRadius: 999 }}>Enterprise</span>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.6 }}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.6 }}>
             Build a connector to <em>any</em> source — including your proprietary and internal systems — by describing it in plain language. Available on the self-hosted Enterprise edition, where connectors are built and run entirely within your network. The standard catalog of 300+ connectors is available here.
           </div>
         </div>
@@ -106,7 +106,7 @@ function AbStatusBadge({ status }: { status: string }) {
     running: ['var(--blue-bg)','var(--blue-t)'], pending: ['var(--amber-bg)','var(--amber-t)'],
   }
   const [bg,fg] = map[s] || ['var(--bg4)','var(--text3)']
-  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 10, fontWeight: 600, background: bg, color: fg }}>{status || '—'}</span>
+  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 'var(--fs-2xs)', fontWeight: 600, background: bg, color: fg }}>{status || '—'}</span>
 }
 
 function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnector }: { user: SessionUser; showForm: boolean; setShowForm: (v: boolean) => void; onCountChange?: (n: number) => void; openConnector?: { name: string; nonce: number } | null }) {
@@ -354,15 +354,15 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
   return (
     <div>
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 9999, padding: '10px 18px', borderRadius: 10, background: toast.ok ? 'var(--green-bg)' : 'var(--red-bg)', border: `1px solid ${toast.ok ? 'color-mix(in srgb, var(--green-t) 35%, transparent)' : 'color-mix(in srgb, var(--red-t) 35%, transparent)'}`, color: toast.ok ? 'var(--green-t)' : 'var(--red-t)', fontSize: 13, fontWeight: 500, boxShadow: '0 4px 20px rgba(0,0,0,.12)' }}>
+        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 9999, padding: '10px 18px', borderRadius: 10, background: toast.ok ? 'var(--green-bg)' : 'var(--red-bg)', border: `1px solid ${toast.ok ? 'color-mix(in srgb, var(--green-t) 35%, transparent)' : 'color-mix(in srgb, var(--red-t) 35%, transparent)'}`, color: toast.ok ? 'var(--green-t)' : 'var(--red-t)', fontSize: 'var(--fs-md)', fontWeight: 500, boxShadow: '0 4px 20px rgba(0,0,0,.12)' }}>
           {toast.msg}
         </div>
       )}
 
-      {loading && <div style={{ padding: '20px 0', color: 'var(--text3)', fontSize: 13 }}>Loading…</div>}
+      {loading && <div style={{ padding: '20px 0', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Loading…</div>}
 
       {!loading && instances.length === 0 && (
-        <div style={{ padding: '28px 20px', background: 'var(--bg3)', borderRadius: 10, textAlign: 'center', fontSize: 13, color: 'var(--text3)', marginTop: 12 }}>
+        <div style={{ padding: '28px 20px', background: 'var(--bg3)', borderRadius: 10, textAlign: 'center', fontSize: 'var(--fs-md)', color: 'var(--text3)', marginTop: 12 }}>
           No connector engine connected. Start it with <code style={{ background: 'var(--bg4)', padding: '1px 5px', borderRadius: 4, fontFamily: 'var(--font-mono)' }}>docker compose up -d</code> then click "+ Connect engine" above.
         </div>
       )}
@@ -381,12 +381,12 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                 <svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round"><polygon points="11,2 14,8 20,9 16,14 17,20 11,17 5,20 6,14 2,9 8,8"/></svg>
               </div>
               <div className="ds-main" style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 13 }}>{displayEngineLabel(inst.label)}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontWeight: 600, fontSize: 'var(--fs-md)' }}>{displayEngineLabel(inst.label)}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {inst.url}{inst.workspace_id ? ` · ws:${inst.workspace_id.slice(0,8)}` : ''}
                 </div>
               </div>
-              {ps && ps !== 'loading' && <span style={{ fontSize: 11, color: (ps as any).ok ? 'var(--green-t)' : 'var(--red-t)', fontWeight: 500 }}>{(ps as any).msg}</span>}
+              {ps && ps !== 'loading' && <span style={{ fontSize: 'var(--fs-xs)', color: (ps as any).ok ? 'var(--green-t)' : 'var(--red-t)', fontWeight: 500 }}>{(ps as any).msg}</span>}
               {ps === 'loading' && <Spinner size={12} />}
               <div className="ds-actions" style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flexShrink: 0 }}>
                 <Btn size="sm" onClick={() => ping(inst.id)} disabled={ps === 'loading'}>Test</Btn>
@@ -404,10 +404,10 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
 
             {isExp && (
               <div style={{ borderTop: '1px solid var(--border)' }}>
-                {pipelinesLoading[inst.id] && <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}><Spinner size={14} /> Loading pipelines…</div>}
+                {pipelinesLoading[inst.id] && <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}><Spinner size={14} /> Loading pipelines…</div>}
 
                 {pipes && pipes.length === 0 && (
-                  <div style={{ padding: '24px 18px', textAlign: 'center', fontSize: 13, color: 'var(--text3)' }}>
+                  <div style={{ padding: '24px 18px', textAlign: 'center', fontSize: 'var(--fs-md)', color: 'var(--text3)' }}>
                     No pipelines configured yet.
                     {isAdmin && inst.workspace_id && <> Click <strong>+ Add source</strong> to create your first pipeline.</>}
                     {!inst.workspace_id && <> Click <strong>Discover WS</strong> first.</>}
@@ -428,19 +428,19 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 140 }}>
                             <AbIcon name={p.sourceType || p.sourceName} size={28} />
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.sourceName || p.name}</div>
-                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{p.sourceType}</div>
+                              <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.sourceName || p.name}</div>
+                              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{p.sourceType}</div>
                             </div>
                           </div>
-                          <div style={{ color: 'var(--text4)', fontSize: 13, flexShrink: 0 }}>→</div>
+                          <div style={{ color: 'var(--text4)', fontSize: 'var(--fs-md)', flexShrink: 0 }}>→</div>
                           <div style={{ flex: 1, minWidth: 100 }}>
-                            <div style={{ fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.destinationName}</div>
-                            <div style={{ fontSize: 11, color: 'var(--text3)' }}>{p.destinationType}</div>
+                            <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.destinationName}</div>
+                            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{p.destinationType}</div>
                           </div>
-                          <div style={{ fontSize: 11, color: 'var(--text3)', whiteSpace: 'nowrap', textAlign: 'right', minWidth: 90 }}>
+                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', whiteSpace: 'nowrap', textAlign: 'right', minWidth: 90 }}>
                             <div>{fmtRelTime(lastJob?.createdAt ?? null)}</div>
                             {lastJob?.recordsSynced != null && <div style={{ color: 'var(--text4)' }}>{lastJob.recordsSynced.toLocaleString()} rec</div>}
-                            <div style={{ fontSize: 10, color: 'var(--text4)' }}>{schedLabel}</div>
+                            <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>{schedLabel}</div>
                           </div>
                           <AbStatusBadge status={lastJob?.status || p.status} />
                           <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
@@ -450,33 +450,33 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                         </div>
                       )
                     })}
-                    <button onClick={() => loadPipelines(inst.id, true)} style={{ alignSelf: 'flex-end', fontSize: 11, color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 6px' }}>↻ Refresh</button>
+                    <button onClick={() => loadPipelines(inst.id, true)} style={{ alignSelf: 'flex-end', fontSize: 'var(--fs-xs)', color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 6px' }}>↻ Refresh</button>
                   </div>
                 )}
 
                 {!pipelinesLoading[inst.id] && (
                   <div style={{ borderTop: '1px solid var(--border)', padding: '8px 16px' }}>
-                    <button onClick={() => setShowAdvanced(p => ({ ...p, [inst.id]: !p[inst.id] }))} style={{ fontSize: 11, color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'inherit' }}>
+                    <button onClick={() => setShowAdvanced(p => ({ ...p, [inst.id]: !p[inst.id] }))} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'inherit' }}>
                       {isAdv ? '▾' : '▸'} Advanced view
                     </button>
                     {isAdv && (
                       <div style={{ marginTop: 12 }}>
                         <div style={{ display: 'flex', gap: 4, marginBottom: 8, overflowX: 'auto' }}>
                           {(['sources','destinations','connections','jobs'] as const).map(t => (
-                            <button key={t} onClick={() => switchTab(inst.id, t)} style={{ padding: '3px 12px', borderRadius: 999, border: 'none', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', fontWeight: curTab === t ? 600 : 400, background: curTab === t ? 'var(--accent-bg)' : 'transparent', color: curTab === t ? 'var(--accent-fg)' : 'var(--text3)', whiteSpace: 'nowrap' }}>{t.charAt(0).toUpperCase() + t.slice(1)}</button>
+                            <button key={t} onClick={() => switchTab(inst.id, t)} style={{ padding: '3px 12px', borderRadius: 999, border: 'none', fontSize: 'var(--fs-xs)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: curTab === t ? 600 : 400, background: curTab === t ? 'var(--accent-bg)' : 'transparent', color: curTab === t ? 'var(--accent-fg)' : 'var(--text3)', whiteSpace: 'nowrap' }}>{t.charAt(0).toUpperCase() + t.slice(1)}</button>
                           ))}
                         </div>
                         {curTab === 'sources' && (
                           <div>
-                            {sources[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}><Spinner size={11} /> Loading…</div>}
-                            {sources[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}>No sources.</div>}
+                            {sources[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}><Spinner size={11} /> Loading…</div>}
+                            {sources[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>No sources.</div>}
                             {sources[inst.id] && sources[inst.id]!.length > 0 && (
                               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                <thead><tr>{['Source','Type',''].map(h => <th key={h} style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text4)', padding: '6px 12px', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>{h}</th>)}</tr></thead>
+                                <thead><tr>{['Source','Type',''].map(h => <th key={h} style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text4)', padding: '6px 12px', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>{h}</th>)}</tr></thead>
                                 <tbody>{sources[inst.id]!.map((s, i) => (
                                   <tr key={s.sourceId || s.id || i}>
-                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><AbIcon name={s.sourceName || s.sourceType || s.name} size={20} /><div style={{ fontSize: 12, fontWeight: 500 }}>{s.name}</div></div></td>
-                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--text3)' }}>{s.sourceName || s.sourceType || '—'}</td>
+                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><AbIcon name={s.sourceName || s.sourceType || s.name} size={20} /><div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500 }}>{s.name}</div></div></td>
+                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{s.sourceName || s.sourceType || '—'}</td>
                                     <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>{isAdmin && <Btn size="sm" variant="danger" onClick={() => deleteSource(inst.id, s.sourceId || s.id || '')}>Delete</Btn>}</td>
                                   </tr>
                                 ))}</tbody>
@@ -486,15 +486,15 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                         )}
                         {curTab === 'destinations' && (
                           <div>
-                            {dests[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}><Spinner size={11} /> Loading…</div>}
-                            {dests[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}>No destinations.</div>}
+                            {dests[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}><Spinner size={11} /> Loading…</div>}
+                            {dests[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>No destinations.</div>}
                             {dests[inst.id] && dests[inst.id]!.length > 0 && (
                               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                <thead><tr>{['Name','Type'].map(h => <th key={h} style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text4)', padding: '6px 12px', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>{h}</th>)}</tr></thead>
+                                <thead><tr>{['Name','Type'].map(h => <th key={h} style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text4)', padding: '6px 12px', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>{h}</th>)}</tr></thead>
                                 <tbody>{dests[inst.id]!.map((d, i) => (
                                   <tr key={d.destinationId || d.id || i}>
-                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 12, fontWeight: 500 }}>{d.name}</td>
-                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--text3)' }}>{d.destinationType || d.destinationName || '—'}</td>
+                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-sm)', fontWeight: 500 }}>{d.name}</td>
+                                    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{d.destinationType || d.destinationName || '—'}</td>
                                   </tr>
                                 ))}</tbody>
                               </table>
@@ -503,17 +503,17 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                         )}
                         {curTab === 'connections' && (
                           <div>
-                            {conns2[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}><Spinner size={11} /> Loading…</div>}
-                            {conns2[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}>No connections.</div>}
+                            {conns2[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}><Spinner size={11} /> Loading…</div>}
+                            {conns2[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>No connections.</div>}
                             {conns2[inst.id] && conns2[inst.id]!.length > 0 && (
                               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                <thead><tr>{['Connection','Schedule','Status',''].map(h => <th key={h} style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text4)', padding: '6px 12px', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>{h}</th>)}</tr></thead>
+                                <thead><tr>{['Connection','Schedule','Status',''].map(h => <th key={h} style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text4)', padding: '6px 12px', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>{h}</th>)}</tr></thead>
                                 <tbody>{conns2[inst.id]!.map((c, i) => {
                                   const cid = c.connectionId || c.id || ''
                                   return (
                                     <tr key={cid || i}>
-                                      <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 12, fontWeight: 500 }}>{c.name}</td>
-                                      <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{(c.schedule as any)?.scheduleType || 'manual'}</td>
+                                      <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-sm)', fontWeight: 500 }}>{c.name}</td>
+                                      <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{(c.schedule as any)?.scheduleType || 'manual'}</td>
                                       <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}><AbStatusBadge status={c.status} /></td>
                                       <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>{isAdmin && <Btn size="sm" onClick={() => triggerSync(inst.id, cid)} disabled={syncing === cid}>{syncing === cid ? <Spinner size={10} /> : 'Sync'}</Btn>}</td>
                                     </tr>
@@ -525,8 +525,8 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                         )}
                         {curTab === 'jobs' && (
                           <div>
-                            {jobs2[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}><Spinner size={11} /> Loading…</div>}
-                            {jobs2[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 12 }}>No recent jobs.</div>}
+                            {jobs2[inst.id] === null && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}><Spinner size={11} /> Loading…</div>}
+                            {jobs2[inst.id]?.length === 0 && <div style={{ padding: 16, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>No recent jobs.</div>}
                             {jobs2[inst.id] && jobs2[inst.id]!.map((j, i) => {
                               const jj = normaliseJob(j) as any
                               const createdMs = (jj.createdAt||0) > 1e12 ? jj.createdAt : (jj.createdAt||0)*1000
@@ -535,8 +535,8 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                               return (
                                 <div key={jj.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
                                   <div style={{ flex: 1 }}>
-                                    <div style={{ fontSize: 12, fontWeight: 500 }}>Job #{jj.id}</div>
-                                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 1 }}>{createdMs ? new Date(createdMs).toLocaleString() : '—'}{durSec !== null ? ` · ${durSec >= 60 ? Math.floor(durSec/60)+'m '+durSec%60+'s' : durSec+'s'}` : ''}</div>
+                                    <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500 }}>Job #{jj.id}</div>
+                                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 1 }}>{createdMs ? new Date(createdMs).toLocaleString() : '—'}{durSec !== null ? ` · ${durSec >= 60 ? Math.floor(durSec/60)+'m '+durSec%60+'s' : durSec+'s'}` : ''}</div>
                                   </div>
                                   <AbStatusBadge status={jj.status} />
                                   {isAdmin && isRunning && <Btn size="sm" variant="danger" onClick={() => cancelJob(inst.id, jj.id)} disabled={cancelling === String(jj.id)}>{cancelling === String(jj.id) ? <Spinner size={10}/> : 'Cancel'}</Btn>}
@@ -560,16 +560,16 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', borderRadius: 14, width: 540, maxWidth: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,.3)' }}>
             <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>Add data source</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>Step {wizardStep} of 2 — {wizardStep === 1 ? 'Choose connector' : 'Configure source'}</div>
+                <div style={{ fontWeight: 700, fontSize: 'var(--fs-lg)' }}>Add data source</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 2 }}>Step {wizardStep} of 2 — {wizardStep === 1 ? 'Choose connector' : 'Configure source'}</div>
               </div>
-              <button onClick={() => setShowWizard(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--border)', background: 'var(--bg)', fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+              <button onClick={() => setShowWizard(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--border)', background: 'var(--bg)', fontSize: 'var(--fs-lg)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
             </div>
 
             {wizardStep === 1 && (
               <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 16 }}>
                 <input placeholder="Search 300+ connectors..." value={defSearch} onChange={e => setDefSearch(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 13, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', marginBottom: 12, boxSizing: 'border-box' }} autoFocus />
+                  style={{ width: '100%', padding: '8px 12px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', marginBottom: 12, boxSizing: 'border-box' }} autoFocus />
                 {defsLoading && <div style={{ textAlign: 'center', padding: 24, color: 'var(--text3)' }}><Spinner size={16} /> Loading connectors…</div>}
                 {!defsLoading && catalogNotice && (
                   <div style={{ padding: '18px 20px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 10, display: 'flex', gap: 14, alignItems: 'flex-start' }}>
@@ -577,8 +577,8 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 10h-1V7A5 5 0 0 0 7 7v3H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z"/></svg>
                     </div>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Connector catalog is self-hosted only</div>
-                      <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.6 }}>{catalogNotice}</div>
+                      <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Connector catalog is self-hosted only</div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.6 }}>{catalogNotice}</div>
                     </div>
                   </div>
                 )}
@@ -590,10 +590,10 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                         onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--blue)')}
                         onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)')}>
                         <AbIcon name={def.name} size={24} />
-                        <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text)' }}>{def.name}</span>
+                        <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text)' }}>{def.name}</span>
                       </button>
                     ))}
-                    {filteredDefs.length === 0 && <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 24, color: 'var(--text3)', fontSize: 13 }}>No connectors found</div>}
+                    {filteredDefs.length === 0 && <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 24, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>No connectors found</div>}
                   </div>
                 )}
               </div>
@@ -606,12 +606,12 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
                   <>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
                       <AbIcon name={selectedDef?.name} size={32} />
-                      <div style={{ fontWeight: 600, fontSize: 14 }}>{selectedDef?.name}</div>
+                      <div style={{ fontWeight: 600, fontSize: 'var(--fs-lg)' }}>{selectedDef?.name}</div>
                     </div>
                     <div style={{ marginBottom: 16 }}>
-                      <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Source name *</label>
+                      <label style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Source name *</label>
                       <input value={sourceName} onChange={e => setSourceName(e.target.value)} placeholder={`My ${selectedDef?.name}`}
-                        style={{ width: '100%', padding: '8px 11px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 13, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
+                        style={{ width: '100%', padding: '8px 11px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
                     </div>
                     <ObjectFields
                       schema={sourceSpec as Schema}
@@ -635,11 +635,11 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
         <div onClick={e => { if (e.target === e.currentTarget) { setShowForm(false); setEditing(null); setForm(AB_EMPTY) } }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', borderRadius: 14, padding: 28, width: 420, maxWidth: '100%', boxShadow: '0 20px 60px rgba(0,0,0,.3)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ fontWeight: 700, fontSize: 16 }}>{editing ? 'Edit connector engine' : 'Connect connector engine'}</div>
-              <button onClick={() => { setShowForm(false); setEditing(null); setForm(AB_EMPTY) }} style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--border)', background: 'var(--bg)', fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+              <div style={{ fontWeight: 700, fontSize: 'var(--fs-xl)' }}>{editing ? 'Edit connector engine' : 'Connect connector engine'}</div>
+              <button onClick={() => { setShowForm(false); setEditing(null); setForm(AB_EMPTY) }} style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--border)', background: 'var(--bg)', fontSize: 'var(--fs-lg)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
             </div>
-            <div style={{ padding: '8px 12px', background: 'var(--green-bg)', borderRadius: 8, fontSize: 12, color: 'var(--green-t)', lineHeight: 1.5, marginBottom: 16, border: '1px solid color-mix(in srgb, var(--green-t) 35%, transparent)' }}>
-              <strong>Docker (recommended)</strong> — use Username: <code style={{fontFamily:'var(--font-mono)'}}>airbyte</code> / Password: <code style={{fontFamily:'var(--font-mono)'}}>password</code><br/>
+            <div style={{ padding: '8px 12px', background: 'var(--green-bg)', borderRadius: 8, fontSize: 'var(--fs-sm)', color: 'var(--green-t)', lineHeight: 1.5, marginBottom: 16, border: '1px solid color-mix(in srgb, var(--green-t) 35%, transparent)' }}>
+              <strong>Docker (recommended)</strong> — use Username: <code style={{fontFamily: 'var(--font-mono)'}}>airbyte</code> / Password: <code style={{fontFamily: 'var(--font-mono)'}}>password</code><br/>
               <strong>Kubernetes</strong> — use the email + password from your engine&apos;s local credentials, plus Client ID &amp; Secret below.<br/>
               <strong>Hosted engine</strong> — enter the engine URL plus the Client ID &amp; Secret from its application settings. Standard 300+ connectors; AI custom connectors are Enterprise (self-hosted) only.
             </div>
@@ -652,13 +652,13 @@ function AirbyteSection({ user, showForm, setShowForm, onCountChange, openConnec
               { key: 'client_secret', label: 'Client Secret',    ph: editing ? '(unchanged)' : 'abctl only', type: 'password', hint: editing ? 'Leave blank to keep existing' : 'OAuth2 client secret' },
             ] as const).map(f => (
               <div key={f.key} style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>{f.label}{(f as any).req && <span style={{ color: 'var(--red-t)' }}> *</span>}</label>
+                <label style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>{f.label}{(f as any).req && <span style={{ color: 'var(--red-t)' }}> *</span>}</label>
                 <input type={f.type} value={form[f.key as keyof typeof form]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} placeholder={f.ph}
-                  style={{ width: '100%', padding: '8px 11px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 13, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none' }} />
-                {f.hint && <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 3 }}>{f.hint}</div>}
+                  style={{ width: '100%', padding: '8px 11px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none' }} />
+                {f.hint && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 3 }}>{f.hint}</div>}
               </div>
             ))}
-            <div style={{ padding: '10px 12px', background: 'var(--blue-bg)', borderRadius: 8, fontSize: 12, color: 'var(--blue-t)', lineHeight: 1.6, marginBottom: 20 }}>
+            <div style={{ padding: '10px 12px', background: 'var(--blue-bg)', borderRadius: 8, fontSize: 'var(--fs-sm)', color: 'var(--blue-t)', lineHeight: 1.6, marginBottom: 20 }}>
               Run <code style={{ fontFamily: 'var(--font-mono)', background: 'rgba(37,99,235,.12)', padding: '1px 5px', borderRadius: 4 }}>docker compose up -d</code> in your connector-engine directory.
             </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -705,16 +705,16 @@ function WorkspaceSelector({ instanceId, onChange }: { instanceId: string; onCha
 
   return (
     <div style={{ borderTop: '1px solid var(--border)', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>Workspace</span>
+      <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>Workspace</span>
       <select
         value={active.id}
         onChange={e => pick(e.target.value)}
         disabled={saving}
-        style={{ fontSize: 12.5, padding: '5px 10px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer', maxWidth: 320 }}
+        style={{ fontSize: 'var(--fs-sm)', padding: '5px 10px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer', maxWidth: 320 }}
       >
         {workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
       </select>
-      <span style={{ fontSize: 11, color: 'var(--text4)' }}>
+      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>
         {saving ? 'Switching…' : `Mosaic reads sources & connections from this workspace (${workspaces.length} available)`}
       </span>
     </div>
@@ -765,19 +765,19 @@ function CustomConnectorsList({ instanceId, isCloud }: { instanceId: string; isC
     setBusy(null)
   }
 
-  if (items === null) return <div style={{ padding: '10px 18px', fontSize: 12, color: 'var(--text4)', borderTop: '1px solid var(--border)' }}>Loading custom connectors…</div>
+  if (items === null) return <div style={{ padding: '10px 18px', fontSize: 'var(--fs-sm)', color: 'var(--text4)', borderTop: '1px solid var(--border)' }}>Loading custom connectors…</div>
   if (items.length === 0 && !err) return null // nothing built yet — keep the card clean
 
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const pageItems = items.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
-  const th: React.CSSProperties = { textAlign: 'left', fontSize: 10, fontWeight: 600, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.05em', padding: '6px 10px' }
-  const td: React.CSSProperties = { fontSize: 13, color: 'var(--text)', padding: '8px 10px', borderTop: '1px solid var(--border)' }
+  const th: React.CSSProperties = { textAlign: 'left', fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.05em', padding: '6px 10px' }
+  const td: React.CSSProperties = { fontSize: 'var(--fs-md)', color: 'var(--text)', padding: '8px 10px', borderTop: '1px solid var(--border)' }
 
   return (
     <div style={{ borderTop: '1px solid var(--border)', padding: '12px 16px 14px' }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>Custom connectors</div>
-      {err && <div style={{ fontSize: 12, color: 'var(--red)', marginBottom: 8 }}>{err}</div>}
+      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>Custom connectors</div>
+      {err && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--red)', marginBottom: 8 }}>{err}</div>}
       <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
         <thead>
           <tr>
@@ -791,7 +791,7 @@ function CustomConnectorsList({ instanceId, isCloud }: { instanceId: string; isC
             <tr key={item.id}>
               <td style={{ ...td, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</td>
               <td style={td}>
-                <span style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', padding: '2px 8px', borderRadius: 999,
+                <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', padding: '2px 8px', borderRadius: 999,
                   background: item.status === 'published' ? 'var(--green-bg)' : 'var(--amber-t)',
                   color: item.status === 'published' ? 'var(--green)' : 'var(--text2)' }}>
                   {item.status}
@@ -799,10 +799,10 @@ function CustomConnectorsList({ instanceId, isCloud }: { instanceId: string; isC
               </td>
               <td style={{ ...td, textAlign: 'right' }}>
                 <div style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
-                  {item.status === 'published' && <button onClick={() => setSync(item)} style={{ fontSize: 12, color: 'var(--blue)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>Set up sync</button>}
-                  {item.status === 'draft' && <a href="/connectors" style={{ fontSize: 12, color: 'var(--blue)', textDecoration: 'none' }}>Resume</a>}
+                  {item.status === 'published' && <button onClick={() => setSync(item)} style={{ fontSize: 'var(--fs-sm)', color: 'var(--blue)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>Set up sync</button>}
+                  {item.status === 'draft' && <a href="/connectors" style={{ fontSize: 'var(--fs-sm)', color: 'var(--blue)', textDecoration: 'none' }}>Resume</a>}
                   <button onClick={() => remove(item)} disabled={busy === item.id}
-                    style={{ fontSize: 12, color: 'var(--red)', background: 'none', border: 'none', cursor: busy === item.id ? 'default' : 'pointer', padding: 0, opacity: busy === item.id ? 0.5 : 1, fontFamily: 'inherit' }}>
+                    style={{ fontSize: 'var(--fs-sm)', color: 'var(--red)', background: 'none', border: 'none', cursor: busy === item.id ? 'default' : 'pointer', padding: 0, opacity: busy === item.id ? 0.5 : 1, fontFamily: 'inherit' }}>
                     {busy === item.id ? '…' : 'Delete'}
                   </button>
                 </div>
@@ -813,11 +813,11 @@ function CustomConnectorsList({ instanceId, isCloud }: { instanceId: string; isC
       </table>
       {totalPages > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
-          <span style={{ fontSize: 11, color: 'var(--text4)' }}>Page {safePage} of {totalPages}</span>
+          <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>Page {safePage} of {totalPages}</span>
           <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={safePage === 1}
-            style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: safePage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12, opacity: safePage === 1 ? 0.5 : 1 }}>&larr;</button>
+            style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: safePage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)', opacity: safePage === 1 ? 0.5 : 1 }}>&larr;</button>
           <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={safePage === totalPages}
-            style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: safePage === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12, opacity: safePage === totalPages ? 0.5 : 1 }}>&rarr;</button>
+            style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: safePage === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)', opacity: safePage === totalPages ? 0.5 : 1 }}>&rarr;</button>
         </div>
       )}
       {sync && <SetUpSyncModal connector={sync} instanceId={instanceId} onClose={() => setSync(null)} onDone={() => { setSync(null); load() }} />}
@@ -888,34 +888,34 @@ function SetUpSyncModal({ connector, instanceId, onClose, onDone }: { connector:
 
   const overlay: React.CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }
   const modal: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '22px 24px', width: 480, maxWidth: '90vw', boxShadow: '0 8px 32px rgba(0,0,0,.2)' }
-  const btnP: React.CSSProperties = { height: 36, padding: '0 16px', borderRadius: 'var(--radius-sm)', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', background: 'var(--blue)', color: '#fff', border: 'none', cursor: 'pointer' }
-  const btnG: React.CSSProperties = { height: 36, padding: '0 16px', borderRadius: 'var(--radius-sm)', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', background: 'var(--bg)', color: 'var(--text2)', border: '1px solid var(--border2)', cursor: 'pointer' }
-  const field: React.CSSProperties = { width: '100%', height: 36, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 13, padding: '0 12px', outline: 'none', boxSizing: 'border-box' }
+  const btnP: React.CSSProperties = { height: 36, padding: '0 16px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-md)', fontWeight: 500, fontFamily: 'inherit', background: 'var(--blue)', color: '#fff', border: 'none', cursor: 'pointer' }
+  const btnG: React.CSSProperties = { height: 36, padding: '0 16px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-md)', fontWeight: 500, fontFamily: 'inherit', background: 'var(--bg)', color: 'var(--text2)', border: '1px solid var(--border2)', cursor: 'pointer' }
+  const field: React.CSSProperties = { width: '100%', height: 36, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 'var(--fs-md)', padding: '0 12px', outline: 'none', boxSizing: 'border-box' }
 
   return (
     <div style={overlay} onClick={onClose}>
       <div style={modal} onClick={e => e.stopPropagation()}>
-        <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>Set up sync — {connector.name}</div>
-        <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.5, marginBottom: 16 }}>
+        <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>Set up sync — {connector.name}</div>
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.5, marginBottom: 16 }}>
           Mosaic will create a source from this connector and sync its data into the destination you choose, then optionally register it as a queryable connection.
         </div>
-        {err && <div style={{ fontSize: 12, color: 'var(--red)', background: 'var(--red-t)', borderRadius: 'var(--radius-sm)', padding: '8px 10px', marginBottom: 12 }}>{err}</div>}
+        {err && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--red)', background: 'var(--red-t)', borderRadius: 'var(--radius-sm)', padding: '8px 10px', marginBottom: 12 }}>{err}</div>}
 
-        {phase === 'loading' && <div style={{ fontSize: 13, color: 'var(--text3)' }}>Loading destinations…</div>}
+        {phase === 'loading' && <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)' }}>Loading destinations…</div>}
 
         {phase === 'pick' && (
           <div>
             {destinations.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.5, marginBottom: 14 }}>
+              <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', lineHeight: 1.5, marginBottom: 14 }}>
                 No destinations are configured yet. Add a destination (Postgres, Snowflake, BigQuery, etc.) in the connector engine, then come back to set up the sync.
               </div>
             ) : (
               <div style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }}>Sync into destination</label>
+                <label style={{ display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }}>Sync into destination</label>
                 <select value={destId} onChange={e => setDestId(e.target.value)} style={{ ...field, cursor: 'pointer' }}>
                   {destinations.map(d => { const id = d.destinationId || d.id || ''; return <option key={id} value={id}>{destName(d)}</option> })}
                 </select>
-                <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 6 }}>Destinations are managed in the connector engine.</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 6 }}>Destinations are managed in the connector engine.</div>
               </div>
             )}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
@@ -925,11 +925,11 @@ function SetUpSyncModal({ connector, instanceId, onClose, onDone }: { connector:
           </div>
         )}
 
-        {phase === 'building' && <div style={{ fontSize: 13, color: 'var(--text3)' }}>Creating the source and starting the first sync… this can take up to a minute.</div>}
+        {phase === 'building' && <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)' }}>Creating the source and starting the first sync… this can take up to a minute.</div>}
 
         {(phase === 'built' || phase === 'registering') && (
           <div>
-            <div style={{ fontSize: 13, color: 'var(--text)', marginBottom: 12 }}>
+            <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text)', marginBottom: 12 }}>
               Sync started{info?.streamCount ? ` (${info.streamCount} stream${info.streamCount === 1 ? '' : 's'})` : ''}. To query the landed data from Mosaic, register the destination as a connection — enter its database password (the connector engine doesn&rsquo;t expose it).
             </div>
             <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Destination database password" style={{ ...field, marginBottom: 12 }} />
@@ -942,7 +942,7 @@ function SetUpSyncModal({ connector, instanceId, onClose, onDone }: { connector:
 
         {phase === 'done' && (
           <div>
-            <div style={{ fontSize: 13, color: 'var(--text)', marginBottom: 16 }}>
+            <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text)', marginBottom: 16 }}>
               Done. The landed data is now a Mosaic connection you can query in chat, dashboards, and reports. The first sync may take a moment to finish populating.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button onClick={onDone} style={btnP}>Close</button></div>

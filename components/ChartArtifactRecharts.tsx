@@ -8,8 +8,8 @@ const GRID_COLOR = 'var(--border)'
 
 const CardWrap: React.FC<{ title: string; subtitle?: string; children: React.ReactNode }> = ({ title, subtitle, children }) => (
   <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 16, marginTop: 8, marginBottom: 8 }}>
-    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{title}</div>
-    {subtitle && <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 12 }}>{subtitle}</div>}
+    <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{title}</div>
+    {subtitle && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 12 }}>{subtitle}</div>}
     {children}
   </div>
 )
@@ -24,7 +24,7 @@ export default function ChartArtifactRecharts({ spec }: { spec: ChartSpec }) {
             <CartesianGrid horizontal={false} stroke={GRID_COLOR} />
             <XAxis type="number" stroke={AXIS_COLOR} fontSize={11} />
             <YAxis type="category" dataKey="label" stroke={AXIS_COLOR} fontSize={11} width={100} />
-            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 12 }} />
+            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 'var(--fs-sm)' }} />
             <Bar dataKey="value" fill={COLORS[0]} radius={[0, 4, 4, 0]} />
           </BarChart>
         </ResponsiveContainer>
@@ -41,7 +41,7 @@ export default function ChartArtifactRecharts({ spec }: { spec: ChartSpec }) {
             <CartesianGrid stroke={GRID_COLOR} strokeDasharray="3 3" />
             <XAxis dataKey="x" stroke={AXIS_COLOR} fontSize={11} />
             <YAxis stroke={AXIS_COLOR} fontSize={11} />
-            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 12 }} />
+            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 'var(--fs-sm)' }} />
             <Line type="monotone" dataKey="y" stroke={COLORS[0]} strokeWidth={2} dot={{ r: 3, fill: COLORS[0] }} />
           </LineChart>
         </ResponsiveContainer>
@@ -54,7 +54,7 @@ export default function ChartArtifactRecharts({ spec }: { spec: ChartSpec }) {
     const total = data.reduce((s, d) => s + (d.value || 0), 0)
     return (
       <CardWrap title={spec.title} subtitle={spec.subtitle}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 8, fontSize: 12, color: 'var(--text3)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 8, fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>
           {data.map((d, i) => (
             <span key={d.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 10, height: 10, borderRadius: 2, background: COLORS[i % COLORS.length] }} />
@@ -67,7 +67,7 @@ export default function ChartArtifactRecharts({ spec }: { spec: ChartSpec }) {
             <Pie data={data} dataKey="value" nameKey="label" innerRadius={50} outerRadius={90} paddingAngle={1}>
               {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
             </Pie>
-            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 12 }} />
+            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 'var(--fs-sm)' }} />
           </PieChart>
         </ResponsiveContainer>
       </CardWrap>

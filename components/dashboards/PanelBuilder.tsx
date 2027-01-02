@@ -47,10 +47,10 @@ const REFRESH_OPTS = [
 
 const INP: React.CSSProperties = {
   width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)',
-  borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 13,
+  borderRadius: 'var(--radius-sm)', padding: '8px 11px', fontSize: 'var(--fs-md)',
   color: 'var(--text)', outline: 'none', fontFamily: 'inherit',
 }
-const LBL: React.CSSProperties = { fontSize: 11, fontWeight: 500, color: 'var(--text2)', marginBottom: 5, display: 'block' }
+const LBL: React.CSSProperties = { fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text2)', marginBottom: 5, display: 'block' }
 
 export default function PanelBuilder({
   initial, onSave, onCancel, embedded = false,
@@ -165,7 +165,7 @@ export default function PanelBuilder({
       ? { background: 'var(--surface)', height: '100%', overflowY: 'auto', padding: '14px' }
       : { background: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '16px 24px', boxShadow: '0 4px 16px rgba(0,0,0,.08)' }}>
       <div style={embedded ? {} : { maxWidth: 900, margin: '0 auto' }}>
-        {!embedded && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 16 }}>
+        {!embedded && <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 16 }}>
           {initial?.id ? 'Edit panel' : 'Add panel'}
         </div>}
 
@@ -220,7 +220,7 @@ export default function PanelBuilder({
 
         {/* AI query generator */}
         <div style={{ background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '10px 12px', marginBottom: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }}>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }}>
             <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ marginRight: 4, verticalAlign: 'middle' }}><circle cx="5.5" cy="5.5" r="4.5"/><path d="M5.5 3.5v2.5l2 1"/></svg>
             Describe what you want — Mosaic writes the query
           </div>
@@ -230,11 +230,11 @@ export default function PanelBuilder({
               placeholder="e.g. OEE % by line for the last 7 days"
               style={{ ...INP, flex: 1 }} />
             <button onClick={generateQuery} disabled={generating || !aiQuery.trim() || !form.source_id}
-              style={{ padding: '8px 14px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-sm)', fontSize: 12, fontWeight: 500, cursor: generating || !aiQuery.trim() || !form.source_id ? 'not-allowed' : 'pointer', opacity: generating || !aiQuery.trim() || !form.source_id ? 0.5 : 1, fontFamily: 'inherit', flexShrink: 0 }}>
+              style={{ padding: '8px 14px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-sm)', fontWeight: 500, cursor: generating || !aiQuery.trim() || !form.source_id ? 'not-allowed' : 'pointer', opacity: generating || !aiQuery.trim() || !form.source_id ? 0.5 : 1, fontFamily: 'inherit', flexShrink: 0 }}>
               {generating ? 'Generating...' : 'Generate query'}
             </button>
           </div>
-          <div style={{ fontSize: 10, color: 'var(--text4)', marginTop: 4 }}>Select a connection first, then describe what to show. Review the query below before saving.</div>
+          <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginTop: 4 }}>Select a connection first, then describe what to show. Review the query below before saving.</div>
         </div>
 
         {/* Query / path */}
@@ -250,7 +250,7 @@ export default function PanelBuilder({
                 ? '/OEEReport?$filter=Date ge \'2026-01-01\'&$top=50&$format=json'
                 : 'Latest OEE report for Line A'
             }
-            style={{ ...INP, resize: 'vertical', fontFamily: 'var(--font-mono)', fontSize: 12 }} />
+            style={{ ...INP, resize: 'vertical', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} />
         </div>
 
         {/* Chart type */}
@@ -259,8 +259,8 @@ export default function PanelBuilder({
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {CHART_TYPES.map(ct => (
               <button key={ct.value} onClick={() => set('chart_type', ct.value)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: `1.5px solid ${form.chart_type === ct.value ? 'var(--accent-bg)' : 'var(--border2)'}`, background: form.chart_type === ct.value ? 'var(--accent-bg)' : 'var(--bg)', color: form.chart_type === ct.value ? 'var(--accent-fg)' : 'var(--text2)', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
-                <span style={{ fontSize: 14 }}>{ct.icon}</span>{ct.label}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: `1.5px solid ${form.chart_type === ct.value ? 'var(--accent-bg)' : 'var(--border2)'}`, background: form.chart_type === ct.value ? 'var(--accent-bg)' : 'var(--bg)', color: form.chart_type === ct.value ? 'var(--accent-fg)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
+                <span style={{ fontSize: 'var(--fs-lg)' }}>{ct.icon}</span>{ct.label}
               </button>
             ))}
           </div>
@@ -301,7 +301,7 @@ export default function PanelBuilder({
                     value={String((form.chart_config as Record<string,unknown>)[key] ?? '')}
                     onChange={e => set('chart_config', { ...(form.chart_config as Record<string,unknown>), [key]: e.target.value })}
                     placeholder={ph}
-                    style={{ ...INP, fontSize: 12 }}
+                    style={{ ...INP, fontSize: 'var(--fs-sm)' }}
                   />
                 </div>
               ))}
@@ -322,7 +322,7 @@ export default function PanelBuilder({
                   <input
                     value={String((form.chart_config as Record<string,unknown>)[key] ?? '')}
                     onChange={e => set('chart_config', { ...(form.chart_config as Record<string,unknown>), [key]: e.target.value })}
-                    placeholder={ph} style={{ ...INP, fontSize: 12 }}
+                    placeholder={ph} style={{ ...INP, fontSize: 'var(--fs-sm)' }}
                   />
                 </div>
               ))}
@@ -331,7 +331,7 @@ export default function PanelBuilder({
                 <select
                   value={String((form.chart_config as Record<string,unknown>).good_high ?? 'true')}
                   onChange={e => set('chart_config', { ...(form.chart_config as Record<string,unknown>), good_high: e.target.value === 'true' })}
-                  style={{ ...INP, cursor: 'pointer', fontSize: 12 }}>
+                  style={{ ...INP, cursor: 'pointer', fontSize: 'var(--fs-sm)' }}>
                   <option value="true">High is good (OEE, availability)</option>
                   <option value="false">Low is good (defects, downtime)</option>
                 </select>
@@ -341,10 +341,10 @@ export default function PanelBuilder({
         )}
         <div style={{ display: 'flex', gap: 8, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
           <button onClick={() => onSave(form)} disabled={!form.title.trim() || !form.source_id || !form.query.trim()}
-            style={{ padding: '8px 18px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, cursor: !form.title.trim() || !form.source_id || !form.query.trim() ? 'not-allowed' : 'pointer', opacity: !form.title.trim() || !form.source_id || !form.query.trim() ? 0.5 : 1, fontFamily: 'inherit' }}>
+            style={{ padding: '8px 18px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, cursor: !form.title.trim() || !form.source_id || !form.query.trim() ? 'not-allowed' : 'pointer', opacity: !form.title.trim() || !form.source_id || !form.query.trim() ? 0.5 : 1, fontFamily: 'inherit' }}>
             {initial?.id ? 'Update panel' : 'Add panel'}
           </button>
-          <button onClick={onCancel} style={{ padding: '8px 16px', background: 'var(--surface)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+          <button onClick={onCancel} style={{ padding: '8px 16px', background: 'var(--surface)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
         </div>
       </div>
     </div>

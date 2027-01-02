@@ -57,26 +57,26 @@ function N8nSetupSteps({ generatedKey, n8nUrl }: { generatedKey: string; n8nUrl?
 
   const Field = ({ label, value, mono = true }: { label: string; value: string; mono?: boolean }) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-      <span style={{ fontSize: 11, color: 'var(--text3)', minWidth: 92 }}>{label}</span>
-      <code style={{ flex: 1, fontSize: 11, fontFamily: mono ? 'var(--font-mono)' : 'inherit', background: 'var(--bg3)', padding: '3px 8px', borderRadius: 4, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</code>
+      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', minWidth: 92 }}>{label}</span>
+      <code style={{ flex: 1, fontSize: 'var(--fs-xs)', fontFamily: mono ? 'var(--font-mono)' : 'inherit', background: 'var(--bg3)', padding: '3px 8px', borderRadius: 4, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</code>
       <button
         onClick={() => copy(value, label)}
-        style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', flexShrink: 0 }}
+        style={{ fontSize: 'var(--fs-2xs)', padding: '3px 8px', borderRadius: 4, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', flexShrink: 0 }}
       >{copied === label ? 'Copied' : 'Copy'}</button>
     </div>
   )
 
   return (
     <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8 }}>
-      <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text2)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
         How to add this key in n8n
         {n8nHome && (
-          <a href={n8nHome} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10.5, fontWeight: 500, color: 'var(--blue-t)', textDecoration: 'none' }}>
+          <a href={n8nHome} target="_blank" rel="noopener noreferrer" style={{ fontSize: 'var(--fs-2xs)', fontWeight: 500, color: 'var(--blue-t)', textDecoration: 'none' }}>
             open n8n ↗
           </a>
         )}
       </div>
-      <ol style={{ margin: 0, paddingLeft: 18, fontSize: 11.5, color: 'var(--text3)', lineHeight: 1.9 }}>
+      <ol style={{ margin: 0, paddingLeft: 18, fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.9 }}>
         <li>In n8n&rsquo;s main sidebar (not Settings) open <b style={{ color: 'var(--text2)' }}>Credentials</b>, click <b style={{ color: 'var(--text2)' }}>Add credential</b>, and choose the <b style={{ color: 'var(--text2)' }}>Header Auth</b> type.</li>
         <li>On the Connection tab, fill the two fields exactly — n8n&rsquo;s <b style={{ color: 'var(--text2)' }}>Name</b> field is the HTTP header name, not a label:
           <Field label="Name" value="Authorization" />
@@ -86,7 +86,7 @@ function N8nSetupSteps({ generatedKey, n8nUrl }: { generatedKey: string; n8nUrl?
         <li>In any HTTP Request node that calls Mosaic, set <b style={{ color: 'var(--text2)' }}>Authentication → Header Auth</b> and select this credential.</li>
       </ol>
       {!generatedKey && (
-        <div style={{ fontSize: 10.5, color: 'var(--text4)', marginTop: 8, fontStyle: 'italic' }}>
+        <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginTop: 8, fontStyle: 'italic' }}>
           The key is stored encrypted, so its value can&rsquo;t be shown again. If you didn&rsquo;t copy it, click Update → Generate to make a new one.
         </div>
       )}
@@ -205,7 +205,7 @@ export default function TabKeys({ user }: { user: SessionUser }) {
       <PageSub>Stored encrypted in the database. Set here instead of editing .env.local directly.</PageSub>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>
+        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 'var(--fs-md)', color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>
           {toast}
         </div>
       )}
@@ -216,7 +216,7 @@ export default function TabKeys({ user }: { user: SessionUser }) {
         <>
           {KEY_SECTIONS.map(section => (
             <div key={section.title} style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
                 {section.title}
               </div>
               <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
@@ -247,7 +247,7 @@ export default function TabKeys({ user }: { user: SessionUser }) {
                     <div key={key} style={{ padding: '14px 18px', borderBottom: i < visibleKeys.length - 1 ? '1px solid var(--border)' : 'none' }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
                             {meta.label}
                             {managed
                               ? <Badge label="managed" color="blue" />
@@ -257,20 +257,20 @@ export default function TabKeys({ user }: { user: SessionUser }) {
                                   ? <Badge label="bundled" color="blue" />
                                   : <Badge label="not set" color="amber" />}
                           </div>
-                          <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: isEditing ? 10 : 0 }}>
+                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginBottom: isEditing ? 10 : 0 }}>
                             {meta.hint}
                             {managed
                               ? ` · managed by Mosaic for the bundled ${bm!.service}. To use your own ${bm!.service}, set its URL above.`
                               : (status?.source === 'env' && !status?.configured && ' · using the bundled default')}
                           </div>
                           {(status?.configured || status?.source === 'env') && !isEditing && status?.preview && (
-                            <div style={{ fontSize: 11, color: 'var(--text4)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>{status.preview}</div>
+                            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>{status.preview}</div>
                           )}
                           {isEditing && !managed && (
                             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                               {meta.options ? (
                                 <select
-                                  style={{ ...INP, flex: 1, fontSize: 12, cursor: 'pointer' }}
+                                  style={{ ...INP, flex: 1, fontSize: 'var(--fs-sm)', cursor: 'pointer' }}
                                   value={vals[key] || meta.placeholder}
                                   onChange={e => setVals(p => ({ ...p, [key]: e.target.value }))}
                                   onKeyDown={e => { if (e.key === 'Escape') setEditing(null) }}
@@ -283,7 +283,7 @@ export default function TabKeys({ user }: { user: SessionUser }) {
                               ) : (
                                 <input
                                   type={meta.secret ? 'password' : 'text'}
-                                  style={{ ...INP, flex: 1, fontFamily: meta.secret ? 'var(--font-mono)' : 'inherit', fontSize: 12 }}
+                                  style={{ ...INP, flex: 1, fontFamily: meta.secret ? 'var(--font-mono)' : 'inherit', fontSize: 'var(--fs-sm)' }}
                                   placeholder={meta.placeholder}
                                   value={vals[key] || ''}
                                   onChange={e => setVals(p => ({ ...p, [key]: e.target.value }))}

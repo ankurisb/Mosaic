@@ -89,7 +89,7 @@ export default function TabSupport({ user }: { user: SessionUser }) {
 
       {/* How it works */}
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '16px 20px', marginBottom: 20 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 12 }}>How it works</div>
+        <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 12 }}>How it works</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
           {[
             { n: '1', title: 'Start session', body: 'Click Start below. Mosaic opens a secure outbound tunnel — no firewall changes needed.' },
@@ -97,10 +97,10 @@ export default function TabSupport({ user }: { user: SessionUser }) {
             { n: '3', title: 'End when done', body: 'Support sees your Mosaic UI only. Click End Session at any time to close it immediately.' },
           ].map(step => (
             <div key={step.n} style={{ display: 'flex', gap: 10 }}>
-              <div style={{ flexShrink: 0, width: 22, height: 22, borderRadius: '50%', background: 'var(--blue)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700 }}>{step.n}</div>
+              <div style={{ flexShrink: 0, width: 22, height: 22, borderRadius: '50%', background: 'var(--blue)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-xs)', fontWeight: 700 }}>{step.n}</div>
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{step.title}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', lineHeight: 1.5 }}>{step.body}</div>
+                <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{step.title}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.5 }}>{step.body}</div>
               </div>
             </div>
           ))}
@@ -110,7 +110,7 @@ export default function TabSupport({ user }: { user: SessionUser }) {
       {/* Security callout */}
       <div style={{ marginBottom: 20, padding: '10px 14px', background: 'rgba(59,130,246,.05)', border: '1px solid rgba(59,130,246,.15)', borderRadius: 'var(--radius)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--blue-t)" strokeWidth="1.6" style={{ flexShrink: 0, marginTop: 1 }}><path d="M7 1l3 2v4c0 2-1.5 3.5-3 4.5C4.5 10.5 3 9 3 7V3l3-2z"/></svg>
-        <div style={{ fontSize: 11, color: 'var(--text3)', lineHeight: 1.6 }}>
+        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.6 }}>
           <strong style={{ color: 'var(--text2)' }}>Outbound only.</strong> The tunnel opens from your server to Cloudflare's edge — no inbound ports are opened.
           Support can see your Mosaic interface only, not your OS, files, or other applications.
           Sessions auto-expire after 4 hours and are logged in the <strong style={{ color: 'var(--text2)' }}>Audit trail</strong>.
@@ -120,10 +120,10 @@ export default function TabSupport({ user }: { user: SessionUser }) {
       {/* Session panel */}
       {tunnelUnavailable ? (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '24px 20px', textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 4 }}>Tunnel service is not running</div>
-          <div style={{ fontSize: 11, color: 'var(--text4)' }}>
-            Check that <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 11 }}>mosaic-tunnel</code> is running:
-            {' '}<code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 11 }}>docker compose up -d mosaic-tunnel</code>
+          <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginBottom: 4 }}>Tunnel service is not running</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>
+            Check that <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 'var(--fs-xs)' }}>mosaic-tunnel</code> is running:
+            {' '}<code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 'var(--fs-xs)' }}>docker compose up -d mosaic-tunnel</code>
           </div>
         </div>
       ) : loading ? (
@@ -137,22 +137,22 @@ export default function TabSupport({ user }: { user: SessionUser }) {
           <div style={{ background: 'rgba(22,163,74,.08)', borderBottom: '1px solid rgba(22,163,74,.2)', padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--green)', flexShrink: 0 }} />
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--green-t)' }}>Session active</span>
+              <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--green-t)' }}>Session active</span>
             </div>
-            <span style={{ fontSize: 11, color: 'var(--text3)' }}>{timeLeft(state.expiresAt)}</span>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{timeLeft(state.expiresAt)}</span>
           </div>
 
           <div style={{ padding: '16px 20px' }}>
             {/* Session ID — the only thing the customer needs to share */}
             <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Session ID — share this with support</div>
-              <div style={{ background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', fontFamily: 'var(--font-mono)', fontSize: 22, fontWeight: 700, letterSpacing: 4, color: 'var(--text)', textAlign: 'center' }}>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Session ID — share this with support</div>
+              <div style={{ background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-2xl)', fontWeight: 700, letterSpacing: 4, color: 'var(--text)', textAlign: 'center' }}>
                 {state.sessionId}
               </div>
             </div>
 
             {/* Meta */}
-            <div style={{ display: 'flex', gap: 20, fontSize: 11, color: 'var(--text4)', marginBottom: 20 }}>
+            <div style={{ display: 'flex', gap: 20, fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginBottom: 20 }}>
               <span>Started: {fmt(state.startedAt)}</span>
               <span>Auto-expires: {fmt(state.expiresAt)}</span>
             </div>
@@ -171,14 +171,14 @@ export default function TabSupport({ user }: { user: SessionUser }) {
               <path d="M12 16l2.5 2.5L20 13"/>
             </svg>
           </div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>No active support session</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 24, maxWidth: 360, margin: '0 auto 24px' }}>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>No active support session</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 24, maxWidth: 360, margin: '0 auto 24px' }}>
             Only start a session when asked to by Mosaic support. You can end it at any time.
           </div>
           <Btn onClick={start} disabled={acting}>
             {acting ? 'Starting tunnel…' : 'Start Remote Session'}
           </Btn>
-          {acting && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 10 }}>Connecting to Cloudflare… this takes about 10 seconds</div>}
+          {acting && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 10 }}>Connecting to Cloudflare… this takes about 10 seconds</div>}
         </div>
       )}
     </div>

@@ -319,8 +319,8 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
       {/* ── Catalog picker ─────────────────────────────────────── */}
       {picking && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow)' }}>
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>Add a managed server</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>Mosaic starts and runs the server for you — just enter your credentials.</div>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>Add a managed server</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 16 }}>Mosaic starts and runs the server for you — just enter your credentials.</div>
           {!managerReady && (
             <div style={{ marginBottom: 14 }}>
               <Alert variant="info">Managed servers aren&apos;t enabled on this install. They are part of Mosaic Enterprise (the installer turns them on); an administrator can also enable the <code>managed-mcp</code> compose profile with an <code>MCP_MANAGER_TOKEN</code> in <code>.env</code>. You can still add a custom MCP connection to an endpoint you run yourself.</Alert>
@@ -335,9 +335,9 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                   style={{ textAlign: 'left', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 14, cursor: managerReady ? 'pointer' : 'not-allowed', opacity: managerReady ? 1 : 0.6, color: 'var(--text)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                     <span style={{ width: 10, height: 10, borderRadius: '50%', background: e.color || 'var(--accent)', display: 'inline-block' }} />
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>{e.name}</span>
+                    <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 600 }}>{e.name}</span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.4 }}>{e.blurb}</div>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.4 }}>{e.blurb}</div>
                 </button>
               ))}
             </div>
@@ -354,8 +354,8 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
         if (!entry) return null
         return (
           <div id="mcp-managed-form" style={{ scrollMarginTop: 16, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow)' }}>
-            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>{catForm.id ? `Edit ${entry.name}` : `Set up ${entry.name}`}</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>{entry.blurb}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>{catForm.id ? `Edit ${entry.name}` : `Set up ${entry.name}`}</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 16 }}>{entry.blurb}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
             {entry.wizard === 'litmus' ? (
               <LitmusWizard form={catForm} setForm={setCatForm} onSave={saveManaged} saving={busy} testResult={testResult} onCancel={() => { setCatForm(null); setTestResult(null) }} />
             ) : (<>
@@ -363,7 +363,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
               <input style={INP} value={catForm.label} onChange={e => setCatForm({ ...catForm, label: e.target.value })} placeholder={entry.name} />
             </Field>
             {entry.authNote && (
-              <div style={{ fontSize: 12, color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 10px', marginBottom: 14 }}>{entry.authNote}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 10px', marginBottom: 14 }}>{entry.authNote}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
             )}
             {entry.fields.filter(f => {
               if (!f.showWhen) return true
@@ -384,7 +384,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                     onChange={e => setCatForm({ ...catForm, values: { ...catForm.values, [f.key]: e.target.value } })}
                     placeholder={(f.secret || catForm.id) && catForm.id ? 'Leave blank to keep existing' : (f.placeholder || '')} />
                 )}
-                {f.help && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{f.help}</div>}
+                {f.help && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>{f.help}</div>}
                 {entry.certPin === 'pi' && f.key === 'PI_CERT_SHA256' && (
                   <MaximoCertButton kind="pi" id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, PI_CERT_SHA256: t } })} />
                 )}
@@ -399,14 +399,14 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                     <Btn size="sm" disabled={!!certInfo?.busy} onClick={() => readCert(catForm.values.OPCUA_ENDPOINT || '', catForm.id)}>{certInfo?.busy ? 'Reading…' : 'Read server certificate'}</Btn>
                     {certInfo?.error && <div style={{ marginTop: 8 }}><Alert variant="error">{certInfo.error}</Alert></div>}
                     {certInfo?.thumbprints && (
-                      <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }}>
+                      <div style={{ marginTop: 8, fontSize: 'var(--fs-sm)', color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }}>
                         <div><strong>{certInfo.application_name || 'OPC UA server'}</strong> <span style={{ color: 'var(--text3)' }}>{certInfo.application_uri}</span></div>
                         {certInfo.product_uri && <div style={{ color: 'var(--text3)' }}>{certInfo.product_uri}</div>}
                         <div style={{ marginTop: 6, color: 'var(--text3)' }}>Security offered: {[...new Set((certInfo.endpoints || []).map(e => `${e.security_mode}${e.security_policy && e.security_policy !== 'None' ? ` (${e.security_policy})` : ''}`))].join(', ') || 'none'}; logins: {[...new Set((certInfo.endpoints || []).flatMap(e => e.logins))].join(', ') || 'none'}</div>
                         {certInfo.thumbprints.length === 0 && <div style={{ marginTop: 6 }}>The server presented no certificate.</div>}
                         {certInfo.thumbprints.map(t => (
                           <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--text)' }}>{t.match(/.{2}/g)?.join(':')}</code>
+                            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', wordBreak: 'break-all', color: 'var(--text)' }}>{t.match(/.{2}/g)?.join(':')}</code>
                             <Btn size="sm" variant="primary" onClick={() => setCatForm({ ...catForm, values: { ...catForm.values, OPCUA_CERT_THUMBPRINT: t } })}>Use this certificate</Btn>
                           </div>
                         ))}
@@ -441,7 +441,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
       {/* ── Custom (manual) form ───────────────────────────────── */}
       {form && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow)' }}>
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 16, color: 'var(--text)' }}>{form.id ? 'Edit MCP connection' : 'New custom MCP connection'}</div>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, marginBottom: 16, color: 'var(--text)' }}>{form.id ? 'Edit MCP connection' : 'New custom MCP connection'}</div>
           <Field label="Name">
             <input style={INP} value={form.label} onChange={e => setForm({ ...form, label: e.target.value })} placeholder="e.g. Plant historian MCP" />
           </Field>
@@ -451,7 +451,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
               <option value="sse">HTTP + SSE — GET /sse stream (Spring AI, ThingsBoard, legacy servers)</option>
               <option value="stdio">stdio — run the server as a local command</option>
             </select>
-            <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>
               {form.transport === 'sse'
                 ? 'Point at the server’s SSE URL (e.g. http://host:8000/sse). Mosaic reads the message endpoint from the stream.'
                 : form.transport === 'stdio'
@@ -509,8 +509,8 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
       {isAdmin && paused !== null && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', marginBottom: 16, background: paused ? 'var(--red-bg)' : 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: paused ? 'var(--red-t)' : 'var(--text)' }}>{paused ? 'All MCP connections are paused' : 'Pause all MCP connections'}</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Stops every MCP tool call immediately, for chat, agents and digests. Use it if a server misbehaves.</div>
+            <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: paused ? 'var(--red-t)' : 'var(--text)' }}>{paused ? 'All MCP connections are paused' : 'Pause all MCP connections'}</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2 }}>Stops every MCP tool call immediately, for chat, agents and digests. Use it if a server misbehaves.</div>
           </div>
           <Toggle on={paused} onChange={setPausedAll} />
         </div>
@@ -536,13 +536,13 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
               <div className="ds-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px' }}>
                 <div className="ds-main" style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{c.label}</span>
+                    <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)' }}>{c.label}</span>
                     {c.managed ? <Badge label="managed" /> : null}
                     {!c.enabled && <Badge label="disabled" />}
                     {c.has_oauth ? <Badge label="oauth" /> : c.has_token ? <Badge label="auth" /> : null}
                     {c.drift_pending ? <Badge label="tools changed — review" color="red" /> : c.policy_state === 'pending' ? <Badge label="tools need review" color="amber" /> : null}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.managed ? (c.description || catEntry(c.catalog_id)?.blurb || 'Managed server') : `${c.endpoint_url}${c.description ? ` · ${c.description}` : ''}`}</div>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.managed ? (c.description || catEntry(c.catalog_id)?.blurb || 'Managed server') : `${c.endpoint_url}${c.description ? ` · ${c.description}` : ''}`}</div>
                 </div>
                 <div className="ds-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                 {isAdmin && <Btn onClick={() => openReview(c)}>Tool access</Btn>}
@@ -576,11 +576,11 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
         <div onClick={() => !assetEdit.busy && setAssetEdit(null)} style={{ position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', width: 'min(760px, 100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{assetEdit.label} — machine tags</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>For each machine: the cumulative part counter, optional scrap counter, the state tag and its values for running / down / idle / planned stop, the downtime-reason tag and the ideal cycle time in seconds per part. Mosaic then computes OEE and downtime from the tag history in code, not by estimation.</div>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>{assetEdit.label} — machine tags</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>For each machine: the cumulative part counter, optional scrap counter, the state tag and its values for running / down / idle / planned stop, the downtime-reason tag and the ideal cycle time in seconds per part. Mosaic then computes OEE and downtime from the tag history in code, not by estimation.</div>
             </div>
             <textarea value={assetEdit.text} onChange={e => setAssetEdit({ ...assetEdit, text: e.target.value })} spellCheck={false} aria-label="Machine tag map (JSON)"
-              style={{ ...INP, flex: 1, minHeight: 320, margin: 16, width: 'auto', fontFamily: 'var(--font-mono, monospace)', fontSize: 12, lineHeight: 1.5, resize: 'vertical' }} />
+              style={{ ...INP, flex: 1, minHeight: 320, margin: 16, width: 'auto', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', lineHeight: 1.5, resize: 'vertical' }} />
             {assetEdit.error && <div style={{ padding: '0 20px 12px' }}><Alert variant="error">{assetEdit.error}</Alert></div>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>
               <Btn onClick={() => setAssetEdit(null)} disabled={assetEdit.busy}>Cancel</Btn>
@@ -602,8 +602,8 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
           <div onClick={() => !review.saving && setReview(null)} style={{ position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
             <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', width: 'min(820px, 100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{review.label} — tool access</div>
-                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>
+                <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>{review.label} — tool access</div>
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>
                   Mosaic can only use tools you allow here. Tools that change data always need a person&apos;s approval and never run from chat. Tools that control the process (writing tags, setpoints, PLC logic) are always blocked.
                   {review.protocol_version ? ` Server protocol ${review.protocol_version}.` : ''}
                 </div>
@@ -618,7 +618,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '12px 20px', borderBottom: '1px solid var(--border)' }}>
                   <input style={{ ...INP, flex: '1 1 220px', width: 'auto' }} value={review.filter} onChange={e => setReview({ ...review, filter: e.target.value })} placeholder="Filter tools…" />
                   <Btn size="sm" onClick={setAllReads}>Allow all read tools</Btn>
-                  <span style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.allow} allowed · {counts.confirm} need approval · {all.length - counts.allow - counts.confirm} blocked</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{counts.allow} allowed · {counts.confirm} need approval · {all.length - counts.allow - counts.confirm} blocked</span>
                 </div>
                 <div style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
                   {shown.map((t, i) => {
@@ -627,15 +627,15 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                       <div key={t.name} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 20px', borderTop: i > 0 ? '1px solid var(--border)' : 'none', flexWrap: 'wrap' }}>
                         <div style={{ flex: '1 1 300px', minWidth: 0 }}>
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-mono, monospace)', wordBreak: 'break-all' }}>{t.name}</span>
+                            <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>{t.name}</span>
                             <Badge label={cl.label} color={cl.color} />
                             {t.drift && <Badge label={t.drift === 'added' ? 'new' : 'changed'} color="red" />}
                           </div>
-                          {t.description && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3, lineHeight: 1.45 }}>{t.description}</div>}
-                          <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 2 }}>{t.reason}</div>
+                          {t.description && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 3, lineHeight: 1.45 }}>{t.description}</div>}
+                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 2 }}>{t.reason}</div>
                         </div>
                         {t.cls === 'ot_write'
-                          ? <span style={{ fontSize: 12, color: 'var(--red-t)', fontWeight: 600, paddingTop: 4 }}>Always blocked</span>
+                          ? <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--red-t)', fontWeight: 600, paddingTop: 4 }}>Always blocked</span>
                           : <select aria-label={`Access for ${t.name}`} value={dec(t)} onChange={e => setReview({ ...review, edits: { ...review.edits, [t.name]: e.target.value as Decision } })} style={{ ...SEL, width: 190 }}>
                               {t.cls === 'read' && <option value="allow">Allow</option>}
                               <option value="confirm">Needs approval each time</option>
@@ -647,10 +647,10 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                 </div>
                 {review.limits && (
                   <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '12px 20px', borderTop: '1px solid var(--border)', alignItems: 'flex-end' }}>
-                    <label style={{ fontSize: 12, color: 'var(--text3)' }}>Calls per minute<input type="number" min={1} max={600} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={review.limits.max_calls_per_min} onChange={e => setReview({ ...review, limits: { ...review.limits!, max_calls_per_min: Number(e.target.value) } })} /></label>
-                    <label style={{ fontSize: 12, color: 'var(--text3)' }}>At the same time<input type="number" min={1} max={8} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={review.limits.max_concurrency} onChange={e => setReview({ ...review, limits: { ...review.limits!, max_concurrency: Number(e.target.value) } })} /></label>
-                    <label style={{ fontSize: 12, color: 'var(--text3)' }}>Timeout (seconds)<input type="number" min={5} max={300} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={Math.round(review.limits.call_timeout_ms / 1000)} onChange={e => setReview({ ...review, limits: { ...review.limits!, call_timeout_ms: Number(e.target.value) * 1000 } })} /></label>
-                    <span style={{ fontSize: 11, color: 'var(--text4)', flex: '1 1 200px' }}>Keeps Mosaic from overloading a historian or SCADA server.</span>
+                    <label style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Calls per minute<input type="number" min={1} max={600} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={review.limits.max_calls_per_min} onChange={e => setReview({ ...review, limits: { ...review.limits!, max_calls_per_min: Number(e.target.value) } })} /></label>
+                    <label style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>At the same time<input type="number" min={1} max={8} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={review.limits.max_concurrency} onChange={e => setReview({ ...review, limits: { ...review.limits!, max_concurrency: Number(e.target.value) } })} /></label>
+                    <label style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Timeout (seconds)<input type="number" min={5} max={300} style={{ ...INP, width: 110, display: 'block', marginTop: 4 }} value={Math.round(review.limits.call_timeout_ms / 1000)} onChange={e => setReview({ ...review, limits: { ...review.limits!, call_timeout_ms: Number(e.target.value) * 1000 } })} /></label>
+                    <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', flex: '1 1 200px' }}>Keeps Mosaic from overloading a historian or SCADA server.</span>
                   </div>
                 )}
                 {review.error && <div style={{ padding: '0 20px 12px' }}><Alert variant="error">{review.error}</Alert></div>}
@@ -676,8 +676,8 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
               style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', width: 'min(720px, 100%)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{toolsModal.label} — tools</div>
-                  {!toolsModal.busy && !toolsModal.error && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{all.length} tool{all.length === 1 ? '' : 's'} exposed{q ? ` · ${shown.length} match${shown.length === 1 ? '' : 'es'}` : ''}</div>}
+                  <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>{toolsModal.label} — tools</div>
+                  {!toolsModal.busy && !toolsModal.error && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2 }}>{all.length} tool{all.length === 1 ? '' : 's'} exposed{q ? ` · ${shown.length} match${shown.length === 1 ? '' : 'es'}` : ''}</div>}
                 </div>
                 <Btn size="sm" onClick={() => setToolsModal(null)}>Close</Btn>
               </div>
@@ -695,8 +695,8 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                       <div style={{ padding: 20 }}><Alert variant="info">No tools match “{toolsModal.filter}”.</Alert></div>
                     ) : shown.map((t, i) => (
                       <div key={t.name} style={{ padding: '10px 20px', borderTop: i > 0 ? '1px solid var(--border)' : 'none' }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-mono, monospace)' }}>{t.name}</div>
-                        {t.description && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3, lineHeight: 1.45 }}>{t.description}</div>}
+                        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-mono)' }}>{t.name}</div>
+                        {t.description && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 3, lineHeight: 1.45 }}>{t.description}</div>}
                       </div>
                     ))}
                   </div>

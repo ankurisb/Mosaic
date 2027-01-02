@@ -114,15 +114,15 @@ export default function DocsPage({
         {/* Logo / back */}
         <div style={{ padding: '20px 16px 12px', borderBottom: '1px solid var(--border)' }}>
           <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 18, color: 'var(--text)', fontWeight: 400 }}>Mosaic</span>
+            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-xl)', color: 'var(--text)', fontWeight: 400 }}>Mosaic</span>
           </Link>
-          <Link href="/" style={{ fontSize: 11, color: 'var(--text3)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4, marginTop: 8 }}>
+          <Link href="/" style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4, marginTop: 8 }}>
             <span>←</span> Back to Mosaic
           </Link>
         </div>
 
         {/* Nav label */}
-        <div style={{ padding: '16px 16px 6px', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text4)' }}>
+        <div style={{ padding: '16px 16px 6px', fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text4)' }}>
           Documentation
         </div>
 
@@ -135,7 +135,7 @@ export default function DocsPage({
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8,
                   padding: '7px 10px', borderRadius: 'var(--radius-sm)',
-                  fontSize: 13, textDecoration: 'none',
+                  fontSize: 'var(--fs-md)', textDecoration: 'none',
                   color: active ? 'var(--text)' : 'var(--text2)',
                   background: active ? 'var(--bg3)' : 'transparent',
                   fontWeight: active ? 500 : 400,
@@ -150,7 +150,7 @@ export default function DocsPage({
         </nav>
 
         {/* Footer version */}
-        <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', fontSize: 11, color: 'var(--text4)' }}>
+        <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>
           Mosaic Documentation
         </div>
       </aside>
@@ -160,7 +160,7 @@ export default function DocsPage({
         <div style={{ maxWidth: 780, margin: '0 auto', padding: '48px 40px 80px' }}>
 
           {/* Breadcrumb */}
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 6 }}>
             <Link href="/" style={{ color: 'var(--text3)', textDecoration: 'none' }}>Mosaic</Link>
             <span>/</span>
             <span>Docs</span>
@@ -171,19 +171,19 @@ export default function DocsPage({
           <div className="docs-content">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
                 h1: ({ children }) => (
-                  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 30, fontWeight: 400, color: 'var(--text)', marginBottom: 8, marginTop: 0, lineHeight: 1.3 }}>{children}</h1>
+                  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-3xl)', fontWeight: 400, color: 'var(--text)', marginBottom: 8, marginTop: 0, lineHeight: 1.3 }}>{children}</h1>
                 ),
                 h2: ({ children }) => (
                   <>
                     <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '40px 0 24px' }} />
-                    <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--text)', marginBottom: 14, marginTop: 0, lineHeight: 1.4 }}>{children}</h2>
+                    <h2 style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)', marginBottom: 14, marginTop: 0, lineHeight: 1.4 }}>{children}</h2>
                   </>
                 ),
                 h3: ({ children }) => (
-                  <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 10, marginTop: 24 }}>{children}</h3>
+                  <h3 style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 10, marginTop: 24 }}>{children}</h3>
                 ),
                 p: ({ children }) => (
-                  <p style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.8, marginBottom: 14 }}>{children}</p>
+                  <p style={{ fontSize: 'var(--fs-lg)', color: 'var(--text2)', lineHeight: 1.8, marginBottom: 14 }}>{children}</p>
                 ),
                 a: ({ href, children }) => (
                   <a href={href} style={{ color: 'var(--blue-t)', textDecoration: 'none', borderBottom: '1px solid rgba(37,99,235,.3)' }}
@@ -195,37 +195,37 @@ export default function DocsPage({
                 code: ({ children, className }) => {
                   const isBlock = className?.includes('language-')
                   if (isBlock) return (
-                    <code style={{ display: 'block', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '14px 16px', fontSize: 12.5, fontFamily: 'var(--font-mono)', lineHeight: 1.7, color: 'var(--text)', overflowX: 'auto', whiteSpace: 'pre' }}>
+                    <code style={{ display: 'block', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '14px 16px', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)', lineHeight: 1.7, color: 'var(--text)', overflowX: 'auto', whiteSpace: 'pre' }}>
                       {children}
                     </code>
                   )
-                  return <code style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px', fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>{children}</code>
+                  return <code style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>{children}</code>
                 },
                 pre: ({ children }) => (
-                  <pre style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '14px 16px', fontSize: 12.5, fontFamily: 'var(--font-mono)', lineHeight: 1.7, color: 'var(--text)', overflowX: 'auto', marginBottom: 16 }}>{children}</pre>
+                  <pre style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '14px 16px', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)', lineHeight: 1.7, color: 'var(--text)', overflowX: 'auto', marginBottom: 16 }}>{children}</pre>
                 ),
                 ul: ({ children }) => (
-                  <ul style={{ paddingLeft: 20, marginBottom: 14, color: 'var(--text2)', fontSize: 14, lineHeight: 1.8 }}>{children}</ul>
+                  <ul style={{ paddingLeft: 20, marginBottom: 14, color: 'var(--text2)', fontSize: 'var(--fs-lg)', lineHeight: 1.8 }}>{children}</ul>
                 ),
                 ol: ({ children }) => (
-                  <ol style={{ paddingLeft: 20, marginBottom: 14, color: 'var(--text2)', fontSize: 14, lineHeight: 1.8 }}>{children}</ol>
+                  <ol style={{ paddingLeft: 20, marginBottom: 14, color: 'var(--text2)', fontSize: 'var(--fs-lg)', lineHeight: 1.8 }}>{children}</ol>
                 ),
                 li: ({ children }) => (
                   <li style={{ marginBottom: 4 }}>{children}</li>
                 ),
                 blockquote: ({ children }) => (
-                  <blockquote style={{ borderLeft: '3px solid var(--border2)', paddingLeft: 14, margin: '0 0 14px', color: 'var(--text3)', fontStyle: 'italic', fontSize: 13 }}>{children}</blockquote>
+                  <blockquote style={{ borderLeft: '3px solid var(--border2)', paddingLeft: 14, margin: '0 0 14px', color: 'var(--text3)', fontStyle: 'italic', fontSize: 'var(--fs-md)' }}>{children}</blockquote>
                 ),
                 table: ({ children }) => (
                   <div style={{ overflowX: 'auto', marginBottom: 16 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>{children}</table>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-md)' }}>{children}</table>
                   </div>
                 ),
                 thead: ({ children }) => (
                   <thead style={{ background: 'var(--bg3)' }}>{children}</thead>
                 ),
                 th: ({ children }) => (
-                  <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 600, color: 'var(--text2)', borderBottom: '1px solid var(--border)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.06em' }}>{children}</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 600, color: 'var(--text2)', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-xs)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{children}</th>
                 ),
                 td: ({ children }) => (
                   <td style={{ padding: '9px 12px', borderBottom: '1px solid var(--border)', color: 'var(--text2)', verticalAlign: 'top' }}>{children}</td>
@@ -256,15 +256,15 @@ export default function DocsPage({
                   {prev ? (
                     <Link href={`/docs/${prev.slug}`}
                       style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '12px 16px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', textDecoration: 'none', minWidth: 160 }}>
-                      <span style={{ fontSize: 11, color: 'var(--text4)' }}>← Previous</span>
-                      <span style={{ fontSize: 13, color: 'var(--text2)', fontWeight: 500 }}>{prev.label}</span>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>← Previous</span>
+                      <span style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', fontWeight: 500 }}>{prev.label}</span>
                     </Link>
                   ) : <div />}
                   {next ? (
                     <Link href={`/docs/${next.slug}`}
                       style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '12px 16px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', textDecoration: 'none', minWidth: 160, textAlign: 'right', alignItems: 'flex-end' }}>
-                      <span style={{ fontSize: 11, color: 'var(--text4)' }}>Next →</span>
-                      <span style={{ fontSize: 13, color: 'var(--text2)', fontWeight: 500 }}>{next.label}</span>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>Next →</span>
+                      <span style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', fontWeight: 500 }}>{next.label}</span>
                     </Link>
                   ) : <div />}
                 </>

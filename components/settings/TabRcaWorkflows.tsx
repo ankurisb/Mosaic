@@ -112,36 +112,36 @@ export default function TabRcaWorkflows({ user }: { user: SessionUser }) {
       {/* Create / edit form */}
       {showForm && (
         <div className="fade-in" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20, boxShadow: 'var(--shadow-md)' }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 16 }}>{editing ? 'Edit workflow' : 'New workflow'}</div>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 16 }}>{editing ? 'Edit workflow' : 'New workflow'}</div>
 
           <Grid cols={2}>
             <Field label="Workflow name" required>
-              <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
+              <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
                 value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
                 placeholder="e.g. Dimensional defect -- CNC" />
             </Field>
             <Field label="Active">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 4 }}>
                 <Toggle on={form.active} onChange={v => setForm(p => ({ ...p, active: v }))} />
-                <span style={{ fontSize: 13, color: 'var(--text2)' }}>{form.active ? 'Enabled' : 'Disabled'}</span>
+                <span style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)' }}>{form.active ? 'Enabled' : 'Disabled'}</span>
               </div>
             </Field>
           </Grid>
 
           <Field label="Description">
-            <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
+            <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
               value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
               placeholder="What manufacturing problem does this workflow address?" />
           </Field>
 
           <Field label="Trigger keywords" hint="Comma-separated. Mosaic uses this workflow when a user message contains any of these keywords.">
-            <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
+            <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
               value={form.trigger_keywords} onChange={e => setForm(p => ({ ...p, trigger_keywords: e.target.value }))}
               placeholder="defect, rejection, rework, dimensional, surface finish" />
           </Field>
 
           <Field label="Renderers" hint="Comma-separated renderer types to include in the RCA output.">
-            <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
+            <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
               value={form.renderer_types} onChange={e => setForm(p => ({ ...p, renderer_types: e.target.value }))}
               placeholder="fishbone, pareto, timeline, cap" />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
@@ -150,7 +150,7 @@ export default function TabRcaWorkflows({ user }: { user: SessionUser }) {
                   const cur = form.renderer_types.split(',').map(x => x.trim()).filter(Boolean)
                   const next = cur.includes(r.value) ? cur.filter(x => x !== r.value) : [...cur, r.value]
                   setForm(p => ({ ...p, renderer_types: next.join(', ') }))
-                }} style={{ fontSize: 11, padding: '3px 10px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border2)', background: form.renderer_types.includes(r.value) ? 'var(--accent-bg)' : 'var(--bg)', color: form.renderer_types.includes(r.value) ? 'var(--accent-fg)' : 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
+                }} style={{ fontSize: 'var(--fs-xs)', padding: '3px 10px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border2)', background: form.renderer_types.includes(r.value) ? 'var(--accent-bg)' : 'var(--bg)', color: form.renderer_types.includes(r.value) ? 'var(--accent-fg)' : 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
                   {r.label}
                 </button>
               ))}
@@ -166,7 +166,7 @@ export default function TabRcaWorkflows({ user }: { user: SessionUser }) {
 
       {/* Workflow list */}
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 48, color: 'var(--text3)', fontSize: 13 }}>Loading workflows...</div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: 48, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Loading workflows...</div>
       ) : workflows.length === 0 ? (
         <Alert variant="info">No RCA workflows defined. Create one to start customising how Mosaic handles root cause analysis.</Alert>
       ) : (
@@ -175,16 +175,16 @@ export default function TabRcaWorkflows({ user }: { user: SessionUser }) {
             <CardRow>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{w.name}</span>
+                  <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>{w.name}</span>
                   {w.is_default && <Badge label="Default" color="blue" />}
                   <Badge label={w.active ? 'Active' : 'Paused'} color={w.active ? 'green' : 'gray'} />
                 </div>
-                {w.description && <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 4 }}>{w.description}</div>}
+                {w.description && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 4 }}>{w.description}</div>}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {w.trigger_keywords.slice(0, 6).map(k => (
-                    <span key={k} style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{k}</span>
+                    <span key={k} style={{ fontSize: 'var(--fs-xs)', padding: '1px 7px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{k}</span>
                   ))}
-                  {w.trigger_keywords.length > 6 && <span style={{ fontSize: 11, color: 'var(--text4)' }}>+{w.trigger_keywords.length - 6} more</span>}
+                  {w.trigger_keywords.length > 6 && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>+{w.trigger_keywords.length - 6} more</span>}
                 </div>
               </div>
               {isAdmin && (
@@ -198,9 +198,9 @@ export default function TabRcaWorkflows({ user }: { user: SessionUser }) {
             {/* Renderer chips */}
             {w.renderers?.length > 0 && (
               <div style={{ padding: '8px 18px 10px', display: 'flex', flexWrap: 'wrap', gap: 5, borderTop: '1px solid var(--border)' }}>
-                <span style={{ fontSize: 11, color: 'var(--text4)', marginRight: 4 }}>Renders:</span>
+                <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginRight: 4 }}>Renders:</span>
                 {w.renderers.map(r => (
-                  <span key={r} style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--radius-pill)', background: 'var(--purple-bg)', border: '1px solid rgba(124,58,237,.15)', color: 'var(--purple-t)' }}>{r}</span>
+                  <span key={r} style={{ fontSize: 'var(--fs-xs)', padding: '1px 7px', borderRadius: 'var(--radius-pill)', background: 'var(--purple-bg)', border: '1px solid rgba(124,58,237,.15)', color: 'var(--purple-t)' }}>{r}</span>
                 ))}
               </div>
             )}
@@ -209,7 +209,7 @@ export default function TabRcaWorkflows({ user }: { user: SessionUser }) {
       )}
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: 'var(--text)', color: 'var(--bg)', padding: '9px 18px', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 999 }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: 'var(--text)', color: 'var(--bg)', padding: '9px 18px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 999 }}>{toast}</div>
       )}
     </div>
   )

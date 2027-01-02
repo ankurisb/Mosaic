@@ -149,16 +149,16 @@ export default function TabAuth({ user }: { user: SessionUser }) {
       <Card>
         <CardRow>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>Email + password <Badge label="active" color="green" /></div>
-            <div style={{ fontSize: 12, color: 'var(--text3)' }}>Users sign in with email and password. Admin manages accounts manually.</div>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>Email + password <Badge label="active" color="green" /></div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Users sign in with email and password. Admin manages accounts manually.</div>
           </div>
         </CardRow>
         <CardRow last>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>Session duration</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)' }}>JWT tokens expire after 7 days</div>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>Session duration</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>JWT tokens expire after 7 days</div>
           </div>
-          <span style={{ fontSize: 13, color: 'var(--text2)', fontWeight: 500 }}>7 days</span>
+          <span style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', fontWeight: 500 }}>7 days</span>
         </CardRow>
       </Card>
 
@@ -172,12 +172,12 @@ export default function TabAuth({ user }: { user: SessionUser }) {
           <Card key={pc.id} style={{ marginBottom: 10 }}>
             <CardRow last={!isConfiguring}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 32, height: 32, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: pc.color, fontWeight: 700 }}>{pc.letter}</div>
+                <div style={{ width: 32, height: 32, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-md)', color: pc.color, fontWeight: 700 }}>{pc.letter}</div>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>
+                  <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>
                     {pc.name} {configured ? <Badge label="configured" color="green" /> : <Badge label="not configured" color="amber" />}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>{pc.desc}</div>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{pc.desc}</div>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -195,9 +195,9 @@ export default function TabAuth({ user }: { user: SessionUser }) {
 
             {isConfiguring && (
               <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)', background: 'var(--bg)' }}>
-                <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16, lineHeight: 1.6 }}>
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 16, lineHeight: 1.6 }}>
                   Set up an OAuth app in <a href={pc.docsUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)' }}>{pc.docsLabel}</a> and add this redirect URI:
-                  <code style={{ display: 'block', marginTop: 6, padding: '6px 10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 11, fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>{appUrl}{pc.redirectPath}</code>
+                  <code style={{ display: 'block', marginTop: 6, padding: '6px 10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>{appUrl}{pc.redirectPath}</code>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
@@ -205,7 +205,7 @@ export default function TabAuth({ user }: { user: SessionUser }) {
                     <input style={INP} value={form.client_id} onChange={e => setForm(f => ({ ...f, client_id: e.target.value }))} placeholder={pc.isOidc ? 'mosaic (from Keycloak client)' : 'Application (client) ID'} />
                   </Field>
                   <Field label="Client Secret" hint="Leave blank to keep existing">
-                    <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password" value={form.client_secret} onChange={e => setForm(f => ({ ...f, client_secret: e.target.value }))} placeholder="Client secret value" />
+                    <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password" value={form.client_secret} onChange={e => setForm(f => ({ ...f, client_secret: e.target.value }))} placeholder="Client secret value" />
                   </Field>
                   {pc.tenantRequired && (
                     <Field label={pc.tenantLabel!} hint={pc.tenantHint}>
@@ -220,7 +220,7 @@ export default function TabAuth({ user }: { user: SessionUser }) {
                       <input style={INP} value={form.realm} onChange={e => setForm(f => ({ ...f, realm: e.target.value }))} placeholder="mosaic" />
                     </Field>
                     <Field label="Discovery URL (optional)" hint="Auto-built from Server URL + Realm. Override only if needed.">
-                      <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 11 }} value={form.discovery_url} onChange={e => setForm(f => ({ ...f, discovery_url: e.target.value }))} placeholder="https://auth.company.com/realms/mosaic/.well-known/openid-configuration" />
+                      <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} value={form.discovery_url} onChange={e => setForm(f => ({ ...f, discovery_url: e.target.value }))} placeholder="https://auth.company.com/realms/mosaic/.well-known/openid-configuration" />
                     </Field>
                   </>)}
                 </div>
@@ -231,8 +231,8 @@ export default function TabAuth({ user }: { user: SessionUser }) {
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 16, padding: '12px 14px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
                   <input type="checkbox" id={`jit-${pc.id}`} checked={!!form.jit_enabled} onChange={e => setForm(f => ({ ...f, jit_enabled: e.target.checked }))} style={{ marginTop: 2, flexShrink: 0 }} />
                   <div>
-                    <label htmlFor={`jit-${pc.id}`} style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', cursor: 'pointer' }}>Auto-provision users on first sign-in</label>
-                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>
+                    <label htmlFor={`jit-${pc.id}`} style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', cursor: 'pointer' }}>Auto-provision users on first sign-in</label>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 3, lineHeight: 1.5 }}>
                       When enabled, any user in your identity provider can sign in and a Mosaic account is created automatically (role: User).
                       When disabled, users must be added manually in the Users tab before they can sign in via SSO.
                       Either way, email and password sign-in stays available.
@@ -250,15 +250,15 @@ export default function TabAuth({ user }: { user: SessionUser }) {
       })}
 
       <div style={{ marginTop: 32 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: 12 }}>Email / SMTP</div>
+        <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: 12 }}>Email / SMTP</div>
         {smtpSuccess && <Alert variant="success" style={{ marginBottom: 12 }}>{smtpSuccess}</Alert>}
         <Card>
           <CardRow last={!showSmtpForm}>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>
                 SMTP server {smtp ? <Badge label="configured" color="green" /> : <Badge label="not configured" color="amber" />}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>
                 {smtp ? `${smtp.host}:${smtp.port} · ${smtp.from_address}` : 'Used to send welcome emails when users are invited'}
               </div>
             </div>
@@ -282,7 +282,7 @@ export default function TabAuth({ user }: { user: SessionUser }) {
                   <input style={INP} value={smtpForm.username} onChange={e => setSmtpForm(f => ({ ...f, username: e.target.value }))} placeholder="you@company.com" />
                 </Field>
                 <Field label="Password" hint="Leave blank to keep existing">
-                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password" value={smtpForm.password} onChange={e => setSmtpForm(f => ({ ...f, password: e.target.value }))} placeholder="App password" />
+                  <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password" value={smtpForm.password} onChange={e => setSmtpForm(f => ({ ...f, password: e.target.value }))} placeholder="App password" />
                 </Field>
                 <Field label="From address">
                   <input style={INP} value={smtpForm.from_address} onChange={e => setSmtpForm(f => ({ ...f, from_address: e.target.value }))} placeholder="noreply@company.com" />

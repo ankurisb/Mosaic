@@ -166,8 +166,8 @@ export default function TabInterfaces() {
 
                 {/* label + description */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{m.label}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.desc}</div>
+                  <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)' }}>{m.label}</div>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.desc}</div>
                 </div>
 
                 {/* admin-only Airbyte portal link — stops row navigation */}
@@ -178,14 +178,14 @@ export default function TabInterfaces() {
                     rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
                     title="Open the connector engine portal (admin fallback)"
-                    style={{ fontSize: 12, color: 'var(--text3)', textDecoration: 'none', whiteSpace: 'nowrap', padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border)' }}
+                    style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', textDecoration: 'none', whiteSpace: 'nowrap', padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border)' }}
                   >
                     Portal ↗
                   </a>
                 )}
 
                 {/* open affordance */}
-                <span style={{ fontSize: 13, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', whiteSpace: 'nowrap' }}>
                   Open{m.external ? ' ↗' : ' →'}
                 </span>
               </div>

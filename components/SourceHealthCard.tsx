@@ -31,14 +31,14 @@ function Row({ s }: { s: SourceHealth }) {
       <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.dot, flexShrink: 0, marginTop: 5 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{s.label}</span>
-          <span style={{ fontSize: 10, color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 7px' }}>{TYPE_LABEL[s.type]}</span>
+          <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>{s.label}</span>
+          <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 7px' }}>{TYPE_LABEL[s.type]}</span>
         </div>
-        {s.detail && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, lineHeight: 1.45, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.detail}</div>}
+        {s.detail && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2, lineHeight: 1.45, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.detail}</div>}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-        {s.latencyMs != null && s.status !== 'down' && <span style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{fmtMs(s.latencyMs)}</span>}
-        <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.03em', textTransform: 'uppercase', padding: '2px 8px', borderRadius: 999, background: c.bg, color: c.fg, whiteSpace: 'nowrap' }}>{STATUS_LABEL[s.status]}</span>
+        {s.latencyMs != null && s.status !== 'down' && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{fmtMs(s.latencyMs)}</span>}
+        <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, letterSpacing: '.03em', textTransform: 'uppercase', padding: '2px 8px', borderRadius: 999, background: c.bg, color: c.fg, whiteSpace: 'nowrap' }}>{STATUS_LABEL[s.status]}</span>
       </div>
     </div>
   )
@@ -54,7 +54,7 @@ export default function SourceHealthCard({ data }: { data: HealthData }) {
 
   const Group = ({ title, items }: { title: string; items: SourceHealth[] }) => items.length === 0 ? null : (
     <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', margin: '0 0 2px' }}>{title}</div>
+      <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', margin: '0 0 2px' }}>{title}</div>
       <div>{items.map(s => <Row key={s.id + s.label} s={s} />)}</div>
     </div>
   )
@@ -62,15 +62,15 @@ export default function SourceHealthCard({ data }: { data: HealthData }) {
   return (
     <div style={{ border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)', padding: '14px 16px', margin: '6px 0 12px', maxWidth: 640 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>Data source health</div>
-        <span style={{ fontSize: 11, fontWeight: 600, color: allOk ? 'var(--green-t,var(--green-t))' : 'var(--text2)', background: allOk ? 'var(--green-bg,var(--green-bg))' : 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 9px' }}>
+        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 700, color: 'var(--text)' }}>Data source health</div>
+        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: allOk ? 'var(--green-t,var(--green-t))' : 'var(--text2)', background: allOk ? 'var(--green-bg,var(--green-bg))' : 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 9px' }}>
           {ok}/{total} reachable
         </span>
       </div>
       {/* Needs attention first — it's the actionable part */}
       <Group title="Needs attention" items={attention} />
       <Group title="Working" items={working} />
-      {sources.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--text3)', marginTop: 8 }}>No data sources configured.</div>}
+      {sources.length === 0 && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 8 }}>No data sources configured.</div>}
     </div>
   )
 }

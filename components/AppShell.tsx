@@ -42,7 +42,7 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
     const showCollapsed = collapsed && !isMobile
     return (
       <button onClick={() => { router.push(path); setMobileNav(false) }} title={showCollapsed ? label : undefined}
-        style={{ width: '100%', padding: showCollapsed ? '8px 0' : (isMobile ? '11px 12px' : '8px 10px'), background: active ? 'var(--nav-active-bg)' : 'none', border: `1px solid ${active ? 'var(--nav-border)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: isMobile ? 15 : 12, color: active ? 'var(--nav-text-strong)' : 'var(--nav-text)', textAlign: 'left' as const, display: 'flex', alignItems: 'center', justifyContent: showCollapsed ? 'center' : 'flex-start', gap: isMobile ? 11 : 7, fontFamily: 'inherit', transition: 'background .12s', marginBottom: 2 }}
+        style={{ width: '100%', padding: showCollapsed ? '8px 0' : (isMobile ? '11px 12px' : '8px 10px'), background: active ? 'var(--nav-active-bg)' : 'none', border: `1px solid ${active ? 'var(--nav-border)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-md)', color: active ? 'var(--nav-text-strong)' : 'var(--nav-text)', textAlign: 'left' as const, display: 'flex', alignItems: 'center', justifyContent: showCollapsed ? 'center' : 'flex-start', gap: isMobile ? 11 : 7, fontFamily: 'inherit', transition: 'background .12s', marginBottom: 2 }}
         onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--nav-hover)' }}
         onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'none' }}>
         {icon}{!showCollapsed && label}
@@ -63,11 +63,11 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
         : { width: collapsed ? 56 : 240, flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--nav-bg)', borderRight: '1px solid var(--nav-border)', transition: 'width .2s ease', overflow: 'hidden' }}>
         {/* Logo — top padding clears the window edge / macOS title bar (Electron app). */}
         <div style={{ padding: '28px 16px 14px', borderBottom: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: 0 }}>
-          {!collapsed && <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, color: 'var(--nav-text-strong)', whiteSpace: 'nowrap' }}>Mosaic</span>}
+          {!collapsed && <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-2xl)', color: 'var(--nav-text-strong)', whiteSpace: 'nowrap' }}>Mosaic</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: collapsed ? 'auto' : 0, marginRight: collapsed ? 'auto' : 0 }}>
             {!collapsed && (
               <button onClick={() => router.push('/')} title="New conversation"
-                style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--nav-border)', background: 'transparent', cursor: 'pointer', fontSize: 16, color: 'var(--nav-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>+</button>
+                style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--nav-border)', background: 'transparent', cursor: 'pointer', fontSize: 'var(--fs-xl)', color: 'var(--nav-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>+</button>
             )}
             <button onClick={() => setCollapsed(s => !s)} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               style={{ width: 28, height: 28, borderRadius: 'var(--radius-sm)', border: '1px solid var(--nav-border)', background: 'transparent', cursor: 'pointer', color: 'var(--nav-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -120,12 +120,12 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
               style={{ display: 'flex', alignItems: 'center', padding: isMobile ? '11px 10px' : '8px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', marginBottom: 2, transition: 'background .12s' }}
               onMouseEnter={e => (e.currentTarget.style.background = 'var(--nav-hover)')}
               onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-              <span style={{ fontSize: isMobile ? 14.5 : 12, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.title}</span>
+              <span style={{ fontSize: 'var(--fs-md)', color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.title}</span>
             </div>
           ))}
           {!collapsed && (
             <button onClick={() => { router.push('/chats'); setMobileNav(false) }}
-              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginTop: 2, background: pathname === '/chats' ? 'var(--nav-active-bg)' : 'none', border: 'none', color: 'var(--nav-muted)', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 'var(--radius-sm)' }}>
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginTop: 2, background: pathname === '/chats' ? 'var(--nav-active-bg)' : 'none', border: 'none', color: 'var(--nav-muted)', fontSize: 'var(--fs-xs)', cursor: 'pointer', fontFamily: 'inherit', borderRadius: 'var(--radius-sm)' }}>
               All chats →
             </button>
           )}
@@ -135,21 +135,21 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
           <div style={{ position: 'relative', flex: 1 }}>
             <button onClick={() => setShowUserMenu(v => !v)}
               style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', width: '100%' }}>
-              <div style={{ width: isMobile ? 34 : 28, height: isMobile ? 34 : 28, borderRadius: '50%', background: 'var(--nav-hover)', border: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isMobile ? 13 : 11, fontWeight: 600, color: 'var(--nav-text)', flexShrink: 0 }}>
+              <div style={{ width: isMobile ? 34 : 28, height: isMobile ? 34 : 28, borderRadius: '50%', background: 'var(--nav-hover)', border: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--nav-text)', flexShrink: 0 }}>
                 {user.name.slice(0,2).toUpperCase()}
               </div>
               <div style={{ textAlign: 'left', overflow: 'hidden', flex: 1 }}>
-                <div style={{ fontSize: isMobile ? 15 : 12.5, fontWeight: 500, color: 'var(--nav-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
-                <div style={{ fontSize: isMobile ? 13 : 11, color: 'var(--nav-muted)' }}>{user.role}</div>
+                <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--nav-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)' }}>{user.role}</div>
                 {deploy.updateAvailable ? (
                   <button onClick={e => { e.stopPropagation(); setShowUpdate(true) }}
                     title={`Version ${deploy.latestVersion} is available`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3, padding: '1px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', border: '1px solid var(--blue-t)', color: 'var(--blue-t)', fontSize: isMobile ? 12 : 10.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.6 }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3, padding: '1px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', border: '1px solid var(--blue-t)', color: 'var(--blue-t)', fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.6 }}>
                     <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--blue-t)', display: 'inline-block' }} />
                     Update to v{deploy.latestVersion}
                   </button>
                 ) : (
-                  <div style={{ fontSize: isMobile ? 13 : 11, color: 'var(--nav-muted)' }}>v{deploy.currentVersion || '—'}</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)' }}>v{deploy.currentVersion || '—'}</div>
                 )}
               </div>
             </button>
@@ -157,22 +157,22 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
               <>
                 <div onClick={() => setShowUserMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
                 <div style={{ position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: 6, width: isMobile ? 240 : 210, zIndex: 50 }}>
-                  <div style={{ padding: '8px 10px', fontSize: isMobile ? 15 : 13, borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
+                  <div style={{ padding: '8px 10px', fontSize: 'var(--fs-md)', borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
                     <div style={{ fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>{user.name}</div>
-                    <div style={{ fontSize: isMobile ? 13 : 11.5, color: 'var(--text3)' }}>{user.email}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{user.email}</div>
                   </div>
                   {[
                     { label: 'Settings', action: () => { setShowUserMenu(false); router.push('/settings') } },
                     { label: 'Sign out',  action: () => { setShowUserMenu(false); signOut() } },
                   ].map(item => (
                     <button key={item.label} onClick={item.action}
-                      style={{ width: '100%', padding: isMobile ? '11px 10px' : '8px 10px', background: 'none', border: 'none', fontSize: isMobile ? 15 : 13, color: 'var(--text2)', cursor: 'pointer', textAlign: 'left' as const, borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }}
+                      style={{ width: '100%', padding: isMobile ? '11px 10px' : '8px 10px', background: 'none', border: 'none', fontSize: 'var(--fs-md)', color: 'var(--text2)', cursor: 'pointer', textAlign: 'left' as const, borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }}
                       onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg3)')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'none')}>
                       {item.label}
                     </button>
                   ))}
-                  <div style={{ padding: '7px 10px', borderTop: '1px solid var(--border)', marginTop: 4, fontSize: isMobile ? 12.5 : 11, color: 'var(--text4)' }}>
+                  <div style={{ padding: '7px 10px', borderTop: '1px solid var(--border)', marginTop: 4, fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>
                     Mosaic{deploy?.currentVersion ? ` v${deploy.currentVersion}` : ''} · ugx.ai
                   </div>
                 </div>
@@ -189,7 +189,7 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
               style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text2)', cursor: 'pointer', flexShrink: 0 }}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
             </button>
-            <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{SECTION_TITLES[pathname] || (pathname.startsWith('/settings') ? 'Settings' : 'Mosaic')}</span>
+            <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{SECTION_TITLES[pathname] || (pathname.startsWith('/settings') ? 'Settings' : 'Mosaic')}</span>
           </div>
         )}
         <SemanticCoverageBanner role={user.role} />

@@ -123,7 +123,7 @@ function normalise(raw: unknown): { rows: Record<string, unknown>[]; keys: strin
 
 // -- Recharts shared bits --------------------------------------
 const AXIS_TICK = { fill: 'var(--text3)', fontSize: 10, fontFamily: 'var(--font-sans)' } as const
-const TOOLTIP_STYLE = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--text)', boxShadow: '0 2px 10px rgba(0,0,0,.12)' } as const
+const TOOLTIP_STYLE = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 'var(--fs-xs)', color: 'var(--text)', boxShadow: '0 2px 10px rgba(0,0,0,.12)' } as const
 
 // Pivot long-format rows (one row per x per series) into wide format for recharts:
 // [{x, seriesA: v, seriesB: v}, …] + the series list. Used for the multi-device
@@ -169,7 +169,7 @@ function BarChart({ rows, keys, config, height = 190, seriesLabels }: { rows: Re
         <XAxis dataKey={labelKey} tickFormatter={fmtAxis} tick={AXIS_TICK} minTickGap={24} tickLine={false} axisLine={{ stroke: 'var(--border)' }} height={22} />
         <YAxis tickFormatter={(v: number) => fmtCompact(v) + unit} tick={AXIS_TICK} width={50} tickLine={false} axisLine={false} domain={[0, 'auto']} />
         <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: 'var(--bg3)', opacity: 0.5 }} labelFormatter={(l) => fmtAxis(l)} formatter={(v: number, n: string) => [fmtCompact(Number(v)) + unit, nameOf(n)]} />
-        {series.length > 1 && <Legend wrapperStyle={{ fontSize: 10 }} formatter={(v) => nameOf(String(v))} />}
+        {series.length > 1 && <Legend wrapperStyle={{ fontSize: 'var(--fs-2xs)' }} formatter={(v) => nameOf(String(v))} />}
         {series.map((s, i) => <Bar key={s} dataKey={s} name={nameOf(s)} fill={C.series[i % C.series.length]} radius={[2, 2, 0, 0]} isAnimationActive={false} />)}
       </RBar>
     </ResponsiveContainer>
@@ -204,7 +204,7 @@ function LineChart({ rows, keys, config, height = 190, fill = false, seriesLabel
       <XAxis dataKey={labelKey} tickFormatter={fmtAxis} tick={AXIS_TICK} minTickGap={44} tickLine={false} axisLine={{ stroke: 'var(--border)' }} height={22} />
       <YAxis tickFormatter={(v: number) => fmtCompact(v) + unit} tick={AXIS_TICK} width={50} tickLine={false} axisLine={false} domain={[0, 'auto']} />
       <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(l) => fmtAxis(l)} formatter={(v: number, n: string) => [fmtCompact(Number(v)) + unit, nameOf(n)]} />
-      {showLegend && <Legend wrapperStyle={{ fontSize: 10 }} formatter={(v) => nameOf(String(v))} iconType="plainline" />}
+      {showLegend && <Legend wrapperStyle={{ fontSize: 'var(--fs-2xs)' }} formatter={(v) => nameOf(String(v))} iconType="plainline" />}
     </>
   )
   return (
@@ -233,11 +233,11 @@ function NumberCard({ rows, keys, config }: { rows: Record<string, unknown>[]; k
   const delta = prev !== undefined && typeof val === 'number' ? ((val - prev) / prev * 100).toFixed(1) : null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '12px 8px' }}>
-      <div style={{ fontSize: 40, fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.03em', lineHeight: 1 }}>
+      <div style={{ fontSize: 'var(--fs-4xl)', fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.03em', lineHeight: 1 }}>
         {String(val)}{unit}
       </div>
       {delta && (
-        <div style={{ fontSize: 12, fontWeight: 600, color: Number(delta) >= 0 ? 'var(--green-t)' : 'var(--red-t)', marginTop: 6 }}>
+        <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: Number(delta) >= 0 ? 'var(--green-t)' : 'var(--red-t)', marginTop: 6 }}>
           {Number(delta) >= 0 ? '+' : ''}{delta}% vs prev
         </div>
       )}
@@ -255,10 +255,10 @@ function TableView({ rows, keys, seriesLabels }: { rows: Record<string, unknown>
   const cell = (k: string, v: unknown) => k === '__entity' ? ((seriesLabels && seriesLabels[String(v)]) || String(v ?? '')) : String(v ?? '')
   return (
     <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: 200 }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)' }}>
         <thead>
           <tr>{displayKeys.map(k => (
-            <th key={k} style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text3)', fontSize: 9, textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--border2)', whiteSpace: 'nowrap' }}>{header(k)}</th>
+            <th key={k} style={{ padding: '5px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text3)', fontSize: 'var(--fs-2xs)', textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: '1px solid var(--border2)', whiteSpace: 'nowrap' }}>{header(k)}</th>
           ))}</tr>
         </thead>
         <tbody>
@@ -274,7 +274,7 @@ function TableView({ rows, keys, seriesLabels }: { rows: Record<string, unknown>
         </tbody>
       </table>
       {rows.length > 20 && (
-        <div style={{ padding: '4px 8px', fontSize: 10, color: 'var(--text3)' }}>+{rows.length - 20} more rows</div>
+        <div style={{ padding: '4px 8px', fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>+{rows.length - 20} more rows</div>
       )}
     </div>
   )
@@ -313,8 +313,8 @@ function DonutChart({ rows, keys, config }: { rows: Record<string, unknown>[]; k
         {slices.map((s, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
             <div style={{ width: 8, height: 8, borderRadius: 2, background: s.color, flexShrink: 0 }} />
-            <span style={{ fontSize: 10, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{s.label}</span>
-            <span style={{ fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text3)', flexShrink: 0 }}>{s.pct}%</span>
+            <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{s.label}</span>
+            <span style={{ fontSize: 'var(--fs-2xs)', fontFamily: 'var(--font-mono)', color: 'var(--text3)', flexShrink: 0 }}>{s.pct}%</span>
           </div>
         ))}
       </div>
@@ -350,15 +350,15 @@ function Gauge({ rows, keys, config }: { rows: Record<string, unknown>[]; keys: 
         <text x={cx} y={cy + 22} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="18" fontWeight="700" fill="var(--text)">{val.toFixed(1)}{unit}</text>
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', width: 140, marginTop: -8 }}>
-        <span style={{ fontSize: 10, color: 'var(--text4)' }}>{min}{unit}</span>
-        <span style={{ fontSize: 10, color: 'var(--text4)' }}>{max}{unit}</span>
+        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>{min}{unit}</span>
+        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>{max}{unit}</span>
       </div>
     </div>
   )
 }
 
 function EmptyChart({ label }: { label: string }) {
-  return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 80, color: 'var(--text4)', fontSize: 11 }}>{label}</div>
+  return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 80, color: 'var(--text4)', fontSize: 'var(--fs-xs)' }}>{label}</div>
 }
 
 // -- Chart router ----------------------------------------------
@@ -520,16 +520,16 @@ function BoxplotChart({ rows, keys, config }: { rows: Record<string, unknown>[];
         })}
       </svg>
       <div style={{ display: 'flex', gap: 12, marginTop: 3, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'var(--text3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>
           <div style={{ width: 10, height: 10, background: 'var(--blue-bg)', border: '1px solid var(--blue-t)', borderRadius: 1 }} />IQR
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'var(--text3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>
           <div style={{ width: 12, height: 2, background: 'var(--blue-t)' }} />Median
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'var(--text3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>
           <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--amber-t)' }} />Mean
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'var(--text3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>
           <div style={{ width: 6, height: 6, borderRadius: '50%', border: '1px solid var(--red-t)' }} />Outlier
         </div>
       </div>
@@ -644,7 +644,7 @@ function ChartBody({ type, data, config, width, height, seriesLabels }: { type: 
   // Overlay note: fewer lines than meters picked means the rest have no data here.
   const note = overlay && selectedCount > deviceCount ? `${deviceCount} of ${selectedCount} meters have data for this period` : null
   const wrap = (el: React.ReactNode) => note
-    ? <div style={{ position: 'relative', height: '100%' }}><div style={{ position: 'absolute', top: 0, right: 4, fontSize: 9.5, color: 'var(--text4)', background: 'var(--surface)', padding: '0 3px', borderRadius: 3, zIndex: 1 }}>{note}</div>{el}</div>
+    ? <div style={{ position: 'relative', height: '100%' }}><div style={{ position: 'absolute', top: 0, right: 4, fontSize: 'var(--fs-2xs)', color: 'var(--text4)', background: 'var(--surface)', padding: '0 3px', borderRadius: 3, zIndex: 1 }}>{note}</div>{el}</div>
     : el
   switch (type) {
     case 'bar':    return wrap(<BarChart    rows={rows} keys={keys} config={cfg} height={height} seriesLabels={seriesLabels} />)
@@ -677,26 +677,26 @@ export default function PanelChart({ panel, result, isOwner, onEdit, onDelete, o
         <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
           {canDrag && <span {...dragListeners} title="Drag to rearrange" style={{ flexShrink: 0, marginTop: 1, cursor: 'grab', touchAction: 'none', display: 'inline-flex', padding: 2, color: 'var(--text4)' }}><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><circle cx="2" cy="2" r="1"/><circle cx="2" cy="5" r="1"/><circle cx="2" cy="8" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="6" cy="5" r="1"/><circle cx="6" cy="8" r="1"/></svg></span>}
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{panel.title}</div>
-            {panel.subtitle && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 1 }}>{panel.subtitle}</div>}
+            <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{panel.title}</div>
+            {panel.subtitle && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 1 }}>{panel.subtitle}</div>}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 4, marginLeft: 8, flexShrink: 0 }}>
           <button onClick={onRefresh} title="Refresh panel"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 11, fontFamily: 'inherit' }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 'var(--fs-xs)', fontFamily: 'inherit' }}>
             <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <path d="M10 5.5a4.5 4.5 0 1 1-1.3-3.1"/><path d="M10 1v3H7"/>
             </svg>
           </button>
           {isOwner && <>
             {onAskAI && <button onClick={onAskAI} title="Ask AI about this panel"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 11, fontFamily: 'inherit' }}>
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 'var(--fs-xs)', fontFamily: 'inherit' }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5 10.1 10.9 5.5 9l4.6-1.4L12 3z"/></svg>
             </button>}
-            <button onClick={onEdit} title="Edit panel" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 11, fontFamily: 'inherit' }}>
+            <button onClick={onEdit} title="Edit panel" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 'var(--fs-xs)', fontFamily: 'inherit' }}>
               <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M7.5 1.5l2 2-6 6-2.5.5.5-2.5z"/></svg>
             </button>
-            <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 11, fontFamily: 'inherit' }}>
+            <button onClick={onDelete} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: '2px 4px', borderRadius: 4, fontSize: 'var(--fs-xs)', fontFamily: 'inherit' }}>
               <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><line x1="2" y1="2" x2="9" y2="9"/><line x1="9" y1="2" x2="2" y2="9"/></svg>
             </button>
           </>}
@@ -706,12 +706,12 @@ export default function PanelChart({ panel, result, isOwner, onEdit, onDelete, o
       {/* Panel body */}
       <div style={{ padding: '4px 14px 12px' }} ref={bodyRef}>
         {!result ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 80, color: 'var(--text4)', fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 80, color: 'var(--text4)', fontSize: 'var(--fs-sm)' }}>
             <span style={{ display: 'inline-block', width: 14, height: 14, border: '1.5px solid var(--border2)', borderTopColor: 'var(--text3)', borderRadius: '50%', animation: 'spin .7s linear infinite', marginRight: 6 }} />
             Loading...
           </div>
         ) : !result.ok ? (
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, padding: '8px 10px', background: 'var(--red-bg)', border: '1px solid rgba(220,38,38,.2)', borderRadius: 6, fontSize: 11, color: 'var(--red-t)' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, padding: '8px 10px', background: 'var(--red-bg)', border: '1px solid rgba(220,38,38,.2)', borderRadius: 6, fontSize: 'var(--fs-xs)', color: 'var(--red-t)' }}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" style={{ flexShrink: 0, marginTop: 1 }}><circle cx="6" cy="6" r="5.5"/><path d="M6 4v3M6 8.5v.5"/></svg>
             {result.error}
           </div>
@@ -737,16 +737,16 @@ export default function PanelChart({ panel, result, isOwner, onEdit, onDelete, o
           const viaCube = meta?.engine === 'cube'
           return (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 6 }}>
-              <span style={{ fontSize: 9, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.06em', flexShrink: 0 }}>{panel.source_type}</span>
+              <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.06em', flexShrink: 0 }}>{panel.source_type}</span>
               <span style={{ display: 'flex', gap: 6, alignItems: 'center', overflow: 'hidden' }}>
-                {windowIgnored && <span title="This panel's query does not reference the dashboard time window ({{time_from}}/{{time_to}}), so it shows all-time regardless of the selected window." style={{ fontSize: 9, color: 'var(--amber-t, #b4690e)', fontWeight: 600, flexShrink: 0 }}>⚠ ignores window</span>}
-                {deltaed && <span title="A cumulative counter was converted to per-interval change, per the semantic model." style={{ fontSize: 9, color: 'var(--text3)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>Δ/interval</span>}
-                {viaCube && <span title={`Served by the Cube engine${meta?.used_pre_agg ? ' (pre-aggregation hit)' : ''}.`} style={{ fontSize: 9, color: 'var(--text3)', fontWeight: 600, flexShrink: 0 }}>⚡ cube{meta?.used_pre_agg ? '·pa' : ''}</span>}
-                {unverified && <span title={`Unverified semantics: ${(meta!.unverified || []).join(', ')} — the field's meaning/unit/aggregation is AI-proposed, not yet reviewed.`} style={{ fontSize: 9, color: 'var(--amber-t, #b4690e)', fontWeight: 600, flexShrink: 0 }}>⚠ unverified</span>}
-                {!windowIgnored && shapeWarn && <span title={shapeWarn} style={{ fontSize: 9, color: 'var(--text3)', flexShrink: 0 }}>⚠</span>}
-                {note && <span title={tip} style={{ fontSize: 9, color: 'var(--amber-t, #b4690e)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{note}</span>}
+                {windowIgnored && <span title="This panel's query does not reference the dashboard time window ({{time_from}}/{{time_to}}), so it shows all-time regardless of the selected window." style={{ fontSize: 'var(--fs-2xs)', color: 'var(--amber-t, #b4690e)', fontWeight: 600, flexShrink: 0 }}>⚠ ignores window</span>}
+                {deltaed && <span title="A cumulative counter was converted to per-interval change, per the semantic model." style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>Δ/interval</span>}
+                {viaCube && <span title={`Served by the Cube engine${meta?.used_pre_agg ? ' (pre-aggregation hit)' : ''}.`} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', fontWeight: 600, flexShrink: 0 }}>⚡ cube{meta?.used_pre_agg ? '·pa' : ''}</span>}
+                {unverified && <span title={`Unverified semantics: ${(meta!.unverified || []).join(', ')} — the field's meaning/unit/aggregation is AI-proposed, not yet reviewed.`} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--amber-t, #b4690e)', fontWeight: 600, flexShrink: 0 }}>⚠ unverified</span>}
+                {!windowIgnored && shapeWarn && <span title={shapeWarn} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', flexShrink: 0 }}>⚠</span>}
+                {note && <span title={tip} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--amber-t, #b4690e)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{note}</span>}
               </span>
-              <span style={{ fontSize: 9, color: 'var(--text4)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>{result.latency_ms}ms</span>
+              <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>{result.latency_ms}ms</span>
             </div>
           )
         })()}

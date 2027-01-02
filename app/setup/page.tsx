@@ -34,11 +34,11 @@ export default function SetupPage() {
 
   const inp: React.CSSProperties = {
     width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)',
-    borderRadius: 'var(--radius-sm)', padding: '10px 13px', fontSize: 13,
+    borderRadius: 'var(--radius-sm)', padding: '10px 13px', fontSize: 'var(--fs-md)',
     color: 'var(--text)', outline: 'none', fontFamily: 'inherit',
   }
   const lbl: React.CSSProperties = {
-    display: 'block', fontSize: 12, fontWeight: 500,
+    display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 500,
     color: 'var(--text2)', marginBottom: 6,
   }
   const row: React.CSSProperties = { marginBottom: 12 }
@@ -51,10 +51,10 @@ export default function SetupPage() {
 
         <div style={{ padding: '32px 32px 24px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 6 }}>
-            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 22, color: 'var(--text)' }}>Mosaic</span>
-            <span style={{ fontSize: 11, color: 'var(--text3)', background: 'var(--bg3)', padding: '2px 7px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)' }}>Setup</span>
+            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-2xl)', color: 'var(--text)' }}>Mosaic</span>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', background: 'var(--bg3)', padding: '2px 7px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)' }}>Setup</span>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 0 }}>Create your admin account to get started.</p>
+          <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginBottom: 0 }}>Create your admin account to get started.</p>
         </div>
 
         <div style={{ padding: '0 32px 32px' }}>
@@ -77,16 +77,16 @@ export default function SetupPage() {
             </div>
 
             {error && (
-              <div style={{ background: 'var(--red-bg)', border: '1px solid rgba(220,38,38,.2)', borderRadius: 'var(--radius-sm)', padding: '9px 13px', fontSize: 12, color: 'var(--red-t)', marginBottom: 16 }}>{error}</div>
+              <div style={{ background: 'var(--red-bg)', border: '1px solid rgba(220,38,38,.2)', borderRadius: 'var(--radius-sm)', padding: '9px 13px', fontSize: 'var(--fs-sm)', color: 'var(--red-t)', marginBottom: 16 }}>{error}</div>
             )}
 
-            <button type="submit" disabled={loading} style={{ width: '100%', padding: 11, background: 'var(--accent-bg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 14, fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer', color: 'var(--accent-fg)', opacity: loading ? .6 : 1, boxShadow: 'var(--shadow)', fontFamily: 'inherit' }}>
+            <button type="submit" disabled={loading} style={{ width: '100%', padding: 11, background: 'var(--accent-bg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-lg)', fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer', color: 'var(--accent-fg)', opacity: loading ? .6 : 1, boxShadow: 'var(--shadow)', fontFamily: 'inherit' }}>
               {loading ? 'Creating account...' : 'Create admin account →'}
             </button>
           </form>
         </div>
 
-        <div style={{ padding: '12px 32px', borderTop: '1px solid var(--border)', fontSize: 11, color: 'var(--text4)', textAlign: 'center' }}>
+        <div style={{ padding: '12px 32px', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-xs)', color: 'var(--text4)', textAlign: 'center' }}>
           ugx.ai
         </div>
       </div>

@@ -54,7 +54,7 @@ function SourceBadge({ s }: { s: { type: string; label: string } }) {
   }
   const color = colors[s.type] || 'var(--text3)'
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '1px 8px', fontSize: 11, color: 'var(--text2)', marginRight: 4, marginBottom: 2 }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '1px 8px', fontSize: 'var(--fs-xs)', color: 'var(--text2)', marginRight: 4, marginBottom: 2 }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, flexShrink: 0 }} />
       {s.label}
     </span>
@@ -73,13 +73,13 @@ function EntryRow({ e }: { e: TEntry }) {
         style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, padding: '12px 16px', cursor: 'pointer', background: open ? 'var(--bg3)' : 'transparent' }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(e.created_at)}</span>
-            <span style={{ fontSize: 11, color: 'var(--text4)' }}>·</span>
-            <span style={{ fontSize: 11, color: 'var(--text3)' }}>{e.user_email}</span>
-            {e.is_rca && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--blue-t)', background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', borderRadius: 'var(--radius-pill)', padding: '0 6px' }}>RCA</span>}
-            {e.web_search_used && <span style={{ fontSize: 10, color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '0 6px' }}>web</span>}
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{fmt(e.created_at)}</span>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>·</span>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{e.user_email}</span>
+            {e.is_rca && <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--blue-t)', background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', borderRadius: 'var(--radius-pill)', padding: '0 6px' }}>RCA</span>}
+            {e.web_search_used && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '0 6px' }}>web</span>}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text)', fontWeight: 500, marginBottom: hasTools ? 5 : 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text)', fontWeight: 500, marginBottom: hasTools ? 5 : 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {e.question || '—'}
           </div>
           {hasTools && (
@@ -89,9 +89,9 @@ function EntryRow({ e }: { e: TEntry }) {
           )}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, flexShrink: 0 }}>
-          <span style={{ fontSize: 11, color: 'var(--text3)' }}>{(e.input_tokens + e.output_tokens).toLocaleString()} tokens</span>
-          <span style={{ fontSize: 11, color: 'var(--text4)' }}>{fmtMs(e.latency_ms)}</span>
-          <span style={{ fontSize: 9, opacity: 0.5 }}>{open ? '▲' : '▼'}</span>
+          <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{(e.input_tokens + e.output_tokens).toLocaleString()} tokens</span>
+          <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>{fmtMs(e.latency_ms)}</span>
+          <span style={{ fontSize: 'var(--fs-2xs)', opacity: 0.5 }}>{open ? '▲' : '▼'}</span>
         </div>
       </div>
 
@@ -100,12 +100,12 @@ function EntryRow({ e }: { e: TEntry }) {
         <div style={{ padding: '12px 16px 16px', background: 'var(--bg3)', borderTop: '1px solid var(--border)' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 5 }}>Question</div>
-              <div style={{ fontSize: 12, color: 'var(--text)', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{e.question}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 5 }}>Question</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{e.question}</div>
             </div>
             <div>
-              <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 5 }}>Response summary</div>
-              <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{e.answer_summary || '—'}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 5 }}>Response summary</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{e.answer_summary || '—'}</div>
             </div>
           </div>
 
@@ -119,19 +119,19 @@ function EntryRow({ e }: { e: TEntry }) {
               ...(e.rows_read > 0 ? [{ label: 'Rows read', value: e.rows_read.toLocaleString() }] : []),
             ].map(stat => (
               <div key={stat.label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '8px 10px' }}>
-                <div style={{ fontSize: 10, color: 'var(--text3)', marginBottom: 2 }}>{stat.label}</div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{stat.value}</div>
+                <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', marginBottom: 2 }}>{stat.label}</div>
+                <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)' }}>{stat.value}</div>
               </div>
             ))}
           </div>
 
           {hasTools && (
             <div>
-              <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 6 }}>Data sources accessed</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 6 }}>Data sources accessed</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                 {e.sources_queried.map((s, i) => <SourceBadge key={i} s={s} />)}
                 {e.tools_used.filter(t => !['query_database','call_api','read_file_server','web_search','query_prism'].includes(t)).map((t, i) => (
-                  <span key={i} style={{ fontSize: 11, color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '1px 8px' }}>
+                  <span key={i} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '1px 8px' }}>
                     {TOOL_LABELS[t] || t}
                   </span>
                 ))}
@@ -208,19 +208,19 @@ export default function TabTransparency() {
       {/* Filters */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
         <input
-          style={{ flex: 1, minWidth: 200, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px', fontSize: 12, color: 'var(--text)', fontFamily: 'inherit', outline: 'none' }}
+          style={{ flex: 1, minWidth: 200, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px', fontSize: 'var(--fs-sm)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none' }}
           placeholder="Search questions, sources, users…"
           value={q}
           onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') load() }}
         />
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-sm)', color: 'var(--text2)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
           <input type="checkbox" checked={rcaOnly} onChange={e => setRcaOnly(e.target.checked)} />
           RCA only
         </label>
         <Btn size="sm" onClick={() => load()}>Search</Btn>
         {(q || rcaOnly) && <Btn size="sm" variant="ghost" onClick={() => { setQ(''); setRcaOnly(false) }}>Clear</Btn>}
-        <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+        <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
           {loading ? '' : count > 0 ? `${count.toLocaleString()}${hasMore ? '+' : ''} response${count !== 1 ? 's' : ''}` : '0 responses'}
         </span>
       </div>
@@ -229,14 +229,14 @@ export default function TabTransparency() {
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden', marginBottom: 16 }}>
         {/* Header */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, padding: '8px 16px', background: 'var(--bg3)', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)' }}>Question / Sources</span>
-          <span style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)' }}>Tokens / Time</span>
+          <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)' }}>Question / Sources</span>
+          <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)' }}>Tokens / Time</span>
         </div>
 
         {loading ? (
           <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}><Spinner /></div>
         ) : entries.length === 0 ? (
-          <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>
+          <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>
             {q || rcaOnly ? 'No responses match your filters.' : 'No AI responses logged yet. Start a conversation to see entries here.'}
           </div>
         ) : (
@@ -253,7 +253,7 @@ export default function TabTransparency() {
         </div>
       )}
       {!hasMore && entries.length > 0 && (
-        <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--text4)', marginTop: 12 }}>
+        <div style={{ textAlign: 'center', fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 12 }}>
           All {count.toLocaleString()} responses loaded
         </div>
       )}

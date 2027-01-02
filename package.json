@@ -1,6 +1,6 @@
 {
   "name": "mosaic",
-  "version": "1.6.262",
+  "version": "1.6.263",
   "private": true,
   "scripts": {
     "dev": "concurrently \"next dev\" \"cd services/stats-sidecar && python3 main.py\"",

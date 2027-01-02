@@ -11,7 +11,7 @@ interface Result { ok: boolean; kind: string; steps: Step[]; tables?: string[]; 
 const STATUS: Record<Step['status'], { label: string; color: 'green' | 'amber' | 'red' | 'gray' }> = {
   pass: { label: 'Pass', color: 'green' }, warn: { label: 'Check', color: 'amber' }, fail: { label: 'Fix', color: 'red' }, skip: { label: 'Later', color: 'gray' },
 }
-const card: React.CSSProperties = { fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
+const card: React.CSSProperties = { fontSize: 'var(--fs-sm)', color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
 
 export default function FabricChecks({ id, values }: { id?: string | null; values: Record<string, unknown> }) {
   const [busy, setBusy] = useState(false)
@@ -37,7 +37,7 @@ export default function FabricChecks({ id, values }: { id?: string | null; value
   }
   return (
     <div style={{ marginTop: 4, marginBottom: 12 }}>
-      <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 8 }}>
+      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 8 }}>
         Checks the address, network, Entra sign-in, access to the lakehouse or warehouse, the tables Mosaic can see, that the app can only read, and which workspaces it can see. <a href="/docs/fabric" target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)' }}>Fabric setup guide</a>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -57,7 +57,7 @@ export default function FabricChecks({ id, values }: { id?: string | null; value
               {s.fix && <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong> {s.fix}</div>}
             </div>
           ))}
-          <div style={{ fontSize: 12, color: 'var(--text3)' }}>{result.ok ? 'Ready. Items marked Check can be accepted or fixed later in Fabric.' : 'Fix the items marked Fix, then run the checks again.'}</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{result.ok ? 'Ready. Items marked Check can be accepted or fixed later in Fabric.' : 'Fix the items marked Fix, then run the checks again.'}</div>
         </div>
       )}
     </div>

@@ -43,11 +43,11 @@ export default function TabAbout() {
       {/* Version card */}
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 28, marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 6 }}>
-          <span style={{ fontFamily: 'var(--font-serif)', fontSize: 28, color: 'var(--text)' }}>Mosaic</span>
-          <span style={{ fontSize: 14, color: 'var(--text2)', background: 'var(--bg3)', padding: '3px 10px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', fontWeight: 500 }}>v{deploy?.currentVersion || '...'}</span>
+          <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-3xl)', color: 'var(--text)' }}>Mosaic</span>
+          <span style={{ fontSize: 'var(--fs-lg)', color: 'var(--text2)', background: 'var(--bg3)', padding: '3px 10px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', fontWeight: 500 }}>v{deploy?.currentVersion || '...'}</span>
           <Badge label="stable" color="green" />
         </div>
-        <p style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 24 }}>Build {deploy?.buildDate || '...'} · v{deploy?.currentVersion || '...'} · ugx.ai</p>
+        <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginBottom: 24 }}>Build {deploy?.buildDate || '...'} · v{deploy?.currentVersion || '...'} · ugx.ai</p>
 
         <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', marginTop: 4 }}>
           {[
@@ -60,9 +60,9 @@ export default function TabAbout() {
           ].map((item, i, arr) => (
             <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none', background: 'var(--surface)' }}>
               <span style={{ color: 'var(--text3)', display: 'flex', alignItems: 'center', flexShrink: 0, width: 16 }}>{item.icon}</span>
-              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.07em', width: 110, flexShrink: 0 }}>{item.label}</span>
-              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', flex: 1 }}>{item.value}</span>
-              <span style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'right' as const }}>{item.sub}</span>
+              <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.07em', width: 110, flexShrink: 0 }}>{item.label}</span>
+              <span style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', flex: 1 }}>{item.value}</span>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', textAlign: 'right' as const }}>{item.sub}</span>
             </div>
           ))}
         </div>
@@ -71,13 +71,13 @@ export default function TabAbout() {
       {/* Update available banner — opens the Mosaic-styled update modal (inline release
           notes, edition-aware update). NO external GitHub link. */}
       {deploy?.updateAvailable && (
-        <div style={{ background: 'var(--amber-bg, #fffbeb)', border: '1px solid rgba(245,158,11,.3)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+        <div style={{ background: 'var(--amber-bg, #fffbeb)', border: '1px solid rgba(245,158,11,.3)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, fontSize: 'var(--fs-md)' }}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ color: 'var(--amber-t, #d97706)', flexShrink: 0 }}><circle cx="8" cy="8" r="7"/><path d="M8 5v3M8 11h.01"/></svg>
           <span style={{ color: 'var(--amber-t, #d97706)', fontWeight: 500, flex: 1 }}>
             Version {deploy.latestVersion} available — you are on {deploy.currentVersion}
           </span>
           <button onClick={() => setShowUpdate(true)}
-            style={{ fontSize: 12, color: 'var(--amber-t, #d97706)', background: 'none', cursor: 'pointer', fontFamily: 'inherit', border: '1px solid rgba(245,158,11,.4)', borderRadius: 'var(--radius-pill)', padding: '3px 12px', whiteSpace: 'nowrap' }}>
+            style={{ fontSize: 'var(--fs-sm)', color: 'var(--amber-t, #d97706)', background: 'none', cursor: 'pointer', fontFamily: 'inherit', border: '1px solid rgba(245,158,11,.4)', borderRadius: 'var(--radius-pill)', padding: '3px 12px', whiteSpace: 'nowrap' }}>
             What&rsquo;s new
           </button>
         </div>
@@ -86,7 +86,7 @@ export default function TabAbout() {
 
       {/* Deployment banner — Mosaic ships as an on-premises Docker stack. */}
       {deploy && (
-        <div style={{ background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+        <div style={{ background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 10, fontSize: 'var(--fs-md)' }}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ color: 'var(--green-t)', flexShrink: 0 }}>
             <rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 7h6M5 10h4"/>
           </svg>
@@ -102,13 +102,13 @@ export default function TabAbout() {
         <div style={{ padding: '0 18px' }}>
           {(deploy!.dependencies!).map((d, i, arr) => (
             <div key={d.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
-              <span style={{ fontSize: 13, color: 'var(--text2)', fontFamily: 'var(--font-mono)' }}>{d.name}</span>
-              <span style={{ fontSize: 12, color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{d.version}</span>
+              <span style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', fontFamily: 'var(--font-mono)' }}>{d.name}</span>
+              <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{d.version}</span>
             </div>
           ))}
         </div>
       </Card>
-      <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 6, marginBottom: 20 }}>Installed versions in this build.</div>
+      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 6, marginBottom: 20 }}>Installed versions in this build.</div>
       </>}
 
       <SectionLabel>Changelog</SectionLabel>
@@ -123,12 +123,12 @@ export default function TabAbout() {
                 style={{ flexShrink: 0, color: 'var(--text3)', transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>
                 <path d="M4 2l4 4-4 4"/>
               </svg>
-              <span style={{ fontFamily: 'var(--font-serif)', fontSize: 15, color: 'var(--text)' }}>v{release.version}</span>
-              <span style={{ fontSize: 12, color: 'var(--text3)' }}>{release.date}</span>
+              <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-lg)', color: 'var(--text)' }}>v{release.version}</span>
+              <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{release.date}</span>
               {ri === 0 && <Badge label="latest" color="blue" />}
               {release.version === '1.0.0' && <Badge label="initial release" color="green" />}
               {!isExpanded && (
-                <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text4)' }}>
+                <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>
                   {totalItems} {totalItems === 1 ? 'change' : 'changes'}
                 </span>
               )}
@@ -138,9 +138,9 @@ export default function TabAbout() {
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
                   {Object.entries(release.sections).map(([section, items]) => (
                     <div key={section} style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.06em', marginBottom: 6 }}>{section}</div>
+                      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.06em', marginBottom: 6 }}>{section}</div>
                       {(items as string[]).map((item, i) => (
-                        <div key={i} style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.9, display: 'flex', gap: 8 }}>
+                        <div key={i} style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', lineHeight: 1.9, display: 'flex', gap: 8 }}>
                           <span style={{ color: 'var(--text4)', flexShrink: 0 }}>·</span>{item}
                         </div>
                       ))}
@@ -154,7 +154,7 @@ export default function TabAbout() {
       })}
 
       {/* Documentation links */}
-      <div style={{ marginTop: 20, padding: '14px 16px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontSize: 12 }}>
+      <div style={{ marginTop: 20, padding: '14px 16px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontSize: 'var(--fs-sm)' }}>
         <div style={{ fontWeight: 600, color: 'var(--text2)', marginBottom: 8 }}>Documentation</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {[
@@ -174,7 +174,7 @@ export default function TabAbout() {
         </div>
       </div>
 
-      <div style={{ fontSize: 12, color: 'var(--text4)', textAlign: 'center' as const, paddingTop: 16 }}>
+      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text4)', textAlign: 'center' as const, paddingTop: 16 }}>
         Mosaic v{deploy?.currentVersion || '1.0.0'} · build {deploy?.buildDate || '...'} · ugx.ai · powered by UGX Systems
       </div>
     </div>

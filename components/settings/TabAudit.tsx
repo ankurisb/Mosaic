@@ -164,7 +164,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
 
   const sel: React.CSSProperties = {
     background: 'var(--bg)', border: '1px solid var(--border2)',
-    borderRadius: 'var(--radius-sm)', padding: '5px 8px', fontSize: 12,
+    borderRadius: 'var(--radius-sm)', padding: '5px 8px', fontSize: 'var(--fs-sm)',
     color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer',
   }
 
@@ -178,7 +178,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {chain && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: chain.valid ? 'var(--green-t)' : 'var(--red-t)', background: chain.valid ? 'var(--green-bg)' : 'rgba(220,38,38,.08)', border: `1px solid ${chain.valid ? 'rgba(22,163,74,.2)' : 'rgba(220,38,38,.2)'}`, borderRadius: 'var(--radius-pill)', padding: '4px 12px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 'var(--fs-xs)', color: chain.valid ? 'var(--green-t)' : 'var(--red-t)', background: chain.valid ? 'var(--green-bg)' : 'rgba(220,38,38,.08)', border: `1px solid ${chain.valid ? 'rgba(22,163,74,.2)' : 'rgba(220,38,38,.2)'}`, borderRadius: 'var(--radius-pill)', padding: '4px 12px', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <span>{chain.valid ? '✓ Chain intact' : '⚠ Chain broken'}</span>
               <span style={{ color: 'var(--text3)' }}>({chain.totalRows})</span>
             </div>
@@ -216,7 +216,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
         {(qFilter || actorFilter || actionFilter || outcomeFilter) && (
           <Btn size="sm" variant="ghost" onClick={() => { setQFilter(''); setActorFilter(''); setActionFilter(''); setOutcomeFilter('') }}>Clear</Btn>
         )}
-        <span style={{ fontSize: 11, color: 'var(--text3)', marginLeft: 4 }}>
+        <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginLeft: 4 }}>
           {total > 0 && `${total.toLocaleString()} event${total !== 1 ? 's' : ''}`}
         </span>
       </div>
@@ -224,37 +224,37 @@ export default function TabAudit({ user }: { user: SessionUser }) {
       {/* Retention + integrity panel */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 16px' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Retention policy</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>Events older than this are purged nightly.</div>
+          <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Retention policy</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 10 }}>Events older than this are purged nightly.</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <input type="number" min={365} max={3650} value={retDays} onChange={e => setRetDays(e.target.value)} style={{ ...sel, outline: 'none', width: 80 }} />
-            <span style={{ fontSize: 12, color: 'var(--text3)' }}>days</span>
+            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>days</span>
             <Btn size="sm" onClick={saveRetention} disabled={savingRet}>{savingRet ? 'Saving…' : 'Save'}</Btn>
           </div>
-          <div style={{ fontSize: 10, color: 'var(--text4)', marginTop: 5 }}>* ISO 27001 requires minimum 1 year (365 days)</div>
-          {retMsg && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6 }}>{retMsg}</div>}
-          {settings.last_purge_at && <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 4 }}>Last purge: {fmt(settings.last_purge_at)} ({settings.last_purge_count || 0} events)</div>}
+          <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginTop: 5 }}>* ISO 27001 requires minimum 1 year (365 days)</div>
+          {retMsg && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 6 }}>{retMsg}</div>}
+          {settings.last_purge_at && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 4 }}>Last purge: {fmt(settings.last_purge_at)} ({settings.last_purge_count || 0} events)</div>}
         </div>
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 16px' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Chain integrity</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>Every event is SHA-256 chained. Verification runs daily and is logged.</div>
+          <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Chain integrity</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 10 }}>Every event is SHA-256 chained. Verification runs daily and is logged.</div>
           {chain ? (
-            <span style={{ fontSize: 12, fontWeight: 500, color: chain.valid ? 'var(--green-t)' : 'var(--red-t)' }}>
+            <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: chain.valid ? 'var(--green-t)' : 'var(--red-t)' }}>
               {chain.valid ? '✓ Intact' : '⚠ BROKEN'} — {chain.totalRows} events
             </span>
-          ) : <span style={{ fontSize: 12, color: 'var(--text3)' }}>Loading…</span>}
+          ) : <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Loading…</span>}
           {chain && !chain.valid && chain.brokenAt && (
-            <div style={{ fontSize: 11, color: 'var(--red-t)', marginTop: 6 }}>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--red-t)', marginTop: 6 }}>
               {({ modified: 'An event no longer matches its checksum', missing_predecessor: 'An event links to one that is missing', fork: 'Two events link to the same predecessor', extra_root: 'More than one chain start' } as Record<string, string>)[chain.brokenAt.reason || ''] || 'Chain mismatch'} at {fmt(chain.brokenAt.timestamp)}
             </div>
           )}
           {chain && chain.valid && !!chain.historicalForks && (
-            <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 6, lineHeight: 1.5 }}>
               Includes {chain.historicalForks} branch{chain.historicalForks === 1 ? '' : 'es'} from events written at the same moment, before writes were serialised{settings.chain_serialised_since ? ` on ${fmt(settings.chain_serialised_since)}` : ''}. No event was altered or removed.
             </div>
           )}
           {settings.last_chain_verify_at && (
-            <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 6 }}>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 6 }}>
               Last verified: {fmt(settings.last_chain_verify_at)}
               {settings.last_chain_verify_ok && <span style={{ marginLeft: 6, color: settings.last_chain_verify_ok === 'true' ? 'var(--green-t)' : 'var(--red-t)' }}>{settings.last_chain_verify_ok === 'true' ? '✓ passed' : '⚠ failed'}</span>}
             </div>
@@ -265,12 +265,12 @@ export default function TabAudit({ user }: { user: SessionUser }) {
       {/* ISO 27001 Live Compliance Panel */}
       <div style={{ marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>
             ISO 27001 Compliance Status
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {compliance && (
-              <div style={{ display: 'flex', gap: 6, fontSize: 11 }}>
+              <div style={{ display: 'flex', gap: 6, fontSize: 'var(--fs-xs)' }}>
                 <span style={{ color: 'var(--green-t)', fontWeight: 600 }}>{compliance.summary.pass} pass</span>
                 <span style={{ color: 'var(--text4)' }}>·</span>
                 <span style={{ color: 'var(--amber-t)', fontWeight: 600 }}>{compliance.summary.partial} partial</span>
@@ -302,7 +302,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
                     {compliance.summary.fail > 0 && <div style={{ flex: compliance.summary.fail, background: 'var(--red)', opacity: .8 }} />}
                     {compliance.summary.na > 0 && <div style={{ flex: compliance.summary.na, background: 'var(--bg3)' }} />}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text3)' }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                     {compliance.summary.pass} of {compliance.summary.total - compliance.summary.na} applicable controls passing
                     <span style={{ marginLeft: 12, color: 'var(--text4)' }}>Generated: {new Date(compliance.generatedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span>
                   </div>
@@ -317,7 +317,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
                       style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', cursor: 'pointer', background: expandedSec === sec.section ? 'var(--bg2)' : 'transparent' }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{sec.section}</span>
+                        <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)' }}>{sec.section}</span>
                         {/* Mini status pills */}
                         <div style={{ display: 'flex', gap: 3 }}>
                           {sec.checks.map(c => (
@@ -326,10 +326,10 @@ export default function TabAudit({ user }: { user: SessionUser }) {
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 10, color: 'var(--text3)' }}>
+                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>
                           {sec.checks.filter(c => c.status === 'pass').length}/{sec.checks.filter(c => c.status !== 'na').length} pass
                         </span>
-                        <span style={{ fontSize: 10, color: 'var(--text4)' }}>{expandedSec === sec.section ? '▲' : '▼'}</span>
+                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>{expandedSec === sec.section ? '▲' : '▼'}</span>
                       </div>
                     </div>
 
@@ -339,20 +339,20 @@ export default function TabAudit({ user }: { user: SessionUser }) {
                         {sec.checks.map((check, ci) => (
                           <div key={check.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '10px 16px 10px 28px', borderTop: '1px solid var(--border)', background: STATUS_BG[check.status] }}>
                             {/* Status icon */}
-                            <div style={{ flexShrink: 0, width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: STATUS_COLOR[check.status], background: 'var(--surface)', border: `1px solid ${STATUS_COLOR[check.status]}`, marginTop: 1 }}>
+                            <div style={{ flexShrink: 0, width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-xs)', fontWeight: 700, color: STATUS_COLOR[check.status], background: 'var(--surface)', border: `1px solid ${STATUS_COLOR[check.status]}`, marginTop: 1 }}>
                               {STATUS_ICON[check.status]}
                             </div>
                             {/* Content */}
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                                <span style={{ fontSize: 9, fontWeight: 600, color: 'var(--text4)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 2, padding: '1px 5px', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>{check.control}</span>
-                                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text)' }}>{check.title}</span>
+                                <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--text4)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 2, padding: '1px 5px', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>{check.control}</span>
+                                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text)' }}>{check.title}</span>
                               </div>
-                              <div style={{ fontSize: 11, color: 'var(--text3)', lineHeight: 1.5 }}>{check.detail}</div>
+                              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.5 }}>{check.detail}</div>
                             </div>
                             {/* Metric */}
                             {check.metric && (
-                              <div style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, color: STATUS_COLOR[check.status], whiteSpace: 'nowrap', marginTop: 2 }}>
+                              <div style={{ flexShrink: 0, fontSize: 'var(--fs-xs)', fontWeight: 600, color: STATUS_COLOR[check.status], whiteSpace: 'nowrap', marginTop: 2 }}>
                                 {check.metric}
                               </div>
                             )}
@@ -371,7 +371,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
       {/* ISO 27001 Document Links */}
       <div style={{ marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>
             ISO 27001 Compliance Documents
           </div>
           {/* CISO Assistant link — only shown when a CISO instance is configured
@@ -379,7 +379,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
           {cisoUrl && (
             <button
               onClick={() => window.open(cisoUrl, '_blank', 'noopener,noreferrer')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--blue-t)', textDecoration: 'none', background: 'rgba(59,130,246,.07)', border: '1px solid rgba(59,130,246,.2)', borderRadius: 'var(--radius-sm)', padding: '4px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--blue-t)', textDecoration: 'none', background: 'rgba(59,130,246,.07)', border: '1px solid rgba(59,130,246,.2)', borderRadius: 'var(--radius-sm)', padding: '4px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
               <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M7 1l3 2v4c0 2-1.5 3.5-3 4.5C4.5 10.5 3 9 3 7V3l3-2z"/><path d="M5 7l1.2 1.2L9 5"/></svg>
               Open CISO Assistant
             </button>
@@ -395,14 +395,14 @@ export default function TabAudit({ user }: { user: SessionUser }) {
           ].map(item => (
             <div key={item.doc} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '12px 14px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
-                <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text4)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 3, padding: '1px 5px', fontFamily: 'var(--font-mono)' }}>{item.ref}</span>
+                <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--text4)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 3, padding: '1px 5px', fontFamily: 'var(--font-mono)' }}>{item.ref}</span>
                 <a href={`/api/docs/${item.doc}`} target="_blank" rel="noopener noreferrer"
-                  style={{ fontSize: 11, color: 'var(--text2)', textDecoration: 'none', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '2px 8px' }}>
+                  style={{ fontSize: 'var(--fs-xs)', color: 'var(--text2)', textDecoration: 'none', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '2px 8px' }}>
                   View →
                 </a>
               </div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{item.title}</div>
-              <div style={{ fontSize: 11, color: 'var(--text3)', lineHeight: 1.5 }}>{item.desc}</div>
+              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{item.title}</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.5 }}>{item.desc}</div>
             </div>
           ))}
         </div>
@@ -412,11 +412,11 @@ export default function TabAudit({ user }: { user: SessionUser }) {
             GRC tool can optionally be connected in Settings → Keys. */}
         <div style={{ marginTop: 12, padding: '10px 14px', background: 'rgba(59,130,246,.05)', border: '1px solid rgba(59,130,246,.15)', borderRadius: 'var(--radius)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--blue-t)" strokeWidth="1.6" style={{ marginTop: 1, flexShrink: 0 }}><circle cx="7" cy="7" r="5.5"/><path d="M7 6.5v3M7 4.5v.5"/></svg>
-          <div style={{ fontSize: 11, color: 'var(--text3)', lineHeight: 1.6 }}>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.6 }}>
             {cisoUrl ? (
               <>
                 Go to{' '}
-                <button onClick={() => window.open(cisoUrl, '_blank', 'noopener,noreferrer')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue-t)', fontWeight: 500, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }}>CISO Assistant ↗</button>
+                <button onClick={() => window.open(cisoUrl, '_blank', 'noopener,noreferrer')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue-t)', fontWeight: 500, fontSize: 'var(--fs-xs)', cursor: 'pointer', fontFamily: 'inherit' }}>CISO Assistant ↗</button>
                 {' '}to view governance related artefacts (risk register, SoA sign-off, SOPs, supplier register).
               </>
             ) : (
@@ -432,12 +432,12 @@ export default function TabAudit({ user }: { user: SessionUser }) {
       {loading && events.length === 0 ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={20} /></div>
       ) : events.length === 0 ? (
-        <Card><div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>No audit events found for the selected filters.</div></Card>
+        <Card><div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>No audit events found for the selected filters.</div></Card>
       ) : (
         <>
           {/* Pagination controls — top */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
               Page {page + 1} of {totalPages} · showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total.toLocaleString()}
             </span>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -449,7 +449,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
                 const p = startPage + i
                 return (
                   <button key={p} onClick={() => setPage(p)} disabled={loading}
-                    style={{ minWidth: 28, height: 26, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border2)', background: p === page ? 'var(--blue)' : 'var(--bg)', color: p === page ? '#fff' : 'var(--text3)', fontSize: 11, fontWeight: p === page ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ minWidth: 28, height: 26, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border2)', background: p === page ? 'var(--blue)' : 'var(--bg)', color: p === page ? '#fff' : 'var(--text3)', fontSize: 'var(--fs-xs)', fontWeight: p === page ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {p + 1}
                   </button>
                 )
@@ -470,22 +470,22 @@ export default function TabAudit({ user }: { user: SessionUser }) {
                   <div key={ev.id} style={{ borderBottom: i < events.length - 1 ? '1px solid var(--border)' : 'none' }}>
                     <div onClick={() => setExpanded(isExpanded ? null : ev.id)}
                       style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', cursor: 'pointer' }}>
-                      <span style={{ fontSize: 11, color: 'var(--text3)', flexShrink: 0, minWidth: 130, fontFamily: 'var(--font-mono)' }}>{fmt(ev.timestamp)}</span>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', flexShrink: 0, minWidth: 130, fontFamily: 'var(--font-mono)' }}>{fmt(ev.timestamp)}</span>
                       <Badge label={ev.action} color={(ACTION_COLOR[ev.action] || 'gray') as 'green' | 'amber' | 'red' | 'blue' | 'gray'} />
                       <Badge label={ev.outcome} color={(OUTCOME_COLOR[ev.outcome] || 'gray') as 'green' | 'amber' | 'red' | 'blue' | 'gray'} />
-                      <span style={{ fontSize: 12, color: 'var(--text2)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {ev.actor_email || 'unauthenticated'}
                         {ev.actor_ip && <span style={{ color: 'var(--text4)', marginLeft: 6 }}>{ev.actor_ip}</span>}
                       </span>
-                      <span style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>{ev.resource}</span>
-                      <span style={{ color: 'var(--text4)', fontSize: 10, flexShrink: 0 }}>{isExpanded ? '▲' : '▼'}</span>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>{ev.resource}</span>
+                      <span style={{ color: 'var(--text4)', fontSize: 'var(--fs-2xs)', flexShrink: 0 }}>{isExpanded ? '▲' : '▼'}</span>
                     </div>
                     {isExpanded && (
                       <div style={{ padding: '0 16px 12px 16px', background: 'var(--bg2)' }}>
-                        <div style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text3)', marginBottom: 6 }}>ID: {ev.id}</div>
-                        {ev.actor_role && <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 4 }}>Role: {ev.actor_role}</div>}
+                        <div style={{ fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-mono)', color: 'var(--text3)', marginBottom: 6 }}>ID: {ev.id}</div>
+                        {ev.actor_role && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 4 }}>Role: {ev.actor_role}</div>}
                         {detail && (
-                          <pre style={{ fontSize: 11, color: 'var(--text)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '8px 12px', overflowX: 'auto', margin: 0, fontFamily: 'var(--font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          <pre style={{ fontSize: 'var(--fs-xs)', color: 'var(--text)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '8px 12px', overflowX: 'auto', margin: 0, fontFamily: 'var(--font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                             {typeof detail === 'string' ? detail : JSON.stringify(detail, null, 2)}
                           </pre>
                         )}
@@ -501,7 +501,7 @@ export default function TabAudit({ user }: { user: SessionUser }) {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 12 }}>
             <Btn size="sm" onClick={() => setPage(0)} disabled={page === 0 || loading}>«</Btn>
             <Btn size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 0 || loading}>‹ Prev</Btn>
-            <span style={{ fontSize: 11, color: 'var(--text3)', padding: '0 8px' }}>Page {page + 1} of {totalPages}</span>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', padding: '0 8px' }}>Page {page + 1} of {totalPages}</span>
             <Btn size="sm" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages - 1 || loading}>Next ›</Btn>
             <Btn size="sm" onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1 || loading}>»</Btn>
           </div>

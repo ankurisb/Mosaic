@@ -124,13 +124,13 @@ export default function DashboardChatDock({ dashboardId, onChanged, panel, onSco
   return (
     <div style={{ flex: 1, minHeight: 0, background: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
       {/* Scope bar — when pinned to a panel, show it and let the user switch to the whole dashboard. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 11.5, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-xs)', flexShrink: 0 }}>
         <span style={{ color: 'var(--text4)' }}>Chatting about:</span>
         {panel ? (
           <>
             <span style={{ fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }} title={panel.title}>{panel.title}</span>
             <button onClick={() => onScope?.(null)} title="Switch to the whole dashboard"
-              style={{ marginLeft: 'auto', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '2px 9px', fontSize: 11, color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Whole dashboard</button>
+              style={{ marginLeft: 'auto', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '2px 9px', fontSize: 'var(--fs-xs)', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Whole dashboard</button>
           </>
         ) : (
           <span style={{ fontWeight: 600, color: 'var(--text)' }}>Whole dashboard</span>
@@ -138,7 +138,7 @@ export default function DashboardChatDock({ dashboardId, onChanged, panel, onSco
       </div>
       <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {messages.length === 0 && (
-          <div style={{ fontSize: 12.5, color: 'var(--text3)', lineHeight: 1.6 }}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.6 }}>
             Evolve this dashboard in plain language. Try:
             <ul style={{ margin: '8px 0 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 5 }}>
               <li>“Add a panel showing downtime by reason”</li>
@@ -150,31 +150,31 @@ export default function DashboardChatDock({ dashboardId, onChanged, panel, onSco
         )}
         {messages.map((m, i) => (
           <div key={i} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
-            <div style={{ fontSize: 12.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', color: m.role === 'user' ? 'var(--accent-fg)' : 'var(--text)', background: m.role === 'user' ? 'var(--accent-bg)' : 'var(--bg3)', padding: '8px 11px', borderRadius: 10 }}>
+            <div style={{ fontSize: 'var(--fs-sm)', lineHeight: 1.5, whiteSpace: 'pre-wrap', color: m.role === 'user' ? 'var(--accent-fg)' : 'var(--text)', background: m.role === 'user' ? 'var(--accent-bg)' : 'var(--bg3)', padding: '8px 11px', borderRadius: 10 }}>
               {m.content || (m.role === 'assistant' && busy === 'thinking' && i === messages.length - 1 ? '…' : m.content)}
             </div>
             {m.proposal && (
               <div style={{ marginTop: 8, border: '1px solid var(--border2)', borderRadius: 10, padding: 10, background: 'var(--bg)' }}>
                 {(() => { const notReady = m.proposal.readiness && !m.proposal.readiness.allReady; return (<>
-                <div style={{ fontSize: 11, fontWeight: 600, color: notReady ? 'var(--amber-t, #b4690e)' : 'var(--text2)', marginBottom: 6 }}>
+                <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: notReady ? 'var(--amber-t, #b4690e)' : 'var(--text2)', marginBottom: 6 }}>
                   {m.applied ? 'Added to dashboard ✓' : notReady ? `Needs info — ${m.proposal.readiness!.readyCount}/${m.proposal.readiness!.total} panels ready` : `Proposed ${m.proposal.panels.length} panel(s)`}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: m.applied ? 0 : 8 }}>
                   {m.proposal.panels.map((p, j) => (
                     <div key={j}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-xs)' }}>
                         <span style={{ width: 6, height: 6, borderRadius: '50%', background: p.readiness && !p.readiness.ready ? 'var(--amber-t, #b4690e)' : clsColor(p.validation.cls), flexShrink: 0 }} />
                         <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</span>
                         <span style={{ color: 'var(--text4)', marginLeft: 'auto', flexShrink: 0 }}>{p.chart_type} · {p.validation.cls === 'data' ? `${p.validation.rows} rows` : p.validation.cls}</span>
                       </div>
-                      {p.readiness && !p.readiness.ready && <div style={{ fontSize: 10.5, color: 'var(--amber-t, #b4690e)', marginLeft: 12, marginTop: 1 }}>{p.readiness.gaps.join('; ')}</div>}
+                      {p.readiness && !p.readiness.ready && <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--amber-t, #b4690e)', marginLeft: 12, marginTop: 1 }}>{p.readiness.gaps.join('; ')}</div>}
                     </div>
                   ))}
                 </div>
-                {!m.applied && notReady && <div style={{ fontSize: 11, color: 'var(--text3)' }}>Not created yet — answer the question above so Mosaic can build these correctly.</div>}
+                {!m.applied && notReady && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>Not created yet — answer the question above so Mosaic can build these correctly.</div>}
                 {!m.applied && !notReady && (
                   <button onClick={() => addPanels(i, m.proposal!)} disabled={!!busy}
-                    style={{ padding: '6px 12px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 11.5, fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
+                    style={{ padding: '6px 12px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
                     {busy === 'applying' ? 'Adding…' : `Add ${m.proposal.panels.filter(p => p.readiness ? p.readiness.ready : (p.validation.cls === 'data' || p.validation.cls === 'empty')).length} to dashboard`}
                   </button>
                 )}
@@ -183,7 +183,7 @@ export default function DashboardChatDock({ dashboardId, onChanged, panel, onSco
             )}
           </div>
         ))}
-        {err && <div style={{ fontSize: 11.5, color: 'var(--red-t, #dc2626)', background: 'var(--red-bg, rgba(220,38,38,.1))', padding: '7px 10px', borderRadius: 8 }}>{err}</div>}
+        {err && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--red-t, #dc2626)', background: 'var(--red-bg, rgba(220,38,38,.1))', padding: '7px 10px', borderRadius: 8 }}>{err}</div>}
       </div>
 
       <div style={{ padding: 10, borderTop: '1px solid var(--border)', flexShrink: 0 }}>
@@ -192,9 +192,9 @@ export default function DashboardChatDock({ dashboardId, onChanged, panel, onSco
             value={input} onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
             placeholder="Ask to add, change, or remove a panel…" rows={2}
-            style={{ flex: 1, resize: 'none', padding: '8px 10px', border: '1px solid var(--border2)', borderRadius: 8, background: 'var(--bg)', color: 'var(--text)', fontSize: 12.5, fontFamily: 'inherit', outline: 'none' }} />
+            style={{ flex: 1, resize: 'none', padding: '8px 10px', border: '1px solid var(--border2)', borderRadius: 8, background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', outline: 'none' }} />
           <button onClick={send} disabled={!input.trim() || !!busy}
-            style={{ padding: '8px 12px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 8, fontSize: 12.5, fontWeight: 600, cursor: input.trim() && !busy ? 'pointer' : 'default', opacity: input.trim() && !busy ? 1 : 0.5, fontFamily: 'inherit', flexShrink: 0 }}>
+            style={{ padding: '8px 12px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 8, fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: input.trim() && !busy ? 'pointer' : 'default', opacity: input.trim() && !busy ? 1 : 0.5, fontFamily: 'inherit', flexShrink: 0 }}>
             {busy === 'thinking' ? '…' : 'Send'}
           </button>
         </div>

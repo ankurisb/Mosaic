@@ -124,15 +124,15 @@ export default function TabIndustrial({ onConnect, onEdit, onToolAccess, onConne
 .ic-card{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-width:0;cursor:pointer;transition:border-color .15s}
 .ic-card:hover,.ic-card:focus-visible{border-color:var(--accent);outline:none}
 .ic-head{display:flex;align-items:center;gap:12px}
-.ic-title{font-size:14px;font-weight:600;color:var(--text)}
-.ic-kind{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-top:2px}
+.ic-title{font-size: var(--fs-lg);font-weight:600;color:var(--text)}
+.ic-kind{font-size: var(--fs-xs);letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-top:2px}
 .ic-count{margin-left:auto;flex:none;display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.ic-more{margin-left:auto;border:0;background:none;color:var(--text2);font:inherit;font-size:12.5px;cursor:pointer;padding:0}
+.ic-more{margin-left:auto;border:0;background:none;color:var(--text2);font:inherit;font-size: var(--fs-sm);cursor:pointer;padding:0}
 .ic-more:hover{color:var(--text)}
-.ic-what{margin:0;font-size:12.5px;line-height:1.5;color:var(--text2)}
-.ic-ver{font-size:12px;color:var(--text3)}
+.ic-what{margin:0;font-size: var(--fs-sm);line-height:1.5;color:var(--text2)}
+.ic-ver{font-size: var(--fs-sm);color:var(--text3)}
 .ic-actions{display:flex;align-items:center;gap:14px;margin-top:auto;padding-top:4px;flex-wrap:wrap}
-.ic-link{font-size:12.5px;font-weight:600;color:var(--blue-t);text-decoration:none}
+.ic-link{font-size: var(--fs-sm);font-weight:600;color:var(--blue-t);text-decoration:none}
 .ic-link:hover{text-decoration:underline}
 .ic-sub{font-weight:500;color:var(--text3)}
 `}</style>

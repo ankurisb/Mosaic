@@ -53,7 +53,7 @@ export default function TabMemory() {
         const on = category === c
         return (
           <button key={c} onClick={() => setCategory(c)} type="button"
-            style={{ padding: '5px 12px', fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer', borderRadius: 'calc(var(--radius-sm) - 2px)', border: '1px solid ' + (on ? 'var(--border)' : 'transparent'), background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text3)', fontWeight: on ? 600 : 500, boxShadow: on ? 'var(--shadow)' : 'none', transition: 'all .12s' }}>
+            style={{ padding: '5px 12px', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', cursor: 'pointer', borderRadius: 'calc(var(--radius-sm) - 2px)', border: '1px solid ' + (on ? 'var(--border)' : 'transparent'), background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text3)', fontWeight: on ? 600 : 500, boxShadow: on ? 'var(--shadow)' : 'none', transition: 'all .12s' }}>
             {CAT_SHORT[c]}
           </button>
         )
@@ -83,24 +83,24 @@ export default function TabMemory() {
 
       {/* Saved memories */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 2px 12px' }}>
-        <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Saved memories</span>
+        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Saved memories</span>
         {!loading && mems.length > 0 && (
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '1px 8px' }}>{mems.length}</span>
+          <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', padding: '1px 8px' }}>{mems.length}</span>
         )}
       </div>
 
       {loading ? (
-        <div style={{ color: 'var(--text3)', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center', padding: '8px 2px' }}><Spinner /> Loading…</div>
+        <div style={{ color: 'var(--text3)', fontSize: 'var(--fs-md)', display: 'flex', gap: 8, alignItems: 'center', padding: '8px 2px' }}><Spinner /> Loading…</div>
       ) : mems.length === 0 ? (
         <div style={{ border: '1px dashed var(--border2)', borderRadius: 'var(--radius)', padding: '28px 20px', textAlign: 'center', color: 'var(--text3)' }}>
-          <div style={{ fontSize: 22, marginBottom: 8, opacity: 0.6 }}>🔖</div>
-          <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 3 }}>Nothing remembered yet</div>
-          <div style={{ fontSize: 12.5, color: 'var(--text3)', lineHeight: 1.5 }}>Add one above, or just tell Mosaic “remember…” in a chat.</div>
+          <div style={{ fontSize: 'var(--fs-2xl)', marginBottom: 8, opacity: 0.6 }}>🔖</div>
+          <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', marginBottom: 3 }}>Nothing remembered yet</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.5 }}>Add one above, or just tell Mosaic “remember…” in a chat.</div>
         </div>
       ) : (
         CATS.filter(c => mems.some(m => m.category === c)).map(cat => (
           <div key={cat} style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', marginBottom: 8 }}>{CAT_LABEL[cat]}</div>
+            <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', marginBottom: 8 }}>{CAT_LABEL[cat]}</div>
             <Card style={{ marginBottom: 0 }}>
               <div style={{ padding: '2px 16px' }}>
                 {mems.filter(m => m.category === cat).map((m, i, arr) => (
@@ -115,8 +115,8 @@ export default function TabMemory() {
                         </div>
                       ) : (
                         <>
-                          <div style={{ fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>{m.content}</div>
-                          {m.project && <span style={{ fontSize: 11, color: 'var(--text3)' }}>#{m.project}</span>}
+                          <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text)', lineHeight: 1.55 }}>{m.content}</div>
+                          {m.project && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>#{m.project}</span>}
                         </>
                       )}
                     </div>

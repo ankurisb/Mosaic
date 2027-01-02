@@ -5,10 +5,10 @@ import { PageTitle, PageSub, Btn, Alert } from './ui'
 
 const inp: React.CSSProperties = {
   width: '100%', padding: '9px 12px', border: '1.5px solid var(--border2)', borderRadius: 8,
-  fontSize: 13, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit',
+  fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit',
   outline: 'none', boxSizing: 'border-box',
 }
-const lbl: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }
+const lbl: React.CSSProperties = { display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }
 
 export default function TabAccount({ user }: { user: SessionUser }) {
   const [current, setCurrent] = useState('')
@@ -59,7 +59,7 @@ export default function TabAccount({ user }: { user: SessionUser }) {
         <div style={{ marginBottom: 16 }}>
           <label style={lbl}>New password</label>
           <input type="password" autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} style={inp} />
-          <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 4 }}>At least 10 characters, including a letter and a number.</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 4 }}>At least 10 characters, including a letter and a number.</div>
         </div>
         <div style={{ marginBottom: 20 }}>
           <label style={lbl}>Confirm new password</label>

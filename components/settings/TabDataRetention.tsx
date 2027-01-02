@@ -108,7 +108,7 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
 
   if (user.role !== 'admin') return (
     <div className="fade-in"><PageTitle>Data retention</PageTitle>
-      <div style={{ padding: 20, color: 'var(--text3)', fontSize: 13 }}>Admin only.</div>
+      <div style={{ padding: 20, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Admin only.</div>
     </div>
   )
 
@@ -116,7 +116,7 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
     <div className="fade-in">
       {/* Toast */}
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>
+        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 'var(--fs-md)', color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>
           {toast}
         </div>
       )}
@@ -137,10 +137,10 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
       {/* Deployment tier toggle */}
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>
             Connector-only deployment
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>
             Enable if this Mosaic instance is used as a data connector tier only — hides datasets not generated in connector-only mode (conversations, messages, RCA, query history).
           </div>
         </div>
@@ -159,7 +159,7 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
           {/* Table header */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 110px 100px 80px 120px', gap: 0, padding: '9px 18px', borderBottom: '1px solid var(--border)', background: 'var(--bg2)' }}>
             {['Dataset', 'Tier', 'Retention', 'Row count', 'Enabled', 'Last purge'].map(h => (
-              <div key={h} style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{h}</div>
+              <div key={h} style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{h}</div>
             ))}
           </div>
 
@@ -173,13 +173,13 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 110px 100px 80px 120px', gap: 0, padding: '13px 18px', alignItems: 'center' }}>
                   {/* Dataset info */}
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>{d.label}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text3)' }}>{d.description}</div>
+                    <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>{d.label}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{d.description}</div>
                   </div>
 
                   {/* Tier badge */}
                   <div>
-                    <span style={{ fontSize: 10, fontWeight: 600, color: TIER_COLORS[tierLabel] || 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 3, padding: '2px 6px' }}>
+                    <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: TIER_COLORS[tierLabel] || 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 3, padding: '2px 6px' }}>
                       {tierLabel}
                     </span>
                   </div>
@@ -197,14 +197,14 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
                       }}
                       onBlur={e => save(d.dataset, { retention_days: Number(e.target.value) })}
                       disabled={!d.enabled || saving === d.dataset}
-                      style={{ width: 56, padding: '4px 6px', fontSize: 12, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontFamily: 'inherit', opacity: d.enabled ? 1 : .4 }}
+                      style={{ width: 56, padding: '4px 6px', fontSize: 'var(--fs-sm)', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontFamily: 'inherit', opacity: d.enabled ? 1 : .4 }}
                     />
-                    <span style={{ fontSize: 11, color: 'var(--text4)' }}>days</span>
+                    <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>days</span>
                     {saving === d.dataset && <Spinner size={10} />}
                   </div>
 
                   {/* Row count */}
-                  <div style={{ fontSize: 12, color: 'var(--text2)' }}>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}>
                     {d.row_count.toLocaleString()} rows
                   </div>
 
@@ -220,16 +220,16 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
 
                   {/* Last purge + run now */}
                   <div>
-                    <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 3 }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginBottom: 3 }}>
                       {fmtDate(d.last_purge_at)}
                     </div>
                     {d.last_purge_count > 0 && (
-                      <div style={{ fontSize: 10, color: 'var(--text4)' }}>{d.last_purge_count.toLocaleString()} removed</div>
+                      <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>{d.last_purge_count.toLocaleString()} removed</div>
                     )}
                     <button
                       onClick={() => purgeNow(d.dataset)}
                       disabled={!d.enabled || purging === d.dataset}
-                      style={{ fontSize: 10, color: 'var(--text3)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', marginTop: 2, opacity: d.enabled ? 1 : .4 }}
+                      style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', marginTop: 2, opacity: d.enabled ? 1 : .4 }}
                     >
                       {purging === d.dataset ? '…' : 'Run now'}
                     </button>
@@ -239,7 +239,7 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
                 {/* ISO warning */}
                 {isoWarn && (
                   <div style={{ padding: '6px 18px 10px', marginTop: -8 }}>
-                    <div style={{ fontSize: 11, color: 'var(--amber-t)', background: 'rgba(245,158,11,.07)', border: '1px solid rgba(245,158,11,.2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px', display: 'inline-block' }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--amber-t)', background: 'rgba(245,158,11,.07)', border: '1px solid rgba(245,158,11,.2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px', display: 'inline-block' }}>
                       ⚠ {d.warning}
                     </div>
                   </div>
@@ -253,15 +253,15 @@ export default function TabDataRetention({ user }: { user: SessionUser }) {
       {/* Help section */}
       <div style={{ marginTop: 20, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 16px' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>How retention works</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.6 }}>
+          <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>How retention works</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.6 }}>
             The nightly scheduler automatically purges rows older than the configured retention period.
             Set <strong>0 days</strong> to keep data forever. Purges are immediate and irreversible — export data before reducing retention periods.
           </div>
         </div>
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 16px' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>ISO 27001 & compliance</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.6 }}>
+          <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>ISO 27001 & compliance</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.6 }}>
             Usage events and egress logs have a minimum recommended retention of <strong>365 days</strong> per ISO 27001 A.8.15. 
             The audit log (Settings → Audit trail) has a separate retention policy governed by ISO 27001 requirements.
           </div>

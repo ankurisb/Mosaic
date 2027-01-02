@@ -478,8 +478,8 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
   if (registered) {
     return (
       <div style={card}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>“{registered}” registered</div>
-        <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>“{registered}” registered</div>
+        <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)', lineHeight: 1.5 }}>
           It’s now a live API source — available in chats and RCAs, and in the list below with Try / Edit / Delete.
         </div>
         <div style={{ marginTop: 14, display: 'flex', gap: 8 }}>
@@ -493,8 +493,8 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
     <div style={{ maxWidth: 760 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <div>
-          <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--text)' }}>Add an API with AI</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>
+          <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)' }}>Add an API with AI</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 3 }}>
             Describe the API and share whatever you have. Mosaic drafts the connection, tests it live, and registers it once it works.
           </div>
         </div>
@@ -531,7 +531,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                 ))}
               </div>
             )}
-            <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 6 }}>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 6 }}>
               Paste doc links straight into the description — Mosaic reads them automatically (including an llms.txt index).
             </div>
           </div>
@@ -548,9 +548,9 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
           <div style={{ marginTop: 16, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <Btn variant="primary" onClick={buildWithAgent} disabled={!description.trim() || !!busy}>Build it with AI</Btn>
             <Btn onClick={generate} disabled={!description.trim() || !!busy}>Quick draft</Btn>
-            {busy && <span style={{ fontSize: 12, color: 'var(--text3)', display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spinner size={12} />{busy}</span>}
+            {busy && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spinner size={12} />{busy}</span>}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 8 }}>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 8 }}>
             <strong>Build it with AI</strong> investigates the API end-to-end (finds the spec, logs in, probes) and lands a verified connection. <strong>Quick draft</strong> just drafts one for you to probe.
           </div>
 
@@ -558,7 +558,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
             <div style={{ ...card, marginTop: 14, background: 'var(--bg3)' }}>
               <SectionLabel>What Mosaic did</SectionLabel>
               <ol style={{ margin: '8px 0 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {transcript.map((t, i) => <li key={i} style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.45 }}>{t}</li>)}
+                {transcript.map((t, i) => <li key={i} style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.45 }}>{t}</li>)}
               </ol>
             </div>
           )}
@@ -572,16 +572,16 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
           {candidate.message && <div style={{ marginBottom: 12 }}><Alert variant="info">{candidate.message}</Alert></div>}
           {transcript.length > 0 && (
             <details style={{ marginBottom: 12 }}>
-              <summary style={{ cursor: 'pointer', fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text3)' }}>What Mosaic did ({transcript.length} steps)</summary>
+              <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-xs)', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text3)' }}>What Mosaic did ({transcript.length} steps)</summary>
               <ol style={{ margin: '8px 0 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                {transcript.map((t, i) => <li key={i} style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.45 }}>{t}</li>)}
+                {transcript.map((t, i) => <li key={i} style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.45 }}>{t}</li>)}
               </ol>
             </details>
           )}
           {agentVerified && (
             <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--green-bg, rgba(22,163,74,.1))', border: '1px solid rgba(22,163,74,.25)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
               <span style={{ color: 'var(--success, #15803d)', fontWeight: 700, lineHeight: 1.5 }}>✓</span>
-              <div style={{ fontSize: 12.5, color: 'var(--text)', lineHeight: 1.5 }}>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', lineHeight: 1.5 }}>
                 <strong>Connection verified.</strong> Found {agentVerified.groups} endpoint group{agentVerified.groups !== 1 ? 's' : ''} behind {agentVerified.auth} auth and confirmed a live call returned {agentVerified.status} OK. Auth is shared across every group, so you don’t need to test each one — <strong>Publish source</strong> registers all {agentVerified.groups} and chat can then call any path under them.
               </div>
             </div>
@@ -595,12 +595,12 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                 <div>
                   <SectionLabel>Connection</SectionLabel>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
-                    <span style={{ color: 'var(--text4)', width: 72, flexShrink: 0, fontSize: 12 }}>Name</span>
+                    <span style={{ color: 'var(--text4)', width: 72, flexShrink: 0, fontSize: 'var(--fs-sm)' }}>Name</span>
                     <input
                       value={service.label || ''}
                       onChange={e => setServiceLabel(e.target.value)}
                       placeholder="Name this API source"
-                      style={{ ...INP, padding: '4px 8px', fontSize: 12.5, flex: 1 }}
+                      style={{ ...INP, padding: '4px 8px', fontSize: 'var(--fs-sm)', flex: 1 }}
                     />
                   </div>
                   <KV k="Base URL" v={service.base_url} mono />
@@ -610,7 +610,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                 {missing.length > 0 && (
                   <div style={unfilledSecrets.length > 0 ? { padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'rgba(184,134,11,.10)', border: '1px solid rgba(184,134,11,.3)' } : undefined}>
                     <SectionLabel>Credentials &amp; details needed</SectionLabel>
-                    {unfilledSecrets.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--warn, #b8860b)', margin: '2px 0 4px', lineHeight: 1.4 }}>Enter these to probe and publish — they aren’t saved on this draft yet.</div>}
+                    {unfilledSecrets.length > 0 && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--warn, #b8860b)', margin: '2px 0 4px', lineHeight: 1.4 }}>Enter these to probe and publish — they aren’t saved on this draft yet.</div>}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6 }}>
                       {missing.map(m => (
                         <Field key={m.field} label={m.label || m.field}>
@@ -618,7 +618,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                             <textarea autoComplete="off" rows={4}
                               value={secrets[m.field] || ''} onChange={e => setSecrets(s => ({ ...s, [m.field]: e.target.value }))}
                               placeholder={'-----BEGIN CERTIFICATE-----\n...'}
-                              style={{ ...INP, resize: 'vertical', fontSize: 12, fontFamily: 'var(--font-mono)' }} />
+                              style={{ ...INP, resize: 'vertical', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)' }} />
                           ) : (
                             <input type={m.secret ? 'password' : 'text'} autoComplete="off"
                               value={secrets[m.field] || ''} onChange={e => setSecrets(s => ({ ...s, [m.field]: e.target.value }))}
@@ -648,7 +648,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                     </div>
                     {discovered && (
                       <div style={{ marginTop: 8, padding: '8px 10px', border: '1px solid var(--border2)', borderRadius: 8, background: 'var(--bg3)' }}>
-                        <div style={{ fontSize: 12, color: 'var(--text)', lineHeight: 1.5 }}>
+                        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', lineHeight: 1.5 }}>
                           {discovered.proposed.length > 0
                             ? <>Found <strong>{discovered.proposed.length}</strong> data endpoint{discovered.proposed.length !== 1 ? 's' : ''} <span style={{ color: 'var(--text4)' }}>· via {discovered.source === 'route-map' ? 'server route map' : discovered.source === 'spec' ? 'OpenAPI spec' : discovered.source}</span></>
                             : <>No new data endpoints found. <span style={{ color: 'var(--text4)' }}>{discovered.note}</span></>}
@@ -657,11 +657,11 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                           <>
                             <div style={{ maxHeight: 130, overflow: 'auto', margin: '7px 0', display: 'flex', flexDirection: 'column', gap: 3 }}>
                               {discovered.proposed.map((p, i) => (
-                                <div key={i} style={{ fontSize: 11, color: 'var(--text2)', display: 'flex', gap: 7, alignItems: 'center' }}>
+                                <div key={i} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text2)', display: 'flex', gap: 7, alignItems: 'center' }}>
                                   <EpIcon cls={p.cls} />
                                   <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.label}</span>
                                   {p.rows != null && <span style={{ color: 'var(--text4)' }}>{p.rows}</span>}
-                                  <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text3)', fontSize: 10.5 }}>{p.path}</span>
+                                  <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text3)', fontSize: 'var(--fs-2xs)' }}>{p.path}</span>
                                 </div>
                               ))}
                             </div>
@@ -671,7 +671,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                       </div>
                     )}
                     {epSummary && (
-                      <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 5, lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 5, lineHeight: 1.5 }}>
                         <span style={{ color: 'var(--text2)' }}>{epSummary.data} return data</span>
                         {epSummary.empty ? ` · ${epSummary.empty} reachable, empty` : ''}
                         {epSummary.dead ? ` · ${epSummary.dead} no data` : ''}
@@ -679,7 +679,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                         {epSummary.error ? ` · ${epSummary.error} error` : ''}
                         {epSummary.dead > 0 && (
                           <>{' '}<button type="button" onClick={removeDeadEndpoints}
-                            style={{ fontSize: 11, color: 'var(--text2)', background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
+                            style={{ fontSize: 'var(--fs-xs)', color: 'var(--text2)', background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
                             Remove {epSummary.dead} with no data
                           </button></>
                         )}
@@ -694,9 +694,9 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                             title={st?.detail}
                             style={{ ...epBtn, ...(probeConnIdx === i ? epBtnSel : null) }}>
                             {st && <EpIcon cls={st.cls} />}
-                            <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text)' }}>{c.label || `Endpoint ${i + 1}`}</span>
-                            {st?.rows != null && <span style={{ fontSize: 10.5, color: 'var(--text4)' }}>{st.rows} row{st.rows === 1 ? '' : 's'}</span>}
-                            <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text3)' }}>{c.base_path || '/'}</span>
+                            <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text)' }}>{c.label || `Endpoint ${i + 1}`}</span>
+                            {st?.rows != null && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>{st.rows} row{st.rows === 1 ? '' : 's'}</span>}
+                            <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{c.base_path || '/'}</span>
                           </button>
                         )
                       })}
@@ -714,17 +714,17 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
             <section className="apib-pane">
               <div className="apib-head">
                 <span>Test &amp; result</span>
-                {probe && typeof probe.latencyMs === 'number' && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text4)', textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{probe.latencyMs}ms</span>}
+                {probe && typeof probe.latencyMs === 'number' && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text4)', textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{probe.latencyMs}ms</span>}
               </div>
               <div className="apib-probebar" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <Btn variant="primary" size="sm" onClick={aiTest} disabled={chatBusy || !!busy || unfilledSecrets.length > 0}>Test with AI</Btn>
-                  <span style={{ fontSize: 11, color: 'var(--text4)', lineHeight: 1.4 }}>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', lineHeight: 1.4 }}>
                     {connections.length > 1 ? `Tests “${connections[probeConnIdx]?.label || `Endpoint ${probeConnIdx + 1}`}” — Mosaic picks a real path & fills the params.` : 'Mosaic picks a real endpoint & fills the params.'}
                   </span>
                 </div>
                 <details>
-                  <summary style={{ cursor: 'pointer', fontSize: 11, color: 'var(--text3)', userSelect: 'none' }}>Manual probe</summary>
+                  <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--text3)', userSelect: 'none' }}>Manual probe</summary>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
                     {connections.length > 1 && (
                       <select value={probeConnIdx} onChange={e => setProbeConnIdx(Number(e.target.value))} style={{ ...INP, width: 'auto' }}>
@@ -741,9 +741,9 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                 </details>
               </div>
               <div className="apib-result">
-                {(busy === 'Probing the live source…' || busy === 'Testing with AI…') && <div style={{ fontSize: 12, color: 'var(--text3)', display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spinner size={12} />{busy === 'Testing with AI…' ? 'Mosaic is finding a real endpoint…' : 'Calling the source…'}</div>}
+                {(busy === 'Probing the live source…' || busy === 'Testing with AI…') && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spinner size={12} />{busy === 'Testing with AI…' ? 'Mosaic is finding a real endpoint…' : 'Calling the source…'}</div>}
                 {!probe && busy !== 'Probing the live source…' && busy !== 'Testing with AI…' && (
-                  <div style={{ fontSize: 12.5, color: 'var(--text4)', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text4)', lineHeight: 1.5 }}>
                     {unfilledSecrets.length > 0
                       ? 'Fill the credentials on the left, then test.'
                       : <>Hit <strong>Test with AI</strong> — Mosaic finds a working endpoint, fills the params, and shows the response here. Or open <strong>Manual probe</strong> to call a specific path.</>}
@@ -751,11 +751,11 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                 )}
                 {probe && (
                   <>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, color: probe.ok ? 'var(--green-t, #16a34a)' : 'var(--red-t, #dc2626)' }}>
+                    <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: probe.ok ? 'var(--green-t, #16a34a)' : 'var(--red-t, #dc2626)' }}>
                       {probe.ok ? `✓ ${probe.status} OK` : `✗ ${probe.status ? `HTTP ${probe.status}` : 'Failed'}`}
                     </div>
-                    {probe.url && <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text3)', wordBreak: 'break-all' }}>{probeMethod} {probe.url}</div>}
-                    {probe.error && <div style={{ fontSize: 12, color: 'var(--text2)' }}>{probe.error}</div>}
+                    {probe.url && <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text3)', wordBreak: 'break-all' }}>{probeMethod} {probe.url}</div>}
+                    {probe.error && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}>{probe.error}</div>}
                     {probe.body !== undefined && <pre style={pre}>{safePreview(probe.body)}</pre>}
                   </>
                 )}
@@ -768,7 +768,7 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
               <div className="apib-refinebody">
                 <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingRight: 2 }}>
                   {refineChat.length === 0 && (
-                    <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.5 }}>
                       Ask about this API or request a change — Mosaic checks it live against the source.
                       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--text4)' }}>
                         <span>· &ldquo;do all the endpoints work?&rdquo;</span>
@@ -778,31 +778,31 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                     </div>
                   )}
                   {refineChat.map((t, i) => t.role === 'user' ? (
-                    <div key={i} style={{ alignSelf: 'flex-end', maxWidth: '90%', background: 'rgba(0,112,243,0.10)', border: '1px solid rgba(0,112,243,0.18)', color: 'var(--text)', padding: '7px 10px', borderRadius: 'var(--radius-sm)', fontSize: 12.5 }}>{t.text}</div>
+                    <div key={i} style={{ alignSelf: 'flex-end', maxWidth: '90%', background: 'rgba(0,112,243,0.10)', border: '1px solid rgba(0,112,243,0.18)', color: 'var(--text)', padding: '7px 10px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-sm)' }}>{t.text}</div>
                   ) : (
-                    <div key={i} style={{ alignSelf: 'flex-start', maxWidth: '96%', background: 'var(--surface)', border: '1px solid var(--border2)', padding: '8px 10px', borderRadius: 'var(--radius-sm)', fontSize: 12.5, color: 'var(--text)' }}>
+                    <div key={i} style={{ alignSelf: 'flex-start', maxWidth: '96%', background: 'var(--surface)', border: '1px solid var(--border2)', padding: '8px 10px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-sm)', color: 'var(--text)' }}>
                       <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{t.text}</div>
                       {t.probe && (
-                        <div style={{ marginTop: 5, fontSize: 11, color: t.probe.ok ? 'var(--success, #15803d)' : 'var(--danger, #b91c1c)' }}>
+                        <div style={{ marginTop: 5, fontSize: 'var(--fs-xs)', color: t.probe.ok ? 'var(--success, #15803d)' : 'var(--danger, #b91c1c)' }}>
                           probe: {t.probe.ok ? `${t.probe.status} OK` : `HTTP ${t.probe.status || 'failed'}`}
                         </div>
                       )}
                       {t.steps && t.steps.length > 0 && (
                         <details style={{ marginTop: 5 }}>
-                          <summary style={{ cursor: 'pointer', fontSize: 11, color: 'var(--text3)' }}>{t.steps.length} step{t.steps.length !== 1 ? 's' : ''} it took</summary>
-                          <ol style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 11, color: 'var(--text3)', lineHeight: 1.5 }}>
+                          <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{t.steps.length} step{t.steps.length !== 1 ? 's' : ''} it took</summary>
+                          <ol style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.5 }}>
                             {t.steps.map((s, j) => <li key={j}>{s}</li>)}
                           </ol>
                         </details>
                       )}
                       {t.candidate && (t.candidate.service || (t.candidate.connections && t.candidate.connections.length)) && (
                         t.applied
-                          ? <div style={{ marginTop: 7, fontSize: 11.5, color: 'var(--success, #15803d)', fontWeight: 500 }}>✓ Applied to the draft — re-probe, then Publish.</div>
+                          ? <div style={{ marginTop: 7, fontSize: 'var(--fs-xs)', color: 'var(--success, #15803d)', fontWeight: 500 }}>✓ Applied to the draft — re-probe, then Publish.</div>
                           : <Btn size="sm" variant="primary" onClick={() => applyProposed(i)} style={{ marginTop: 7 }}>Apply to draft</Btn>
                       )}
                     </div>
                   ))}
-                  {chatBusy && <div style={{ alignSelf: 'flex-start', display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--text3)' }}><Spinner size={12} /> Checking against the live API…</div>}
+                  {chatBusy && <div style={{ alignSelf: 'flex-start', display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}><Spinner size={12} /> Checking against the live API…</div>}
                 </div>
 
                 <textarea value={note} onChange={e => setNote(e.target.value)}
@@ -812,10 +812,10 @@ export default function ApiBuilder({ onClose, onRegistered, onDraftSaved, resume
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <Btn onClick={askAssistant} disabled={chatBusy || !note.trim()} style={{ width: '100%' }}>{chatBusy ? 'Thinking…' : 'Send'}</Btn>
                   <Btn variant="primary" onClick={register} disabled={!!busy || !probedOk} style={{ width: '100%' }}>Publish source</Btn>
-                  {!probedOk && <span style={{ fontSize: 11, color: 'var(--text4)' }}>Publish unlocks once any endpoint probes successfully — a 404 on a group root (e.g. /accounts) doesn’t count; try a real endpoint, or ask &ldquo;do all endpoints work?&rdquo;</span>}
+                  {!probedOk && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>Publish unlocks once any endpoint probes successfully — a 404 on a group root (e.g. /accounts) doesn’t count; try a real endpoint, or ask &ldquo;do all endpoints work?&rdquo;</span>}
                   <Btn onClick={saveDraft} disabled={!!busy} style={{ width: '100%' }}>Save as draft</Btn>
-                  <span style={{ fontSize: 11, color: 'var(--text4)' }}>A draft stays off chat until you publish.</span>
-                  {busy && busy !== 'Probing the live source…' && <span style={{ fontSize: 12, color: 'var(--text3)', display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spinner size={12} />{busy}</span>}
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>A draft stays off chat until you publish.</span>
+                  {busy && busy !== 'Probing the live source…' && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spinner size={12} />{busy}</span>}
                   {!resumeDraftId && <Btn size="sm" onClick={() => setStep('describe')} style={{ width: '100%' }}>Back to describe</Btn>}
                 </div>
               </div>
@@ -841,7 +841,7 @@ function safePreview(body: unknown): string {
   } catch { return String(body) }
 }
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{children}</div>
+  <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{children}</div>
 )
 // Monochrome status glyph for a validated endpoint — single-hue (greys only), no
 // colour coding, so it reads as a quiet signal next to the endpoint name. The
@@ -856,22 +856,22 @@ function EpIcon({ cls }: { cls?: string }) {
     error: { g: '!', c: 'var(--text3)' },
   }
   const m = map[cls] || map.error
-  return <span aria-hidden style={{ fontFamily: 'var(--font-mono)', fontSize: 12, width: 13, textAlign: 'center', color: m.c, flexShrink: 0, fontWeight: 600 }}>{m.g}</span>
+  return <span aria-hidden style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', width: 13, textAlign: 'center', color: m.c, flexShrink: 0, fontWeight: 600 }}>{m.g}</span>
 }
 function KV({ k, v, mono }: { k: string; v?: string | null; mono?: boolean }) {
   if (!v) return null
   return (
-    <div style={{ display: 'flex', gap: 8, fontSize: 12, padding: '2px 0' }}>
+    <div style={{ display: 'flex', gap: 8, fontSize: 'var(--fs-sm)', padding: '2px 0' }}>
       <span style={{ color: 'var(--text4)', width: 72, flexShrink: 0 }}>{k}</span>
       <span style={{ color: 'var(--text)', fontFamily: mono ? 'var(--font-mono)' : 'inherit', wordBreak: 'break-all' }}>{v}</span>
     </div>
   )
 }
 const card: React.CSSProperties = { background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius, 10px)', padding: '16px 18px' }
-const chip: React.CSSProperties = { fontSize: 11, color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 999, padding: '3px 10px' }
-const pre: React.CSSProperties = { marginTop: 8, padding: 12, background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 8, fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text2)', overflow: 'auto', maxHeight: 280, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }
-const badge: React.CSSProperties = { fontSize: 11, color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 999, padding: '2px 9px', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }
-const epActionBtn: React.CSSProperties = { fontSize: 11, color: 'var(--text2)', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 6, padding: '3px 9px', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }
+const chip: React.CSSProperties = { fontSize: 'var(--fs-xs)', color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 999, padding: '3px 10px' }
+const pre: React.CSSProperties = { marginTop: 8, padding: 12, background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 8, fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-mono)', color: 'var(--text2)', overflow: 'auto', maxHeight: 280, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }
+const badge: React.CSSProperties = { fontSize: 'var(--fs-xs)', color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 999, padding: '2px 9px', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }
+const epActionBtn: React.CSSProperties = { fontSize: 'var(--fs-xs)', color: 'var(--text2)', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 6, padding: '3px 9px', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }
 const epBtn: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', cursor: 'pointer', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 9, padding: '9px 11px', fontFamily: 'inherit' }
 const epBtnSel: React.CSSProperties = { borderColor: '#615cf5', background: 'rgba(97,92,245,0.09)' }
 // Cockpit: three panes (Draft · Test&result · Refine) that fill one screen —
@@ -880,7 +880,7 @@ const epBtnSel: React.CSSProperties = { borderColor: '#615cf5', background: 'rgb
 const COCKPIT_CSS = `
 .apib-stage{display:grid;grid-template-columns:minmax(220px,22%) minmax(0,1fr) minmax(280px,27%);gap:12px;height:min(72vh,720px);}
 .apib-pane{background:var(--bg);border:1px solid var(--border2);border-radius:10px;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
-.apib-head{padding:10px 14px;border-bottom:1px solid var(--border2);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);}
+.apib-head{padding:10px 14px;border-bottom:1px solid var(--border2);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;font-size: var(--fs-2xs);font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);}
 .apib-scroll{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:16px;}
 .apib-probebar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border2);flex-shrink:0;flex-wrap:wrap;}
 .apib-result{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;}

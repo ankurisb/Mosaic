@@ -179,15 +179,15 @@ export default function SemanticDescriptionsModal({
         {/* Title bar */}
         <div style={headerBar}>
           <button onClick={onClose} style={backBtn} title="Back to data sources">← Back</button>
-          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>Data dictionary — {sourceLabel}</div>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>Data dictionary — {sourceLabel}</div>
           <div style={{ flex: 1 }} />
-          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'var(--text3)', lineHeight: 1 }}>×</button>
+          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 'var(--fs-2xl)', cursor: 'pointer', color: 'var(--text3)', lineHeight: 1 }}>×</button>
         </div>
 
         {/* Sticky toolbar (stays visible over a long list) */}
         <div style={toolbarBar}>
           <div style={contentWrap}>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 10 }}>
               How Mosaic aggregates, labels (units) and accelerates each field. Analyze with AI to propose roles & units — everything is <b>proposed</b> until you verify it.
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -197,7 +197,7 @@ export default function SemanticDescriptionsModal({
               <input
                 value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Search fields…"
-                style={{ flex: '1 1 220px', minWidth: 160, padding: '6px 10px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }}
+                style={{ flex: '1 1 220px', minWidth: 160, padding: '6px 10px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', outline: 'none' }}
               />
               <div style={{ display: 'flex', gap: 2, background: 'var(--bg)', borderRadius: 'var(--radius-sm)', padding: 2 }}>
                 {(['all', 'review', 'verified'] as Filter[]).map(f => (
@@ -220,8 +220,8 @@ export default function SemanticDescriptionsModal({
         <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', background: 'var(--bg)' }}>
           <div style={{ ...contentWrap, paddingTop: 12, paddingBottom: 40 }}>
             {loading ? <div style={{ padding: 24, textAlign: 'center' }}><Spinner size={16} /></div>
-              : rows.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text4)', padding: '16px 0' }}>No fields yet. Click “Analyze with AI” to propose roles, units and aggregations from your schema.</div>
-              : items.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text4)', padding: '12px 0' }}>Nothing in this view.</div>
+              : rows.length === 0 ? <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text4)', padding: '16px 0' }}>No fields yet. Click “Analyze with AI” to propose roles, units and aggregations from your schema.</div>
+              : items.length === 0 ? <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text4)', padding: '12px 0' }}>Nothing in this view.</div>
               : (
                 <div style={{ position: 'relative', width: '100%', height: virt.getTotalSize() }}>
                   {virt.getVirtualItems().map(vi => {
@@ -276,12 +276,12 @@ function ColumnRow({ r, onPatch, onVerify, catalogLabel = 'catalog' }: { r: Row;
             <option value="">accum</option>{ACCS.map(x => <option key={x} value={x}>{x}</option>)}
           </select>
         </>}
-        {conf != null && proposed && <span style={{ fontSize: 10, color: conf >= 80 ? 'var(--text3)' : 'var(--warning,var(--amber-t))', marginLeft: 'auto' }}>{conf}%</span>}
+        {conf != null && proposed && <span style={{ fontSize: 'var(--fs-2xs)', color: conf >= 80 ? 'var(--text3)' : 'var(--warning,var(--amber-t))', marginLeft: 'auto' }}>{conf}%</span>}
         {proposed && <button onClick={() => onVerify(r.object_key)} style={verifyBtn}>Verify</button>}
       </div>
       <input value={r.description ?? ''} onChange={e => onPatch(r.object_key, { description: e.target.value })}
         placeholder="what it means (units where relevant)…" style={{ ...descInput(false), marginTop: 6, width: '100%', boxSizing: 'border-box' }} />
-      {proposed && r.evidence && <div style={{ fontSize: 10, color: 'var(--text4)', marginTop: 4, fontStyle: 'italic' }}>AI: {r.evidence}</div>}
+      {proposed && r.evidence && <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginTop: 4, fontStyle: 'italic' }}>AI: {r.evidence}</div>}
     </div>
   )
 }
@@ -289,7 +289,7 @@ function ColumnRow({ r, onPatch, onVerify, catalogLabel = 'catalog' }: { r: Row;
 function StatusChip({ status }: { status?: Status | null }) {
   const map = { verified: ['✓', 'var(--success,var(--green-t))'], proposed: ['⚠', 'var(--warning,var(--amber-t))'], rejected: ['✕', 'var(--text4)'] } as const
   const [icon, color] = status && map[status] ? map[status] : ['•', 'var(--text4)']
-  return <span title={status || 'unset'} style={{ flexShrink: 0, width: 14, textAlign: 'center', color, fontSize: 12 }}>{icon}</span>
+  return <span title={status || 'unset'} style={{ flexShrink: 0, width: 14, textAlign: 'center', color, fontSize: 'var(--fs-sm)' }}>{icon}</span>
 }
 
 function sortRows(rows: Row[]): Row[] {
@@ -297,15 +297,15 @@ function sortRows(rows: Row[]): Row[] {
     a.object_type === b.object_type ? a.object_key.localeCompare(b.object_key) : (a.object_type === 'table' ? -1 : 1))
 }
 
-const codeCell: React.CSSProperties = { flexShrink: 0, width: 200, fontSize: 11, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-const descInput = (dirty?: boolean): React.CSSProperties => ({ flex: 1, padding: '6px 10px', border: `1px solid ${dirty ? 'var(--accent-bg)' : 'var(--border2)'}`, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12, fontFamily: 'inherit', outline: 'none' })
-const sel: React.CSSProperties = { padding: '5px 6px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 11, fontFamily: 'inherit', outline: 'none' }
-const verifyBtn: React.CSSProperties = { padding: '4px 8px', border: '1px solid var(--success,var(--green-t))', borderRadius: 'var(--radius-sm)', background: 'transparent', color: 'var(--success,var(--green-t))', fontSize: 11, cursor: 'pointer' }
+const codeCell: React.CSSProperties = { flexShrink: 0, width: 200, fontSize: 'var(--fs-xs)', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+const descInput = (dirty?: boolean): React.CSSProperties => ({ flex: 1, padding: '6px 10px', border: `1px solid ${dirty ? 'var(--accent-bg)' : 'var(--border2)'}`, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', outline: 'none' })
+const sel: React.CSSProperties = { padding: '5px 6px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-xs)', fontFamily: 'inherit', outline: 'none' }
+const verifyBtn: React.CSSProperties = { padding: '4px 8px', border: '1px solid var(--success,var(--green-t))', borderRadius: 'var(--radius-sm)', background: 'transparent', color: 'var(--success,var(--green-t))', fontSize: 'var(--fs-xs)', cursor: 'pointer' }
 // Subtle provenance chip for fields whose description came from the customer's catalog.
-const catalogChip: React.CSSProperties = { flexShrink: 0, fontSize: 9, fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '1px 6px', lineHeight: 1.6 }
+const catalogChip: React.CSSProperties = { flexShrink: 0, fontSize: 'var(--fs-2xs)', fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '1px 6px', lineHeight: 1.6 }
 // Governance tags reused from the catalog (non-uppercase, to read distinctly from the system chip).
-const tagChip: React.CSSProperties = { flexShrink: 0, maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 9, fontWeight: 600, color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '1px 6px', lineHeight: 1.6 }
-const segBtn = (on: boolean): React.CSSProperties => ({ padding: '4px 9px', border: 'none', borderRadius: 'var(--radius-sm)', background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text3)', fontSize: 11, cursor: 'pointer', fontWeight: on ? 600 : 400 })
+const tagChip: React.CSSProperties = { flexShrink: 0, maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '1px 6px', lineHeight: 1.6 }
+const segBtn = (on: boolean): React.CSSProperties => ({ padding: '4px 9px', border: 'none', borderRadius: 'var(--radius-sm)', background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text3)', fontSize: 'var(--fs-xs)', cursor: 'pointer', fontWeight: on ? 600 : 400 })
 
 // Full-page (not a centered dialog): a source can have thousands of fields, so the
 // dictionary takes over the whole viewport with a sticky toolbar and a scrolling list.
@@ -314,4 +314,4 @@ const page: React.CSSProperties = { flex: 1, minWidth: 0, display: 'flex', flexD
 const headerBar: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }
 const toolbarBar: React.CSSProperties = { borderBottom: '1px solid var(--border)', background: 'var(--surface)', padding: '12px 0' }
 const contentWrap: React.CSSProperties = { maxWidth: 1200, margin: '0 auto', width: '100%', padding: '0 20px', boxSizing: 'border-box' }
-const backBtn: React.CSSProperties = { background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '4px 10px', cursor: 'pointer', color: 'var(--text2)', fontSize: 12, fontWeight: 600, fontFamily: 'inherit' }
+const backBtn: React.CSSProperties = { background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '4px 10px', cursor: 'pointer', color: 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, fontFamily: 'inherit' }

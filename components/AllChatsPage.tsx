@@ -140,7 +140,7 @@ export default function AllChatsPage({ user }: { user: SessionUser }) {
     finally { setBusy(''); setConfirmDelete(false); setMoveOpen(false) }
   }
 
-  const ctl: React.CSSProperties = { height: 34, padding: '0 10px', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: isMobile ? 16 : 13, fontFamily: 'inherit', flexShrink: 0 }
+  const ctl: React.CSSProperties = { height: 34, padding: '0 10px', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 'var(--fs-lg)', fontFamily: 'inherit', flexShrink: 0 }
   const chip = (on: boolean): React.CSSProperties => ({ ...ctl, cursor: 'pointer', background: on ? 'var(--accent-bg)' : 'var(--surface)', color: on ? 'var(--accent-fg)' : 'var(--text2)', borderColor: on ? 'var(--accent-bg)' : 'var(--border2)', fontWeight: on ? 600 : 500 })
   const open = (id: string) => router.push(`/?conv=${encodeURIComponent(id)}`)
 
@@ -164,7 +164,7 @@ export default function AllChatsPage({ user }: { user: SessionUser }) {
           </select>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <input type="date" value={from} onChange={e => setFrom(e.target.value)} aria-label="From date" style={{ ...ctl, padding: '0 6px' }} />
-            <span style={{ color: 'var(--text4)', fontSize: 12 }}>–</span>
+            <span style={{ color: 'var(--text4)', fontSize: 'var(--fs-sm)' }}>–</span>
             <input type="date" value={to} onChange={e => setTo(e.target.value)} aria-label="To date" style={{ ...ctl, padding: '0 6px' }} />
           </div>
           <button onClick={() => setChart(v => !v)} aria-pressed={chart} style={chip(chart)}>Has charts</button>
@@ -182,7 +182,7 @@ export default function AllChatsPage({ user }: { user: SessionUser }) {
         {/* Bulk bar */}
         {sel.size > 0 && (
           <div style={{ padding: isMobile ? '8px 16px' : '8px 24px', borderBottom: '1px solid var(--border)', background: 'var(--bg3)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', position: 'relative' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{sel.size} selected</span>
+            <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>{sel.size} selected</span>
             <div style={{ position: 'relative' }}>
               <button disabled={!!busy} onClick={() => setMoveOpen(o => !o)} style={hbtnSecondary}>Move to…</button>
               {moveOpen && (
@@ -199,7 +199,7 @@ export default function AllChatsPage({ user }: { user: SessionUser }) {
             <button disabled={!!busy} onClick={() => bulk('export', { format: 'md' })} style={hbtnSecondary}>{busy === 'export' ? 'Exporting…' : 'Export'}</button>
             {!confirmDelete
               ? <button disabled={!!busy} onClick={() => setConfirmDelete(true)} style={{ ...hbtnSecondary, color: 'var(--red)' }}>Delete</button>
-              : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text)' }}>
+              : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-md)', color: 'var(--text)' }}>
                   Delete {sel.size} chat{sel.size === 1 ? '' : 's'} and their files? This can't be undone.
                   <button disabled={!!busy} onClick={() => bulk('delete')} style={{ ...hbtnSecondary, background: 'var(--red)', color: 'var(--accent-fg)', borderColor: 'var(--red)' }}>{busy === 'delete' ? 'Deleting…' : 'Delete'}</button>
                   <button onClick={() => setConfirmDelete(false)} style={hbtnSecondary}>Cancel</button>
@@ -207,12 +207,12 @@ export default function AllChatsPage({ user }: { user: SessionUser }) {
             <button onClick={() => setSel(new Set())} style={{ ...hbtnSecondary, border: 'none', background: 'none', color: 'var(--text3)' }}>Clear</button>
           </div>
         )}
-        {notice && <div role="status" style={{ padding: isMobile ? '8px 16px' : '8px 24px', fontSize: 12.5, color: 'var(--text2)', borderBottom: '1px solid var(--border)' }}>{notice}</div>}
+        {notice && <div role="status" style={{ padding: isMobile ? '8px 16px' : '8px 24px', fontSize: 'var(--fs-sm)', color: 'var(--text2)', borderBottom: '1px solid var(--border)' }}>{notice}</div>}
 
         {/* List */}
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           {!isMobile && rows.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: '36px minmax(0,1fr) 160px 110px 80px', gap: 8, padding: '8px 24px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--text4)', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '36px minmax(0,1fr) 160px 110px 80px', gap: 8, padding: '8px 24px', fontSize: 'var(--fs-xs)', textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--text4)', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1 }}>
               <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all loaded chats" />
               <span>Chat</span><span>Folder</span><span>Last activity</span><span style={{ textAlign: 'right' }}>Messages</span>
             </div>
@@ -222,27 +222,27 @@ export default function AllChatsPage({ user }: { user: SessionUser }) {
               <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.title}`} style={{ marginTop: isMobile ? 3 : 0, width: 16, height: 16 }} />
               <button onClick={() => open(r.id)} style={{ minWidth: 0, flex: 1, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</span>
+                  <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</span>
                   {!!r.has_chart && <span title="Has charts" style={tag}>chart</span>}
                   {!!r.has_research && <span title="Deep Research" style={tag}>research</span>}
                 </div>
-                {r.snippet && <div style={{ fontSize: 12.5, color: 'var(--text3)', marginTop: 3, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}><Snippet text={r.snippet} /></div>}
-                {isMobile && <div style={{ fontSize: 12, color: 'var(--text4)', marginTop: 4 }}>{fmtWhen(r.updated_at)} · {r.message_count} msg{r.message_count === 1 ? '' : 's'}{r.folder_name ? ` · ${r.folder_name}` : ''}</div>}
+                {r.snippet && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 3, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}><Snippet text={r.snippet} /></div>}
+                {isMobile && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text4)', marginTop: 4 }}>{fmtWhen(r.updated_at)} · {r.message_count} msg{r.message_count === 1 ? '' : 's'}{r.folder_name ? ` · ${r.folder_name}` : ''}</div>}
               </button>
               {!isMobile && <>
-                <span style={{ fontSize: 12.5, color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.folder_name || '—'}</span>
-                <span style={{ fontSize: 12.5, color: 'var(--text3)' }}>{fmtWhen(r.updated_at)}</span>
-                <span style={{ fontSize: 12.5, color: 'var(--text3)', textAlign: 'right' }}>{r.message_count}</span>
+                <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.folder_name || '—'}</span>
+                <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{fmtWhen(r.updated_at)}</span>
+                <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', textAlign: 'right' }}>{r.message_count}</span>
               </>}
             </div>
           ))}
           {!loading && !error && rows.length === 0 && (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 14 }}>
+            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--fs-lg)' }}>
               {debQ ? <>No chats match “{debQ}”{filtersOn ? ' with these filters' : ''}.</> : filtersOn ? 'No chats match these filters.' : 'No chats yet.'}
             </div>
           )}
-          {error && <div style={{ padding: 24, color: 'var(--red)', fontSize: 13 }}>{error}</div>}
-          <div ref={endRef} style={{ padding: 16, textAlign: 'center', fontSize: 12, color: 'var(--text4)' }}>
+          {error && <div style={{ padding: 24, color: 'var(--red)', fontSize: 'var(--fs-md)' }}>{error}</div>}
+          <div ref={endRef} style={{ padding: 16, textAlign: 'center', fontSize: 'var(--fs-sm)', color: 'var(--text4)' }}>
             {loading ? 'Loading…' : cursor ? <button onClick={loadMore} style={hbtnSecondary}>Load more</button> : rows.length > 0 ? `${rows.length} chat${rows.length === 1 ? '' : 's'}` : ''}
           </div>
         </div>
@@ -251,5 +251,5 @@ export default function AllChatsPage({ user }: { user: SessionUser }) {
   )
 }
 
-const menuItem: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', background: 'none', border: 'none', fontSize: 13, color: 'var(--text2)', cursor: 'pointer', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }
-const tag: React.CSSProperties = { fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', color: 'var(--text3)', flexShrink: 0, textTransform: 'uppercase', letterSpacing: '.04em' }
+const menuItem: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', background: 'none', border: 'none', fontSize: 'var(--fs-md)', color: 'var(--text2)', cursor: 'pointer', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }
+const tag: React.CSSProperties = { fontSize: 'var(--fs-2xs)', fontWeight: 600, padding: '1px 6px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', color: 'var(--text3)', flexShrink: 0, textTransform: 'uppercase', letterSpacing: '.04em' }

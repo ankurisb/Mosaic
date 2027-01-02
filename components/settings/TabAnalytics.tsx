@@ -191,18 +191,18 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8 }}>
           {[['Mean', (r.mean as number)?.toFixed(1)+' bar'],['UCL',(r.ucl as number)?.toFixed(1)+' bar'],['LCL',(r.lcl as number)?.toFixed(1)+' bar'],['σ',(r.sigma as number)?.toFixed(2)]].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '8px 10px' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
         {ooc.length > 0 && (
-          <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 6, fontSize: 12, color: 'var(--red-t)' }}>
+          <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 6, fontSize: 'var(--fs-sm)', color: 'var(--red-t)' }}>
             {ooc.length} out-of-control point{ooc.length>1?'s':''} detected — {ooc[0].violations[0]}
           </div>
         )}
         {ooc.length === 0 && (
-          <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--green-bg)', border: '1px solid color-mix(in srgb, var(--green-t) 35%, transparent)', borderRadius: 6, fontSize: 12, color: 'var(--green-t)' }}>
+          <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--green-bg)', border: '1px solid color-mix(in srgb, var(--green-t) 35%, transparent)', borderRadius: 6, fontSize: 'var(--fs-sm)', color: 'var(--green-t)' }}>
             Process in statistical control — no violations detected
           </div>
         )}
@@ -219,12 +219,12 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8, marginBottom: 12 }}>
           {[['Cp',(r.cp as number)?.toFixed(3)],['Cpk',(r.cpk as number)?.toFixed(3)],['Pp',(r.pp as number)?.toFixed(3)],['Ppk',(r.ppk as number)?.toFixed(3)]].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '8px 10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: k==='Cpk'?color2:'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 700, color: k==='Cpk'?color2:'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
-        <div style={{ padding: '8px 12px', background: color2+'15', border: `1px solid ${color2}40`, borderRadius: 6, fontSize: 12, fontWeight: 500, color: color2 }}>
+        <div style={{ padding: '8px 12px', background: color2+'15', border: `1px solid ${color2}40`, borderRadius: 6, fontSize: 'var(--fs-sm)', fontWeight: 500, color: color2 }}>
           {rating} · σ level: {(r.sigma_level as number)?.toFixed(2)} · {r.percent_out_of_spec as number}% out of spec
         </div>
       </div>
@@ -241,12 +241,12 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 12 }}>
           {[['Slope',`+${(r.slope as number)?.toFixed(3)}°C/shift`],['R²',(r.r_squared as number)?.toFixed(3)],['p-value',(r.p_value as number)?.toFixed(4)]].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '8px 10px' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
-        <div style={{ marginTop: 10, padding: '8px 10px', background: sig ? 'var(--amber-bg)' : 'var(--green-bg)', border: `1px solid ${sig ? 'color-mix(in srgb, var(--amber-t) 35%, transparent)':'color-mix(in srgb, var(--green-t) 35%, transparent)'}`, borderRadius: 6, fontSize: 12, color: sig ? 'var(--amber-t)' : 'var(--green-t)' }}>
+        <div style={{ marginTop: 10, padding: '8px 10px', background: sig ? 'var(--amber-bg)' : 'var(--green-bg)', border: `1px solid ${sig ? 'color-mix(in srgb, var(--amber-t) 35%, transparent)':'color-mix(in srgb, var(--green-t) 35%, transparent)'}`, borderRadius: 6, fontSize: 'var(--fs-sm)', color: sig ? 'var(--amber-t)' : 'var(--green-t)' }}>
           {sig ? `Significant ${dir} trend detected (p<0.05)` : 'No statistically significant trend'}
           {r.days_to_threshold ? ` — reaches threshold in ~${r.days_to_threshold} shifts` : ''}
         </div>
@@ -263,13 +263,13 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginTop: 12 }}>
           {[['Anomalies',String(r.anomaly_count)],['Rate',`${r.anomaly_rate}%`],['Mean',`${(r.mean as number)?.toFixed(2)} mm/s`]].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '8px 10px' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: k==='Anomalies' && (r.anomaly_count as number)>0 ? 'var(--red-t)':'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: k==='Anomalies' && (r.anomaly_count as number)>0 ? 'var(--red-t)':'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
         {anomalies.map((a,i) => (
-          <div key={i} style={{ marginTop: 6, padding: '6px 10px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 6, fontSize: 11, color: 'var(--red-t)' }}>
+          <div key={i} style={{ marginTop: 6, padding: '6px 10px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 6, fontSize: 'var(--fs-xs)', color: 'var(--red-t)' }}>
             Point {a.index+1}: {a.value} mm/s · z-score {a.z_score.toFixed(1)}σ
           </div>
         ))}
@@ -284,11 +284,11 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
       <div>
         <SparkLine values={vals} color={color} mean={r.overall_mean as number} width={320} height={70} />
         {cps.length > 0 ? cps.map((cp,i) => (
-          <div key={i} style={{ marginTop: 10, padding: '8px 10px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 6, fontSize: 12, color: 'var(--red-t)' }}>
+          <div key={i} style={{ marginTop: 10, padding: '8px 10px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 6, fontSize: 'var(--fs-sm)', color: 'var(--red-t)' }}>
             Shift detected at {cp.label} — {cp.before_mean.toFixed(1)}% → {cp.after_mean.toFixed(1)}% ({cp.direction}, Δ{cp.magnitude.toFixed(1)}pp)
           </div>
         )) : (
-          <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--green-bg)', border: '1px solid color-mix(in srgb, var(--green-t) 35%, transparent)', borderRadius: 6, fontSize: 12, color: 'var(--green-t)' }}>No changepoints detected — process is stable</div>
+          <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--green-bg)', border: '1px solid color-mix(in srgb, var(--green-t) 35%, transparent)', borderRadius: 6, fontSize: 'var(--fs-sm)', color: 'var(--green-t)' }}>No changepoints detected — process is stable</div>
         )}
       </div>
     )
@@ -302,13 +302,13 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <BarChart items={items.map(i=>({label:i.category,value:i.value}))} color={color} width={320} height={70} />
         <div style={{ marginTop: 10 }}>
           {items.map((item,i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
               <span style={{ color: vitalFew.includes(item.category) ? 'var(--text)' : 'var(--text3)', fontWeight: vitalFew.includes(item.category) ? 500 : 400 }}>{item.category}</span>
               <span style={{ color: 'var(--text3)' }}>{item.percentage}% · {item.cumulative_percentage}% cum.</span>
             </div>
           ))}
         </div>
-        <div style={{ marginTop: 8, padding: '6px 10px', background: color+'10', border: `1px solid ${color}30`, borderRadius: 6, fontSize: 11, color }}>
+        <div style={{ marginTop: 8, padding: '6px 10px', background: color+'10', border: `1px solid ${color}30`, borderRadius: 6, fontSize: 'var(--fs-xs)', color }}>
           Vital few: {vitalFew.join(', ')} account for {r.threshold_pct as number}% of downtime
         </div>
       </div>
@@ -321,12 +321,12 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginBottom: 12 }}>
           {[['Pearson r',(r.pearson_r as number)?.toFixed(4)],['p-value',(r.pearson_p as number)?.toFixed(4)],['R²',(r.r_squared as number)?.toFixed(4)]].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '8px 10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 700, color: 'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
-        <div style={{ padding: '8px 12px', background: color+'10', border: `1px solid ${color}30`, borderRadius: 6, fontSize: 12, color }}>
+        <div style={{ padding: '8px 12px', background: color+'10', border: `1px solid ${color}30`, borderRadius: 6, fontSize: 'var(--fs-sm)', color }}>
           {r.relationship_strength as string} {r.relationship_direction as string} correlation{r.significant ? ' — statistically significant (p<0.05)' : ''}
         </div>
       </div>
@@ -340,13 +340,13 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 8, marginBottom: 12 }}>
           {[['R²',(r.r_squared as number)?.toFixed(4)],['RMSE',(r.rmse as number)?.toFixed(2)+' days']].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '8px 10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 700, color: 'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
         {coefs.filter(c=>c.name!=='intercept').map((c,i)=>(
-          <div key={i} style={{ display:'flex', justifyContent:'space-between', padding:'5px 0', borderBottom:'1px solid var(--border)', fontSize:12 }}>
+          <div key={i} style={{ display:'flex', justifyContent:'space-between', padding:'5px 0', borderBottom:'1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
             <span style={{ color: c.significant ? 'var(--text)' : 'var(--text4)', fontWeight: c.significant ? 500 : 400 }}>{c.name}</span>
             <span style={{ color: c.significant ? color : 'var(--text4)' }}>{c.value>0?'+':''}{c.value.toFixed(2)} · p={c.p_value.toFixed(3)}{c.significant?' ✓':''}</span>
           </div>
@@ -363,12 +363,12 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8, marginBottom: 12 }}>
           {[['β (shape)',(beta)?.toFixed(3)],['η (life)',(r.eta as number)?.toFixed(0)+' hr'],['MTBF',(r.mtbf as number)?.toFixed(0)+' hr'],['B10 life',(r.b10_life as number)?.toFixed(0)+' hr']].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '8px 10px', textAlign:'center' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-md)', fontWeight: 700, color: 'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
-        <div style={{ padding: '8px 12px', background: 'var(--amber-bg)', border: '1px solid color-mix(in srgb, var(--amber-t) 35%, transparent)', borderRadius: 6, fontSize: 12, color: 'var(--amber-t)' }}>
+        <div style={{ padding: '8px 12px', background: 'var(--amber-bg)', border: '1px solid color-mix(in srgb, var(--amber-t) 35%, transparent)', borderRadius: 6, fontSize: 'var(--fs-sm)', color: 'var(--amber-t)' }}>
           β={beta?.toFixed(2)} → {fc}
         </div>
       </div>
@@ -383,12 +383,12 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
           {[['MTBF',`${(r.mtbf as number)?.toFixed(0)} hr`],['MTTR',`${(r.mttr as number)?.toFixed(1)} hr`],['Availability',`${avail?.toFixed(1)}%`]].map(([k,v])=>(
             <div key={k} style={{ background: 'var(--bg3)', borderRadius: 6, padding: '10px 10px', textAlign:'center' }}>
-              <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: k==='Availability'?color2:'var(--text)' }}>{v}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 2 }}>{k}</div>
+              <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 700, color: k==='Availability'?color2:'var(--text)' }}>{v}</div>
             </div>
           ))}
         </div>
-        <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text3)' }}>
+        <div style={{ marginTop: 10, fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>
           {r.total_failures as number} failures over {r.observation_period as number} hr observation period
         </div>
       </div>
@@ -403,20 +403,20 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
       <div>
         <div style={{ display: 'flex', gap: 10, marginBottom: 12, alignItems: 'flex-end' }}>
           <div style={{ textAlign: 'center', padding: '14px 18px', background: oeeColor+'12', border: `1px solid ${oeeColor}30`, borderRadius: 8 }}>
-            <div style={{ fontSize: 10, color: 'var(--text4)', marginBottom: 4 }}>OEE</div>
-            <div style={{ fontSize: 28, fontWeight: 800, color: oeeColor, lineHeight: 1 }}>{oee}%</div>
-            <div style={{ fontSize: 10, color: oeeColor, marginTop: 4 }}>{oee>=85?'World class':'Improvement needed'}</div>
+            <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', marginBottom: 4 }}>OEE</div>
+            <div style={{ fontSize: 'var(--fs-3xl)', fontWeight: 800, color: oeeColor, lineHeight: 1 }}>{oee}%</div>
+            <div style={{ fontSize: 'var(--fs-2xs)', color: oeeColor, marginTop: 4 }}>{oee>=85?'World class':'Improvement needed'}</div>
           </div>
           <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
             {[['Availability',(r.availability as number)+'%'],['Performance',(r.performance as number)+'%'],['Quality',(r.quality as number)+'%']].map(([k,v])=>(
-              <div key={k} style={{ display:'flex', justifyContent:'space-between', padding:'5px 8px', background:'var(--bg3)', borderRadius:4, fontSize:12 }}>
+              <div key={k} style={{ display:'flex', justifyContent:'space-between', padding:'5px 8px', background:'var(--bg3)', borderRadius:4, fontSize: 'var(--fs-sm)' }}>
                 <span style={{color:'var(--text2)'}}>{k}</span>
                 <span style={{fontWeight:600,color:'var(--text)'}}>{v}</span>
               </div>
             ))}
           </div>
         </div>
-        <div style={{ padding:'8px 12px', background: 'var(--amber-bg)', border:'1px solid color-mix(in srgb, var(--amber-t) 35%, transparent)', borderRadius:6, fontSize:12, color:'var(--amber-t)' }}>
+        <div style={{ padding:'8px 12px', background: 'var(--amber-bg)', border:'1px solid color-mix(in srgb, var(--amber-t) 35%, transparent)', borderRadius:6, fontSize: 'var(--fs-sm)', color:'var(--amber-t)' }}>
           Biggest loss driver: {(r.biggest_loss_driver as string)?.replace('_loss','').replace('_',' ')} ({(Object.values(losses)[Object.keys(losses).indexOf(r.biggest_loss_driver as string)] as number)?.toFixed(1)}% loss)
         </div>
       </div>
@@ -430,16 +430,16 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
           {gs.map(g => (
             <div key={g.label} style={{ background:'var(--bg3)', borderRadius:6, padding:'8px 10px', textAlign:'center' }}>
-              <div style={{ fontSize:10, color:'var(--text4)', marginBottom:2 }}>{g.label}</div>
-              <div style={{ fontSize:16, fontWeight:700, color:'var(--text)' }}>{g.mean.toFixed(3)}%</div>
-              <div style={{ fontSize:10, color:'var(--text3)' }}>σ={g.std.toFixed(3)}, n={g.n}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color:'var(--text4)', marginBottom:2 }}>{g.label}</div>
+              <div style={{ fontSize: 'var(--fs-xl)', fontWeight:700, color:'var(--text)' }}>{g.mean.toFixed(3)}%</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color:'var(--text3)' }}>σ={g.std.toFixed(3)}, n={g.n}</div>
             </div>
           ))}
         </div>
-        <div style={{ padding:'8px 12px', background: (r.significant as boolean) ? 'var(--red-bg)':'var(--green-bg)', border:`1px solid ${(r.significant as boolean)?'color-mix(in srgb, var(--red-t) 35%, transparent)':'color-mix(in srgb, var(--green-t) 35%, transparent)'}`, borderRadius:6, fontSize:12, color:(r.significant as boolean)?'var(--red-t)':'var(--green-t)' }}>
+        <div style={{ padding:'8px 12px', background: (r.significant as boolean) ? 'var(--red-bg)':'var(--green-bg)', border:`1px solid ${(r.significant as boolean)?'color-mix(in srgb, var(--red-t) 35%, transparent)':'color-mix(in srgb, var(--green-t) 35%, transparent)'}`, borderRadius:6, fontSize: 'var(--fs-sm)', color:(r.significant as boolean)?'var(--red-t)':'var(--green-t)' }}>
           {r.conclusion as string}
         </div>
-        <div style={{ marginTop:6, fontSize:11, color:'var(--text3)' }}>
+        <div style={{ marginTop:6, fontSize: 'var(--fs-xs)', color:'var(--text3)' }}>
           {r.test_used as string} · t={( r.statistic as number)?.toFixed(3)} · p={( r.p_value as number)?.toFixed(4)}
         </div>
       </div>
@@ -452,8 +452,8 @@ function DemoResult({ name, result, color }: { name: string; result: Record<stri
     <div style={{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:8 }}>
       {keys.map(k => (
         <div key={k} style={{ background:'var(--bg3)', borderRadius:6, padding:'8px 10px' }}>
-          <div style={{ fontSize:10, color:'var(--text4)', marginBottom:2 }}>{k.replace(/_/g,' ')}</div>
-          <div style={{ fontSize:13, fontWeight:600, color:'var(--text)' }}>{String(r[k]).slice(0,20)}</div>
+          <div style={{ fontSize: 'var(--fs-2xs)', color:'var(--text4)', marginBottom:2 }}>{k.replace(/_/g,' ')}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight:600, color:'var(--text)' }}>{String(r[k]).slice(0,20)}</div>
         </div>
       ))}
     </div>
@@ -505,19 +505,19 @@ function DemoModal({ item, color, onClose }: { item: AnalysisDef; color: string;
             <AnalysisIcon name={item.name} color={color} />
           </div>
           <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:15, fontWeight:700, color:'var(--text)', marginBottom:2 }}>{item.title}</div>
-            <div style={{ fontSize:11, padding:'1px 7px', borderRadius:999, background:color+'15', color:color, fontWeight:600, border:`1px solid ${color}30`, display:'inline-block' }}>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight:700, color:'var(--text)', marginBottom:2 }}>{item.title}</div>
+            <div style={{ fontSize: 'var(--fs-xs)', padding:'1px 7px', borderRadius:999, background:color+'15', color:color, fontWeight:600, border:`1px solid ${color}30`, display:'inline-block' }}>
               {CATEGORY_LABELS[item.category] || item.category}
             </div>
           </div>
-          <button onClick={onClose} style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text3)', fontSize:18, lineHeight:1, padding:'2px 4px', flexShrink:0 }}>×</button>
+          <button onClick={onClose} style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text3)', fontSize: 'var(--fs-xl)', lineHeight:1, padding:'2px 4px', flexShrink:0 }}>×</button>
         </div>
 
         {/* Scenario context */}
         <div style={{ padding:'10px 20px', borderBottom:'1px solid var(--border)', background:'var(--bg3)' }}>
-          <div style={{ fontSize:11, fontWeight:600, color:'var(--text4)', textTransform:'uppercase', letterSpacing:'.06em', marginBottom:3 }}>Demo scenario</div>
-          <div style={{ fontSize:12, color:'var(--text2)', lineHeight:1.4 }}>{ctx.scenario}</div>
-          <div style={{ fontSize:11, color:'var(--text4)', marginTop:3 }}>Source: {ctx.source}</div>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight:600, color:'var(--text4)', textTransform:'uppercase', letterSpacing:'.06em', marginBottom:3 }}>Demo scenario</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color:'var(--text2)', lineHeight:1.4 }}>{ctx.scenario}</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color:'var(--text4)', marginTop:3 }}>Source: {ctx.source}</div>
         </div>
 
         {/* Result area */}
@@ -525,20 +525,20 @@ function DemoModal({ item, color, onClose }: { item: AnalysisDef; color: string;
           {loading && (
             <div style={{ display:'flex', flexDirection:'column', alignItems:'center', padding:'30px 0', gap:12 }}>
               <div style={{ width:28, height:28, border:`2px solid ${color}30`, borderTop:`2px solid ${color}`, borderRadius:'50%', animation:'spin .8s linear infinite' }} />
-              <div style={{ fontSize:12, color:'var(--text3)' }}>Running analysis on sample data…</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color:'var(--text3)' }}>Running analysis on sample data…</div>
             </div>
           )}
           {error && (
-            <div style={{ padding:'12px 14px', background:'var(--red-bg)', border:'1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius:8, fontSize:12, color:'var(--red-t)' }}>
+            <div style={{ padding:'12px 14px', background:'var(--red-bg)', border:'1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius:8, fontSize: 'var(--fs-sm)', color:'var(--red-t)' }}>
               <div style={{ fontWeight:600, marginBottom:4 }}>Analysis failed</div>
               <div>{error}</div>
               {error.includes('503') || error.includes('offline') || error.includes('fetch') ? (
-                <div style={{ marginTop:8, padding:'6px 8px', background:'rgba(220,38,38,.08)', borderRadius:4, fontSize:11 }}>
+                <div style={{ marginTop:8, padding:'6px 8px', background:'rgba(220,38,38,.08)', borderRadius:4, fontSize: 'var(--fs-xs)' }}>
                   The stats engine is not running. Start it with:<br/>
-                  <code style={{ fontFamily:'monospace' }}>cd services/stats-sidecar && python3 main.py</code>
+                  <code style={{ fontFamily: 'var(--font-mono)' }}>cd services/stats-sidecar && python3 main.py</code>
                 </div>
               ) : null}
-              <button onClick={run} style={{ marginTop:8, padding:'4px 10px', borderRadius:6, border:'1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', background:'white', cursor:'pointer', fontSize:11, color:'var(--red-t)' }}>Retry</button>
+              <button onClick={run} style={{ marginTop:8, padding:'4px 10px', borderRadius:6, border:'1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', background:'white', cursor:'pointer', fontSize: 'var(--fs-xs)', color:'var(--red-t)' }}>Retry</button>
             </div>
           )}
           {result && <DemoResult name={item.name} result={result} color={color} />}
@@ -546,8 +546,8 @@ function DemoModal({ item, color, onClose }: { item: AnalysisDef; color: string;
 
         {/* Footer */}
         <div style={{ padding:'12px 20px', borderTop:'1px solid var(--border)', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-          <div style={{ fontSize:11, color:'var(--text4)' }}>Live result from stats engine · sample data</div>
-          <button onClick={run} style={{ fontSize:11, padding:'4px 12px', borderRadius:6, border:`1px solid ${color}40`, background:color+'10', color, cursor:'pointer', fontWeight:500 }}>
+          <div style={{ fontSize: 'var(--fs-xs)', color:'var(--text4)' }}>Live result from stats engine · sample data</div>
+          <button onClick={run} style={{ fontSize: 'var(--fs-xs)', padding:'4px 12px', borderRadius:6, border:`1px solid ${color}40`, background:color+'10', color, cursor:'pointer', fontWeight:500 }}>
             Re-run
           </button>
         </div>
@@ -657,12 +657,12 @@ export default function TabAnalytics() {
       <div style={{ marginBottom: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
           <div>
-            <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Analysis Capabilities</h2>
-            <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 4, marginBottom: 0 }}>
+            <h2 style={{ fontSize: 'var(--fs-xl)', fontWeight: 700, margin: 0 }}>Analysis Capabilities</h2>
+            <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', marginTop: 4, marginBottom: 0 }}>
               12 statistical analyses — click any card to see a live demo with sample data.
             </p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--border)', fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 8, background: 'var(--bg3)', border: '1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
             <div style={{ width: 8, height: 8, borderRadius: '50%', background: sidecarOk === null ? 'var(--text4)' : sidecarOk ? 'var(--green-t)' : 'var(--red-t)' }} />
             <span style={{ color: 'var(--text2)', fontWeight: 500 }}>
               {sidecarOk === null ? 'Checking…' : sidecarOk ? 'Stats engine online' : 'Stats engine offline'}
@@ -670,7 +670,7 @@ export default function TabAnalytics() {
           </div>
         </div>
         {sidecarOk === false && (
-          <div style={{ padding: '10px 14px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 8, fontSize: 12, color: 'var(--red-t)', marginTop: 12 }}>
+          <div style={{ padding: '10px 14px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 8, fontSize: 'var(--fs-sm)', color: 'var(--red-t)', marginTop: 12 }}>
             Statistical analyses are unavailable. Start the engine: <code style={{ background: 'rgba(220,38,38,.1)', padding: '1px 5px', borderRadius: 4 }}>cd services/stats-sidecar && python3 main.py</code>
           </div>
         )}
@@ -679,13 +679,13 @@ export default function TabAnalytics() {
       {/* Search */}
       <div style={{ marginBottom: 14 }}>
         <input placeholder="Search analyses…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }}
-          style={{ width: '100%', padding: '8px 12px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 13, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
+          style={{ width: '100%', padding: '8px 12px', border: '1.5px solid var(--border2)', borderRadius: 8, fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
       </div>
 
       {/* Category filter */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
         <button onClick={() => { setFilter('all'); setPage(1) }}
-          style={{ padding: '4px 12px', borderRadius: 999, border: `1.5px solid ${filter === 'all' ? 'var(--blue)' : 'var(--border2)'}`, background: filter === 'all' ? 'var(--blue-bg)' : 'var(--bg)', color: filter === 'all' ? 'var(--blue-t)' : 'var(--text3)', fontSize: 12, fontWeight: filter === 'all' ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ padding: '4px 12px', borderRadius: 999, border: `1.5px solid ${filter === 'all' ? 'var(--blue)' : 'var(--border2)'}`, background: filter === 'all' ? 'var(--blue-bg)' : 'var(--bg)', color: filter === 'all' ? 'var(--blue-t)' : 'var(--text3)', fontSize: 'var(--fs-sm)', fontWeight: filter === 'all' ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
           All ({REGISTRY.length})
         </button>
         {categories.map(cat => {
@@ -693,7 +693,7 @@ export default function TabAnalytics() {
           const active = filter === cat
           return (
             <button key={cat} onClick={() => { setFilter(cat); setPage(1) }}
-              style={{ padding: '4px 12px', borderRadius: 999, border: `1.5px solid ${active ? CATEGORY_COLORS[cat] : 'var(--border2)'}`, background: active ? CATEGORY_COLORS[cat] + '18' : 'var(--bg)', color: active ? CATEGORY_COLORS[cat] : 'var(--text3)', fontSize: 12, fontWeight: active ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ padding: '4px 12px', borderRadius: 999, border: `1.5px solid ${active ? CATEGORY_COLORS[cat] : 'var(--border2)'}`, background: active ? CATEGORY_COLORS[cat] + '18' : 'var(--bg)', color: active ? CATEGORY_COLORS[cat] : 'var(--text3)', fontSize: 'var(--fs-sm)', fontWeight: active ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
               {CATEGORY_LABELS[cat] || cat} ({count})
             </button>
           )
@@ -718,8 +718,8 @@ export default function TabAnalytics() {
                   <AnalysisIcon name={a.name} color={color} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{a.title}</div>
-                  <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 999, background: color + '18', color, fontWeight: 600, border: `1px solid ${color}30` }}>
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{a.title}</div>
+                  <span style={{ fontSize: 'var(--fs-2xs)', padding: '1px 7px', borderRadius: 999, background: color + '18', color, fontWeight: 600, border: `1px solid ${color}30` }}>
                     {CATEGORY_LABELS[a.category] || a.category}
                   </span>
                 </div>
@@ -727,22 +727,22 @@ export default function TabAnalytics() {
 
               {/* Description */}
               <div style={{ padding: '0 16px 12px' }}>
-                <p style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5, margin: 0 }}>{a.description}</p>
+                <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.5, margin: 0 }}>{a.description}</p>
               </div>
 
               {/* When to use */}
               <div style={{ padding: '10px 16px', background: 'var(--bg3)', borderTop: '1px solid var(--border)' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>When to use</div>
-                <p style={{ fontSize: 12, color: 'var(--text3)', margin: 0, lineHeight: 1.4, fontStyle: 'italic' }}>"{a.when_to_use}"</p>
+                <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>When to use</div>
+                <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', margin: 0, lineHeight: 1.4, fontStyle: 'italic' }}>"{a.when_to_use}"</p>
               </div>
 
               {/* Footer row */}
               <div style={{ borderTop: '1px solid var(--border)', padding: '8px 12px 8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 11, color, fontWeight: 500 }}>▶ View demo</span>
+                <span style={{ fontSize: 'var(--fs-xs)', color, fontWeight: 500 }}>▶ View demo</span>
                 <button
                   onClick={(e) => toggleAnalysis(a.name, e)}
                   disabled={saving === a.name}
-                  style={{ padding: '3px 10px', borderRadius: 999, border: `1.5px solid ${isDisabled ? 'var(--border2)' : color}`, background: isDisabled ? 'var(--bg3)' : color + '18', color: isDisabled ? 'var(--text4)' : color, fontSize: 10, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s' }}>
+                  style={{ padding: '3px 10px', borderRadius: 999, border: `1.5px solid ${isDisabled ? 'var(--border2)' : color}`, background: isDisabled ? 'var(--bg3)' : color + '18', color: isDisabled ? 'var(--text4)' : color, fontSize: 'var(--fs-2xs)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s' }}>
                   {saving === a.name ? '…' : isDisabled ? 'Disabled' : 'Enabled'}
                 </button>
               </div>
@@ -755,13 +755,13 @@ export default function TabAnalytics() {
       {totalPages > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24 }}>
           <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
-            style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 13, opacity: page === 1 ? 0.5 : 1 }}>←</button>
-          <span style={{ fontSize: 12, color: 'var(--text3)' }}>Page {page} of {totalPages}</span>
+            style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-md)', opacity: page === 1 ? 0.5 : 1 }}>←</button>
+          <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Page {page} of {totalPages}</span>
           <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-            style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 13, opacity: page === totalPages ? 0.5 : 1 }}>→</button>
+            style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-md)', opacity: page === totalPages ? 0.5 : 1 }}>→</button>
         </div>
       )}
-      <div style={{ textAlign: 'center', marginTop: 12, fontSize: 12, color: 'var(--text4)' }}>
+      <div style={{ textAlign: 'center', marginTop: 12, fontSize: 'var(--fs-sm)', color: 'var(--text4)' }}>
         {filtered.length} analys{filtered.length === 1 ? 'is' : 'es'} {filter !== 'all' ? `in ${CATEGORY_LABELS[filter]}` : 'available'}
       </div>
     </div>

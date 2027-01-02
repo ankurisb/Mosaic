@@ -17,13 +17,13 @@ export interface PageTab { id: string; label: string }
 export const hbtnPrimary: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px',
   background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: '1px solid transparent',
-  borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, cursor: 'pointer',
+  borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, cursor: 'pointer',
   fontFamily: 'inherit', flexShrink: 0, whiteSpace: 'nowrap',
 }
 export const hbtnSecondary: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px',
   background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border2)',
-  borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, cursor: 'pointer',
+  borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, cursor: 'pointer',
   fontFamily: 'inherit', flexShrink: 0, whiteSpace: 'nowrap',
 }
 
@@ -51,10 +51,10 @@ export default function PageHeader({
       }}>
         <div style={{ minWidth: 0, flex: 1 }}>
           {!isMobile && (
-            <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-.01em', color: 'var(--text)', margin: 0 }}>{title}</h1>
+            <h1 style={{ fontSize: 'var(--fs-2xl)', fontWeight: 700, letterSpacing: '-.01em', color: 'var(--text)', margin: 0 }}>{title}</h1>
           )}
           {subtitle && (
-            <p style={{ fontSize: 13, color: 'var(--text3)', margin: isMobile ? 0 : '3px 0 0', lineHeight: 1.5 }}>{subtitle}</p>
+            <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', margin: isMobile ? 0 : '3px 0 0', lineHeight: 1.5 }}>{subtitle}</p>
           )}
         </div>
         {actions && (
@@ -68,7 +68,7 @@ export default function PageHeader({
             return (
               <button key={t.id} onClick={() => onTab?.(t.id)}
                 style={{
-                  padding: isMobile ? '11px 14px' : '9px 14px', fontSize: isMobile ? 14 : 13,
+                  padding: isMobile ? '11px 14px' : '9px 14px', fontSize: 'var(--fs-sm)',
                   fontWeight: on ? 600 : 500, color: on ? 'var(--text)' : 'var(--text2)',
                   background: 'none', border: 'none',
                   borderBottom: on ? '2px solid var(--accent)' : '2px solid transparent',

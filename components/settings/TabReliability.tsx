@@ -10,8 +10,8 @@ interface Worst { id: string; conversation_id: string; created_at: string; quest
 interface Data { days: number; totals: { answers: number; with_tools: number; failed: number; usage_errors: number; source_errors: number; breaker_stops: number }; series: Day[]; alert: { on: boolean; message?: string }; worst: Worst[] }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
-const TH: React.CSSProperties = { textAlign: 'left', padding: '6px 10px', fontSize: 11, color: 'var(--text3)', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }
-const TD: React.CSSProperties = { padding: '6px 10px', fontSize: 12, color: 'var(--text2)', borderBottom: '1px solid var(--border)', verticalAlign: 'top' }
+const TH: React.CSSProperties = { textAlign: 'left', padding: '6px 10px', fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }
+const TD: React.CSSProperties = { padding: '6px 10px', fontSize: 'var(--fs-sm)', color: 'var(--text2)', borderBottom: '1px solid var(--border)', verticalAlign: 'top' }
 
 export default function TabReliability() {
   const [d, setD] = useState<Data | null>(null)
@@ -42,8 +42,8 @@ export default function TabReliability() {
           ].map(([k, v]) => (
             <Card key={k} style={{ minWidth: 120, flex: '1 1 120px' }}>
               <div style={{ padding: '10px 12px' }}>
-                <div style={{ fontSize: 11, color: 'var(--text3)' }}>{k}</div>
-                <div style={{ fontSize: 20, fontWeight: 600, color: 'var(--text)', marginTop: 2 }}>{v}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{k}</div>
+                <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 600, color: 'var(--text)', marginTop: 2 }}>{v}</div>
               </div>
             </Card>
           ))}

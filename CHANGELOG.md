@@ -3,6 +3,16 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.263] - 2027-01-02
+### Changed
+- **One type scale across the app.** About 2,000 literal font sizes in 79 components (20-odd different values: 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5 …) now use nine tokens in app/globals.css: `--fs-2xs` 10, `xs` 11, `sm` 12, `md` 13, `lg` 14, `xl` 16, `2xl` 20, `3xl` 28 and `4xl` 36 px.
+  - Phones (≤760 px) step the whole scale up together (11.5 / 12.5 / 14 / 15 / 16 / 18 / 22 / 30 / 36). The per-component `isMobile ? 15 : 12` sizes are gone.
+  - The same role gets the same size everywhere: menu items, chat titles, folder names, the account name and card titles are `--fs-md`; secondary lines (role, email, version, counts) `--fs-xs`; section captions `--fs-2xs`.
+  - Settings → Customization → text size still zooms the whole page on top, so every size scales together.
+- Named fonts (`Georgia`, `ui-monospace`, `monospace`) replaced by `var(--font-serif)` / `var(--font-mono)`.
+- Folder rows in the chat list have the same padding as chat rows.
+- A test fails on any new literal font size in components. SVG attributes and chart tick objects are exempt, because CSS variables don't apply there. DESIGN_SYSTEM.md and CLAUDE.md document the scale.
+
 ## [1.6.262] - 2027-01-02
 ### Changed
 - Sidebar account footer (chat, the other pages, Settings): the name, role, email and version are sized like the menu items (15 px name on phones, 12.5–13 px on desktop; secondary lines 13 / 11 px instead of 10). The avatar and the account pop-up (Settings, Sign out) scale with them. The Small / Medium / Large text setting still zooms the whole page, so the footer scales with everything else.

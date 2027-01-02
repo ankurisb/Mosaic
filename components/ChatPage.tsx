@@ -197,7 +197,7 @@ function PhaseIndicator({ tools, hasText }: { tools: Array<{ result?: unknown }>
       ? { label: 'Starting', step: 1 }
       : { label: 'Gathering data', step: 2 }
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 11, color: 'var(--text3)' }}>
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
       <span style={{ fontWeight: 500 }}>{phase.label}</span>
       <span style={{ display: 'inline-flex', gap: 3 }}>
         {[1, 2, 3].map(n => (
@@ -307,20 +307,20 @@ function ToolCalls({
   return (
     <div style={{ marginBottom: 8 }}>
       <button onClick={() => setOpen(o => !o)}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', fontSize: 11, color: 'var(--text3)', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
-        <span style={{ color: streaming ? 'var(--accent-bg)' : (allOk ? 'var(--green-t)' : 'var(--amber-t)'), fontSize: 9, animation: streaming ? 'blink 1s step-end infinite' : 'none' }}>●</span>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-xs)', color: 'var(--text3)', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
+        <span style={{ color: streaming ? 'var(--accent-bg)' : (allOk ? 'var(--green-t)' : 'var(--amber-t)'), fontSize: 'var(--fs-2xs)', animation: streaming ? 'blink 1s step-end infinite' : 'none' }}>●</span>
         {pillLabel}{streamingSuffix}
-        <span style={{ fontSize: 9, opacity: 0.6 }}>{open ? '▲' : '▼'}</span>
+        <span style={{ fontSize: 'var(--fs-2xs)', opacity: 0.6 }}>{open ? '▲' : '▼'}</span>
       </button>
       {running && (
-        <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4, marginLeft: 2, fontStyle: 'italic' }}>
+        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4, marginLeft: 2, fontStyle: 'italic' }}>
           {describeRunning(running)}
         </div>
       )}
       {open && (
         <div style={{ marginTop: 6, padding: '10px 12px', background: 'var(--bg3)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
           {narration && (
-            <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.6, marginBottom: 10, paddingBottom: 10, borderBottom: '1px solid var(--border)', fontStyle: 'italic', whiteSpace: 'pre-wrap' }}>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.6, marginBottom: 10, paddingBottom: 10, borderBottom: '1px solid var(--border)', fontStyle: 'italic', whiteSpace: 'pre-wrap' }}>
               {narration}
             </div>
           )}
@@ -330,12 +330,12 @@ function ToolCalls({
                 <AnalysisChip input={tc.input} result={tc.result} />
               ) : (
                 <>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 3 }}>{resolveToolLabel(tc)}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 3 }}>{resolveToolLabel(tc)}</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {typeof tc.input === 'object' ? JSON.stringify(tc.input) : String(tc.input)}
                   </div>
                   {tc.result !== undefined && (
-                    <div style={{ fontSize: 11, color: String(JSON.stringify(tc.result)).includes('"error"') ? 'var(--red-t)' : 'var(--green-t)' }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: String(JSON.stringify(tc.result)).includes('"error"') ? 'var(--red-t)' : 'var(--green-t)' }}>
                       {String(JSON.stringify(tc.result)).includes('"error"') ? '✗' : '✓'} {JSON.stringify(tc.result).slice(0, 200)}{JSON.stringify(tc.result).length > 200 ? '…' : ''}
                     </div>
                   )}
@@ -386,15 +386,15 @@ function AnalysisChip({ input, result }: { input: unknown; result?: unknown }) {
     <div style={{ border: '1px solid var(--border2)', borderRadius: 10, padding: '9px 11px', background: 'linear-gradient(135deg, rgba(37,99,235,0.05), rgba(37,99,235,0.01))' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: metrics.length ? 7 : 0 }}>
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="var(--blue-t)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 13h12M4 13V8M8 13V4M12 13V6"/></svg>
-        <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)' }}>{pretty}</span>
-        <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--blue-t)', background: 'rgba(37,99,235,0.1)', padding: '1px 6px', borderRadius: 999 }}>Computed</span>
-        {pending && <span style={{ fontSize: 10, color: 'var(--text3)' }}>running…</span>}
-        {hasError && <span style={{ fontSize: 10, color: 'var(--red-t)' }}>failed</span>}
+        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: 'var(--text)' }}>{pretty}</span>
+        <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--blue-t)', background: 'rgba(37,99,235,0.1)', padding: '1px 6px', borderRadius: 999 }}>Computed</span>
+        {pending && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>running…</span>}
+        {hasError && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--red-t)' }}>failed</span>}
       </div>
       {metrics.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px 12px' }}>
           {metrics.map((m, i) => (
-            <span key={i} style={{ fontSize: 10.5, color: 'var(--text2)' }}>
+            <span key={i} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text2)' }}>
               <span style={{ color: 'var(--text3)' }}>{m.k}:</span> <span style={{ fontWeight: 600, fontFamily: 'var(--font-mono)' }}>{m.v}</span>
             </span>
           ))}
@@ -446,10 +446,10 @@ function GeneratedFiles({ files, onOpen }: { files: GenFile[]; onOpen: (f: GenFi
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {others.map(f => (
             <button key={f.id} onClick={() => onOpen(f)} title={`Preview ${f.name}`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
-              <span style={{ fontSize: 15, color: 'var(--accent-bg)' }}>{icon(f.mime)}</span>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .12s' }}>
+              <span style={{ fontSize: 'var(--fs-lg)', color: 'var(--accent-bg)' }}>{icon(f.mime)}</span>
               <span style={{ fontWeight: 600, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
-              <span style={{ color: 'var(--text3)', fontSize: 11 }}>{fmtBytes(f.size)}</span>
+              <span style={{ color: 'var(--text3)', fontSize: 'var(--fs-xs)' }}>{fmtBytes(f.size)}</span>
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text3)' }}><path d="M2 8s2.5-4.5 6-4.5S14 8 14 8s-2.5 4.5-6 4.5S2 8 2 8z"/><circle cx="8" cy="8" r="1.8"/></svg>
             </button>
           ))}
@@ -532,7 +532,7 @@ function FilePreviewPanel({ file, onClose, panelW, setPanelW, mobile }: { file: 
   }, [file.id, file.size, kind, url])
 
   const DownloadBtn = () => (
-    <a href={url} download style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', background: 'var(--accent-bg)', color: 'var(--accent-fg,#fff)', borderRadius: 'var(--radius-pill)', textDecoration: 'none', fontSize: 12, fontWeight: 600 }}>
+    <a href={url} download style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', background: 'var(--accent-bg)', color: 'var(--accent-fg,#fff)', borderRadius: 'var(--radius-pill)', textDecoration: 'none', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13h10"/></svg>
       Download
     </a>
@@ -540,15 +540,15 @@ function FilePreviewPanel({ file, onClose, panelW, setPanelW, mobile }: { file: 
 
   const Fallback = ({ msg }: { msg: string }) => (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 14, color: 'var(--text3)', textAlign: 'center', padding: 24 }}>
-      <div style={{ fontSize: 34 }}>◰</div>
-      <div style={{ fontSize: 13, maxWidth: 280 }}>{msg}</div>
+      <div style={{ fontSize: 'var(--fs-4xl)' }}>◰</div>
+      <div style={{ fontSize: 'var(--fs-md)', maxWidth: 280 }}>{msg}</div>
       <DownloadBtn />
     </div>
   )
 
   const Table = ({ rows }: { rows: string[][] }) => (
     <div style={{ overflow: 'auto', height: '100%' }}>
-      <table style={{ borderCollapse: 'collapse', fontSize: 12, fontFamily: 'var(--font-mono)' }}>
+      <table style={{ borderCollapse: 'collapse', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)' }}>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
@@ -564,7 +564,7 @@ function FilePreviewPanel({ file, onClose, panelW, setPanelW, mobile }: { file: 
   )
 
   let body: React.ReactNode
-  if (st.status === 'loading') body = <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text3)', fontSize: 13 }}>Loading preview…</div>
+  if (st.status === 'loading') body = <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Loading preview…</div>
   else if (st.status === 'error') body = <Fallback msg="Couldn't render a preview for this file. You can download it to view it in another app." />
   else if (st.status === 'toobig') body = <Fallback msg={`This file is ${fmtBytes(file.size)} — too large to preview inline. Download it to view.`} />
   else if (st.status === 'unsupported') body = <Fallback msg="No inline preview for this file type. Download it to open in the right app." />
@@ -576,9 +576,9 @@ function FilePreviewPanel({ file, onClose, panelW, setPanelW, mobile }: { file: 
   )
   else if (kind === 'pdf') body = <iframe src={url} title={file.name} style={{ width: '100%', height: '100%', border: 0 }} />
   else if (kind === 'html') body = <iframe title={file.name} sandbox="" srcDoc={st.text} style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
-  else if (kind === 'markdown') body = <div className="prose-mosaic" style={{ padding: 18, fontSize: 14, lineHeight: 1.7, color: 'var(--text)', overflow: 'auto', height: '100%' }}><ReactMarkdown remarkPlugins={[remarkGfm]}>{st.text || ''}</ReactMarkdown></div>
-  else if (kind === 'json') { let t = st.text || ''; try { t = JSON.stringify(JSON.parse(t), null, 2) } catch {} body = <pre style={{ margin: 0, padding: 16, fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.6, color: 'var(--text)', overflow: 'auto', height: '100%', whiteSpace: 'pre' }}>{t}</pre> }
-  else if (kind === 'code' || kind === 'text') body = <pre style={{ margin: 0, padding: 16, fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.6, color: 'var(--text)', overflow: 'auto', height: '100%', whiteSpace: 'pre' }}>{st.text}</pre>
+  else if (kind === 'markdown') body = <div className="prose-mosaic" style={{ padding: 18, fontSize: 'var(--fs-lg)', lineHeight: 1.7, color: 'var(--text)', overflow: 'auto', height: '100%' }}><ReactMarkdown remarkPlugins={[remarkGfm]}>{st.text || ''}</ReactMarkdown></div>
+  else if (kind === 'json') { let t = st.text || ''; try { t = JSON.stringify(JSON.parse(t), null, 2) } catch {} body = <pre style={{ margin: 0, padding: 16, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', lineHeight: 1.6, color: 'var(--text)', overflow: 'auto', height: '100%', whiteSpace: 'pre' }}>{t}</pre> }
+  else if (kind === 'code' || kind === 'text') body = <pre style={{ margin: 0, padding: 16, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', lineHeight: 1.6, color: 'var(--text)', overflow: 'auto', height: '100%', whiteSpace: 'pre' }}>{st.text}</pre>
   else if ((kind === 'csv' || kind === 'tsv' || kind === 'xlsx') && st.sheets) {
     const names = st.sheetNames || []
     const rows = st.sheets[activeSheet] || st.sheets[names[0]] || []
@@ -587,7 +587,7 @@ function FilePreviewPanel({ file, onClose, panelW, setPanelW, mobile }: { file: 
         {names.length > 1 && (
           <div style={{ display: 'flex', gap: 4, padding: '6px 8px', borderBottom: '1px solid var(--border)', overflowX: 'auto', flexShrink: 0 }}>
             {names.map(n => (
-              <button key={n} onClick={() => setActiveSheet(n)} style={{ padding: '3px 10px', fontSize: 11, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', cursor: 'pointer', background: n === activeSheet ? 'var(--accent-bg)' : 'var(--bg3)', color: n === activeSheet ? 'var(--accent-fg,#fff)' : 'var(--text2)', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{n}</button>
+              <button key={n} onClick={() => setActiveSheet(n)} style={{ padding: '3px 10px', fontSize: 'var(--fs-xs)', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', cursor: 'pointer', background: n === activeSheet ? 'var(--accent-bg)' : 'var(--bg3)', color: n === activeSheet ? 'var(--accent-fg,#fff)' : 'var(--text2)', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{n}</button>
             ))}
           </div>
         )}
@@ -604,11 +604,11 @@ function FilePreviewPanel({ file, onClose, panelW, setPanelW, mobile }: { file: 
       {!mobile && <ResizeHandle width={panelW} setWidth={setPanelW} min={320} max={1100} dir={-1} side="left" />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmtBytes(file.size)}{file.mime && file.mime !== 'application/octet-stream' ? ` · ${file.mime}` : ''}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{fmtBytes(file.size)}{file.mime && file.mime !== 'application/octet-stream' ? ` · ${file.mime}` : ''}</div>
         </div>
         <DownloadBtn />
-        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 15, lineHeight: 1, flexShrink: 0 }}>×</button>
+        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 'var(--fs-lg)', lineHeight: 1, flexShrink: 0 }}>×</button>
       </div>
       <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>{body}</div>
     </div>
@@ -633,10 +633,10 @@ function MapChips({ maps, onOpen }: { maps: MapData[]; onOpen: (m: MapData) => v
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '4px 0 12px' }}>
       {maps.map((m, i) => (
         <button key={i} onClick={() => onOpen(m)} title="Open map"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit' }}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--accent-bg)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2L2 4v10l4-2 4 2 4-2V2l-4 2-4-2z"/><path d="M6 2v10M10 4v10"/></svg>
           <span style={{ fontWeight: 600 }}>{m.title || 'Map'}</span>
-          <span style={{ color: 'var(--text3)', fontSize: 11 }}>{m.points?.length || 0} location{(m.points?.length || 0) === 1 ? '' : 's'}</span>
+          <span style={{ color: 'var(--text3)', fontSize: 'var(--fs-xs)' }}>{m.points?.length || 0} location{(m.points?.length || 0) === 1 ? '' : 's'}</span>
         </button>
       ))}
     </div>
@@ -658,10 +658,10 @@ function MapPanel({ map, onClose, panelW, setPanelW, mobile }: { map: MapData; o
       {!mobile && <ResizeHandle width={panelW} setWidth={setPanelW} min={320} max={1100} dir={-1} side="left" />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{map.title || 'Map'}</div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>{map.points?.length || 0} location{(map.points?.length || 0) === 1 ? '' : 's'}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{map.title || 'Map'}</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{map.points?.length || 0} location{(map.points?.length || 0) === 1 ? '' : 's'}</div>
         </div>
-        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 15, lineHeight: 1, flexShrink: 0 }}>×</button>
+        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 'var(--fs-lg)', lineHeight: 1, flexShrink: 0 }}>×</button>
       </div>
       <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}><MapView data={map} /></div>
     </div>
@@ -719,10 +719,10 @@ function ResearchPanel({ research, onClose, panelW, setPanelW, mobile }: { resea
       {!mobile && <ResizeHandle width={panelW} setWidth={setPanelW} min={320} max={1100} dir={-1} side="left" />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{dx ? 'Diagnosis workspace' : 'Research workspace'}</div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>{sub}{research.phase !== 'done' ? ` · ${pctRun}%` : ''}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>{dx ? 'Diagnosis workspace' : 'Research workspace'}</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{sub}{research.phase !== 'done' ? ` · ${pctRun}%` : ''}</div>
         </div>
-        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 15, lineHeight: 1, flexShrink: 0 }}>×</button>
+        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 'var(--fs-lg)', lineHeight: 1, flexShrink: 0 }}>×</button>
       </div>
       {/* Overall progress bar */}
       <div style={{ height: 3, background: 'var(--bg3)', flexShrink: 0 }} role="progressbar" aria-valuenow={pctRun} aria-valuemin={0} aria-valuemax={100}>
@@ -730,45 +730,45 @@ function ResearchPanel({ research, onClose, panelW, setPanelW, mobile }: { resea
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
         <div style={{ display: 'flex', gap: 11, alignItems: 'flex-start', padding: '12px 13px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--bg3)', marginBottom: 14 }}>
-          <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--surface)', display: 'grid', placeItems: 'center', flexShrink: 0, fontSize: 15 }}>{dx ? '🩺' : '◎'}</div>
-          <div><div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>Lead {dx ? 'diagnostician' : 'agent'}{research.phase !== 'done' ? <span style={{ color: 'var(--accent-bg)', marginLeft: 6, animation: 'blink 1s step-end infinite' }}>●</span> : null}</div><div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, lineHeight: 1.5 }}>{lead}</div>{windowLine && <div style={{ fontSize: 11.5, color: 'var(--text2)', marginTop: 3, fontWeight: 600 }}>{windowLine}</div>}</div>
+          <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--surface)', display: 'grid', placeItems: 'center', flexShrink: 0, fontSize: 'var(--fs-lg)' }}>{dx ? '🩺' : '◎'}</div>
+          <div><div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: 'var(--text)' }}>Lead {dx ? 'diagnostician' : 'agent'}{research.phase !== 'done' ? <span style={{ color: 'var(--accent-bg)', marginLeft: 6, animation: 'blink 1s step-end infinite' }}>●</span> : null}</div><div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2, lineHeight: 1.5 }}>{lead}</div>{windowLine && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text2)', marginTop: 3, fontWeight: 600 }}>{windowLine}</div>}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '4px 2px 9px' }}>
-          <span style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{dx ? 'Hypotheses' : 'Sub-agents'}</span>
+          <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{dx ? 'Hypotheses' : 'Sub-agents'}</span>
           {bodyIds.length > 0 ? (
-            <button onClick={() => setExpanded(allOpen ? new Set() : new Set(bodyIds))} style={{ fontSize: 10.5, color: 'var(--text2)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontWeight: 500 }}>{allOpen ? 'Collapse all' : 'Expand all'}</button>
+            <button onClick={() => setExpanded(allOpen ? new Set() : new Set(bodyIds))} style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text2)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontWeight: 500 }}>{allOpen ? 'Collapse all' : 'Expand all'}</button>
           ) : null}
         </div>
-        {research.subtasks.length === 0 && <div style={{ fontSize: 12, color: 'var(--text3)' }}>{dx ? 'Forming hypotheses…' : 'Planning…'}</div>}
+        {research.subtasks.length === 0 && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{dx ? 'Forming hypotheses…' : 'Planning…'}</div>}
         {research.subtasks.map(s => { const b = badge(s); const hasBody = s.status !== 'queued'; const open = expanded.has(s.id); return (
           <div key={s.id} style={{ border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)', padding: '11px 12px', marginBottom: 9 }}>
             <div onClick={() => hasBody && toggle(s.id)} style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: hasBody ? 'pointer' : 'default', userSelect: 'none' }}>
-              <span style={{ fontSize: 9, color: 'var(--text3)', flexShrink: 0, width: 10, transition: 'transform .15s ease', transform: open ? 'rotate(90deg)' : 'none', opacity: hasBody ? 1 : 0.25 }}>▶</span>
-              <div style={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.title}>{s.title}</div>
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.03em', padding: '2px 8px', borderRadius: 999, textTransform: 'uppercase', background: b.bg, color: b.c, flexShrink: 0 }}>{b.t}{s.status === 'running' ? <span style={{ marginLeft: 5, animation: 'blink 1s step-end infinite' }}>●</span> : null}</span>
+              <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', flexShrink: 0, width: 10, transition: 'transform .15s ease', transform: open ? 'rotate(90deg)' : 'none', opacity: hasBody ? 1 : 0.25 }}>▶</span>
+              <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, flex: 1, minWidth: 0, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.title}>{s.title}</div>
+              <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, letterSpacing: '.03em', padding: '2px 8px', borderRadius: 999, textTransform: 'uppercase', background: b.bg, color: b.c, flexShrink: 0 }}>{b.t}{s.status === 'running' ? <span style={{ marginLeft: 5, animation: 'blink 1s step-end infinite' }}>●</span> : null}</span>
             </div>
             {open && hasBody ? (
               <div>
                 {dx && s.status === 'done' && typeof s.confidence === 'number' && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
                     <div style={{ flex: 1, height: 4, background: 'var(--bg3)', borderRadius: 3, overflow: 'hidden' }}><div style={{ height: '100%', width: `${pct(s.confidence)}%`, background: s.verdict === 'supported' ? 'var(--amber-t,var(--amber-t))' : 'var(--text3)' }} /></div>
-                    <span style={{ fontSize: 10.5, color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{pct(s.confidence)}%</span>
+                    <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{pct(s.confidence)}%</span>
                   </div>
                 )}
                 {s.status === 'running' && (s.tool
-                  ? <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: 'var(--text2)', marginTop: 8, fontFamily: 'var(--font-mono)' }}>▸ {s.tool}</div>
-                  : <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 8 }}>working…</div>)}
+                  ? <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 'var(--fs-xs)', color: 'var(--text2)', marginTop: 8, fontFamily: 'var(--font-mono)' }}>▸ {s.tool}</div>
+                  : <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 8 }}>working…</div>)}
                 {/* Structured finding: one-line headline + key-fact bullets. Falls back
                     to the raw summary text when a sub-agent didn't emit the trailer. */}
                 {s.status === 'done' && (s.headline || (s.bullets?.length) || s.summary) ? (
                   <div style={{ marginTop: 8 }}>
-                    {s.headline && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', lineHeight: 1.45 }}>{s.headline}</div>}
+                    {s.headline && <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', lineHeight: 1.45 }}>{s.headline}</div>}
                     {s.bullets?.length ? (
                       <ul style={{ margin: s.headline ? '6px 0 0' : 0, paddingLeft: 16 }}>
-                        {s.bullets.map((b, i) => <li key={i} style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5, marginBottom: 3 }}>{b}</li>)}
+                        {s.bullets.map((b, i) => <li key={i} style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.5, marginBottom: 3 }}>{b}</li>)}
                       </ul>
                     ) : (!s.headline && s.summary ? (
-                      <div style={{ fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.5 }}>{s.summary}</div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.5 }}>{s.summary}</div>
                     ) : null)}
                   </div>
                 ) : null}
@@ -777,11 +777,11 @@ function ResearchPanel({ research, onClose, panelW, setPanelW, mobile }: { resea
                     {s.links.map((l, i) => {
                       let host = l.title || l.url
                       try { host = new URL(l.url).hostname.replace(/^www\./, '') } catch { /* keep title */ }
-                      return <a key={i} href={l.url} target="_blank" rel="noreferrer" title={l.title ? `${l.title} — ${l.url}` : l.url} style={{ fontSize: 11, color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 999, padding: '2px 9px', textDecoration: 'none', maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'inline-block' }}>↗ {host}</a>
+                      return <a key={i} href={l.url} target="_blank" rel="noreferrer" title={l.title ? `${l.title} — ${l.url}` : l.url} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 999, padding: '2px 9px', textDecoration: 'none', maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'inline-block' }}>↗ {host}</a>
                     })}
                   </div>
                 ) : null}
-                {s.status === 'done' && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 7 }}>{s.error ? 'completed with issues' : `${s.sources ?? 0} source${(s.sources ?? 0) === 1 ? '' : 's'} · ${s.toolCalls ?? 0} tool call${(s.toolCalls ?? 0) === 1 ? '' : 's'}`}</div>}
+                {s.status === 'done' && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 7 }}>{s.error ? 'completed with issues' : `${s.sources ?? 0} source${(s.sources ?? 0) === 1 ? '' : 's'} · ${s.toolCalls ?? 0} tool call${(s.toolCalls ?? 0) === 1 ? '' : 's'}`}</div>}
               </div>
             ) : null}
           </div>
@@ -789,21 +789,21 @@ function ResearchPanel({ research, onClose, panelW, setPanelW, mobile }: { resea
 
         {dx && research.phase === 'done' && (research.causes?.length || research.checks?.length) ? (
           <div style={{ marginTop: 6, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-            <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', margin: '0 2px 9px' }}>Ranked probable causes</div>
+            <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', margin: '0 2px 9px' }}>Ranked probable causes</div>
             {(research.causes || []).map((c, i) => (
               <div key={i} style={{ border: '1px solid var(--border)', borderRadius: 10, background: 'var(--bg3)', padding: '10px 12px', marginBottom: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-bg)' }}>{i + 1}.</span>
-                  <div style={{ fontSize: 13, fontWeight: 600, flex: 1, color: 'var(--text)' }}>{c.cause}</div>
-                  <span style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{pct(c.confidence)}%</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: 'var(--accent-bg)' }}>{i + 1}.</span>
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, flex: 1, color: 'var(--text)' }}>{c.cause}</div>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)' }}>{pct(c.confidence)}%</span>
                 </div>
-                {c.evidence?.length ? <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{c.evidence.map((ev, k) => <li key={k} style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>{ev}</li>)}</ul> : null}
+                {c.evidence?.length ? <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{c.evidence.map((ev, k) => <li key={k} style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.5 }}>{ev}</li>)}</ul> : null}
               </div>
             ))}
             {research.checks?.length ? (
               <>
-                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', margin: '14px 2px 8px' }}>Recommended checks</div>
-                <ul style={{ margin: 0, paddingLeft: 18 }}>{research.checks.map((c, i) => <li key={i} style={{ fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.6 }}>{c}</li>)}</ul>
+                <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', margin: '14px 2px 8px' }}>Recommended checks</div>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>{research.checks.map((c, i) => <li key={i} style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.6 }}>{c}</li>)}</ul>
               </>
             ) : null}
           </div>
@@ -837,15 +837,15 @@ function QualityReportCard({ data, onOpen }: { data: QrResult; onOpen: (f: GenFi
   const tone = status === 'approved' ? 'var(--green-t)' : status === 'rejected' ? 'var(--red-t)' : 'var(--amber-t)'
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '4px 0 10px', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)' }}>
-      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{r.ref}</span>
-      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: tone }}>{status}</span>
-      {mustFix > 0 && status === 'draft' && <span style={{ fontSize: 12, color: 'var(--red-t)' }}>{mustFix} item{mustFix === 1 ? '' : 's'} to fix before approval</span>}
+      <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>{r.ref}</span>
+      <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: tone }}>{status}</span>
+      {mustFix > 0 && status === 'draft' && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--red-t)' }}>{mustFix} item{mustFix === 1 ? '' : 's'} to fix before approval</span>}
       <span style={{ flex: 1 }} />
       {status === 'draft' && <>
-        <button disabled={busy} onClick={() => act('reject')} style={{ padding: '5px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Reject</button>
-        <button disabled={busy} onClick={() => act('approve')} title="Stamps your name and re-issues the document. Nothing is sent to anyone." style={{ padding: '5px 12px', fontSize: 12, fontWeight: 600, borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: 'pointer', fontFamily: 'inherit' }}>{busy ? 'Saving…' : 'Approve'}</button>
+        <button disabled={busy} onClick={() => act('reject')} style={{ padding: '5px 10px', fontSize: 'var(--fs-sm)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Reject</button>
+        <button disabled={busy} onClick={() => act('approve')} title="Stamps your name and re-issues the document. Nothing is sent to anyone." style={{ padding: '5px 12px', fontSize: 'var(--fs-sm)', fontWeight: 600, borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: 'pointer', fontFamily: 'inherit' }}>{busy ? 'Saving…' : 'Approve'}</button>
       </>}
-      {err && <span style={{ fontSize: 12, color: 'var(--red-t)', width: '100%' }}>{err}</span>}
+      {err && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--red-t)', width: '100%' }}>{err}</span>}
     </div>
   )
 }
@@ -874,18 +874,18 @@ function McpApprovalCard({ data }: { data: McpApprovalResult }) {
   return (
     <div style={{ margin: '4px 0 10px', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Change via {a.connection}</span>
-        <code style={{ fontSize: 12, color: 'var(--text2)' }}>{a.tool}</code>
-        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: tone }}>{label[st.status] || st.status}</span>
+        <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>Change via {a.connection}</span>
+        <code style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}>{a.tool}</code>
+        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: tone }}>{label[st.status] || st.status}</span>
       </div>
-      {a.arguments_preview != null && <pre style={{ margin: 0, fontSize: 11.5, color: 'var(--text2)', background: 'var(--bg3)', borderRadius: 'var(--radius-sm)', padding: '6px 8px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 140, overflow: 'auto' }}>{JSON.stringify(a.arguments_preview, null, 1)}</pre>}
+      {a.arguments_preview != null && <pre style={{ margin: 0, fontSize: 'var(--fs-xs)', color: 'var(--text2)', background: 'var(--bg3)', borderRadius: 'var(--radius-sm)', padding: '6px 8px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 140, overflow: 'auto' }}>{JSON.stringify(a.arguments_preview, null, 1)}</pre>}
       {st.status === 'pending' && (st.can
         ? <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button disabled={st.busy} onClick={() => act('reject')} style={{ padding: '5px 10px', fontSize: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Reject</button>
-            <button disabled={st.busy} onClick={() => act('approve')} style={{ padding: '5px 12px', fontSize: 12, fontWeight: 600, borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: 'pointer', fontFamily: 'inherit' }}>{st.busy ? 'Running…' : 'Approve and run'}</button>
+            <button disabled={st.busy} onClick={() => act('reject')} style={{ padding: '5px 10px', fontSize: 'var(--fs-sm)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit' }}>Reject</button>
+            <button disabled={st.busy} onClick={() => act('approve')} style={{ padding: '5px 12px', fontSize: 'var(--fs-sm)', fontWeight: 600, borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', cursor: 'pointer', fontFamily: 'inherit' }}>{st.busy ? 'Running…' : 'Approve and run'}</button>
           </div>
-        : <span style={{ fontSize: 12, color: 'var(--text3)' }}>An administrator needs to approve this before anything changes.</span>)}
-      {st.err && <span style={{ fontSize: 12, color: 'var(--red-t)' }}>{st.err}</span>}
+        : <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>An administrator needs to approve this before anything changes.</span>)}
+      {st.err && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--red-t)' }}>{st.err}</span>}
     </div>
   )
 }
@@ -965,8 +965,8 @@ function ProposalSavedPreview({ id, window }: { id: string; window?: string }) {
     })()
     return () => { cancelled = true }
   }, [id, window])
-  if (loading) return <div style={{ fontSize: 12, color: 'var(--text3)', padding: '8px 0' }}>Loading preview…</div>
-  if (err) return <div style={{ fontSize: 12, color: 'var(--amber-t, #b4690e)', padding: '8px 0' }}>Preview unavailable: {err}</div>
+  if (loading) return <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', padding: '8px 0' }}>Loading preview…</div>
+  if (err) return <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--amber-t, #b4690e)', padding: '8px 0' }}>Preview unavailable: {err}</div>
   if (!panels.length) return null
   const noop = () => {}
   return (
@@ -1049,8 +1049,8 @@ function DashboardProposalCard({ proposal, onOpen, onSaved, embedded }: { propos
     return (
       <div style={{ marginTop: embedded ? 0 : 10, border: embedded ? 'none' : '1px solid var(--border)', borderRadius: embedded ? 0 : 12, padding: 16, background: embedded ? 'transparent' : 'var(--surface)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Dashboard “{title}” saved — {includedCount} panel{includedCount === 1 ? '' : 's'}.</div>
-          <button onClick={() => onOpen(saved)} style={{ padding: '7px 14px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0 }}>Open dashboard →</button>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>Dashboard “{title}” saved — {includedCount} panel{includedCount === 1 ? '' : 's'}.</div>
+          <button onClick={() => onOpen(saved)} style={{ padding: '7px 14px', background: 'var(--accent-bg)', color: 'var(--accent-fg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0 }}>Open dashboard →</button>
         </div>
         <ProposalSavedPreview id={saved} window={proposal.suggested_window} />
       </div>
@@ -1060,20 +1060,20 @@ function DashboardProposalCard({ proposal, onOpen, onSaved, embedded }: { propos
   return (
     <div style={{ marginTop: embedded ? 0 : 10, border: embedded ? 'none' : '1px solid var(--border2)', borderRadius: embedded ? 0 : 12, background: embedded ? 'transparent' : 'var(--surface)', overflow: 'hidden' }}>
       <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <input value={title} onChange={e => setTitle(e.target.value)} style={{ flex: 1, minWidth: 160, fontSize: 14, fontWeight: 600, color: 'var(--text)', background: 'transparent', border: 'none', borderBottom: '1px dashed var(--border2)', outline: 'none', padding: '2px 0', fontFamily: 'inherit' }} />
-        <span style={{ fontSize: 11, color: 'var(--text3)' }}>{proposal.readiness ? `${proposal.readiness.readyCount}/${proposal.readiness.total} ready` : `${proposal.summary.data} data · ${proposal.summary.empty} empty · ${proposal.summary.error + proposal.summary.invalid} issue`}</span>
-        <button onClick={save} disabled={saving || includedCount === 0 || planBlocked} title={planBlocked ? 'Resolve the gaps in chat before saving' : undefined} style={{ padding: '7px 14px', background: (includedCount && !planBlocked) ? 'var(--accent-bg)' : 'var(--bg4)', color: (includedCount && !planBlocked) ? 'var(--accent-fg)' : 'var(--text4)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 12, fontWeight: 600, cursor: (saving || !includedCount || planBlocked) ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>{saving ? 'Saving…' : planBlocked ? 'Not ready to build' : `Save dashboard (${includedCount})`}</button>
+        <input value={title} onChange={e => setTitle(e.target.value)} style={{ flex: 1, minWidth: 160, fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', background: 'transparent', border: 'none', borderBottom: '1px dashed var(--border2)', outline: 'none', padding: '2px 0', fontFamily: 'inherit' }} />
+        <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{proposal.readiness ? `${proposal.readiness.readyCount}/${proposal.readiness.total} ready` : `${proposal.summary.data} data · ${proposal.summary.empty} empty · ${proposal.summary.error + proposal.summary.invalid} issue`}</span>
+        <button onClick={save} disabled={saving || includedCount === 0 || planBlocked} title={planBlocked ? 'Resolve the gaps in chat before saving' : undefined} style={{ padding: '7px 14px', background: (includedCount && !planBlocked) ? 'var(--accent-bg)' : 'var(--bg4)', color: (includedCount && !planBlocked) ? 'var(--accent-fg)' : 'var(--text4)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: (saving || !includedCount || planBlocked) ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>{saving ? 'Saving…' : planBlocked ? 'Not ready to build' : `Save dashboard (${includedCount})`}</button>
       </div>
       {planBlocked && proposal.readiness && (
         <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', background: 'var(--amber-bg, rgba(180,105,14,.08))' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--amber-t, #b4690e)', marginBottom: 4 }}>Not ready to build — {proposal.readiness.total - proposal.readiness.readyCount} of {proposal.readiness.total} panel(s) need input</div>
-          <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: 'var(--text2)' }}>
+          <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--amber-t, #b4690e)', marginBottom: 4 }}>Not ready to build — {proposal.readiness.total - proposal.readiness.readyCount} of {proposal.readiness.total} panel(s) need input</div>
+          <ul style={{ margin: 0, paddingLeft: 16, fontSize: 'var(--fs-xs)', color: 'var(--text2)' }}>
             {proposal.readiness.gaps.map((g, k) => <li key={k} style={{ marginBottom: 2 }}><strong style={{ color: 'var(--text)' }}>{g.panel}</strong>: {g.gaps.join('; ')}</li>)}
           </ul>
-          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 5 }}>Answer the questions in chat (confirm the metric/filter, pick a device, fix a field) and I’ll rebuild — nothing is saved until every panel is ready.</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 5 }}>Answer the questions in chat (confirm the metric/filter, pick a device, fix a field) and I’ll rebuild — nothing is saved until every panel is ready.</div>
         </div>
       )}
-      {err && <div style={{ padding: '8px 16px', color: 'var(--red-t, #dc2626)', fontSize: 12, borderBottom: '1px solid var(--border)' }}>{err}</div>}
+      {err && <div style={{ padding: '8px 16px', color: 'var(--red-t, #dc2626)', fontSize: 'var(--fs-sm)', borderBottom: '1px solid var(--border)' }}>{err}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, padding: 14 }}>
         {panels.map((p, i) => {
           const c = clsStyle(p.validation.cls)
@@ -1081,32 +1081,32 @@ function DashboardProposalCard({ proposal, onOpen, onSaved, embedded }: { propos
             <div key={i} style={{ border: `1px solid ${p.include ? 'var(--border2)' : 'var(--border)'}`, borderRadius: 10, padding: 12, background: p.include ? 'var(--bg)' : 'var(--bg3)', opacity: p.include ? 1 : 0.6, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                 <input type="checkbox" checked={p.include} disabled={!panelReady(p)} onChange={e => set(i, { include: e.target.checked })} style={{ flexShrink: 0, cursor: panelReady(p) ? 'pointer' : 'not-allowed' }} title={panelReady(p) ? undefined : 'Not ready — resolve in chat'} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{p.title}</span>
-                {!panelReady(p) && <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--amber-bg, rgba(180,105,14,.12))', color: 'var(--amber-t, #b4690e)' }}>not ready</span>}
-                <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: c.bg, color: c.fg }}>{c.label}{p.validation.cls === 'data' ? ` · ${p.validation.rows}` : ''}</span>
+                <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{p.title}</span>
+                {!panelReady(p) && <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--amber-bg, rgba(180,105,14,.12))', color: 'var(--amber-t, #b4690e)' }}>not ready</span>}
+                <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: c.bg, color: c.fg }}>{c.label}{p.validation.cls === 'data' ? ` · ${p.validation.rows}` : ''}</span>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 6 }}>{p.chart_type}{p.intent ? ` — ${p.intent}` : ''}</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginBottom: 6 }}>{p.chart_type}{p.intent ? ` — ${p.intent}` : ''}</div>
               {p.readiness && !p.readiness.ready && p.readiness.gaps.length > 0 ? (
-                <div style={{ fontSize: 11, color: 'var(--amber-t, #b4690e)', marginBottom: 6 }}>Needs: {p.readiness.gaps.join('; ')}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--amber-t, #b4690e)', marginBottom: 6 }}>Needs: {p.readiness.gaps.join('; ')}</div>
               ) : p.validation.detail && p.validation.cls !== 'data' && (
-                <div style={{ fontSize: 11, color: c.fg, marginBottom: 6 }}>{p.validation.detail}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: c.fg, marginBottom: 6 }}>{p.validation.detail}</div>
               )}
               {p.validation.sample && p.validation.sample.length > 0 && (
                 <div style={{ overflowX: 'auto', marginBottom: 6 }}>
-                  <pre style={{ margin: 0, fontSize: 10, color: 'var(--text2)', fontFamily: 'ui-monospace, monospace', whiteSpace: 'pre', maxHeight: 90, overflowY: 'auto' }}>{JSON.stringify(p.validation.sample.slice(0, 3), null, 0).slice(0, 400)}</pre>
+                  <pre style={{ margin: 0, fontSize: 'var(--fs-2xs)', color: 'var(--text2)', fontFamily: 'var(--font-mono)', whiteSpace: 'pre', maxHeight: 90, overflowY: 'auto' }}>{JSON.stringify(p.validation.sample.slice(0, 3), null, 0).slice(0, 400)}</pre>
                 </div>
               )}
               <div style={{ display: 'flex', gap: 10 }}>
-                <button onClick={() => set(i, { expanded: !p.expanded })} style={{ background: 'none', border: 'none', color: 'var(--accent-fg, var(--text2))', fontSize: 11, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>{p.expanded ? 'Hide' : 'Edit'}</button>
+                <button onClick={() => set(i, { expanded: !p.expanded })} style={{ background: 'none', border: 'none', color: 'var(--accent-fg, var(--text2))', fontSize: 'var(--fs-xs)', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>{p.expanded ? 'Hide' : 'Edit'}</button>
               </div>
               {p.expanded && (
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <input value={p.title} onChange={e => set(i, { title: e.target.value })} placeholder="Title" style={{ fontSize: 12, padding: '5px 8px', border: '1px solid var(--border2)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)', fontFamily: 'inherit' }} />
-                  <select value={p.chart_type} onChange={e => set(i, { chart_type: e.target.value })} style={{ fontSize: 12, padding: '5px 8px', border: '1px solid var(--border2)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)', fontFamily: 'inherit' }}>
+                  <input value={p.title} onChange={e => set(i, { title: e.target.value })} placeholder="Title" style={{ fontSize: 'var(--fs-sm)', padding: '5px 8px', border: '1px solid var(--border2)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)', fontFamily: 'inherit' }} />
+                  <select value={p.chart_type} onChange={e => set(i, { chart_type: e.target.value })} style={{ fontSize: 'var(--fs-sm)', padding: '5px 8px', border: '1px solid var(--border2)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)', fontFamily: 'inherit' }}>
                     {PROPOSAL_CHART_TYPES.map(ct => <option key={ct} value={ct}>{ct}</option>)}
                   </select>
-                  <textarea value={p.query} onChange={e => set(i, { query: e.target.value })} rows={3} style={{ fontSize: 11, padding: '6px 8px', border: '1px solid var(--border2)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)', fontFamily: 'ui-monospace, monospace', resize: 'vertical' }} />
-                  <div style={{ fontSize: 10, color: 'var(--text4)' }}>Edits are saved as-is; re-run by asking in chat if you want them re-previewed.</div>
+                  <textarea value={p.query} onChange={e => set(i, { query: e.target.value })} rows={3} style={{ fontSize: 'var(--fs-xs)', padding: '6px 8px', border: '1px solid var(--border2)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)', fontFamily: 'var(--font-mono)', resize: 'vertical' }} />
+                  <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>Edits are saved as-is; re-run by asking in chat if you want them re-previewed.</div>
                 </div>
               )}
             </div>
@@ -1132,10 +1132,10 @@ function DashboardProposalPanel({ proposal, onClose, panelW, setPanelW, mobile, 
       {!mobile && <ResizeHandle width={panelW} setWidth={setPanelW} min={320} max={1100} dir={-1} side="left" />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Review dashboard</div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>Validate the panels, then save</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>Review dashboard</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>Validate the panels, then save</div>
         </div>
-        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 15, lineHeight: 1, flexShrink: 0 }}>×</button>
+        <button onClick={onClose} title="Close (Esc)" style={{ width: 28, height: 28, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 'var(--fs-lg)', lineHeight: 1, flexShrink: 0 }}>×</button>
       </div>
       <div style={{ flex: 1, overflow: 'auto', minHeight: 0, padding: 12 }}>
         <DashboardProposalCard proposal={proposal} onOpen={onOpen} onSaved={onSaved} embedded />
@@ -1516,8 +1516,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
     setCollapsedFolders(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   }
 
-  const linkBtn: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginTop: 2, background: 'none', border: 'none', color: 'var(--nav-muted)', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 'var(--radius-sm)' }
-  const fMenuItem: React.CSSProperties = { width: '100%', padding: '6px 8px', background: 'none', border: 'none', fontSize: 12, color: 'var(--text2)', cursor: 'pointer', textAlign: 'left', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+  const linkBtn: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', marginTop: 2, background: 'none', border: 'none', color: 'var(--nav-muted)', fontSize: 'var(--fs-xs)', cursor: 'pointer', fontFamily: 'inherit', borderRadius: 'var(--radius-sm)' }
+  const fMenuItem: React.CSSProperties = { width: '100%', padding: '6px 8px', background: 'none', border: 'none', fontSize: 'var(--fs-sm)', color: 'var(--text2)', cursor: 'pointer', textAlign: 'left', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 
   // One conversation row, with a move-to-folder menu and delete. Shared by the
   // grouped (folder) and ungrouped lists.
@@ -1528,10 +1528,10 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         <input autoFocus defaultValue={conv.title} onClick={e => e.stopPropagation()}
           onBlur={e => { renameConv(conv.id, e.target.value); setRenamingConv(null) }}
           onKeyDown={e => { if (e.key === 'Enter') { renameConv(conv.id, (e.target as HTMLInputElement).value); setRenamingConv(null) } if (e.key === 'Escape') setRenamingConv(null) }}
-          style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--nav-text-strong)', background: 'var(--bg)', border: '1px solid var(--nav-border)', borderRadius: 4, padding: '2px 6px', outline: 'none', fontFamily: 'inherit' }} />
+          style={{ flex: 1, minWidth: 0, fontSize: 'var(--fs-sm)', color: 'var(--nav-text-strong)', background: 'var(--bg)', border: '1px solid var(--nav-border)', borderRadius: 4, padding: '2px 6px', outline: 'none', fontFamily: 'inherit' }} />
       ) : (
         <span onDoubleClick={e => { e.stopPropagation(); setRenamingConv(conv.id) }} title="Double-click to rename"
-          style={{ fontSize: isMobile ? 14.5 : 12, color: conv.id === activeId ? 'var(--nav-text-strong)' : 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{conv.title}</span>
+          style={{ fontSize: 'var(--fs-md)', color: conv.id === activeId ? 'var(--nav-text-strong)' : 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{conv.title}</span>
       )}
       {renamingConv !== conv.id && isMobile && (
         // Touch: the desktop hover-revealed buttons were invisible but still tappable (a tap near the
@@ -1555,7 +1555,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             </button>
           )}
           <button onClick={e => delConv(conv.id, e)} title="Delete" className="conv-row-btn"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', fontSize: 14, paddingLeft: 2, flexShrink: 0, opacity: 0, display: 'flex' }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', fontSize: 'var(--fs-lg)', paddingLeft: 2, flexShrink: 0, opacity: 0, display: 'flex' }}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg>
           </button>
         </>
@@ -1569,7 +1569,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               <button style={{ ...fMenuItem, color: 'var(--red)' }} onClick={e => { setMoveMenuFor(null); delConv(conv.id, e) }}>Delete</button>
               <div style={{ borderTop: '1px solid var(--border)', margin: '4px 0' }} />
             </>}
-            <div style={{ fontSize: 10, color: 'var(--text4)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Move to</div>
+            <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Move to</div>
             {conv.folderId && <button style={fMenuItem} onClick={() => moveConv(conv.id, null)}>Remove from folder</button>}
             {folders.filter(f => f.id !== conv.folderId).map(f => (
               <button key={f.id} style={fMenuItem} onClick={() => moveConv(conv.id, f.id)}
@@ -1961,7 +1961,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         <div style={{ padding: '28px 16px 14px', borderBottom: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: 0, flexShrink: 0 }}>
           {!sidebarCollapsed && (
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, overflow: 'hidden' }}>
-              <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, color: 'var(--nav-text-strong)', whiteSpace: 'nowrap' }}>Mosaic</span>
+              <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-2xl)', color: 'var(--nav-text-strong)', whiteSpace: 'nowrap' }}>Mosaic</span>
             </div>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: sidebarCollapsed ? 'auto' : 0, marginRight: sidebarCollapsed ? 'auto' : 0 }}>
@@ -1997,7 +1997,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
             <button key={item.label}
               onClick={() => item.href ? router.push(item.href) : undefined}
               title={sidebarCollapsed ? item.label : undefined}
-              style={{ width: '100%', padding: isMobile ? '11px 10px' : '7px 10px', background: item.active ? 'var(--nav-active-bg)' : 'none', border: `1px solid ${item.active ? 'var(--nav-border)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: item.href ? 'pointer' : 'default', fontSize: isMobile ? 15 : 12, color: item.active ? 'var(--nav-text-strong)' : 'var(--nav-text)', fontWeight: item.active ? 500 : 400, textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'flex-start', gap: isMobile ? 11 : 7, fontFamily: 'inherit', transition: 'background .12s', marginBottom: 1 }}
+              style={{ width: '100%', padding: isMobile ? '11px 10px' : '7px 10px', background: item.active ? 'var(--nav-active-bg)' : 'none', border: `1px solid ${item.active ? 'var(--nav-border)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: item.href ? 'pointer' : 'default', fontSize: 'var(--fs-md)', color: item.active ? 'var(--nav-text-strong)' : 'var(--nav-text)', fontWeight: item.active ? 500 : 400, textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'flex-start', gap: isMobile ? 11 : 7, fontFamily: 'inherit', transition: 'background .12s', marginBottom: 1 }}
               onMouseEnter={e => { if (!item.active) e.currentTarget.style.background = 'var(--nav-hover)' }}
               onMouseLeave={e => { if (!item.active) e.currentTarget.style.background = 'none' }}>
               <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>{item.icon}</span>
@@ -2022,7 +2022,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                 <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--text4)', pointerEvents: 'none' }}><circle cx="5" cy="5" r="3.5"/><path d="M8 8l2 2"/></svg>
                   <input value={convSearch} onChange={e => setConvSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats"
-                    style={{ width: '100%', height: isMobile ? 36 : 28, padding: '0 22px 0 26px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 12, color: 'var(--text)', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+                    style={{ width: '100%', height: isMobile ? 36 : 28, padding: '0 22px 0 26px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-sm)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
                   {convSearch && (
                     <button onClick={() => setConvSearch('')} aria-label="Clear search" style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', padding: 0, display: 'flex' }}>
                       <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg>
@@ -2056,7 +2056,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                       return (
                         <div key={f.id} style={{ marginBottom: 2 }}>
                           <div onClick={() => toggleFolder(f.id)} className="conv-row"
-                            style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 6px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: isMobile ? '10px 8px' : '6px 8px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
                             onMouseEnter={e => (e.currentTarget.style.background = 'var(--nav-hover)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
                             <span style={{ display: 'flex', color: 'var(--nav-muted)', width: 10, flexShrink: 0, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .12s' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
                             <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--nav-muted)', flexShrink: 0 }}><path d="M1 3.5h4l1 1.5h6.5a1 1 0 011 1V11a1 1 0 01-1 1H2a1 1 0 01-1-1V3.5z"/></svg>
@@ -2064,11 +2064,11 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                               <input autoFocus defaultValue={f.name} onClick={e => e.stopPropagation()}
                                 onBlur={e => { renameFolder(f.id, e.target.value); setRenamingFolder(null) }}
                                 onKeyDown={e => { if (e.key === 'Enter') { renameFolder(f.id, (e.target as HTMLInputElement).value); setRenamingFolder(null) } if (e.key === 'Escape') setRenamingFolder(null) }}
-                                style={{ flex: 1, fontSize: 12, padding: '1px 4px', border: '1px solid var(--border2)', borderRadius: 4, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', minWidth: 0 }} />
+                                style={{ flex: 1, fontSize: 'var(--fs-md)', padding: '1px 4px', border: '1px solid var(--border2)', borderRadius: 4, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', minWidth: 0 }} />
                             ) : (
-                              <span style={{ flex: 1, fontSize: 12, fontWeight: 500, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                              <span style={{ flex: 1, fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
                             )}
-                            <span style={{ fontSize: 10, color: 'var(--nav-muted)', flexShrink: 0 }}>{q ? items.length : (f.count ?? items.length)}</span>
+                            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)', flexShrink: 0 }}>{q ? items.length : (f.count ?? items.length)}</span>
                             {!isMobile && <><button onClick={e => { e.stopPropagation(); setRenamingFolder(f.id) }} title="Rename folder" className="conv-row-btn"
                               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-muted)', padding: '0 1px', display: 'flex', opacity: 0, flexShrink: 0 }}>
                               <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2l3 3-7 7H2v-3z"/></svg>
@@ -2079,16 +2079,16 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                             </button></>}
                           </div>
                           {open && <div style={{ paddingLeft: 10 }}>
-                            {items.length ? items.slice(0, 20).map(renderConvRow) : <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '4px 10px' }}>{(f.count ?? 0) > 0 ? 'Loading…' : 'Empty — move chats here from the ⋯ menu'}</div>}
+                            {items.length ? items.slice(0, 20).map(renderConvRow) : <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)', padding: '4px 10px' }}>{(f.count ?? 0) > 0 ? 'Loading…' : 'Empty — move chats here from the ⋯ menu'}</div>}
                             {!q && (f.count ?? 0) > 20 && <button onClick={() => router.push(`/chats?folder=${encodeURIComponent(f.id)}`)} style={linkBtn}>View all {f.count} →</button>}
                           </div>}
                         </div>
                       )
                     })}
-                    {folders.length > 0 && ungrouped.length > 0 && <div style={{ fontSize: 10, color: 'var(--nav-muted)', padding: '8px 8px 3px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Ungrouped</div>}
+                    {folders.length > 0 && ungrouped.length > 0 && <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--nav-muted)', padding: '8px 8px 3px', textTransform: 'uppercase', letterSpacing: '.05em' }}>Ungrouped</div>}
                     {ungrouped.map(renderConvRow)}
-                    {q && searching && <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '6px 10px' }}>Searching all chats…</div>}
-                    {q && !searching && visible.length === 0 && <div style={{ fontSize: 11, color: 'var(--nav-muted)', padding: '6px 10px' }}>No chats match “{convSearch.trim()}”.</div>}
+                    {q && searching && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)', padding: '6px 10px' }}>Searching all chats…</div>}
+                    {q && !searching && visible.length === 0 && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)', padding: '6px 10px' }}>No chats match “{convSearch.trim()}”.</div>}
                     {q && !searching && (searchMore || visible.length > 0) && <button onClick={() => router.push(`/chats?q=${encodeURIComponent(convSearch.trim())}`)} style={linkBtn}>See all results for “{convSearch.trim()}” →</button>}
                     {!q && <button onClick={() => router.push('/chats')} style={linkBtn}>All chats →</button>}
                   </>
@@ -2104,22 +2104,22 @@ export default function ChatPage({ user }: { user: SessionUser }) {
           <div style={{ position: 'relative', flex: sidebarCollapsed ? 'none' : 1 }}>
             <button onClick={() => setShowUserMenu(v => !v)} title={sidebarCollapsed ? user.name : undefined}
               style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', width: '100%' }}>
-              <div style={{ width: isMobile ? 34 : 28, height: isMobile ? 34 : 28, borderRadius: '50%', background: 'var(--nav-hover)', border: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isMobile ? 13 : 11, fontWeight: 600, color: 'var(--nav-text)', flexShrink: 0 }}>
+              <div style={{ width: isMobile ? 34 : 28, height: isMobile ? 34 : 28, borderRadius: '50%', background: 'var(--nav-hover)', border: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--nav-text)', flexShrink: 0 }}>
                 {user.name.slice(0, 2).toUpperCase()}
               </div>
               {!sidebarCollapsed && (
                 <div style={{ textAlign: 'left', overflow: 'hidden', flex: 1 }}>
-                  <div style={{ fontSize: isMobile ? 15 : 12.5, fontWeight: 500, color: 'var(--nav-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
-                  <div style={{ fontSize: isMobile ? 13 : 11, color: 'var(--nav-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.role}</div>
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--nav-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.role}</div>
                   {deploy.updateAvailable ? (
                     <button onClick={e => { e.stopPropagation(); setShowUpdate(true) }}
                       title={`Version ${deploy.latestVersion} is available`}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3, padding: '1px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', border: '1px solid var(--blue-t)', color: 'var(--blue-t)', fontSize: isMobile ? 12 : 10.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.6 }}>
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3, padding: '1px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', border: '1px solid var(--blue-t)', color: 'var(--blue-t)', fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.6 }}>
                       <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--blue-t)', display: 'inline-block' }} />
                       Update to v{deploy.latestVersion}
                     </button>
                   ) : (
-                    <div style={{ fontSize: isMobile ? 13 : 11, color: 'var(--nav-muted)' }}>v{deploy.currentVersion || APP_VERSION}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--nav-muted)' }}>v{deploy.currentVersion || APP_VERSION}</div>
                   )}
                 </div>
               )}
@@ -2128,22 +2128,22 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               <>
                 <div onClick={() => setShowUserMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
                 <div style={{ position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: 6, width: isMobile ? 240 : 210, zIndex: 50 }}>
-                  <div style={{ padding: '8px 10px', fontSize: isMobile ? 15 : 13, borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
+                  <div style={{ padding: '8px 10px', fontSize: 'var(--fs-md)', borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
                     <div style={{ fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>{user.name}</div>
-                    <div style={{ fontSize: isMobile ? 13 : 11.5, color: 'var(--text3)' }}>{user.email}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{user.email}</div>
                   </div>
                   {[
                     { label: ' Settings', action: () => { setShowUserMenu(false); router.push('/settings') } },
                     { label: ' Sign out', action: () => { setShowUserMenu(false); signOut() } },
                   ].map(item => (
                     <button key={item.label} onClick={item.action}
-                      style={{ width: '100%', padding: isMobile ? '11px 10px' : '8px 10px', background: 'none', border: 'none', fontSize: isMobile ? 15 : 13, color: 'var(--text2)', cursor: 'pointer', textAlign: 'left', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }}
+                      style={{ width: '100%', padding: isMobile ? '11px 10px' : '8px 10px', background: 'none', border: 'none', fontSize: 'var(--fs-md)', color: 'var(--text2)', cursor: 'pointer', textAlign: 'left', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }}
                       onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg3)')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'none')}>
                       {item.label}
                     </button>
                   ))}
-                  <div style={{ padding: '7px 10px', borderTop: '1px solid var(--border)', marginTop: 4, fontSize: isMobile ? 12.5 : 11, color: 'var(--text4)' }}>
+                  <div style={{ padding: '7px 10px', borderTop: '1px solid var(--border)', marginTop: 4, fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>
                     Mosaic v{APP_VERSION} · ugx.ai
                   </div>
                 </div>
@@ -2161,7 +2161,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
         onDrop={e => { if (Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); dragDepth.current = 0; setDragging(false); handleFiles(e.dataTransfer.files) } }}>
         {dragging && (
           <div style={{ position: 'absolute', inset: 0, zIndex: 200, background: 'var(--accent-bg, rgba(99,102,241,0.08))', border: '2px dashed var(--accent, #6366f1)', borderRadius: 'var(--radius)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', backdropFilter: 'blur(1px)' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, color: 'var(--accent, #6366f1)', fontWeight: 600, fontSize: 15 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, color: 'var(--accent, #6366f1)', fontWeight: 600, fontSize: 'var(--fs-lg)' }}>
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
               Drop files to attach
             </div>
@@ -2175,7 +2175,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', color: 'var(--text2)', cursor: 'pointer', flexShrink: 0 }}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
             </button>
-            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 18, color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Chats</span>
+            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-xl)', color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Chats</span>
             {/* New chat lives in the menu drawer on phones — one entry point, not two. */}
           </div>
         )}
@@ -2189,8 +2189,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               <div className="fade-in">
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 14, paddingTop: isMobile ? 24 : 48 }}>
                   <TrendHero />
-                  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: isMobile ? 26 : 28, fontWeight: 400, color: 'var(--text)', margin: 0, textWrap: 'balance' }}>What should we analyse?</h1>
-                  <p style={{ fontSize: 14, color: 'var(--text3)', margin: 0, maxWidth: 440 }}>
+                  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-3xl)', fontWeight: 400, color: 'var(--text)', margin: 0, textWrap: 'balance' }}>What should we analyse?</h1>
+                  <p style={{ fontSize: 'var(--fs-lg)', color: 'var(--text3)', margin: 0, maxWidth: 440 }}>
                     {chatMode === 'deep_research'
                       ? 'Deep Research runs a full, multi-source investigation and returns a cited briefing.'
                       : 'Analyse your live data, or run a Deep Research across every source.'}
@@ -2200,7 +2200,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                       const on = chatMode === k
                       return (
                         <button key={k} role="radio" aria-checked={on} onClick={() => setChatMode(k)}
-                          style={{ padding: '7px 14px', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: on ? 600 : 500, fontFamily: 'inherit', cursor: 'pointer',
+                          style={{ padding: '7px 14px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: on ? 600 : 500, fontFamily: 'inherit', cursor: 'pointer',
                             border: `1px solid ${on ? 'var(--accent-bg)' : 'var(--border2)'}`, background: on ? 'var(--accent-bg)' : 'var(--surface)', color: on ? 'var(--accent-fg)' : 'var(--text2)' }}>
                           {label}
                         </button>
@@ -2215,7 +2215,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               active.messages.map((msg, i) => (
                 <div key={i} className="fade-in" style={{ marginBottom: 28 }}>
                   {/* Role label */}
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>
                     {msg.role === 'user' ? 'You' : 'Mosaic'}
                   </div>
 
@@ -2265,13 +2265,13 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   {msg.role === 'assistant' && msg.dashboardProposal && (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                       <button onClick={() => setPanel({ kind: 'dashboard_proposal', proposal: msg.dashboardProposal! })}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text2)', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
                         <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4"><rect x="1.5" y="1.5" width="11" height="11" rx="1.5"/><path d="M1.5 5.5h11M6 5.5v7"/></svg>
                         Dashboard proposal — review
                       </button>
                       {msg.dashboardSaved && (
                         <button onClick={() => router.push(`/dashboards/${msg.dashboardSaved!.id}`)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 'var(--radius-pill)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 'var(--radius-pill)', border: 'none', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                           Open dashboard: {msg.dashboardSaved.title} →
                         </button>
                       )}
@@ -2287,10 +2287,10 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     return (
                       <div style={{ margin: '4px 0 12px' }}>
                         <button onClick={() => { setResearch(ws); setPanel({ kind: 'research' }) }} title={ws.mode === 'diagnose' ? 'Open diagnosis workspace' : 'Open research workspace'}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>
-                          <span style={{ fontSize: 14, color: 'var(--accent-bg)' }}>{ws.mode === 'diagnose' ? '🩺' : '◎'}</span>
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                          <span style={{ fontSize: 'var(--fs-lg)', color: 'var(--accent-bg)' }}>{ws.mode === 'diagnose' ? '🩺' : '◎'}</span>
                           <span style={{ fontWeight: 600 }}>{ws.mode === 'diagnose' ? 'Diagnosis workspace' : 'Research workspace'}</span>
-                          <span style={{ color: 'var(--text3)', fontSize: 11 }}>{ws.mode === 'diagnose' ? `${ws.causes?.length ?? 0} causes` : `${ws.subagentCount ?? ws.subtasks.length} agents · ${ws.sourceCount ?? 0} sources`}</span>
+                          <span style={{ color: 'var(--text3)', fontSize: 'var(--fs-xs)' }}>{ws.mode === 'diagnose' ? `${ws.causes?.length ?? 0} causes` : `${ws.subagentCount ?? ws.subtasks.length} agents · ${ws.sourceCount ?? 0} sources`}</span>
                         </button>
                       </div>
                     )
@@ -2298,12 +2298,12 @@ export default function ChatPage({ user }: { user: SessionUser }) {
 
                   {/* Message bubble */}
                   {msg.role === 'user' ? (
-                    <div style={{ display: 'inline-block', background: 'var(--bg4)', borderRadius: 'var(--radius)', padding: '10px 16px', fontSize: 14, color: 'var(--text)', lineHeight: 1.7, maxWidth: '80%' }}>
+                    <div style={{ display: 'inline-block', background: 'var(--bg4)', borderRadius: 'var(--radius)', padding: '10px 16px', fontSize: 'var(--fs-lg)', color: 'var(--text)', lineHeight: 1.7, maxWidth: '80%' }}>
                       {Array.isArray(msg.attachments) && msg.attachments.length > 0 && (
                         <div style={{ display: 'flex', gap: 6, overflowX: 'auto', maxWidth: '100%', paddingBottom: msg.content ? 8 : 0, marginBottom: msg.content ? 2 : 0 }}>
                           {msg.attachments.map((a, ai) => (
                             <span key={ai} title={a.name}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0, maxWidth: 180, padding: '4px 9px', borderRadius: 'var(--radius-pill)', background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11, fontWeight: 500, color: 'var(--text2)' }}>
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0, maxWidth: 180, padding: '4px 9px', borderRadius: 'var(--radius-pill)', background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text2)' }}>
                               {a.preview
                                 ? <img src={a.preview} alt="" style={{ width: 16, height: 16, borderRadius: 2, objectFit: 'cover', flexShrink: 0 }} />
                                 : <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ flexShrink: 0 }}><path d="M2 1h5l3 3v7H2V1z"/><path d="M7 1v3h3"/></svg>}
@@ -2316,12 +2316,12 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     </div>
                   ) : (
                     <>
-                      <div style={{ fontSize: 14, lineHeight: 1.8, color: 'var(--text)' }} className="prose-mosaic">
+                      <div style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.8, color: 'var(--text)' }} className="prose-mosaic">
                         <ReactMarkdown
                           remarkPlugins={[remarkGfm]}
                           components={{
                             p: ({children}) => <p style={{ margin: '0 0 10px', lineHeight: 1.8 }}>{children}</p>,
-                            table: ({children}) => <div data-xscroll style={{ overflowX: 'auto', maxWidth: '100%', margin: '10px 0' }}><table data-ctable style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>{children}</table></div>,
+                            table: ({children}) => <div data-xscroll style={{ overflowX: 'auto', maxWidth: '100%', margin: '10px 0' }}><table data-ctable style={{ borderCollapse: 'collapse', width: '100%', fontSize: 'var(--fs-md)' }}>{children}</table></div>,
                             thead: ({children}) => <thead>{children}</thead>,
                             tbody: ({children}) => <tbody>{children}</tbody>,
                             tr: ({children}) => <tr style={{ borderBottom: '1px solid var(--border)' }}>{children}</tr>,
@@ -2331,11 +2331,11 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                             ul: ({children}) => <ul style={{ margin: '6px 0 10px', paddingLeft: 20 }}>{children}</ul>,
                             ol: ({children}) => <ol style={{ margin: '6px 0 10px', paddingLeft: 20 }}>{children}</ol>,
                             li: ({children}) => <li style={{ margin: '3px 0', lineHeight: 1.7 }}>{children}</li>,
-                            h1: ({children}) => <h1 style={{ fontSize: 18, fontWeight: 600, margin: '16px 0 8px', color: 'var(--text)' }}>{children}</h1>,
-                            h2: ({children}) => <h2 style={{ fontSize: 16, fontWeight: 600, margin: '14px 0 6px', color: 'var(--text)' }}>{children}</h2>,
-                            h3: ({children}) => <h3 style={{ fontSize: 14, fontWeight: 600, margin: '12px 0 4px', color: 'var(--text)' }}>{children}</h3>,
-                            code: ({children}) => <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3 }}>{children}</code>,
-                            pre: ({children}) => <pre style={{ fontFamily: 'var(--font-mono)', fontSize: 12, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', overflowX: 'auto', margin: '8px 0' }}>{children}</pre>,
+                            h1: ({children}) => <h1 style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, margin: '16px 0 8px', color: 'var(--text)' }}>{children}</h1>,
+                            h2: ({children}) => <h2 style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, margin: '14px 0 6px', color: 'var(--text)' }}>{children}</h2>,
+                            h3: ({children}) => <h3 style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, margin: '12px 0 4px', color: 'var(--text)' }}>{children}</h3>,
+                            code: ({children}) => <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3 }}>{children}</code>,
+                            pre: ({children}) => <pre style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', overflowX: 'auto', margin: '8px 0' }}>{children}</pre>,
                             blockquote: ({children}) => <blockquote style={{ borderLeft: '3px solid var(--border2)', paddingLeft: 12, margin: '8px 0', color: 'var(--text3)', fontStyle: 'italic' }}>{children}</blockquote>,
                             a: ({href, children}) => <a href={href} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>{children}</a>,
                             hr: () => <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 0' }} />,
@@ -2362,11 +2362,11 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   {/* Failed turn: plain message + Retry (re-sends the same question,
                       replacing this failed pair). Never a raw transport error. */}
                   {msg.role === 'assistant' && msg.failed && !isLastStreaming(i) && (
-                    <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13, color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '8px 12px' }}>
+                    <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 'var(--fs-md)', color: 'var(--text2)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '8px 12px' }}>
                       {!(msg.content || '').includes(msg.failed.slice(0, 24)) && <span style={{ flex: '1 1 auto' }}>{msg.failed}</span>}
                       {i === active.messages.length - 1 && !streaming && active.messages[i - 1]?.role === 'user' && (
                         <button onClick={() => send(active.messages[i - 1].content, { retry: true })}
-                          style={{ padding: '5px 13px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', background: 'var(--surface)', fontSize: 12, fontWeight: 600, color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                          style={{ padding: '5px 13px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', background: 'var(--surface)', fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit' }}>
                           Retry
                         </button>
                       )}
@@ -2382,7 +2382,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                         const guess = msg.clarify!.allow_best_guess && k === all.length - 1
                         return (
                           <button key={k} disabled={!live} onClick={() => send(opt)}
-                            style={{ padding: '5px 13px', border: '1px solid ' + (guess ? 'var(--border2)' : 'var(--accent)'), borderRadius: 'var(--radius-pill)', background: guess ? 'var(--surface)' : 'var(--accent-bg)', fontSize: 12.5, fontWeight: 550, color: guess ? 'var(--text2)' : 'var(--text)', cursor: live ? 'pointer' : 'default', opacity: live ? 1 : 0.55, fontFamily: 'inherit' }}>
+                            style={{ padding: '5px 13px', border: '1px solid ' + (guess ? 'var(--border2)' : 'var(--accent)'), borderRadius: 'var(--radius-pill)', background: guess ? 'var(--surface)' : 'var(--accent-bg)', fontSize: 'var(--fs-sm)', fontWeight: 550, color: guess ? 'var(--text2)' : 'var(--text)', cursor: live ? 'pointer' : 'default', opacity: live ? 1 : 0.55, fontFamily: 'inherit' }}>
                             {opt}
                           </button>
                         )
@@ -2397,7 +2397,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
                       {msg.suggestedViews.slice(0, 2).map(v => (
                         <button key={v.renderer} onClick={() => handleView(v.renderer, v.label)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 13px', border: '1px solid var(--blue-t)', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', fontSize: 12, color: 'var(--blue-t)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', transition: 'opacity .12s' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 13px', border: '1px solid var(--blue-t)', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', fontSize: 'var(--fs-sm)', color: 'var(--blue-t)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', transition: 'opacity .12s' }}
                           onMouseEnter={e => (e.currentTarget.style.opacity = '0.82')}
                           onMouseLeave={e => (e.currentTarget.style.opacity = '1')}>
                           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 13h12M4 13V8M8 13V4M12 13V6"/></svg>
@@ -2417,7 +2417,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                           {id:'what_next',label:'What next?'}
                         ]).map(action => (
                           <button key={action.id} onClick={() => handleAction(action, active.id)}
-                            style={{ padding: '5px 13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', background: 'var(--surface)', fontSize: 12, color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit', boxShadow: 'var(--shadow)', transition: 'background .12s' }}
+                            style={{ padding: '5px 13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', background: 'var(--surface)', fontSize: 'var(--fs-sm)', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit', boxShadow: 'var(--shadow)', transition: 'background .12s' }}
                             onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg3)')}
                             onMouseLeave={e => (e.currentTarget.style.background = 'var(--surface)')}>
                             {action.label}
@@ -2442,10 +2442,10 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   // Same mono stroke icon style as before. One leaf chip per source.
                   const lockIcon = <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.9 }}><rect x="2.5" y="6.5" width="9" height="6" rx="1"/><path d="M4.5 6.5V4.5a2.5 2.5 0 0 1 5 0v2"/></svg>
                   const chip = (src: DataSource, indent?: boolean) => (
-                    <span key={src.id} title="Scoped source — the chat is restricted to the selected sources; queries to others are blocked" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 600, opacity: indent ? 0.82 : 1 }}>
+                    <span key={src.id} title="Scoped source — the chat is restricted to the selected sources; queries to others are blocked" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 'var(--fs-xs)', fontWeight: 600, opacity: indent ? 0.82 : 1 }}>
                       {lockIcon}
                       {src.label}
-                      <button onClick={() => removePinned(src.id)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1, opacity: 0.7 }}>×</button>
+                      <button onClick={() => removePinned(src.id)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 'var(--fs-md)', lineHeight: 1, opacity: 0.7 }}>×</button>
                     </span>
                   )
                   // Group pinned API sources by service ("catalog"); collapse a service with
@@ -2462,14 +2462,14 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     const total = dataSources.filter(s => s.type === 'api' && (s.service_label || 'API') === svc).length
                     const countLabel = total && items.length < total ? `${items.length} of ${total}` : `${items.length}`
                     els.push(
-                      <span key={'svc:' + svc} title={`${svc} — ${items.length} endpoint group${items.length > 1 ? 's' : ''} selected`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 600 }}>
+                      <span key={'svc:' + svc} title={`${svc} — ${items.length} endpoint group${items.length > 1 ? 's' : ''} selected`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 'var(--fs-xs)', fontWeight: 600 }}>
                         {lockIcon}
                         {svc}
                         <span style={{ opacity: 0.7, fontWeight: 500 }}>· {countLabel}</span>
                         <button onClick={() => setExpandedPinSvcs(p => { const n = new Set(p); n.has(svc) ? n.delete(svc) : n.add(svc); return n })} aria-expanded={expanded} title={expanded ? 'Collapse endpoint groups' : 'Show endpoint groups'} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex', opacity: 0.8 }}>
                           <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}><path d="M3 4.5 6 7.5 9 4.5"/></svg>
                         </button>
-                        <button onClick={() => unpinMany(items)} title={`Remove all of ${svc}`} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1, opacity: 0.7 }}>×</button>
+                        <button onClick={() => unpinMany(items)} title={`Remove all of ${svc}`} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 'var(--fs-md)', lineHeight: 1, opacity: 0.7 }}>×</button>
                       </span>
                     )
                     if (expanded) for (const it of items) els.push(chip(it, true))
@@ -2483,7 +2483,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   return (
                     <span key={a.id}
                       title={isErr ? `${a.name} — ${a.error}` : a.name}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: isErr ? 'var(--red-bg, rgba(220,38,38,0.08))' : 'var(--bg3)', border: `1px solid ${isErr ? 'var(--red-t, #dc2626)' : 'var(--border)'}`, fontSize: 11, fontWeight: 500, color: isErr ? 'var(--red-t, #dc2626)' : 'var(--text2)', opacity: isPending ? 0.65 : 1 }}>
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--radius-pill)', background: isErr ? 'var(--red-bg, rgba(220,38,38,0.08))' : 'var(--bg3)', border: `1px solid ${isErr ? 'var(--red-t, #dc2626)' : 'var(--border)'}`, fontSize: 'var(--fs-xs)', fontWeight: 500, color: isErr ? 'var(--red-t, #dc2626)' : 'var(--text2)', opacity: isPending ? 0.65 : 1 }}>
                       {isPending
                         ? <svg width="12" height="12" viewBox="0 0 12 12" style={{ animation: 'spin 0.8s linear infinite' }}><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="20" strokeDashoffset="12" strokeLinecap="round"/></svg>
                         : isErr
@@ -2493,8 +2493,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                             : <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M2 1h5l3 3v7H2V1z"/><path d="M7 1v3h3"/></svg>
                       }
                       {a.name.slice(0, 20)}{a.name.length > 20 ? '…' : ''}
-                      {isErr && <span style={{ fontSize: 10, opacity: 0.85, fontWeight: 600 }}>· failed</span>}
-                      <button onClick={() => setAttachments(x => x.filter(y => y.id !== a.id))} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1, opacity: 0.7 }}>×</button>
+                      {isErr && <span style={{ fontSize: 'var(--fs-2xs)', opacity: 0.85, fontWeight: 600 }}>· failed</span>}
+                      <button onClick={() => setAttachments(x => x.filter(y => y.id !== a.id))} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 'var(--fs-md)', lineHeight: 1, opacity: 0.7 }}>×</button>
                     </span>
                   )
                 })}
@@ -2506,7 +2506,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
               const filtered = dataSources.filter(s => s.label.toLowerCase().includes(mentionFilter.toLowerCase()))
               return filtered.length > 0 ? (
                 <div ref={mentionRef} style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', marginBottom: 8, maxHeight: 200, overflowY: 'auto', zIndex: 50 }}>
-                  <div style={{ padding: '6px 12px', fontSize: 10, fontWeight: 700, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.07em', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ padding: '6px 12px', fontSize: 'var(--fs-2xs)', fontWeight: 700, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.07em', borderBottom: '1px solid var(--border)' }}>
                     Data sources
                   </div>
                   {filtered.map((src, i) => (
@@ -2517,13 +2517,13 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                         {sourceIcon(src)}
                       </div>
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>{src.label}</div>
-                        <div style={{ fontSize: 11, color: 'var(--text3)' }}>
+                        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)' }}>{src.label}</div>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                           {src.type === 'db' ? `${src.dialect} · ${src.host}/${src.database_name}` : `API · ${src.service_label}`}
                         </div>
                       </div>
                       {pinnedSources.find(s => s.id === src.id) && (
-                        <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--green)', fontWeight: 600 }}>Active</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-2xs)', color: 'var(--green)', fontWeight: 600 }}>Active</span>
                       )}
                     </button>
                   ))}
@@ -2542,18 +2542,18 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   maxHeight: isMobile ? 'calc(var(--app-vh, 100dvh) - 150px - var(--safe-top))' : 'min(70vh, 640px)' }}>
 
                   <button onClick={() => { fileInputRef.current?.click(); setPlusOpen(false) }}
-                    style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 13, color: 'var(--text)' }}
+                    style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 'var(--fs-md)', color: 'var(--text)' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M2 2h6l3 3v8H2V2z"/><path d="M8 2v3h3"/></svg>
                     Add files
-                    <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text4)' }}>image · pdf · csv</span>
+                    <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>image · pdf · csv</span>
                   </button>
 
                   <div style={{ height: 1, background: 'var(--border)' }} />
 
                   <button onClick={() => setPlusSubmenu(s => s === 'sources' ? null : 'sources')}
-                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'sources' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 13, color: 'var(--text)' }}
+                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'sources' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 'var(--fs-md)', color: 'var(--text)' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                     onMouseLeave={e => e.currentTarget.style.background = plusSubmenu === 'sources' ? 'var(--bg3)' : 'none'}>
                     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><ellipse cx="7.5" cy="4" rx="5" ry="2"/><path d="M2.5 4v3.5c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M2.5 7.5V11c0 1.1 2.2 2 5 2s5-.9 5-2V7.5"/></svg>
@@ -2576,13 +2576,13 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 10px', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 8 }}>
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ color: 'var(--text4)', flexShrink: 0 }}><circle cx="5" cy="5" r="3.5"/><path d="M8 8l2.5 2.5"/></svg>
                             <input value={srcSearch} onChange={e => setSrcSearch(e.target.value)} placeholder={`Search ${total} sources…`} autoFocus
-                              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: 12.5, fontFamily: 'inherit' }} />
-                            {srcSearch && <button onClick={() => setSrcSearch('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 14, lineHeight: 1, padding: 0 }}>×</button>}
+                              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit' }} />
+                            {srcSearch && <button onClick={() => setSrcSearch('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 'var(--fs-lg)', lineHeight: 1, padding: 0 }}>×</button>}
                           </div>
                         </div>
                         <div style={{ maxHeight: 280, overflowY: 'auto', paddingBottom: 4 }}>
-                          {total === 0 && <div style={{ padding: '8px 14px 8px 38px', fontSize: 12, color: 'var(--text4)' }}>No sources connected yet</div>}
-                          {total > 0 && cats.length === 0 && <div style={{ padding: '8px 14px 8px 38px', fontSize: 12, color: 'var(--text4)' }}>No sources match &ldquo;{srcSearch}&rdquo;</div>}
+                          {total === 0 && <div style={{ padding: '8px 14px 8px 38px', fontSize: 'var(--fs-sm)', color: 'var(--text4)' }}>No sources connected yet</div>}
+                          {total > 0 && cats.length === 0 && <div style={{ padding: '8px 14px 8px 38px', fontSize: 'var(--fs-sm)', color: 'var(--text4)' }}>No sources match &ldquo;{srcSearch}&rdquo;</div>}
                           {cats.map(cat => {
                             const open = searching || openCats.has(cat.key)
                             const pinnedInCat = cat.items.filter(s => pinnedSources.find(p => p.id === s.id)).length
@@ -2593,9 +2593,9 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                                   onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                                   <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={{ color: 'var(--text4)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s', flexShrink: 0 }}><path d="M3 2l4 3-4 3"/></svg>
-                                  <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{cat.label}</span>
-                                  <span style={{ fontSize: 10.5, color: 'var(--text4)' }}>{cat.items.length}</span>
-                                  {pinnedInCat > 0 && <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--green)', fontWeight: 600 }}>{pinnedInCat} active</span>}
+                                  <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{cat.label}</span>
+                                  <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>{cat.items.length}</span>
+                                  {pinnedInCat > 0 && <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-2xs)', color: 'var(--green)', fontWeight: 600 }}>{pinnedInCat} active</span>}
                                 </button>
                                 {(() => {
                                   if (!open) return null
@@ -2604,13 +2604,13 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                                     return (
                                       <button key={src.id}
                                         onClick={() => { isPinned ? removePinned(src.id) : setPinnedSources(p => [...p, src]) }}
-                                        style={{ width: '100%', padding: `7px 14px 7px ${pad}px`, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'inherit', fontSize: 12, color: 'var(--text)' }}
+                                        style={{ width: '100%', padding: `7px 14px 7px ${pad}px`, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'inherit', fontSize: 'var(--fs-sm)', color: 'var(--text)' }}
                                         onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                                         onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                                         {sourceIcon(src)}
                                         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                           {src.label}
-                                          {cat.key !== 'api' && src.type === 'api' && src.service_label && <span style={{ color: 'var(--text4)', marginLeft: 6, fontSize: 11 }}>· {src.service_label}</span>}
+                                          {cat.key !== 'api' && src.type === 'api' && src.service_label && <span style={{ color: 'var(--text4)', marginLeft: 6, fontSize: 'var(--fs-xs)' }}>· {src.service_label}</span>}
                                         </span>
                                         {isPinned && <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={{ color: 'var(--green)', flexShrink: 0 }}><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
                                       </button>
@@ -2654,9 +2654,9 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                                             onMouseEnter={e => { if (collapseByDefault && !searching) e.currentTarget.style.color = 'var(--text)' }}
                                             onMouseLeave={e => { e.currentTarget.style.color = '' }}>
                                             <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={{ color: 'var(--text4)', flexShrink: 0, transform: svcOpen ? 'rotate(90deg)' : 'none', transition: 'transform .15s', opacity: (!collapseByDefault || searching) ? 0.4 : 1 }}><path d="M3 2l4 3-4 3"/></svg>
-                                            <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{svc}</span>
+                                            <span style={{ flex: 1, fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{svc}</span>
                                           </button>
-                                          <span style={{ fontSize: 10.5, color: 'var(--text4)', flexShrink: 0 }}>{some ? `${pinnedCount}/${items.length}` : items.length}</span>
+                                          <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', flexShrink: 0 }}>{some ? `${pinnedCount}/${items.length}` : items.length}</span>
                                         </div>
                                         {svcOpen && items.map(src => leaf(src, 46))}
                                       </div>
@@ -2672,7 +2672,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   })()}
 
                   <button onClick={() => setPlusSubmenu(s => s === 'workflows' ? null : 'workflows')}
-                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'workflows' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 13, color: 'var(--text)' }}
+                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'workflows' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 'var(--fs-md)', color: 'var(--text)' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                     onMouseLeave={e => e.currentTarget.style.background = plusSubmenu === 'workflows' ? 'var(--bg3)' : 'none'}>
                     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="1" y="1" width="4" height="3" rx="1"/><rect x="1" y="11" width="4" height="3" rx="1"/><rect x="10" y="5.5" width="4" height="3" rx="1"/><line x1="3" y1="4" x2="3" y2="11"/><line x1="3" y1="7.5" x2="10" y2="7.5"/></svg>
@@ -2682,15 +2682,15 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                   {plusSubmenu === 'workflows' && (
                     <div style={{ background: 'var(--bg)', borderTop: '1px solid var(--border)' }}>
                       {workflows.length === 0
-                        ? <div style={{ padding: '8px 14px 8px 38px', fontSize: 12, color: 'var(--text4)' }}>No active workflows</div>
+                        ? <div style={{ padding: '8px 14px 8px 38px', fontSize: 'var(--fs-sm)', color: 'var(--text4)' }}>No active workflows</div>
                         : workflows.map(w => (
                           <button key={w.id}
                             onClick={() => { setInput(`Run the "${w.name}" RCA workflow on the connected data sources.`); setPlusOpen(false); setPlusSubmenu(null) }}
                             style={{ width: '100%', padding: '8px 14px 8px 38px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
                             onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                             onMouseLeave={e => e.currentTarget.style.background = 'none'}>
-                            <div style={{ fontSize: 12, color: 'var(--text)', fontWeight: 500 }}>{w.name}</div>
-                            {w.description && <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 1 }}>{w.description.slice(0, 50)}</div>}
+                            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', fontWeight: 500 }}>{w.name}</div>
+                            {w.description && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 1 }}>{w.description.slice(0, 50)}</div>}
                           </button>
                         ))
                       }
@@ -2699,16 +2699,16 @@ export default function ChatPage({ user }: { user: SessionUser }) {
 
                   <div style={{ height: 1, background: 'var(--border)' }} />
 
-                  <button style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', textAlign: 'left', cursor: 'default', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 13, color: 'var(--text3)' }}>
+                  <button style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', textAlign: 'left', cursor: 'default', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 'var(--fs-md)', color: 'var(--text3)' }}>
                     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l3 3"/></svg>
                     Web search
-                    <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text4)' }}>always on</span>
+                    <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>always on</span>
                   </button>
 
                   <div style={{ height: 1, background: 'var(--border)' }} />
 
                   <button onClick={() => setPlusSubmenu(s => s === 'system' ? null : 'system')}
-                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'system' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 13, color: 'var(--text)' }}
+                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'system' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 'var(--fs-md)', color: 'var(--text)' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                     onMouseLeave={e => e.currentTarget.style.background = plusSubmenu === 'system' ? 'var(--bg3)' : 'none'}>
                     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="1" y="3" width="13" height="9" rx="1.5"/><path d="M4 7h7M4 10h4"/></svg>
@@ -2720,17 +2720,17 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                     <div style={{ padding: '8px 14px', background: 'var(--bg)', borderTop: '1px solid var(--border)' }}>
                       <textarea value={systemPrompt} onChange={e => setSystemPrompt(e.target.value)} rows={3}
                         placeholder="Custom instructions for this session..."
-                        style={{ width: '100%', resize: 'none', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 10px', fontSize: 12, color: 'var(--text)', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+                        style={{ width: '100%', resize: 'none', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '8px 10px', fontSize: 'var(--fs-sm)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
                     </div>
                   )}
 
                   <button onClick={() => setPlusSubmenu(s => s === 'model' ? null : 'model')}
-                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'model' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 13, color: 'var(--text)' }}
+                    style={{ width: '100%', padding: '10px 14px', background: plusSubmenu === 'model' ? 'var(--bg3)' : 'none', border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', fontSize: 'var(--fs-md)', color: 'var(--text)' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                     onMouseLeave={e => e.currentTarget.style.background = plusSubmenu === 'model' ? 'var(--bg3)' : 'none'}>
                     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M7.5 5v2.5l1.5 1.5"/></svg>
                     Model
-                    <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text4)' }}>
+                    <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>
                       {model === 'auto' ? 'Auto' : (availableModels.find(m => m.id === model)?.label || model || 'Model').replace(/^Claude\s+/, '')}
                     </span>
                     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ transform: plusSubmenu === 'model' ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}><path d="M3 2l4 3-4 3"/></svg>
@@ -2743,14 +2743,14 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                         onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, color: 'var(--text)', fontWeight: model === 'auto' ? 600 : 400 }}>Auto</div>
-                          <div style={{ fontSize: 11, color: 'var(--text4)' }}>Optimal model per query — RCA stays on the strong model</div>
+                          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', fontWeight: model === 'auto' ? 600 : 400 }}>Auto</div>
+                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>Optimal model per query — RCA stays on the strong model</div>
                         </div>
                         {model === 'auto' && <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
                       </button>
                       {modelGroups.map(g => (
                         <div key={g.key}>
-                          <div style={{ padding: '8px 14px 3px 38px', fontSize: 10, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text4)' }}>{g.label}</div>
+                          <div style={{ padding: '8px 14px 3px 38px', fontSize: 'var(--fs-2xs)', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text4)' }}>{g.label}</div>
                           {g.models.map(m => (
                             <button key={m.id}
                               onClick={() => { setModel(m.id); setPlusSubmenu(null) }}
@@ -2758,8 +2758,8 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                               onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                               onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: 12, color: 'var(--text)', fontWeight: model === m.id ? 600 : 400 }}>{m.label.replace(/^Claude\s+/, '')}</div>
-                                <div style={{ fontSize: 11, color: 'var(--text4)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.id}</div>
+                                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', fontWeight: model === m.id ? 600 : 400 }}>{m.label.replace(/^Claude\s+/, '')}</div>
+                                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.id}</div>
                               </div>
                               {model === m.id && <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2 5.5l2.5 2.5 4.5-5"/></svg>}
                             </button>
@@ -2767,7 +2767,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                         </div>
                       ))}
                       {availableModels.length === 0 && (
-                        <div style={{ padding: '8px 14px 8px 38px', fontSize: 11, color: 'var(--text4)' }}>Loading models…</div>
+                        <div style={{ padding: '8px 14px 8px 38px', fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>Loading models…</div>
                       )}
                     </div>
                   )}
@@ -2814,7 +2814,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                 }}
                 placeholder={chatMode === 'deep_research' && active.messages.length === 0 ? 'What should Mosaic research?' : isMobile ? 'Message Mosaic…' : 'Message... (Enter to send, Shift+Enter for new line)'}
                 rows={1}
-                style={{ flex: 1, minWidth: 0, width: 0, resize: 'none', background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: 'var(--text)', lineHeight: 1.6, fontFamily: 'inherit' }} />
+                style={{ flex: 1, minWidth: 0, width: 0, resize: 'none', background: 'transparent', border: 'none', outline: 'none', fontSize: 'var(--fs-lg)', color: 'var(--text)', lineHeight: 1.6, fontFamily: 'inherit' }} />
               {streaming ? (
                 <button onClick={() => abortRef.current?.abort()}
                   style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'var(--bg4)', color: 'var(--text2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .15s' }}
@@ -2829,7 +2829,7 @@ export default function ChatPage({ user }: { user: SessionUser }) {
                 </button>
               )}
             </div>
-            {!isMobile && <div style={{ fontSize: 11, color: 'var(--text4)', textAlign: 'center', marginTop: 8 }}>
+            {!isMobile && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', textAlign: 'center', marginTop: 8 }}>
               Mosaic may make mistakes. Verify important information.
             </div>}
           </div>

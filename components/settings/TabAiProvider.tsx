@@ -153,7 +153,7 @@ export default function TabAiProvider({ user }: { user: SessionUser }) {
       <PageTitle>AI Provider</PageTitle>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>
+        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 'var(--fs-md)', color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>
           {toast}
         </div>
       )}
@@ -175,11 +175,11 @@ export default function TabAiProvider({ user }: { user: SessionUser }) {
                     boxShadow: selected ? 'var(--shadow)' : 'none',
                     outline: selected ? '3px solid var(--accent-bg, rgba(37,99,235,.08))' : 'none', outlineOffset: -1,
                     transition: 'all .12s' }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
                     {p.name}
                     {active && <Badge label="active" color="green" />}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text3)', lineHeight: 1.5 }}>{p.blurb}</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.5 }}>{p.blurb}</div>
                 </button>
               )
             })}
@@ -202,22 +202,22 @@ export default function TabAiProvider({ user }: { user: SessionUser }) {
                 <div key={f.key} style={{ padding: '14px 18px', borderBottom: i < fields.length - 1 ? '1px solid var(--border)' : 'none' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
                         {f.label}
                         {set ? <Badge label="configured" color="green" /> : f.optional ? <Badge label="optional" color="gray" /> : <Badge label="required" color="amber" />}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text3)' }}>{f.hint}</div>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{f.hint}</div>
                       {set && !isEditing && !f.secret && status?.value && (
-                        <div style={{ fontSize: 11, color: 'var(--text4)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>{status.value}</div>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>{status.value}</div>
                       )}
                       {set && !isEditing && f.secret && status?.preview && (
-                        <div style={{ fontSize: 11, color: 'var(--text4)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>{status.preview}</div>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>{status.preview}</div>
                       )}
                       {isEditing && (
                         <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'flex-start' }}>
                           {f.multiline ? (
                             <textarea
-                              style={{ ...INP, flex: 1, fontFamily: 'var(--font-mono)', fontSize: 12, minHeight: 120, resize: 'vertical', lineHeight: 1.4 }}
+                              style={{ ...INP, flex: 1, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', minHeight: 120, resize: 'vertical', lineHeight: 1.4 }}
                               placeholder={f.placeholder}
                               value={vals[f.key] || ''}
                               onChange={e => setVals(p => ({ ...p, [f.key]: e.target.value }))}
@@ -227,7 +227,7 @@ export default function TabAiProvider({ user }: { user: SessionUser }) {
                           ) : (
                             <input
                               type={f.secret ? 'password' : 'text'}
-                              style={{ ...INP, flex: 1, fontFamily: f.secret ? 'var(--font-mono)' : 'inherit', fontSize: 12 }}
+                              style={{ ...INP, flex: 1, fontFamily: f.secret ? 'var(--font-mono)' : 'inherit', fontSize: 'var(--fs-sm)' }}
                               placeholder={f.placeholder}
                               value={vals[f.key] || ''}
                               onChange={e => setVals(p => ({ ...p, [f.key]: e.target.value }))}
@@ -264,7 +264,7 @@ export default function TabAiProvider({ user }: { user: SessionUser }) {
           ) : (
             <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <Btn variant="primary" onClick={() => activateProvider(provider)} disabled={!requiredSet}>Use this provider</Btn>
-              <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                 {requiredSet
                   ? `Switch Mosaic to ${PROVIDERS.find(p => p.id === provider)!.name} for all queries — ${PROVIDERS.find(p => p.id === activeProvider)!.name} is active now.`
                   : 'Fill in the required fields above, then you can make this the active provider.'}
@@ -277,7 +277,7 @@ export default function TabAiProvider({ user }: { user: SessionUser }) {
               <Btn variant="primary" onClick={runTest} disabled={testing}>
                 {testing ? <><Spinner size={12} /> &nbsp;Testing…</> : 'Test connection'}
               </Btn>
-              <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>Makes one tiny live request through the active provider.</span>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>Makes one tiny live request through the active provider.</span>
             </div>
           )}
 

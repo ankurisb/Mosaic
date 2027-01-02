@@ -107,14 +107,14 @@ export default function TabSetup({ user, onNavigate }: { user: SessionUser; onNa
           {/* Progress summary */}
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '16px 20px', marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 3 }}>
+              <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 3 }}>
                 {allDone
                   ? 'Mosaic is fully configured'
                   : criticalDone
                     ? 'Mosaic is ready — recommended steps remaining'
                     : 'Complete required steps to activate Mosaic'}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>
                 {visibleItems.filter(i => status?.[i.key]?.done).length} of {visibleItems.length} steps complete
               </div>
             </div>
@@ -131,7 +131,7 @@ export default function TabSetup({ user, onNavigate }: { user: SessionUser; onNa
           </div>
 
           {/* Required section */}
-          <div style={{ marginBottom: 8, fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Required</div>
+          <div style={{ marginBottom: 8, fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Required</div>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden', marginBottom: 24 }}>
             {ITEMS.filter(i => i.critical).map((item, idx, arr) => (
               <SetupRow
@@ -150,7 +150,7 @@ export default function TabSetup({ user, onNavigate }: { user: SessionUser; onNa
               choice as an unfinished task. */}
           <label style={{
             display: 'flex', alignItems: 'flex-start', gap: 10, margin: '10px 2px 22px',
-            fontSize: 12, color: 'var(--text3)', cursor: aiToggleBusy ? 'wait' : 'pointer',
+            fontSize: 'var(--fs-sm)', color: 'var(--text3)', cursor: aiToggleBusy ? 'wait' : 'pointer',
           }}>
             <input
               type="checkbox"
@@ -170,7 +170,7 @@ export default function TabSetup({ user, onNavigate }: { user: SessionUser; onNa
 
           {/* Recommended section — only when there are recommended steps for this edition */}
           {visibleItems.some(i => !i.critical) && <>
-          <div style={{ marginBottom: 8, fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Recommended</div>
+          <div style={{ marginBottom: 8, fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Recommended</div>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
             {visibleItems.filter(i => !i.critical).map((item, idx, arr) => (
               <SetupRow
@@ -215,12 +215,12 @@ function SetupRow({
           opacity: notRequired && !done ? .5 : 1,
         }} />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 500, color: done || notRequired ? 'var(--text3)' : 'var(--text)', marginBottom: 3, textDecoration: done ? 'none' : 'none' }}>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: done || notRequired ? 'var(--text3)' : 'var(--text)', marginBottom: 3, textDecoration: done ? 'none' : 'none' }}>
             {item.label}
-            {done && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--green-t)', fontWeight: 500 }}>Done</span>}
-            {!done && notRequired && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text4)', fontWeight: 500 }}>Not required</span>}
+            {done && <span style={{ marginLeft: 8, fontSize: 'var(--fs-xs)', color: 'var(--green-t)', fontWeight: 500 }}>Done</span>}
+            {!done && notRequired && <span style={{ marginLeft: 8, fontSize: 'var(--fs-xs)', color: 'var(--text4)', fontWeight: 500 }}>Not required</span>}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.5 }}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.5 }}>
             {!done && notRequired
               ? 'This deployment is configured to run without AI. Add a key any time to enable AI features.'
               : item.description}
@@ -235,7 +235,7 @@ function SetupRow({
           style={{
             flexShrink: 0, padding: '6px 14px',
             background: 'var(--bg)', border: '1px solid var(--border2)',
-            borderRadius: 'var(--radius-pill)', fontSize: 12, fontWeight: 500,
+            borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-sm)', fontWeight: 500,
             color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit',
             whiteSpace: 'nowrap',
           }}

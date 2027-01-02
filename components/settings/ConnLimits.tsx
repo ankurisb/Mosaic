@@ -50,16 +50,16 @@ export default function ConnLimits({ value, onChange }: { value: Record<string, 
       )}
       <style>{`
 .cl { border: 1px solid var(--border); border-radius: var(--radius); margin: 12px 0 4px; background: var(--surface); }
-.cl-head { width: 100%; display: flex; justify-content: space-between; gap: 8px; align-items: center; background: none; border: none; padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
-.cl-sum { font-weight: 400; font-size: 12px; color: var(--text3); }
+.cl-head { width: 100%; display: flex; justify-content: space-between; gap: 8px; align-items: center; background: none; border: none; padding: 10px 12px; font-size: var(--fs-md); font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
+.cl-sum { font-weight: 400; font-size: var(--fs-sm); color: var(--text3); }
 .cl-body { padding: 0 12px 12px; }
-.cl-note { font-size: 12px; color: var(--text2); margin-bottom: 10px; line-height: 1.45; }
+.cl-note { font-size: var(--fs-sm); color: var(--text2); margin-bottom: 10px; line-height: 1.45; }
 .cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; }
 .cl-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cl-l { font-size: 12px; font-weight: 500; color: var(--text2); }
+.cl-l { font-size: var(--fs-sm); font-weight: 500; color: var(--text2); }
 .cl-in { display: flex; align-items: center; gap: 6px; }
-.cl-u { font-size: 12px; color: var(--text3); }
-.cl-e { font-size: 11.5px; color: var(--red-t); }
+.cl-u { font-size: var(--fs-sm); color: var(--text3); }
+.cl-e { font-size: var(--fs-xs); color: var(--red-t); }
 `}</style>
     </div>
   )

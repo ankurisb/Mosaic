@@ -138,7 +138,7 @@ export default function TabMonitor() {
 
   const sel: React.CSSProperties = {
     background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)',
-    padding: '4px 8px', fontSize: 12, color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer',
+    padding: '4px 8px', fontSize: 'var(--fs-sm)', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer',
   }
 
   return (
@@ -147,7 +147,7 @@ export default function TabMonitor() {
         <PageTitle>Monitoring</PageTitle>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {loading && <Spinner />}
-          {last && <span style={{ fontSize: 12, color: 'var(--text3)' }}>checked {last}</span>}
+          {last && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>checked {last}</span>}
           <Btn size="sm" onClick={load}>Refresh</Btn>
         </div>
       </div>
@@ -156,13 +156,13 @@ export default function TabMonitor() {
       {/* Watchdog link — works even when Mosaic is down */}
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 20, padding: '8px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
         <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="var(--text3)" strokeWidth="1.4"><circle cx="6.5" cy="6.5" r="5.5"/><path d="M4 6.5l1.5 1.5L9 5"/></svg>
-        <span style={{ fontSize: 12, color: 'var(--text2)' }}>If Mosaic won't load, open the</span>
+        <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}>If Mosaic won't load, open the</span>
         {/* Point at the CURRENT host's watchdog port, not hardcoded localhost —
             on a remote/hosted box localhost would resolve to the viewer's own
             machine. The watchdog listens on :3099 of the box; works as long as
             that port is reachable (open it in the host firewall/SG for remote use). */}
-        <a href={`//${typeof window !== 'undefined' ? window.location.hostname : 'localhost'}:3099`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: 'var(--blue-t)', fontWeight: 500 }}>System Watchdog</a>
-        <span style={{ fontSize: 11, color: 'var(--text3)' }}>— works independently on port 3099</span>
+        <a href={`//${typeof window !== 'undefined' ? window.location.hostname : 'localhost'}:3099`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 'var(--fs-sm)', color: 'var(--blue-t)', fontWeight: 500 }}>System Watchdog</a>
+        <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>— works independently on port 3099</span>
       </div>
       {data && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 24 }}>
@@ -173,8 +173,8 @@ export default function TabMonitor() {
             { label: 'Total',    value: data.summary.total,    color: 'var(--text)' },
           ].map(c => (
             <div key={c.label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: '16px 18px' }}>
-              <div style={{ fontSize: 28, fontWeight: 600, color: c.color, lineHeight: 1 }}>{c.value}</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>{c.label}</div>
+              <div style={{ fontSize: 'var(--fs-3xl)', fontWeight: 600, color: c.color, lineHeight: 1 }}>{c.value}</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 4 }}>{c.label}</div>
             </div>
           ))}
         </div>
@@ -188,36 +188,36 @@ export default function TabMonitor() {
           const svcs = byCat[cat] || []; if (!svcs.length) return null
           return (
             <div key={cat} style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>{label}</div>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>{label}</div>
               <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
                 {svcs.map((s, i) => (
                   <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px', borderBottom: i < svcs.length - 1 ? '1px solid var(--border)' : 'none' }}>
                     <StatusDot status={s.status} />
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6 }}>
                         {s.label}
                         {(s.publicUrl || s.url) && (
                           // Prefer the browser-reachable publicUrl (e.g. the real
                           // hostname:8445 for Superset) over the server-internal url
                           // (superset:8088) which a browser can't open.
                           <a href={s.publicUrl || s.url} target="_blank" rel="noopener noreferrer"
-                            style={{ fontSize: 11, color: 'var(--text3)', textDecoration: 'none', opacity: .7, lineHeight: 1 }}
+                            style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', textDecoration: 'none', opacity: .7, lineHeight: 1 }}
                             title={`Open ${s.label}`}>↗</a>
                         )}
                       </div>
-                      {s.message && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 1 }}>{s.message}</div>}
+                      {s.message && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 1 }}>{s.message}</div>}
                       {reach[s.id] === 'unreachable' && (
                         // Healthy on the server, but THIS browser can't reach the
                         // public port — the tool will fail to open for users here.
-                        <div style={{ fontSize: 11, color: 'var(--amber-t)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--amber-t)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
                           <span>⚠</span>
                           <span>Running, but not reachable from your browser — open inbound port {(s.publicUrl || '').match(/:(\d+)/)?.[1] || '?'} on the server.</span>
                         </div>
                       )}
                     </div>
-                    <span style={{ fontSize: 12, fontWeight: 500, color: s.status === 'healthy' ? 'var(--green-t)' : s.status === 'degraded' ? 'var(--amber-t)' : 'var(--red-t)' }}>{s.status}</span>
+                    <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: s.status === 'healthy' ? 'var(--green-t)' : s.status === 'degraded' ? 'var(--amber-t)' : 'var(--red-t)' }}>{s.status}</span>
                     <div style={{ textAlign: 'right', minWidth: 54 }}>
-                      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{s.latencyMs != null ? `${s.latencyMs}ms` : '--'}</div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}>{s.latencyMs != null ? `${s.latencyMs}ms` : '--'}</div>
                     </div>
                     <div style={{ width: 64, height: 4, background: 'var(--bg3)', borderRadius: 99, overflow: 'hidden', flexShrink: 0 }}>
                       {s.latencyMs != null && <div style={{ height: '100%', borderRadius: 99, width: `${Math.min(100, s.latencyMs / 10)}%`, background: s.latencyMs > 500 ? 'var(--red)' : s.latencyMs > 200 ? 'var(--amber)' : 'var(--green)', transition: 'width .3s' }} />}
@@ -232,13 +232,13 @@ export default function TabMonitor() {
 
       {/* ── Backup status ────────────────────────────────────────────── */}
       <div style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.08em', marginBottom: 8 }}>Backup</div>
+        <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase' as const, letterSpacing: '.08em', marginBottom: 8 }}>Backup</div>
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px' }}>
             <StatusDot status={!backup ? 'healthy' : backup.status === 'ok' ? 'healthy' : backup.status === 'running' ? 'degraded' : backup.status === 'unknown' ? 'degraded' : 'down'} />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>Automated backup</div>
-              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 1 }}>
+              <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)' }}>Automated backup</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 1 }}>
                 {!backup ? 'Loading...'
                   : backup.status === 'ok' && backup.last_backup_at
                     ? `Last backup: ${new Date(backup.last_backup_at).toLocaleString()} · ${backup.last_archive} (${backup.archive_size ?? '?'}) · ${backup.total_archives ?? 0} archive(s) stored`
@@ -247,10 +247,10 @@ export default function TabMonitor() {
                     : backup.error ?? 'Unknown error'}
               </div>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 500, color: !backup || backup.status === 'ok' ? 'var(--green-t)' : backup.status === 'running' ? 'var(--amber-t)' : 'var(--red-t)' }}>
+            <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: !backup || backup.status === 'ok' ? 'var(--green-t)' : backup.status === 'running' ? 'var(--amber-t)' : 'var(--red-t)' }}>
               {!backup ? '—' : backup.status === 'ok' ? 'ok' : backup.status === 'running' ? 'running' : backup.status === 'unknown' ? 'not configured' : 'error'}
             </span>
-            <div style={{ textAlign: 'right' as const, minWidth: 80, fontSize: 11, color: 'var(--text3)' }}>
+            <div style={{ textAlign: 'right' as const, minWidth: 80, fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
               {backup?.schedule_hours ? `every ${backup.schedule_hours}h` : '—'}
             </div>
           </div>
@@ -261,7 +261,7 @@ export default function TabMonitor() {
       <div style={{ marginTop: 32, marginBottom: 8 }}>
         {/* Header row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em' }}>
             Server logs {logs.length > 0 && <span style={{ fontWeight: 400, textTransform: 'none', marginLeft: 4 }}>({logs.length} entries)</span>}
           </div>
           <Btn size="sm" onClick={loadLogs}>Refresh</Btn>
@@ -306,9 +306,9 @@ export default function TabMonitor() {
         {logsLoading && logs.length === 0 ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Spinner size={16} /></div>
         ) : logNote ? (
-          <div style={{ padding: '16px 16px', color: 'var(--text3)', fontSize: 12, fontFamily: 'inherit' }}>{logNote}</div>
+          <div style={{ padding: '16px 16px', color: 'var(--text3)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit' }}>{logNote}</div>
         ) : logs.length === 0 ? (
-          <div style={{ padding: '16px 16px', color: 'var(--text3)', fontSize: 12, fontFamily: 'inherit' }}>No log entries found.</div>
+          <div style={{ padding: '16px 16px', color: 'var(--text3)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit' }}>No log entries found.</div>
         ) : (
           logs.map((entry, i) => (
             <div
@@ -319,13 +319,13 @@ export default function TabMonitor() {
                             entry.level === 'warn' ? 'rgba(217,119,6,.04)' : 'transparent',
               }}
             >
-              <span style={{ color: 'var(--text4)', flexShrink: 0, minWidth: 54, fontSize: 11, fontFamily: 'var(--font-mono)' }}>{formatTime(entry.time)}</span>
-              <span style={{ color: LEVEL_COLOR[entry.level] || 'var(--text3)', flexShrink: 0, minWidth: 38, textTransform: 'uppercase', fontWeight: 600, fontSize: 10, fontFamily: 'var(--font-sans)' }}>{entry.level}</span>
-              <span style={{ color: 'var(--text4)', flexShrink: 0, minWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, fontFamily: 'var(--font-sans)' }}>{entry.service}</span>
-              <span style={{ color: 'var(--text)', flex: 1, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 12, fontFamily: 'var(--font-sans)' }}>
+              <span style={{ color: 'var(--text4)', flexShrink: 0, minWidth: 54, fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-mono)' }}>{formatTime(entry.time)}</span>
+              <span style={{ color: LEVEL_COLOR[entry.level] || 'var(--text3)', flexShrink: 0, minWidth: 38, textTransform: 'uppercase', fontWeight: 600, fontSize: 'var(--fs-2xs)', fontFamily: 'var(--font-sans)' }}>{entry.level}</span>
+              <span style={{ color: 'var(--text4)', flexShrink: 0, minWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-sans)' }}>{entry.service}</span>
+              <span style={{ color: 'var(--text)', flex: 1, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-sans)' }}>
                 {entry.msg}
-                {entry.requestId && <span style={{ color: 'var(--text4)', marginLeft: 8, fontSize: 10, fontFamily: 'var(--font-mono)' }}>#{entry.requestId}</span>}
-                {entry.err && <span style={{ color: 'var(--red-t)', marginLeft: 6, fontFamily: 'var(--font-mono)', fontSize: 11 }}>{String(entry.err)}</span>}
+                {entry.requestId && <span style={{ color: 'var(--text4)', marginLeft: 8, fontSize: 'var(--fs-2xs)', fontFamily: 'var(--font-mono)' }}>#{entry.requestId}</span>}
+                {entry.err && <span style={{ color: 'var(--red-t)', marginLeft: 6, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>{String(entry.err)}</span>}
               </span>
             </div>
           ))
@@ -338,7 +338,7 @@ export default function TabMonitor() {
         <div style={{ marginTop: 6, display: 'flex', justifyContent: 'flex-end' }}>
           <button
             onClick={() => { setAutoScroll(true); logEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }}
-            style={{ background: 'none', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '3px 10px', fontSize: 11, color: 'var(--text3)', cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{ background: 'none', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', padding: '3px 10px', fontSize: 'var(--fs-xs)', color: 'var(--text3)', cursor: 'pointer', fontFamily: 'inherit' }}
           >
             Scroll to bottom
           </button>

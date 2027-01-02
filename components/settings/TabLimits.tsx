@@ -112,19 +112,19 @@ export default function TabLimits({ user }: { user: SessionUser }) {
 
       <style>{`
 .lim-sec { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 4px 16px; margin-bottom: 16px; }
-.lim-sec h3 { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); margin: 12px 0 4px; }
+.lim-sec h3 { font-size: var(--fs-sm); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); margin: 12px 0 4px; }
 .lim-row { display: flex; gap: 16px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--border); }
 .lim-sec h3 + .lim-row { border-top: none; }
 .lim-text { flex: 1; min-width: 0; }
-.lim-label { font-size: 13px; font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.lim-tag { font-size: 11px; font-weight: 500; color: var(--blue-t); background: var(--blue-bg); border-radius: var(--radius-sm); padding: 1px 6px; }
-.lim-help { font-size: 12.5px; color: var(--text2); margin-top: 3px; line-height: 1.45; }
-.lim-meta { font-size: 12px; color: var(--text3); margin-top: 4px; }
+.lim-label { font-size: var(--fs-md); font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lim-tag { font-size: var(--fs-xs); font-weight: 500; color: var(--blue-t); background: var(--blue-bg); border-radius: var(--radius-sm); padding: 1px 6px; }
+.lim-help { font-size: var(--fs-sm); color: var(--text2); margin-top: 3px; line-height: 1.45; }
+.lim-meta { font-size: var(--fs-sm); color: var(--text3); margin-top: 4px; }
 .lim-meta strong { color: var(--text); font-weight: 600; }
 .lim-input { width: 170px; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .lim-input input { width: 110px; }
-.lim-unit { font-size: 12px; color: var(--text3); }
-.lim-err { width: 100%; font-size: 12px; color: var(--red-t); }
+.lim-unit { font-size: var(--fs-sm); color: var(--text3); }
+.lim-err { width: 100%; font-size: var(--fs-sm); color: var(--red-t); }
 .lim-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 24px; }
 @media (max-width: 640px) { .lim-row { flex-direction: column; } .lim-input { width: 100%; } }
 `}</style>

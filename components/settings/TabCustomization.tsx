@@ -45,10 +45,10 @@ function timezones(): string[] {
 const SAMPLE = new Date(2026, 9, 26, 22, 14)   // for the "1,234.5 · 26 Oct 2026" preview
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{children}</div>
+  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>{children}</div>
 )
 const Hint = ({ children }: { children: React.ReactNode }) => (
-  <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 12, lineHeight: 1.5 }}>{children}</div>
+  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 12, lineHeight: 1.5 }}>{children}</div>
 )
 
 export default function TabCustomization({ user }: { user?: SessionUser }) {
@@ -105,13 +105,13 @@ export default function TabCustomization({ user }: { user?: SessionUser }) {
 
   return (
     <div>
-      <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 500, color: 'var(--text)', margin: '0 0 6px' }}>Customization</h2>
-      <p style={{ fontSize: 13.5, color: 'var(--text3)', margin: '0 0 28px', lineHeight: 1.6 }}>
+      <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-2xl)', fontWeight: 500, color: 'var(--text)', margin: '0 0 6px' }}>Customization</h2>
+      <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', margin: '0 0 28px', lineHeight: 1.6 }}>
         Personalize how Mosaic looks. Light/dark is saved on this device; font, language and region are set for the whole deployment by an admin.
       </p>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '10px 18px', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', fontSize: 'var(--fs-md)', color: 'var(--green-t)', fontWeight: 500, boxShadow: 'var(--shadow-lg)' }}>{toast}</div>
       )}
 
       {/* 1. Appearance (mode) — per-device */}
@@ -126,7 +126,7 @@ export default function TabCustomization({ user }: { user?: SessionUser }) {
                 border: '1px solid ' + (theme === m ? 'var(--border)' : 'transparent'),
                 background: theme === m ? 'var(--surface)' : 'transparent',
                 color: theme === m ? 'var(--text)' : 'var(--text2)',
-                fontSize: 13, fontWeight: theme === m ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit',
+                fontSize: 'var(--fs-md)', fontWeight: theme === m ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit',
                 boxShadow: theme === m ? 'var(--shadow)' : 'none', transition: 'all .12s',
               }}>
               {m === 'light'
@@ -159,8 +159,8 @@ export default function TabCustomization({ user }: { user?: SessionUser }) {
                   <span style={{ position: 'absolute', right: 6, bottom: 7, width: 14, height: 4, borderRadius: 2, background: p.sw.text }} />
                 </span>
                 <span>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{p.label}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text3)' }}>{p.hint}</div>
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>{p.label}</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{p.hint}</div>
                 </span>
               </button>
             )
@@ -175,19 +175,19 @@ export default function TabCustomization({ user }: { user?: SessionUser }) {
           <Hint>Set the typeface and base text size for everyone on this deployment. Fonts are system-safe, so they work offline / air-gapped.</Hint>
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ minWidth: 260 }}>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>Typeface</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 6 }}>Typeface</div>
               <select style={{ ...SEL, width: '100%' }} value={cfg.UI_FONT_FAMILY || 'default'} onChange={e => save('UI_FONT_FAMILY', e.target.value)} disabled={savingKey === 'UI_FONT_FAMILY'}>
                 {FONT_FAMILIES.map(f => <option key={f.v} value={f.v}>{f.label}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>Text size</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 6 }}>Text size</div>
               <div style={{ display: 'inline-flex', gap: 4, padding: 4, background: 'var(--bg3)', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
                 {FONT_SIZES.map(s => {
                   const on = (cfg.UI_FONT_SIZE || 'medium') === s.v
                   return (
                     <button key={s.v} onClick={() => save('UI_FONT_SIZE', s.v)}
-                      style={{ padding: '7px 16px', borderRadius: 'calc(var(--radius) - 3px)', border: '1px solid ' + (on ? 'var(--border)' : 'transparent'), background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text2)', fontSize: 13, fontWeight: on ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', boxShadow: on ? 'var(--shadow)' : 'none' }}>
+                      style={{ padding: '7px 16px', borderRadius: 'calc(var(--radius) - 3px)', border: '1px solid ' + (on ? 'var(--border)' : 'transparent'), background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text2)', fontSize: 'var(--fs-md)', fontWeight: on ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', boxShadow: on ? 'var(--shadow)' : 'none' }}>
                       {s.label}
                     </button>
                   )
@@ -205,34 +205,34 @@ export default function TabCustomization({ user }: { user?: SessionUser }) {
           <Hint>Controls the language Mosaic answers in, how dates and numbers are formatted, the timezone timestamps render in, and the units Mosaic uses in its answers. Applies to the whole deployment.</Hint>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 18, maxWidth: 820 }}>
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>Response language</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 6 }}>Response language</div>
               <select style={{ ...SEL, width: '100%' }} value={cfg.MOSAIC_RESPONSE_LANGUAGE || 'match'} onChange={e => save('MOSAIC_RESPONSE_LANGUAGE', e.target.value)}>
                 {LANGUAGES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
-              <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 5 }}>What Mosaic writes its answers in. Data values and codes stay unchanged.</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 5 }}>What Mosaic writes its answers in. Data values and codes stay unchanged.</div>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>Number &amp; date format</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 6 }}>Number &amp; date format</div>
               <select style={{ ...SEL, width: '100%' }} value={cfg.MOSAIC_LOCALE || 'en-GB'} onChange={e => save('MOSAIC_LOCALE', e.target.value)}>
                 {LOCALES.map(l => <option key={l} value={l}>{l} — {localeSample(l)}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>Timezone</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 6 }}>Timezone</div>
               <select style={{ ...SEL, width: '100%' }} value={cfg.MOSAIC_TIMEZONE || ''} onChange={e => save('MOSAIC_TIMEZONE', e.target.value)}>
                 <option value="">Server default</option>
                 {timezones().map(z => <option key={z} value={z}>{z}</option>)}
               </select>
-              <div style={{ fontSize: 11, color: 'var(--text4)', marginTop: 5 }}>Timestamps in reports and dashboards render in this zone.</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 5 }}>Timestamps in reports and dashboards render in this zone.</div>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>Units</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 6 }}>Units</div>
               <div style={{ display: 'inline-flex', gap: 4, padding: 4, background: 'var(--bg3)', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
                 {UNITS.map(u => {
                   const on = (cfg.MOSAIC_UNITS || 'metric') === u.v
                   return (
                     <button key={u.v} onClick={() => save('MOSAIC_UNITS', u.v)}
-                      style={{ padding: '7px 14px', borderRadius: 'calc(var(--radius) - 3px)', border: '1px solid ' + (on ? 'var(--border)' : 'transparent'), background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text2)', fontSize: 12.5, fontWeight: on ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', boxShadow: on ? 'var(--shadow)' : 'none' }}>
+                      style={{ padding: '7px 14px', borderRadius: 'calc(var(--radius) - 3px)', border: '1px solid ' + (on ? 'var(--border)' : 'transparent'), background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--text)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: on ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', boxShadow: on ? 'var(--shadow)' : 'none' }}>
                       {u.label}
                     </button>
                   )
@@ -240,14 +240,14 @@ export default function TabCustomization({ user }: { user?: SessionUser }) {
               </div>
             </div>
           </div>
-          <p style={{ fontSize: 11.5, color: 'var(--text4)', marginTop: 16, lineHeight: 1.5 }}>
+          <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 16, lineHeight: 1.5 }}>
             Language and units take effect on the next message; formatting and timezone apply as content re-renders.
           </p>
         </section>
       )}
 
       {!isAdmin && (
-        <p style={{ fontSize: 12, color: 'var(--text4)', marginTop: 8 }}>Font, language and region are managed by an admin for the whole deployment.</p>
+        <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text4)', marginTop: 8 }}>Font, language and region are managed by an admin for the whole deployment.</p>
       )}
     </div>
   )

@@ -145,8 +145,8 @@ export default function TabUsers({ user }: { user: SessionUser }) {
           { label: 'SSO users', value: totalSso },
         ].map(s => (
           <div key={s.label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 16px', minWidth: 100 }}>
-            <div style={{ fontSize: 20, fontWeight: 600, color: 'var(--text)' }}>{s.value}</div>
-            <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>{s.label}</div>
+            <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 600, color: 'var(--text)' }}>{s.value}</div>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 2 }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -155,7 +155,7 @@ export default function TabUsers({ user }: { user: SessionUser }) {
 
       {showInvite && !invResult && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 24, marginBottom: 20 }}>
-          <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', marginBottom: 18 }}>Add new user</div>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 18 }}>Add new user</div>
           <Grid cols={2}>
             <Field label="Email" required><input style={INP} type="email" placeholder="user@company.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} /></Field>
             <Field label="Name"><input style={INP} placeholder="Full name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} /></Field>
@@ -169,9 +169,9 @@ export default function TabUsers({ user }: { user: SessionUser }) {
             </Field>
           </Grid>
           <div style={{ marginTop: 16 }}>
-            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text2)', marginBottom: 8 }}>Interface access</div>
+            <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text2)', marginBottom: 8 }}>Interface access</div>
             {form.role === 'admin' ? (
-              <div style={{ fontSize: 12, color: 'var(--text3)' }}>Admins have access to all interfaces.</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Admins have access to all interfaces.</div>
             ) : (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {SURFACES.map(s => {
@@ -179,8 +179,8 @@ export default function TabUsers({ user }: { user: SessionUser }) {
                   return (
                     <button key={s} type="button"
                       onClick={() => setForm(p => ({ ...p, surfaces: on ? p.surfaces.filter(x => x !== s) : [...p.surfaces, s] }))}
-                      style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '7px 12px', borderRadius: 'var(--radius-sm)', border: `1px solid ${on ? 'var(--text)' : 'var(--border)'}`, background: on ? 'var(--text)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--text2)', cursor: 'pointer', fontSize: 12, transition: 'all .12s' }}>
-                      <span style={{ fontSize: 11 }}>{on ? '✓' : '+'}</span>{SURFACE_LABELS[s]}
+                      style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '7px 12px', borderRadius: 'var(--radius-sm)', border: `1px solid ${on ? 'var(--text)' : 'var(--border)'}`, background: on ? 'var(--text)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--text2)', cursor: 'pointer', fontSize: 'var(--fs-sm)', transition: 'all .12s' }}>
+                      <span style={{ fontSize: 'var(--fs-xs)' }}>{on ? '✓' : '+'}</span>{SURFACE_LABELS[s]}
                     </button>
                   )
                 })}
@@ -196,11 +196,11 @@ export default function TabUsers({ user }: { user: SessionUser }) {
 
       {invResult && (
         <div style={{ background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 20 }}>
-          <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--green-t)', marginBottom: 10 }}>✓ User created successfully</div>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--green-t)', marginBottom: 10 }}>✓ User created successfully</div>
           {invResult.tempPassword && (
             <>
-              <p style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>Share these credentials securely with the new user:</p>
-              <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--text)', lineHeight: 1.8 }}>
+              <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', marginBottom: 8 }}>Share these credentials securely with the new user:</p>
+              <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)', color: 'var(--text)', lineHeight: 1.8 }}>
                 Email: {invResult.email}<br />Password: {invResult.tempPassword}
               </div>
             </>
@@ -210,8 +210,8 @@ export default function TabUsers({ user }: { user: SessionUser }) {
       )}
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center' }}>
-        <input style={{ ...INP, flex: 1, fontSize: 13 }} placeholder="Search by name or email..." value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
-        <select style={{ ...INP, width: 'auto', cursor: 'pointer', fontSize: 13 }} value={statusFilter} onChange={e => { setStatusFilter(e.target.value as 'all'|'active'|'banned'); setPage(1) }}>
+        <input style={{ ...INP, flex: 1, fontSize: 'var(--fs-md)' }} placeholder="Search by name or email..." value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
+        <select style={{ ...INP, width: 'auto', cursor: 'pointer', fontSize: 'var(--fs-md)' }} value={statusFilter} onChange={e => { setStatusFilter(e.target.value as 'all'|'active'|'banned'); setPage(1) }}>
           <option value="all">All users</option>
           <option value="active">Active only</option>
           <option value="banned">Banned only</option>
@@ -224,7 +224,7 @@ export default function TabUsers({ user }: { user: SessionUser }) {
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border)' }}>
               {['User', 'Role', 'Status', 'Auth', 'Last login', 'Actions'].map(h => (
-                <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', whiteSpace: 'nowrap' }}>{h}</th>
+                <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -232,15 +232,15 @@ export default function TabUsers({ user }: { user: SessionUser }) {
             {loading ? (
               <tr><td colSpan={6} style={{ padding: 28, textAlign: 'center' }}><Spinner size={18} /></td></tr>
             ) : paged.length === 0 ? (
-              <tr><td colSpan={6} style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--text3)' }}>No users found</td></tr>
+              <tr><td colSpan={6} style={{ padding: 28, textAlign: 'center', fontSize: 'var(--fs-md)', color: 'var(--text3)' }}>No users found</td></tr>
             ) : paged.map(u => (
               <tr key={u.id} style={{ borderBottom: '1px solid var(--border)' }}>
                 <td style={{ padding: '12px 16px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--bg3)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, color: 'var(--text2)', flexShrink: 0 }}>{u.name.slice(0, 2).toUpperCase()}</div>
+                    <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--bg3)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', flexShrink: 0 }}>{u.name.slice(0, 2).toUpperCase()}</div>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>{u.name} {u.id === user.id && <span style={{ fontSize: 10, color: 'var(--text4)' }}>(you)</span>}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text3)' }}>{u.email}</div>
+                      <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)' }}>{u.name} {u.id === user.id && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)' }}>(you)</span>}</div>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{u.email}</div>
                     </div>
                   </div>
                 </td>
@@ -249,13 +249,13 @@ export default function TabUsers({ user }: { user: SessionUser }) {
                 <td style={{ padding: '12px 12px' }}>
                   {u.sso_provider ? <Badge label={u.sso_provider} color="blue" /> : <Badge label="password" color="gray" />}
                 </td>
-                <td style={{ padding: '12px 12px', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{fmtDateTime(u.last_login_at) || '—'}</td>
+                <td style={{ padding: '12px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text3)', whiteSpace: 'nowrap' }}>{fmtDateTime(u.last_login_at) || '—'}</td>
                 <td style={{ padding: '12px 12px' }}>
                   {u.id !== user.id && !readOnly && (
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
                       <Btn size="sm" title={`Access — ${u.role === 'admin' ? 'all surfaces' : `${u.surfaces?.length || 0} granted`}`} onClick={() => openAccess(u)} style={ICON_BTN}><IconAccess /></Btn>
                       <Btn size="sm" title="Reset password" onClick={() => resetPassword(u)} style={ICON_BTN}><IconResetPw /></Btn>
-                      <select aria-label={`Role for ${u.email}`} title="Change role" value={u.role} onChange={e => act('setRole', u.id, { role: e.target.value })} style={{ ...INP, width: 'auto', height: 28, padding: '0 6px', fontSize: 12, cursor: 'pointer' }}>
+                      <select aria-label={`Role for ${u.email}`} title="Change role" value={u.role} onChange={e => act('setRole', u.id, { role: e.target.value })} style={{ ...INP, width: 'auto', height: 28, padding: '0 6px', fontSize: 'var(--fs-sm)', cursor: 'pointer' }}>
                         {ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                       </select>
                       <Btn size="sm" title={u.banned ? 'Unban user' : 'Suspend user'} onClick={() => act(u.banned ? 'unban' : 'ban', u.id)} style={ICON_BTN}>{u.banned ? <IconUnban /> : <IconSuspend />}</Btn>
@@ -269,11 +269,11 @@ export default function TabUsers({ user }: { user: SessionUser }) {
         </table>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', borderTop: '1px solid var(--border)', background: 'var(--bg)' }}>
-          <span style={{ fontSize: 12, color: 'var(--text3)' }}>{filtered.length} user{filtered.length !== 1 ? 's' : ''}</span>
+          <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{filtered.length} user{filtered.length !== 1 ? 's' : ''}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>←</button>
-            <span style={{ fontSize: 12, color: 'var(--text3)' }}>Page {page} of {totalPages}</span>
-            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>→</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>←</button>
+            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Page {page} of {totalPages}</span>
+            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: page === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>→</button>
           </div>
         </div>
       </div>
@@ -281,8 +281,8 @@ export default function TabUsers({ user }: { user: SessionUser }) {
       {accessUser && (
         <div onClick={() => !accessSaving && setAccessUser(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 24, width: 420, maxWidth: '90vw' }}>
-            <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>Interface access</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 18 }}>{accessUser.name} · {accessUser.email}</div>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>Interface access</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 18 }}>{accessUser.name} · {accessUser.email}</div>
             {accessUser.role === 'admin' ? (
               <Alert variant="info">Admins have access to all interfaces. Change the role to User to set specific access.</Alert>
             ) : (
@@ -292,8 +292,8 @@ export default function TabUsers({ user }: { user: SessionUser }) {
                   return (
                     <button key={s} type="button"
                       onClick={() => setAccessSel(prev => on ? prev.filter(x => x !== s) : [...prev, s])}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: `1px solid ${on ? 'var(--text)' : 'var(--border)'}`, background: on ? 'var(--text)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--text2)', cursor: 'pointer', fontSize: 13, textAlign: 'left', transition: 'all .12s' }}>
-                      <span style={{ width: 16, fontSize: 12 }}>{on ? '✓' : ''}</span>{SURFACE_LABELS[s]}
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: `1px solid ${on ? 'var(--text)' : 'var(--border)'}`, background: on ? 'var(--text)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--text2)', cursor: 'pointer', fontSize: 'var(--fs-md)', textAlign: 'left', transition: 'all .12s' }}>
+                      <span style={{ width: 16, fontSize: 'var(--fs-sm)' }}>{on ? '✓' : ''}</span>{SURFACE_LABELS[s]}
                     </button>
                   )
                 })}
@@ -309,10 +309,10 @@ export default function TabUsers({ user }: { user: SessionUser }) {
       {resetResult && (
         <div onClick={() => setResetResult(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 24, width: 440, maxWidth: '90vw' }}>
-            <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>Password reset</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>{resetResult.email}</div>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>Password reset</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 16 }}>{resetResult.email}</div>
             <Alert variant="warning">This temporary password is shown once. Copy it now and share it securely — the user should change it after signing in.</Alert>
-            <div style={{ marginTop: 14, padding: '12px 14px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'ui-monospace, monospace', fontSize: 14, color: 'var(--text)', wordBreak: 'break-all' }}>
+            <div style={{ marginTop: 14, padding: '12px 14px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-lg)', color: 'var(--text)', wordBreak: 'break-all' }}>
               {resetResult.tempPassword}
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 18, justifyContent: 'flex-end' }}>

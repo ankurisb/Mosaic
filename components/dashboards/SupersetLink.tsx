@@ -27,7 +27,7 @@ export function SupersetLink() {
         background: 'var(--bg)',
         border: '1px solid var(--border2)',
         borderRadius: 'var(--radius-pill)',
-        fontSize: 12,
+        fontSize: 'var(--fs-sm)',
         fontWeight: 500,
         color: isDown ? 'var(--text4)' : 'var(--text2)',
         textDecoration: 'none',

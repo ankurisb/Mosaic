@@ -12,7 +12,7 @@ interface Cert { sha256?: string; subject?: string; issuer?: string; valid_to?: 
 const STATUS: Record<Step['status'], { label: string; color: 'green' | 'amber' | 'red' | 'gray' }> = {
   pass: { label: 'Pass', color: 'green' }, warn: { label: 'Check', color: 'amber' }, fail: { label: 'Fix', color: 'red' }, skip: { label: 'Later', color: 'gray' },
 }
-const card: React.CSSProperties = { fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
+const card: React.CSSProperties = { fontSize: 'var(--fs-sm)', color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
 const fmt = (h: string) => (h.match(/.{2}/g) || []).join(':')
 // The same helpers serve IBM Maximo and AVEVA PI: same trust rules (pin a self-signed certificate), same checks UI.
 type Kind = 'maximo' | 'pi'
@@ -43,7 +43,7 @@ export function MaximoCertButton({ id, values, onUse, kind = 'maximo' }: { id?: 
         <div style={{ ...card, marginTop: 8 }}>
           <div>{c.subject}{c.self_signed ? ' (self-signed)' : ''}; issued by {c.issuer}; valid to {c.valid_to}. {c.trusted ? 'Publicly trusted: pinning is optional.' : 'Not publicly trusted: pin it to connect.'}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--text)' }}>{fmt(c.sha256)}</code>
+            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', wordBreak: 'break-all', color: 'var(--text)' }}>{fmt(c.sha256)}</code>
             <Btn size="sm" variant="primary" onClick={() => onUse(c.sha256!)}>Use this certificate</Btn>
           </div>
           <div style={{ marginTop: 8, color: 'var(--text3)' }}>Check the fingerprint with whoever runs {K.product} before using it. Mosaic sends {K.secret} only to this certificate.</div>
@@ -93,7 +93,7 @@ export default function MaximoChecks({ id, values, site, kind = 'maximo' }: { id
                 : <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong> {s.fix}</div>)}
             </div>
           ))}
-          <div style={{ fontSize: 12, color: 'var(--text3)' }}>{result.ok ? `Ready to connect. Items marked Check can be accepted or fixed later in ${K.product === 'PI Web API' ? 'PI' : K.product}.` : 'Fix the items marked Fix, then run the checks again.'}</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{result.ok ? `Ready to connect. Items marked Check can be accepted or fixed later in ${K.product === 'PI Web API' ? 'PI' : K.product}.` : 'Fix the items marked Fix, then run the checks again.'}</div>
         </div>
       )}
     </div>

@@ -89,6 +89,28 @@ radius `var(--radius-pill)`. Never put white text on a pale status background.
 | `--font-serif` | **same sans stack** | — | Intentionally sans: no serif headings or wordmark |
 | `--font-mono` | SFMono / IBM Plex Mono | — | Code, tool names, IDs |
 
+### Type scale
+
+Every font size comes from a `--fs-*` token; components never set a literal size (a test enforces it).
+The same kind of text is the same size everywhere, and phones (≤760px, the `useIsMobile` breakpoint) step
+the whole scale up together. Settings → Customization → text size (Small/Medium/Large) zooms the page on top.
+
+| Token | Desktop | Phone | Use |
+|---|---|---|---|
+| `--fs-2xs` | 10px | 11.5px | Tiny labels, badges, section captions (UNGROUPED) |
+| `--fs-xs` | 11px | 12.5px | Secondary lines: role, email, version, timestamps, counts, field labels |
+| `--fs-sm` | 12px | 14px | Dense body text, table cells, descriptions in cards |
+| `--fs-md` | 13px | 15px | **Menu items, chat and folder rows, account name, card titles, buttons**, body copy |
+| `--fs-lg` | 14px | 16px | Section headings, chat reading text |
+| `--fs-xl` | 16px | 18px | Panel and dialog titles |
+| `--fs-2xl` | 20px | 22px | Page titles |
+| `--fs-3xl` | 28px | 30px | Large figures (KPI values) |
+| `--fs-4xl` | 36px | 36px | Hero numbers |
+
+Fonts: `var(--font-sans)` (or `inherit`) for text and `var(--font-mono)` for code and IDs; never a named font.
+Literal sizes are allowed only where CSS variables can't work: SVG presentation attributes and chart-library
+tick objects.
+
 **Corners are tight and uniform** (3–4px). Resist rounder radii — a `12px` card
 reads as a different design language.
 
@@ -156,7 +178,7 @@ See also the `dataviz` skill for palette/accessibility rules.
 ## Do / Don't
 
 **Do**
-- Read every colour, radius, and shadow from a token.
+- Read every colour, radius, shadow and font size from a token.
 - Add a new token (in both light and dark blocks) when you need a value that
   doesn't exist, then consume the token.
 - Keep status meaning tied to the status tokens (green=good, red=bad, amber=wait,
@@ -164,7 +186,7 @@ See also the `dataviz` skill for palette/accessibility rules.
 - Verify both light **and** dark before shipping.
 
 **Don't**
-- Inline a hex colour, an `rgba()`, a `borderRadius: <number>`, or a drop shadow.
+- Inline a hex colour, an `rgba()`, a `borderRadius: <number>`, a drop shadow, or a literal `fontSize`.
 - Reintroduce serif headings or a web-font `<link>`.
 - Override `--accent` to a non-brand colour for emphasis — use a status token.
 - Edit the `fluent`/`aubergine` blocks when changing the default look.

@@ -63,7 +63,7 @@ export default function TabDataSourceCatalog({ onPick }: { onPick: (entry: DsEnt
       </div>
 
       {total === 0 && (
-        <div style={{ fontSize: 13, color: 'var(--text3)', padding: '24px 0' }}>
+        <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', padding: '24px 0' }}>
           No data source matches “{q}”. Try a different term, or use the tabs above to set one up directly.
         </div>
       )}
@@ -83,7 +83,7 @@ export default function TabDataSourceCatalog({ onPick }: { onPick: (entry: DsEnt
       {connectors.length > 0 && (
         <div style={{ marginBottom: 28 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)' }}>
+            <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)' }}>
               {CONNECTORS_GROUP} · {connectors.length}
             </div>
             {pageCount > 1 && <Pager page={safePage} pageCount={pageCount} onChange={setPage} />}
@@ -109,7 +109,7 @@ export default function TabDataSourceCatalog({ onPick }: { onPick: (entry: DsEnt
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 28 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', marginBottom: 12 }}>{title}</div>
+      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', marginBottom: 12 }}>{title}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: 10 }}>{children}</div>
     </div>
   )
@@ -127,7 +127,7 @@ function Tile({ name, onClick, children }: { name: string; onClick: () => void; 
       onMouseEnter={ev => { ev.currentTarget.style.borderColor = 'var(--border2)'; ev.currentTarget.style.background = 'var(--bg2)' }}
       onMouseLeave={ev => { ev.currentTarget.style.borderColor = 'var(--border)'; ev.currentTarget.style.background = 'var(--surface)' }}>
       {children}
-      <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text)', lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', width: '100%' }}>{name}</span>
+      <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text)', lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', width: '100%' }}>{name}</span>
     </button>
   )
 }
@@ -135,13 +135,13 @@ function Tile({ name, onClick, children }: { name: string; onClick: () => void; 
 function Pager({ page, pageCount, onChange }: { page: number; pageCount: number; onChange: (p: number) => void }) {
   const btn: React.CSSProperties = {
     padding: '5px 10px', borderRadius: 'var(--radius)', border: '1px solid var(--border2)', background: 'var(--bg)',
-    color: 'var(--text2)', fontSize: 12, fontFamily: 'inherit', cursor: 'pointer',
+    color: 'var(--text2)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', cursor: 'pointer',
   }
   const disabled: React.CSSProperties = { opacity: 0.45, cursor: 'default' }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button style={{ ...btn, ...(page <= 1 ? disabled : {}) }} disabled={page <= 1} onClick={() => onChange(page - 1)}>‹ Prev</button>
-      <span style={{ fontSize: 12, color: 'var(--text3)', minWidth: 72, textAlign: 'center' }}>Page {page} / {pageCount}</span>
+      <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', minWidth: 72, textAlign: 'center' }}>Page {page} / {pageCount}</span>
       <button style={{ ...btn, ...(page >= pageCount ? disabled : {}) }} disabled={page >= pageCount} onClick={() => onChange(page + 1)}>Next ›</button>
     </div>
   )

@@ -35,18 +35,18 @@ function Wrap({ children }: { children: React.ReactNode }) {
 function RTitle({ num, label, sub }: { num: string; label: string; sub?: string }) {
   return (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 10, fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.08em' }}>
+      <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.08em' }}>
         {num} {label}
       </div>
-      {sub && <div style={{ fontSize: 12, fontWeight: 500, color: V.text, marginTop: 2 }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: V.text, marginTop: 2 }}>{sub}</div>}
     </div>
   )
 }
 
 function Insight({ text }: { text: string }) {
   return (
-    <div style={{ background: V.blueBg, borderLeft: `3px solid ${V.blue}`, borderRadius: `0 ${V.radiusSm} ${V.radiusSm} 0`, padding: '9px 13px', margin: '10px 0', fontSize: 12, color: V.blueT, lineHeight: 1.6 }}>
-      <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.09em', marginBottom: 3, opacity: 0.8 }}>Key insight</div>
+    <div style={{ background: V.blueBg, borderLeft: `3px solid ${V.blue}`, borderRadius: `0 ${V.radiusSm} ${V.radiusSm} 0`, padding: '9px 13px', margin: '10px 0', fontSize: 'var(--fs-sm)', color: V.blueT, lineHeight: 1.6 }}>
+      <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.09em', marginBottom: 3, opacity: 0.8 }}>Key insight</div>
       {text}
     </div>
   )
@@ -60,9 +60,9 @@ function KpiGrid({ items }: { items: { label: string; value: string; sub?: strin
     <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(items.length, 4)}, 1fr)`, gap: 8, marginBottom: 14 }}>
       {items.map(k => (
         <div key={k.label} style={{ background: V.surface, border: `1px solid ${V.border}`, borderRadius: V.radius, padding: '11px 13px', boxShadow: V.shadow }}>
-          <div style={{ fontSize: 10, fontWeight: 500, color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>{k.label}</div>
-          <div style={{ fontSize: 18, fontWeight: 600, color: V.text, letterSpacing: '-.02em', lineHeight: 1 }}>{k.value}</div>
-          {k.sub && <div style={{ fontSize: 10, color: V.text3, marginTop: 2 }}>{k.sub}</div>}
+          <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 500, color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>{k.label}</div>
+          <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, color: V.text, letterSpacing: '-.02em', lineHeight: 1 }}>{k.value}</div>
+          {k.sub && <div style={{ fontSize: 'var(--fs-2xs)', color: V.text3, marginTop: 2 }}>{k.sub}</div>}
         </div>
       ))}
     </div>
@@ -73,7 +73,7 @@ function Tbl({ children }: { children: React.ReactNode }) {
   return <table style={{ width: '100%', borderCollapse: 'collapse' }}>{children}</table>
 }
 function Th({ ch }: { ch: string }) {
-  return <th style={{ padding: '7px 10px', textAlign: 'left', fontSize: 10, fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: `1px solid ${V.border2}` }}>{ch}</th>
+  return <th style={{ padding: '7px 10px', textAlign: 'left', fontSize: 'var(--fs-2xs)', fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', borderBottom: `1px solid ${V.border2}` }}>{ch}</th>
 }
 function Td({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return <td style={{ padding: '9px 10px', borderBottom: `1px solid ${V.border}`, verticalAlign: 'middle', ...style }}>{children}</td>
@@ -86,13 +86,13 @@ function ClsBadge({ cls }: { cls: string }) {
     useful: { background: V.amberBg, color: V.amberT, border: `1px solid rgba(217,119,6,.2)` },
   }
   const labels: Record<string, string> = { root: 'Root cause', vital: 'Vital few', useful: 'Useful many' }
-  return <span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: V.radiusPill, fontSize: 10, fontWeight: 600, ...styles[cls] }}>{labels[cls] ?? cls}</span>
+  return <span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: V.radiusPill, fontSize: 'var(--fs-2xs)', fontWeight: 600, ...styles[cls] }}>{labels[cls] ?? cls}</span>
 }
 
 function InlineBar({ pct, color }: { pct: number; color: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <span style={{ fontFamily: V.mono, fontSize: 11, fontWeight: 500, minWidth: 32 }}>{pct}%</span>
+      <span style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', fontWeight: 500, minWidth: 32 }}>{pct}%</span>
       <div style={{ width: 72, height: 4, background: V.border2, borderRadius: 99, overflow: 'hidden' }}>
         <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 99 }} />
       </div>
@@ -121,22 +121,22 @@ function ParetoR({ data, insight }: { data: Extract<RendererPayload,{type:'paret
       ]} />
       <Card>
         <div style={{ padding: '14px 14px 10px' }}>
-          <div style={{ fontSize: 10, fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 12 }}>{data.title || (unit === 'defects' ? 'Pareto -- defect count by 6M category' : `Pareto -- ${unit} by category`)}</div>
+          <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 12 }}>{data.title || (unit === 'defects' ? 'Pareto -- defect count by 6M category' : `Pareto -- ${unit} by category`)}</div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 110 }}>
             {rows.map((r, i) => {
               const h = Math.max(3, Math.round((r.defects / max) * 90))
               return (
                 <div key={r.cat} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{ fontSize: 9, fontFamily: V.mono, color: (r as any).vital ? V.red : V.text3, marginBottom: 2 }}>{cums[i]}%</div>
+                  <div style={{ fontSize: 'var(--fs-2xs)', fontFamily: V.mono, color: (r as any).vital ? V.red : V.text3, marginBottom: 2 }}>{cums[i]}%</div>
                   <div title={`${r.cat}: ${r.defects}`} style={{ width: '100%', height: h, background: (r as any).vital ? V.red : '#c4bfb4', borderRadius: '3px 3px 0 0', opacity: 0.85 }} />
-                  <div style={{ fontSize: 9, color: V.text3, marginTop: 4, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>{r.cat.length > 8 ? r.cat.slice(0, 7) + '…' : r.cat}</div>
+                  <div style={{ fontSize: 'var(--fs-2xs)', color: V.text3, marginTop: 4, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>{r.cat.length > 8 ? r.cat.slice(0, 7) + '…' : r.cat}</div>
                 </div>
               )
             })}
           </div>
           <div style={{ display: 'flex', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
             {[['var(--red)', 'Vital few (80%)'], ['#c4bfb4', 'Useful many']].map(([c, l]) => (
-              <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: V.text2 }}>
+              <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-2xs)', color: V.text2 }}>
                 <div style={{ width: 8, height: 8, borderRadius: 2, background: c }} />{l}
               </div>
             ))}
@@ -157,11 +157,11 @@ function BreakdownR({ data, insight }: { data: Extract<RendererPayload,{type:'br
         <Tbl><thead><tr>{['Rank','Category','Defects','Share','Cumulative','Class'].map(h => <Th key={h} ch={h} />)}</tr></thead>
           <tbody>{data.rows.map((r, i) => (
             <tr key={r.cat}>
-              <Td><span style={{ fontFamily: V.mono, fontSize: 11, color: V.text3 }}>{i+1}</span></Td>
-              <Td><span style={{ fontWeight: 600, fontSize: 12 }}>{r.cat}</span></Td>
+              <Td><span style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', color: V.text3 }}>{i+1}</span></Td>
+              <Td><span style={{ fontWeight: 600, fontSize: 'var(--fs-sm)' }}>{r.cat}</span></Td>
               <Td><span style={{ fontFamily: V.mono, fontWeight: 600 }}>{r.defects}</span></Td>
               <Td><InlineBar pct={r.share} color={(r as any).vital ? V.red : '#c4bfb4'} /></Td>
-              <Td><span style={{ fontFamily: V.mono, fontSize: 11, color: V.text2 }}>{r.cumulative.toFixed(1)}%</span></Td>
+              <Td><span style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', color: V.text2 }}>{r.cumulative.toFixed(1)}%</span></Td>
               <Td><ClsBadge cls={r.cls} /></Td>
             </tr>
           ))}</tbody>
@@ -183,12 +183,12 @@ function SubcauseR({ data, insight }: { data: Extract<RendererPayload,{type:'sub
             const fc = r.cls==='root' ? V.green : r.cls==='vital' ? V.red : '#c4bfb4'
             return (
               <tr key={r.cause}>
-                <Td><span style={{ fontFamily: V.mono, fontSize: 11, color: V.text3 }}>{i+1}</span></Td>
-                <Td><div style={{ fontWeight: 600, fontSize: 12 }}>{r.cause}</div><div style={{ fontSize: 10, color: V.text3, marginTop: 1 }}>{r.sub}</div></Td>
+                <Td><span style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', color: V.text3 }}>{i+1}</span></Td>
+                <Td><div style={{ fontWeight: 600, fontSize: 'var(--fs-sm)' }}>{r.cause}</div><div style={{ fontSize: 'var(--fs-2xs)', color: V.text3, marginTop: 1 }}>{r.sub}</div></Td>
                 <Td><span style={{ fontFamily: V.mono, fontWeight: 600 }}>{r.defects}</span></Td>
                 <Td><InlineBar pct={r.share_bone} color={fc} /></Td>
-                <Td><span style={{ fontFamily: V.mono, fontSize: 11, color: V.text2 }}>{r.share_all}%</span></Td>
-                <Td><span style={{ fontFamily: V.mono, fontSize: 11, color: V.text2 }}>{r.cum}%</span></Td>
+                <Td><span style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', color: V.text2 }}>{r.share_all}%</span></Td>
+                <Td><span style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', color: V.text2 }}>{r.cum}%</span></Td>
                 <Td><ClsBadge cls={r.cls} /></Td>
               </tr>
             )
@@ -230,7 +230,7 @@ function FishboneR({ data, insight }: { data: Extract<RendererPayload,{type:'fis
     return (
       <Wrap>
         <RTitle num="" label="Ishikawa / Fishbone -- 5M1E" />
-        <Card><div style={{ padding: 14, fontSize: 12, color: V.text3 }}>Fishbone data was incomplete for this analysis.</div></Card>
+        <Card><div style={{ padding: 14, fontSize: 'var(--fs-sm)', color: V.text3 }}>Fishbone data was incomplete for this analysis.</div></Card>
         {insight && <Insight text={insight} />}
       </Wrap>
     )
@@ -319,11 +319,11 @@ function FiveWhysR({ data, insight }: { data: Extract<RendererPayload,{type:'fiv
         {data.chain.map((step, i) => (
           <React.Fragment key={i}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', maxWidth: 600 }}>
-              <div style={{ fontSize: 10, fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', width: 46, flexShrink: 0, paddingTop: 13, textAlign: 'right' }}>{step.label}</div>
+              <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', width: 46, flexShrink: 0, paddingTop: 13, textAlign: 'right' }}>{step.label}</div>
               <div style={{ flex: 1, borderRadius: V.radius, padding: '11px 14px', position: 'relative', ...boxStyle[step.type] }}>
-                {step.type === 'root' && <span style={{ position: 'absolute', top: 9, right: 9, background: V.green, color: '#fff', fontSize: 8, fontWeight: 700, padding: '2px 5px', borderRadius: 3, letterSpacing: '.06em' }}>ROOT</span>}
-                <div style={{ fontSize: 12, fontWeight: 600, color: headColor[step.type], marginBottom: 2 }}>{step.head}</div>
-                <div style={{ fontSize: 11, color: V.text2 }}>{step.detail}</div>
+                {step.type === 'root' && <span style={{ position: 'absolute', top: 9, right: 9, background: V.green, color: '#fff', fontSize: 'var(--fs-2xs)', fontWeight: 700, padding: '2px 5px', borderRadius: 3, letterSpacing: '.06em' }}>ROOT</span>}
+                <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: headColor[step.type], marginBottom: 2 }}>{step.head}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: V.text2 }}>{step.detail}</div>
               </div>
             </div>
             {i < data.chain.length - 1 && (
@@ -362,16 +362,16 @@ function CapR({ data, insight }: { data: Extract<RendererPayload,{type:'cap'}>['
             const cc = CAUSE_COL[a.cause] ?? V.blue
             return (
               <tr key={a.n}>
-                <Td><span style={{ fontFamily: V.mono, fontSize: 11, color: V.text3 }}>{a.n}</span></Td>
-                <Td style={{ fontSize: 12, lineHeight: 1.5, maxWidth: 220 }}>{a.action}</Td>
-                <Td><span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: 4, fontSize: 10, fontWeight: 500, background: `${cc}15`, color: cc, border: `1px solid ${cc}30` }}>{a.cause}</span></Td>
-                <Td style={{ fontSize: 11, color: V.text2 }}>{a.owner}</Td>
-                <Td style={{ fontFamily: V.mono, fontSize: 11, color: V.text2, whiteSpace: 'nowrap' }}>{a.due}</Td>
-                <Td><span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: V.radiusPill, fontSize: 10, fontWeight: 600, ...priBg[a.priority] }}>{a.priority.charAt(0).toUpperCase() + a.priority.slice(1)}</span></Td>
+                <Td><span style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', color: V.text3 }}>{a.n}</span></Td>
+                <Td style={{ fontSize: 'var(--fs-sm)', lineHeight: 1.5, maxWidth: 220 }}>{a.action}</Td>
+                <Td><span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: 4, fontSize: 'var(--fs-2xs)', fontWeight: 500, background: `${cc}15`, color: cc, border: `1px solid ${cc}30` }}>{a.cause}</span></Td>
+                <Td style={{ fontSize: 'var(--fs-xs)', color: V.text2 }}>{a.owner}</Td>
+                <Td style={{ fontFamily: V.mono, fontSize: 'var(--fs-xs)', color: V.text2, whiteSpace: 'nowrap' }}>{a.due}</Td>
+                <Td><span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: V.radiusPill, fontSize: 'var(--fs-2xs)', fontWeight: 600, ...priBg[a.priority] }}>{a.priority.charAt(0).toUpperCase() + a.priority.slice(1)}</span></Td>
                 <Td>
-                  {a.status === 'progress' && <span style={{ fontSize: 11, fontWeight: 500, color: V.blue }}>In progress</span>}
-                  {a.status === 'overdue'  && <span style={{ fontSize: 11, fontWeight: 500, color: V.red }}>Overdue</span>}
-                  {a.status === 'planned'  && <span style={{ fontSize: 11, color: V.text3 }}>Planned</span>}
+                  {a.status === 'progress' && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: V.blue }}>In progress</span>}
+                  {a.status === 'overdue'  && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: V.red }}>Overdue</span>}
+                  {a.status === 'planned'  && <span style={{ fontSize: 'var(--fs-xs)', color: V.text3 }}>Planned</span>}
                 </Td>
               </tr>
             )
@@ -398,7 +398,7 @@ function SpcR({ data, insight }: { data: Extract<RendererPayload,{type:'spc'}>['
     <Wrap>
       <RTitle num="" label="SPC control chart (X)" sub={data.title} />
       <KpiGrid items={[{ label: 'UCL', value: ucl.toFixed(3) }, { label: 'LCL', value: lcl.toFixed(3) }, { label: 'Nominal', value: nominal.toFixed(3) }, { label: 'Violations', value: String(oors), sub: 'out of control' }]} />
-      {oors > 0 && <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: V.radiusPill, background: V.redBg, border: `1px solid rgba(220,38,38,.2)`, color: V.redT, fontSize: 11, fontWeight: 600, marginBottom: 10 }}>Out of control -- {oors} point{oors !== 1 ? 's' : ''} beyond UCL</div>}
+      {oors > 0 && <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: V.radiusPill, background: V.redBg, border: `1px solid rgba(220,38,38,.2)`, color: V.redT, fontSize: 'var(--fs-xs)', fontWeight: 600, marginBottom: 10 }}>Out of control -- {oors} point{oors !== 1 ? 's' : ''} beyond UCL</div>}
       <Card>
         <div style={{ padding: '12px 14px 8px' }}>
           <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block' }}>
@@ -415,7 +415,7 @@ function SpcR({ data, insight }: { data: Extract<RendererPayload,{type:'spc'}>['
         </div>
       </Card>
       {violations.map((v, i) => (
-        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 10px', background: V.redBg, border: `1px solid rgba(220,38,38,.2)`, borderRadius: V.radiusSm, fontSize: 11, color: V.redT, marginBottom: 6 }}>
+        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 10px', background: V.redBg, border: `1px solid rgba(220,38,38,.2)`, borderRadius: V.radiusSm, fontSize: 'var(--fs-xs)', color: V.redT, marginBottom: 6 }}>
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="5.5" stroke="currentColor" strokeWidth="1.5" /><path d="M6 4v3M6 8.5v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
           {v}
         </div>
@@ -440,7 +440,7 @@ function FaultTreeR({ data, insight }: { data: Extract<RendererPayload,{type:'fa
       <Card style={{ padding: '14px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
           <div style={{ background: V.redBg, border: `1.5px solid rgba(220,38,38,.25)`, borderRadius: V.radius, padding: '8px 16px', textAlign: 'center', maxWidth: 420 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: V.red, lineHeight: 1.4 }}>{data.top}</div>
+            <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: V.red, lineHeight: 1.4 }}>{data.top}</div>
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -449,18 +449,18 @@ function FaultTreeR({ data, insight }: { data: Extract<RendererPayload,{type:'fa
             return (
               <div key={ev.id ?? i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: d * 26 }}>
                 {/* connector glyph shows nesting */}
-                {d > 0 && <span style={{ color: V.text4, fontFamily: V.mono, fontSize: 12, flexShrink: 0 }}>└</span>}
+                {d > 0 && <span style={{ color: V.text4, fontFamily: V.mono, fontSize: 'var(--fs-sm)', flexShrink: 0 }}>└</span>}
                 <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, background: ev.root ? V.amberBg : V.surface, border: `1px solid ${ev.root ? 'rgba(217,119,6,.3)' : V.border}`, borderRadius: V.radiusSm, padding: '7px 11px' }}>
-                  <span style={{ fontFamily: V.mono, fontSize: 10, color: V.text4, flexShrink: 0, minWidth: 34 }}>{ev.id}</span>
-                  <span style={{ fontSize: 12, fontWeight: ev.root ? 700 : 500, color: ev.root ? V.amberT : V.text, flex: 1, lineHeight: 1.4 }}>{ev.label}</span>
-                  {ev.root && <span style={{ fontSize: 9, fontWeight: 700, color: V.amberT, background: V.amberBg, padding: '1px 6px', borderRadius: 3, flexShrink: 0 }}>ROOT</span>}
-                  <span style={{ fontFamily: V.mono, fontSize: 13, fontWeight: 700, color: probColor(Number(ev.prob) || 0), minWidth: 42, textAlign: 'right', flexShrink: 0 }}>{ev.prob}%</span>
+                  <span style={{ fontFamily: V.mono, fontSize: 'var(--fs-2xs)', color: V.text4, flexShrink: 0, minWidth: 34 }}>{ev.id}</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', fontWeight: ev.root ? 700 : 500, color: ev.root ? V.amberT : V.text, flex: 1, lineHeight: 1.4 }}>{ev.label}</span>
+                  {ev.root && <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, color: V.amberT, background: V.amberBg, padding: '1px 6px', borderRadius: 3, flexShrink: 0 }}>ROOT</span>}
+                  <span style={{ fontFamily: V.mono, fontSize: 'var(--fs-md)', fontWeight: 700, color: probColor(Number(ev.prob) || 0), minWidth: 42, textAlign: 'right', flexShrink: 0 }}>{ev.prob}%</span>
                 </div>
               </div>
             )
           })}
         </div>
-        <div style={{ marginTop: 10, fontSize: 10, color: V.text3 }}>% = estimated failure-path contribution · indentation shows the causal hierarchy</div>
+        <div style={{ marginTop: 10, fontSize: 'var(--fs-2xs)', color: V.text3 }}>% = estimated failure-path contribution · indentation shows the causal hierarchy</div>
       </Card>
       {insight && <Insight text={insight} />}
 </Wrap>
@@ -487,11 +487,11 @@ function EightDR({ data, insight }: { data: Extract<RendererPayload,{type:'8d'}>
         {data.items.map(item => (
           <Card key={item.d} style={{ marginBottom: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderBottom: `1px solid ${V.border}` }}>
-              <div style={{ width: 26, height: 26, borderRadius: '50%', background: item.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{item.d}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: V.text, flex: 1 }}>{item.title}</div>
-              <div style={{ fontSize: 11, fontWeight: 500, color: statusMap[item.status]?.color ?? V.text3 }}>{statusMap[item.status]?.label}</div>
+              <div style={{ width: 26, height: 26, borderRadius: '50%', background: item.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-2xs)', fontWeight: 700, flexShrink: 0 }}>{item.d}</div>
+              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: V.text, flex: 1 }}>{item.title}</div>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: statusMap[item.status]?.color ?? V.text3 }}>{statusMap[item.status]?.label}</div>
             </div>
-            <div style={{ padding: '9px 13px', fontSize: 12, color: V.text2, lineHeight: 1.6 }}>{item.body}</div>
+            <div style={{ padding: '9px 13px', fontSize: 'var(--fs-sm)', color: V.text2, lineHeight: 1.6 }}>{item.body}</div>
           </Card>
         ))}
       </div>
@@ -534,7 +534,7 @@ function TrendR({ data, insight }: { data: Extract<RendererPayload,{type:'trend'
         </div>
         <div style={{ display: 'flex', gap: 12, padding: '6px 14px', borderTop: `1px solid ${V.border}`, flexWrap: 'wrap' }}>
           {series.map(sr => (
-            <div key={sr.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: V.text2 }}>
+            <div key={sr.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-2xs)', color: V.text2 }}>
               <div style={{ width: 12, height: 2, background: sr.color, borderTop: sr.axis === 'right' ? `2px dashed ${sr.color}` : 'none' }} />
               {sr.label}
             </div>
@@ -563,7 +563,7 @@ function ScatterR({ data, insight }: { data: Extract<RendererPayload,{type:'scat
       <RTitle num="" label="Scatter / correlation" sub={data.title} />
       <div style={{ display: 'flex', gap: 20, marginBottom: 12, flexWrap: 'wrap' }}>
         {[['Pearson r', r.toFixed(2)], ['R', r2.toFixed(2)], ['Correlation', Math.abs(r) > 0.7 ? 'Strong' : Math.abs(r) > 0.4 ? 'Moderate' : 'Weak']].map(([l, v]) => (
-          <div key={l}><div style={{ fontSize: 10, color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 2 }}>{l}</div><div style={{ fontSize: 18, fontWeight: 600, color: V.text }}>{v}</div></div>
+          <div key={l}><div style={{ fontSize: 'var(--fs-2xs)', color: V.text3, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 2 }}>{l}</div><div style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, color: V.text }}>{v}</div></div>
         ))}
       </div>
       <Card>
@@ -586,9 +586,9 @@ function ScatterR({ data, insight }: { data: Extract<RendererPayload,{type:'scat
 function TimelineR({ data, insight }: { data: Extract<RendererPayload,{type:'timeline'}>['data']; insight?: string }) {
   const dotColor: Record<string, string> = { alarm: V.red, action: V.blue, root: V.amber, normal: V.text4 }
   const badgeSt: Record<string, React.CSSProperties> = {
-    alarm:  { background: V.redBg,   color: V.redT,   fontSize: 9, padding: '1px 5px', borderRadius: 3, fontWeight: 600, marginLeft: 6 },
-    action: { background: V.blueBg,  color: V.blueT,  fontSize: 9, padding: '1px 5px', borderRadius: 3, fontWeight: 600, marginLeft: 6 },
-    root:   { background: V.amberBg, color: V.amberT, fontSize: 9, padding: '1px 5px', borderRadius: 3, fontWeight: 600, marginLeft: 6 },
+    alarm:  { background: V.redBg,   color: V.redT,   fontSize: 'var(--fs-2xs)', padding: '1px 5px', borderRadius: 3, fontWeight: 600, marginLeft: 6 },
+    action: { background: V.blueBg,  color: V.blueT,  fontSize: 'var(--fs-2xs)', padding: '1px 5px', borderRadius: 3, fontWeight: 600, marginLeft: 6 },
+    root:   { background: V.amberBg, color: V.amberT, fontSize: 'var(--fs-2xs)', padding: '1px 5px', borderRadius: 3, fontWeight: 600, marginLeft: 6 },
   }
   return (
     <Wrap>
@@ -599,12 +599,12 @@ function TimelineR({ data, insight }: { data: Extract<RendererPayload,{type:'tim
           {data.events.map((ev, i) => (
             <div key={i} style={{ position: 'relative', marginBottom: 12 }}>
               <div style={{ position: 'absolute', left: -20, top: 3, width: 9, height: 9, borderRadius: '50%', background: dotColor[ev.type], border: `2px solid var(--surface)`, boxShadow: `0 0 0 2px ${dotColor[ev.type]}` }} />
-              <div style={{ fontSize: 10, fontFamily: V.mono, color: V.text3, marginBottom: 1 }}>{ev.time}</div>
-              <div style={{ fontSize: 12, fontWeight: 500, color: V.text }}>
+              <div style={{ fontSize: 'var(--fs-2xs)', fontFamily: V.mono, color: V.text3, marginBottom: 1 }}>{ev.time}</div>
+              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: V.text }}>
                 {ev.label}
                 {ev.badge && <span style={badgeSt[ev.badge]}>{ev.badge}</span>}
               </div>
-              <div style={{ fontSize: 11, color: V.text2, lineHeight: 1.5 }}>{ev.detail}</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: V.text2, lineHeight: 1.5 }}>{ev.detail}</div>
             </div>
           ))}
         </div>
@@ -629,20 +629,20 @@ function FmeaR({ data, insight }: { data: Extract<RendererPayload,{type:'fmea'}>
               const rpn = r.S * r.O * r.D
               return (
                 <tr key={i}>
-                  <Td style={{ fontWeight: 600, fontSize: 11, maxWidth: 130, lineHeight: 1.4 }}>{r.mode}</Td>
-                  <Td style={{ fontSize: 11, color: V.text2, maxWidth: 120, lineHeight: 1.4 }}>{r.effect}</Td>
-                  {[r.S, r.O, r.D].map((v, vi) => <Td key={vi}><span style={{ fontFamily: V.mono, fontSize: 12, fontWeight: 700, color: numColor(v) }}>{v}</span></Td>)}
+                  <Td style={{ fontWeight: 600, fontSize: 'var(--fs-xs)', maxWidth: 130, lineHeight: 1.4 }}>{r.mode}</Td>
+                  <Td style={{ fontSize: 'var(--fs-xs)', color: V.text2, maxWidth: 120, lineHeight: 1.4 }}>{r.effect}</Td>
+                  {[r.S, r.O, r.D].map((v, vi) => <Td key={vi}><span style={{ fontFamily: V.mono, fontSize: 'var(--fs-sm)', fontWeight: 700, color: numColor(v) }}>{v}</span></Td>)}
                   <Td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ fontFamily: V.mono, fontSize: 12, fontWeight: 600, color: rpnColor(rpn), minWidth: 26 }}>{rpn}</span>
+                      <span style={{ fontFamily: V.mono, fontSize: 'var(--fs-sm)', fontWeight: 600, color: rpnColor(rpn), minWidth: 26 }}>{rpn}</span>
                       <div style={{ width: 44, height: 4, background: V.border2, borderRadius: 99, overflow: 'hidden' }}>
                         <div style={{ height: '100%', width: `${Math.min(100, rpn / 512 * 100)}%`, background: rpnColor(rpn), borderRadius: 99 }} />
                       </div>
                     </div>
                   </Td>
-                  <Td style={{ fontSize: 11, maxWidth: 130, lineHeight: 1.4 }}>{r.action}</Td>
-                  <Td style={{ fontSize: 11, color: V.text2 }}>{r.who}</Td>
-                  <Td style={{ fontFamily: V.mono, fontSize: 10, color: V.text3 }}>{r.due}</Td>
+                  <Td style={{ fontSize: 'var(--fs-xs)', maxWidth: 130, lineHeight: 1.4 }}>{r.action}</Td>
+                  <Td style={{ fontSize: 'var(--fs-xs)', color: V.text2 }}>{r.who}</Td>
+                  <Td style={{ fontFamily: V.mono, fontSize: 'var(--fs-2xs)', color: V.text3 }}>{r.due}</Td>
                 </tr>
               )
             })}</tbody>
@@ -676,16 +676,16 @@ function ComparisonR({ data, insight }: { data: Extract<RendererPayload,{type:'c
               const deltas = rawDelta.length >= vals.length ? rawDelta.slice(1) : rawDelta
               return (
               <tr key={m.name}>
-                <Td><span style={{ fontWeight: 600, fontSize: 12 }}>{m.name}</span></Td>
+                <Td><span style={{ fontWeight: 600, fontSize: 'var(--fs-sm)' }}>{m.name}</span></Td>
                 {vals.map((v, i) => {
                   const delta = i > 0 ? (deltas[i - 1] ?? null) : null
                   const bad  = delta !== null && delta !== undefined && ((m.good_direction === 'down' && delta > 0) || (m.good_direction === 'up' && delta < 0))
                   const good = delta !== null && delta !== undefined && ((m.good_direction === 'down' && delta < 0) || (m.good_direction === 'up' && delta > 0))
                   return (
                     <Td key={i}>
-                      <span style={{ fontFamily: V.mono, fontSize: 12, fontWeight: 600 }}>{v}</span>
+                      <span style={{ fontFamily: V.mono, fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{v}</span>
                       {delta !== null && delta !== undefined && (
-                        <span style={{ marginLeft: 5, fontSize: 10, fontWeight: 600, padding: '1px 5px', borderRadius: 3, background: bad ? V.redBg : good ? V.greenBg : V.bg3, color: bad ? V.red : good ? V.green : V.text3 }}>
+                        <span style={{ marginLeft: 5, fontSize: 'var(--fs-2xs)', fontWeight: 600, padding: '1px 5px', borderRadius: 3, background: bad ? V.redBg : good ? V.greenBg : V.bg3, color: bad ? V.red : good ? V.green : V.text3 }}>
                           {delta > 0 ? '+' : ''}{delta}
                         </span>
                       )}
@@ -730,7 +730,7 @@ function CapabilityR({ data, insight }: { data: Extract<RendererPayload,{type:'c
         { label: 'Mean', value: Number.isFinite(mean) ? mean.toFixed(3) : '—' },
         { label: 'Std dev', value: Number.isFinite(std) ? std.toFixed(4) : '—' },
       ]} />
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: V.radiusPill, background: cpk >= 1.33 ? V.greenBg : cpk >= 1.0 ? V.amberBg : V.redBg, border: `1px solid ${ratingColor}33`, color: ratingColor, fontSize: 11, fontWeight: 600, marginBottom: 10 }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: V.radiusPill, background: cpk >= 1.33 ? V.greenBg : cpk >= 1.0 ? V.amberBg : V.redBg, border: `1px solid ${ratingColor}33`, color: ratingColor, fontSize: 'var(--fs-xs)', fontWeight: 600, marginBottom: 10 }}>
         {rating} — Cpk {Number.isFinite(cpk) ? cpk.toFixed(2) : '—'} {cpk >= 1.33 ? '(meets 1.33 target)' : '(below 1.33 target)'}
       </div>
       <Card>
@@ -787,7 +787,7 @@ function OeeWaterfallR({ data, insight }: { data: Extract<RendererPayload,{type:
             const left = Math.min(s.from, s.to), width = Math.max(0.8, Math.abs(s.from - s.to)) || (isEndpoint ? 0 : 0.8)
             return (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                <div style={{ width: 130, fontSize: 11, color: isEndpoint ? V.text : V.text2, fontWeight: isEndpoint ? 600 : 400, textAlign: 'right', flexShrink: 0, lineHeight: 1.3 }}>{s.name}</div>
+                <div style={{ width: 130, fontSize: 'var(--fs-xs)', color: isEndpoint ? V.text : V.text2, fontWeight: isEndpoint ? 600 : 400, textAlign: 'right', flexShrink: 0, lineHeight: 1.3 }}>{s.name}</div>
                 <div style={{ flex: 1, position: 'relative', height: 20, background: V.bg3, borderRadius: 3 }}>
                   {isEndpoint ? (
                     <div style={{ position: 'absolute', left: 0, width: `${s.to}%`, height: '100%', background: barColor, opacity: s.kind === 'end' ? 0.85 : 0.5, borderRadius: 3 }} />
@@ -795,7 +795,7 @@ function OeeWaterfallR({ data, insight }: { data: Extract<RendererPayload,{type:
                     <div style={{ position: 'absolute', left: `${left}%`, width: `${width}%`, height: '100%', background: barColor, opacity: 0.7, borderRadius: 2 }} />
                   )}
                 </div>
-                <div style={{ width: 54, fontFamily: V.mono, fontSize: 11, fontWeight: 600, color: s.kind === 'end' ? V.green : isEndpoint ? V.text3 : V.red, textAlign: 'right', flexShrink: 0 }}>
+                <div style={{ width: 54, fontFamily: V.mono, fontSize: 'var(--fs-xs)', fontWeight: 600, color: s.kind === 'end' ? V.green : isEndpoint ? V.text3 : V.red, textAlign: 'right', flexShrink: 0 }}>
                   {isEndpoint ? `${Number(s.to).toFixed(0)}%` : `−${(Number((s as { pct?: number }).pct) || 0).toFixed(1)}`}
                 </div>
               </div>
@@ -803,7 +803,7 @@ function OeeWaterfallR({ data, insight }: { data: Extract<RendererPayload,{type:
           })}
           <div style={{ display: 'flex', gap: 14, marginTop: 10, flexWrap: 'wrap' }}>
             {[['availability', 'Availability loss'], ['performance', 'Performance loss'], ['quality', 'Quality loss']].map(([k, l]) => (
-              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: V.text2 }}>
+              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-2xs)', color: V.text2 }}>
                 <div style={{ width: 8, height: 8, borderRadius: 2, background: kindColor[k] }} />{l}
               </div>
             ))}
@@ -850,7 +850,7 @@ class RendererBoundary extends React.Component<{ children: React.ReactNode }, { 
     if (this.state.failed) {
       return (
         <div style={{ borderTop: `1px solid ${V.border}`, background: V.bg, padding: '14px 0 6px', marginTop: 12 }}>
-          <div style={{ background: V.surface, border: `1px solid ${V.border}`, borderRadius: V.radius, padding: 14, fontSize: 12, color: V.text3 }}>
+          <div style={{ background: V.surface, border: `1px solid ${V.border}`, borderRadius: V.radius, padding: 14, fontSize: 'var(--fs-sm)', color: V.text3 }}>
             This part of the analysis couldn&rsquo;t be displayed (unexpected data shape). The rest of the response is unaffected.
           </div>
         </div>

@@ -39,8 +39,8 @@ export function SupersetConnectDiagram({ supersetUrl, onOpen }: { supersetUrl?: 
       </svg>
 
       <div style={{ maxWidth: 460 }}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }}>Your dashboards open in Superset</div>
-        <div style={{ fontSize: 12.5, color: 'var(--text3)', lineHeight: 1.7 }}>
+        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }}>Your dashboards open in Superset</div>
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', lineHeight: 1.7 }}>
           Mosaic is connected to your own Superset and reads your dashboards. Because your
           Superset runs locally, dashboards open in Superset&rsquo;s own window rather than
           embedded here. Everything stays on your machine.
@@ -55,7 +55,7 @@ export function SupersetConnectDiagram({ supersetUrl, onOpen }: { supersetUrl?: 
           target="_blank"
           rel="noopener noreferrer"
           onClick={onOpen}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 18px', borderRadius: 999, border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 13, fontWeight: 500, color: 'var(--text)', textDecoration: 'none' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 18px', borderRadius: 999, border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', textDecoration: 'none' }}
         >
           Open this dashboard in Superset
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><path d="M15 3h6v6M10 14L21 3" /></svg>

@@ -94,11 +94,11 @@ const asArr = (v: string | string[] | undefined): string[] => Array.isArray(v) ?
 const asObj = <T,>(v: string | object | undefined, d: T): T => (v && typeof v === 'object') ? v as T : (() => { try { return JSON.parse(String(v || '{}')) as T } catch { return d } })()
 
 const card: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, boxShadow: 'var(--shadow)' }
-const btn: React.CSSProperties = { border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', fontSize: 13, fontWeight: 500, padding: '8px 14px', borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit' }
+const btn: React.CSSProperties = { border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--fs-md)', fontWeight: 500, padding: '8px 14px', borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit' }
 const btnPri: React.CSSProperties = { ...btn, background: 'var(--accent-bg, #2f6df6)', borderColor: 'transparent', color: 'var(--accent-fg, #fff)' }
-const inp: React.CSSProperties = { width: '100%', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13.5, padding: '9px 11px', borderRadius: 9, fontFamily: 'inherit', boxSizing: 'border-box' }
-const lbl: React.CSSProperties = { fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', marginBottom: 7, display: 'block' }
-const th: React.CSSProperties = { padding: '10px 16px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--text3)', whiteSpace: 'nowrap', textAlign: 'left', background: 'var(--surface2, var(--bg3))' }
+const inp: React.CSSProperties = { width: '100%', border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 'var(--fs-md)', padding: '9px 11px', borderRadius: 9, fontFamily: 'inherit', boxSizing: 'border-box' }
+const lbl: React.CSSProperties = { fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text3)', marginBottom: 7, display: 'block' }
+const th: React.CSSProperties = { padding: '10px 16px', fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--text3)', whiteSpace: 'nowrap', textAlign: 'left', background: 'var(--surface2, var(--bg3))' }
 const td: React.CSSProperties = { padding: '12px 16px', verticalAlign: 'middle', borderTop: '1px solid var(--border)' }
 
 // Line-art icons (match the app's stroke style; no emoji/sparkles).
@@ -114,11 +114,11 @@ const withIcon = (icon: React.ReactNode, text: string) => (<span style={{ displa
 // Styled table components (same as chat) so any table the agent writes renders as a real
 // table, never raw pipes — the renderer half of the visualisation backstop.
 const ResultBlock = ({ text }: { text: string }) => (
-  <div className="prose-mosaic" style={{ padding: 18, fontSize: 14, lineHeight: 1.7, color: 'var(--text)', overflowWrap: 'anywhere' }}>
+  <div className="prose-mosaic" style={{ padding: 18, fontSize: 'var(--fs-lg)', lineHeight: 1.7, color: 'var(--text)', overflowWrap: 'anywhere' }}>
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={{
-        table: ({children}) => <div style={{ overflowX: 'auto', margin: '10px 0' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>{children}</table></div>,
+        table: ({children}) => <div style={{ overflowX: 'auto', margin: '10px 0' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 'var(--fs-md)' }}>{children}</table></div>,
         thead: ({children}) => <thead>{children}</thead>,
         tbody: ({children}) => <tbody>{children}</tbody>,
         tr: ({children}) => <tr style={{ borderBottom: '1px solid var(--border)' }}>{children}</tr>,
@@ -136,9 +136,9 @@ function StepLog({ steps, label = 'Activity' }: { steps: Step[]; label?: string 
   if (!steps || steps.length === 0) return null
   return (
     <div style={{ borderTop: '1px solid var(--border)' }}>
-      <button onClick={() => setOpen(o => !o)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', color: 'var(--text3)', fontSize: 12, fontWeight: 600, padding: '10px 18px', cursor: 'pointer', fontFamily: 'inherit' }}>{open ? '▾' : '▸'} {label} · {toolN} tool call{toolN === 1 ? '' : 's'}</button>
+      <button onClick={() => setOpen(o => !o)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', color: 'var(--text3)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '10px 18px', cursor: 'pointer', fontFamily: 'inherit' }}>{open ? '▾' : '▸'} {label} · {toolN} tool call{toolN === 1 ? '' : 's'}</button>
       {open && (
-        <div style={{ background: 'var(--bg3)', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.5, padding: '2px 18px 14px', maxHeight: 340, overflow: 'auto' }}>
+        <div style={{ background: 'var(--bg3)', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', lineHeight: 1.5, padding: '2px 18px 14px', maxHeight: 340, overflow: 'auto' }}>
           {steps.map((s, i) => (
             <div key={i} style={{ padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
               <span style={{ color: s.type === 'tool' ? 'var(--accent-bg,#2f6df6)' : s.type === 'result' ? 'var(--green-t,#0a8f5b)' : s.type === 'approval' ? 'var(--amber-t,#b45309)' : 'var(--text3)' }}>{s.type === 'tool' ? `→ ${s.tool}` : s.type === 'approval' ? `⚠ ${s.tool} (held for approval)` : s.type === 'result' ? `✓ ${s.tool || ''}` : '▸'}</span>
@@ -154,7 +154,7 @@ function StepLog({ steps, label = 'Activity' }: { steps: Step[]; label?: string 
 
 function statusPill(s: string | undefined, running?: boolean): React.CSSProperties {
   const ok = s === 'succeeded', pa = s === 'paused_for_approval', rn = running || s === 'running'
-  return { fontSize: 12, fontWeight: 700, padding: '5px 12px', borderRadius: 99, whiteSpace: 'nowrap',
+  return { fontSize: 'var(--fs-sm)', fontWeight: 700, padding: '5px 12px', borderRadius: 99, whiteSpace: 'nowrap',
     background: ok ? 'var(--green-bg,#ecfdf5)' : pa ? 'var(--amber-bg,#fffbeb)' : rn ? 'var(--blue-bg,#eff6ff)' : s === 'stopped' ? 'var(--bg3)' : 'var(--red-bg,#fef2f2)',
     color: ok ? 'var(--green-t,#0a8f5b)' : pa ? 'var(--amber-t,#b45309)' : rn ? 'var(--blue-t,#2563eb)' : s === 'stopped' ? 'var(--text2)' : 'var(--red-t,#dc2626)' }
 }
@@ -393,7 +393,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
   const pageAgents = agents.slice(page * PAGE, page * PAGE + PAGE)
   const activeN = agents.filter(a => a.status === 'active').length
 
-  const tabStyle = (v: string): React.CSSProperties => ({ border: '1px solid ' + (view === v ? 'var(--border)' : 'transparent'), background: view === v ? 'var(--surface)' : 'transparent', color: view === v ? 'var(--text)' : 'var(--text2)', fontSize: 12.5, fontWeight: 600, padding: '7px 14px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', textTransform: 'capitalize' })
+  const tabStyle = (v: string): React.CSSProperties => ({ border: '1px solid ' + (view === v ? 'var(--border)' : 'transparent'), background: view === v ? 'var(--surface)' : 'transparent', color: view === v ? 'var(--text)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '7px 14px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', textTransform: 'capitalize' })
 
   return (
     <AppShell user={user}>
@@ -408,7 +408,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '22px max(18px, env(safe-area-inset-left)) 54px', maxWidth: 1160, margin: '0 auto', width: '100%' }}>
       {view === 'agents' && (
         <>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 12 }}>{agents.length} agents · {activeN} active</div>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', marginBottom: 12 }}>{agents.length} agents · {activeN} active</div>
           {loading ? <div style={{ color: 'var(--text3)', padding: 30 }}>Loading…</div> : agents.length === 0 ? (
             <div style={{ ...card, padding: 30, color: 'var(--text3)' }}>No agents yet. Click <b>New agent</b> to build one from a plain-English goal.</div>
           ) : (
@@ -418,14 +418,14 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                   {pageAgents.map(a => (
                     <div key={a.id} style={{ ...card, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</div>
-                        <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 99, whiteSpace: 'nowrap', background: a.status === 'active' ? 'var(--green-bg, #ecfdf5)' : 'var(--bg3)', color: a.status === 'active' ? 'var(--green-t, #0a8f5b)' : 'var(--text2)' }}>{a.status === 'active' ? 'Active' : 'Paused'}</span>
+                        <div style={{ fontWeight: 700, fontSize: 'var(--fs-lg)', color: 'var(--text)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</div>
+                        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, padding: '3px 9px', borderRadius: 99, whiteSpace: 'nowrap', background: a.status === 'active' ? 'var(--green-bg, #ecfdf5)' : 'var(--bg3)', color: a.status === 'active' ? 'var(--green-t, #0a8f5b)' : 'var(--text2)' }}>{a.status === 'active' ? 'Active' : 'Paused'}</span>
                       </div>
-                      {a.goal && <div style={{ fontSize: 13, color: 'var(--text3)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.goal}</div>}
-                      <div style={{ fontSize: 12, color: 'var(--text2)', textTransform: 'capitalize' }}>{a.trigger_type} · {asArr(a.sources).length > 0 ? `${asArr(a.sources).length} scoped` : 'all sources'}</div>
+                      {a.goal && <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.goal}</div>}
+                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', textTransform: 'capitalize' }}>{a.trigger_type} · {asArr(a.sources).length > 0 ? `${asArr(a.sources).length} scoped` : 'all sources'}</div>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <button style={{ ...btnPri, flex: 1, padding: '9px 12px', fontSize: 13 }} disabled={running || a.status === 'paused'} onClick={() => runNow(a)}>Run now</button>
-                        <button style={{ ...btn, flex: 1, padding: '9px 12px', fontSize: 13 }} onClick={() => openDetail(a)}>Manage</button>
+                        <button style={{ ...btnPri, flex: 1, padding: '9px 12px', fontSize: 'var(--fs-md)' }} disabled={running || a.status === 'paused'} onClick={() => runNow(a)}>Run now</button>
+                        <button style={{ ...btn, flex: 1, padding: '9px 12px', fontSize: 'var(--fs-md)' }} onClick={() => openDetail(a)}>Manage</button>
                       </div>
                     </div>
                   ))}
@@ -433,7 +433,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               ) : (
               <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 640 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-md)', minWidth: 640 }}>
                     <thead>
                       <tr>
                         <th style={th}>Agent</th>
@@ -452,19 +452,19 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="4.5" y="8" width="15" height="11" rx="3.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3.3" r="1.1" fill="currentColor" stroke="none"/><path d="M2.5 12.5v3M21.5 12.5v3M9.2 12.8v1.8M14.8 12.8v1.8"/></svg>
                               </div>
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</div>
-                                <div title={a.goal} style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 440 }}>{a.goal}</div>
+                                <div style={{ fontWeight: 700, fontSize: 'var(--fs-lg)', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</div>
+                                <div title={a.goal} style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 440 }}>{a.goal}</div>
                               </div>
                             </div>
                           </td>
                           <td style={td}>
-                            <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 99, whiteSpace: 'nowrap', background: a.status === 'active' ? 'var(--green-bg, #ecfdf5)' : 'var(--bg3)', color: a.status === 'active' ? 'var(--green-t, #0a8f5b)' : 'var(--text2)' }}>{a.status === 'active' ? 'Active' : 'Paused'}</span>
+                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, padding: '3px 9px', borderRadius: 99, whiteSpace: 'nowrap', background: a.status === 'active' ? 'var(--green-bg, #ecfdf5)' : 'var(--bg3)', color: a.status === 'active' ? 'var(--green-t, #0a8f5b)' : 'var(--text2)' }}>{a.status === 'active' ? 'Active' : 'Paused'}</span>
                           </td>
                           <td style={{ ...td, color: 'var(--text2)', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>{a.trigger_type}</td>
                           <td style={{ ...td, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{asArr(a.sources).length > 0 ? <span title="scoped to specific sources">📌 {asArr(a.sources).length} scoped</span> : <span style={{ color: 'var(--text3)' }}>All</span>}</td>
                           <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                            <button style={{ ...btnPri, padding: '6px 11px', fontSize: 12, marginRight: 6 }} disabled={running || a.status === 'paused'} onClick={() => runNow(a)}>Run now</button>
-                            <button style={{ ...btn, padding: '6px 11px', fontSize: 12 }} onClick={() => openDetail(a)}>Manage</button>
+                            <button style={{ ...btnPri, padding: '6px 11px', fontSize: 'var(--fs-sm)', marginRight: 6 }} disabled={running || a.status === 'paused'} onClick={() => runNow(a)}>Run now</button>
+                            <button style={{ ...btn, padding: '6px 11px', fontSize: 'var(--fs-sm)' }} onClick={() => openDetail(a)}>Manage</button>
                           </td>
                         </tr>
                       ))}
@@ -476,7 +476,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               {pageCount > 1 && (
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 20 }}>
                   <button style={{ ...btn, width: 36, height: 36, padding: 0 }} disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹</button>
-                  <span style={{ fontSize: 12.5, color: 'var(--text2)', fontWeight: 600, minWidth: 96, textAlign: 'center' }}>Page {page + 1} of {pageCount}</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', fontWeight: 600, minWidth: 96, textAlign: 'center' }}>Page {page + 1} of {pageCount}</span>
                   <button style={{ ...btn, width: 36, height: 36, padding: 0 }} disabled={page >= pageCount - 1} onClick={() => setPage(p => p + 1)}>›</button>
                 </div>
               )}
@@ -489,16 +489,16 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 16 }}>
           <div style={{ ...card, padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ fontSize: 17, fontWeight: 700 }}>{draft.id ? 'Edit agent' : 'New agent'}</div>
-              <button style={{ ...btn, marginLeft: 'auto', padding: '6px 12px', fontSize: 12 }} onClick={() => setView('agents')}>Cancel</button>
+              <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 700 }}>{draft.id ? 'Edit agent' : 'New agent'}</div>
+              <button style={{ ...btn, marginLeft: 'auto', padding: '6px 12px', fontSize: 'var(--fs-sm)' }} onClick={() => setView('agents')}>Cancel</button>
             </div>
             <div><label style={lbl}>Name</label><input style={inp} value={draft.name} placeholder="Downtime RCA" onChange={e => setDraft({ ...draft, name: e.target.value })} /></div>
             <div>
               <label style={lbl}>Goal — describe the task in plain English</label>
               <textarea style={{ ...inp, minHeight: 92, resize: 'vertical', lineHeight: 1.5 }} value={draft.goal} placeholder="e.g. Each morning, find the machine with the worst OEE on the previous shift and the most likely reason from the downtime data." onChange={e => setDraft({ ...draft, goal: e.target.value })} />
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 9 }}>
-                <button style={{ ...btn, padding: '7px 13px', fontSize: 12.5 }} disabled={suggesting || !draft.goal.trim()} onClick={doSuggest}>{suggesting ? 'Thinking…' : withIcon(<IconIdea />, 'Suggest config')}</button>
-                {rationale && <span style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.4 }}>{rationale}</span>}
+                <button style={{ ...btn, padding: '7px 13px', fontSize: 'var(--fs-sm)' }} disabled={suggesting || !draft.goal.trim()} onClick={doSuggest}>{suggesting ? 'Thinking…' : withIcon(<IconIdea />, 'Suggest config')}</button>
+                {rationale && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.4 }}>{rationale}</span>}
               </div>
             </div>
 
@@ -510,25 +510,25 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                   return (
                     <button key={t.id} onClick={() => setDraft({ ...draft, tools: on ? draft.tools.filter(x => x !== t.id) : [...draft.tools, t.id] })}
                       title={t.w ? 'Write action — needs approval at run time' : t.se ? 'Side-effect tool' : ''}
-                      style={{ border: '1px solid ' + (on ? 'transparent' : 'var(--border2)'), background: on ? (t.w ? 'var(--amber-t,#b45309)' : 'var(--accent-bg,#2f6df6)') : 'var(--surface)', color: on ? (t.w ? '#fff' : 'var(--accent-fg,#fff)') : 'var(--text2)', fontSize: 12, fontWeight: 600, padding: '5px 10px', borderRadius: 8, cursor: 'pointer', fontFamily: 'var(--font-mono)' }}>
+                      style={{ border: '1px solid ' + (on ? 'transparent' : 'var(--border2)'), background: on ? (t.w ? 'var(--amber-t,#b45309)' : 'var(--accent-bg,#2f6df6)') : 'var(--surface)', color: on ? (t.w ? '#fff' : 'var(--accent-fg,#fff)') : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '5px 10px', borderRadius: 8, cursor: 'pointer', fontFamily: 'var(--font-mono)' }}>
                       {t.w ? '✎ ' : ''}{t.id === 'query_airbyte' ? 'query_connectors' : t.id}
                     </button>
                   )
                 })}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 7 }}>Leave as the defaults and the agent discovers its own data source. ✎ = write action (held for approval).</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 7 }}>Leave as the defaults and the agent discovers its own data source. ✎ = write action (held for approval).</div>
             </div>
 
             <div>
               <label style={lbl}>Guardrails (safe stops)</label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 10 }}>
                 {([['max_steps', 'Max steps'], ['max_tool_calls', 'Max tool calls'], ['max_minutes', 'Max minutes'], ['max_cost_usd', 'Max cost $']] as const).map(([k, l]) => (
-                  <div key={k}><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>{l}</label><input type="number" step={k === 'max_cost_usd' ? '0.1' : '1'} style={inp} value={draft.guardrails[k]} onChange={e => setDraft({ ...draft, guardrails: { ...draft.guardrails, [k]: Number(e.target.value) } })} /></div>
+                  <div key={k}><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>{l}</label><input type="number" step={k === 'max_cost_usd' ? '0.1' : '1'} style={inp} value={draft.guardrails[k]} onChange={e => setDraft({ ...draft, guardrails: { ...draft.guardrails, [k]: Number(e.target.value) } })} /></div>
                 ))}
               </div>
               <div style={{ display: 'flex', gap: 16, marginTop: 10, flexWrap: 'wrap' }}>
                 {([['read_only', 'Read-only'], ['approve_writes', 'Approve writes'], ['no_progress', 'Loop guard']] as const).map(([k, l]) => (
-                  <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--text2)', cursor: 'pointer' }}>
+                  <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 'var(--fs-md)', color: 'var(--text2)', cursor: 'pointer' }}>
                     <input type="checkbox" checked={draft.guardrails[k]} onChange={e => setDraft({ ...draft, guardrails: { ...draft.guardrails, [k]: e.target.checked } })} />{l}
                   </label>
                 ))}
@@ -538,9 +538,9 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
             <div>
               <label style={lbl}>Data source scope <span style={{ textTransform: 'none', fontWeight: 400, color: 'var(--text3)' }}>— optional; empty = auto-discover</span></label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-                {conns.length === 0 && apiSvcs.length === 0 && mcpConns.length === 0 ? <span style={{ fontSize: 12, color: 'var(--text3)' }}>No data sources configured.</span> : [...conns.map(c => ({ id: c.id, label: c.label })), ...apiSvcs, ...mcpConns].map(c => {
+                {conns.length === 0 && apiSvcs.length === 0 && mcpConns.length === 0 ? <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>No data sources configured.</span> : [...conns.map(c => ({ id: c.id, label: c.label })), ...apiSvcs, ...mcpConns].map(c => {
                   const on = draft.sources.includes(c.id)
-                  return <button key={c.id} onClick={() => setDraft({ ...draft, sources: on ? draft.sources.filter(x => x !== c.id) : [...draft.sources, c.id] })} style={{ border: '1px solid ' + (on ? 'transparent' : 'var(--border2)'), background: on ? 'var(--accent-bg,#2f6df6)' : 'var(--surface)', color: on ? 'var(--accent-fg,#fff)' : 'var(--text2)', fontSize: 12, fontWeight: 600, padding: '5px 10px', borderRadius: 8, cursor: 'pointer' }}>{on ? '📌 ' : ''}{c.label}</button>
+                  return <button key={c.id} onClick={() => setDraft({ ...draft, sources: on ? draft.sources.filter(x => x !== c.id) : [...draft.sources, c.id] })} style={{ border: '1px solid ' + (on ? 'transparent' : 'var(--border2)'), background: on ? 'var(--accent-bg,#2f6df6)' : 'var(--surface)', color: on ? 'var(--accent-fg,#fff)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '5px 10px', borderRadius: 8, cursor: 'pointer' }}>{on ? '📌 ' : ''}{c.label}</button>
                 })}
               </div>
             </div>
@@ -550,26 +550,26 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>
                 {customTools.filter(t => t.enabled).map(t => {
                   const on = draft.custom_tool_ids.includes(t.id)
-                  return <button key={t.id} title={`${t.method} ${t.url_template}`} onClick={() => setDraft({ ...draft, custom_tool_ids: on ? draft.custom_tool_ids.filter(x => x !== t.id) : [...draft.custom_tool_ids, t.id] })} style={{ border: '1px solid ' + (on ? 'transparent' : 'var(--border2)'), background: on ? 'var(--accent-bg,#2f6df6)' : 'var(--surface)', color: on ? 'var(--accent-fg,#fff)' : 'var(--text2)', fontSize: 12, fontWeight: 600, padding: '5px 10px', borderRadius: 8, cursor: 'pointer' }}>{on ? '✓ ' : ''}{t.name}{t.read_only ? '' : ' ⚠'}</button>
+                  return <button key={t.id} title={`${t.method} ${t.url_template}`} onClick={() => setDraft({ ...draft, custom_tool_ids: on ? draft.custom_tool_ids.filter(x => x !== t.id) : [...draft.custom_tool_ids, t.id] })} style={{ border: '1px solid ' + (on ? 'transparent' : 'var(--border2)'), background: on ? 'var(--accent-bg,#2f6df6)' : 'var(--surface)', color: on ? 'var(--accent-fg,#fff)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '5px 10px', borderRadius: 8, cursor: 'pointer' }}>{on ? '✓ ' : ''}{t.name}{t.read_only ? '' : ' ⚠'}</button>
                 })}
-                <button style={{ ...btn, padding: '5px 10px', fontSize: 12 }} onClick={() => setCtForm({ ...ctForm, open: !ctForm.open })}>{ctForm.open ? '× Cancel' : '+ New tool'}</button>
+                <button style={{ ...btn, padding: '5px 10px', fontSize: 'var(--fs-sm)' }} onClick={() => setCtForm({ ...ctForm, open: !ctForm.open })}>{ctForm.open ? '× Cancel' : '+ New tool'}</button>
               </div>
               {ctForm.open && (
                 <div style={{ marginTop: 10, padding: 12, border: '1px solid var(--border)', borderRadius: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, alignItems: 'end' }}>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Name (slug)</label><input value={ctForm.name} onChange={e => setCtForm({ ...ctForm, name: e.target.value })} placeholder="weather_lookup" style={inp} /></div>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Method</label><select value={ctForm.method} onChange={e => setCtForm({ ...ctForm, method: e.target.value === 'POST' ? 'POST' : 'GET' })} style={inp}><option>GET</option><option>POST</option></select></div>
-                  <div style={{ gridColumn: '1 / -1' }}><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>URL template</label><input value={ctForm.url_template} onChange={e => setCtForm({ ...ctForm, url_template: e.target.value })} placeholder="https://api.example.com/w/{city}" style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 11.5 }} /></div>
-                  <div style={{ gridColumn: '1 / -1' }}><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Description (tells the agent when to use it)</label><input value={ctForm.description} onChange={e => setCtForm({ ...ctForm, description: e.target.value })} placeholder="Look up current weather for a city" style={inp} /></div>
-                  <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Inputs (comma-sep, match {'{placeholders}'})</label><input value={ctForm.inputs} onChange={e => setCtForm({ ...ctForm, inputs: e.target.value })} placeholder="city" style={inp} /></div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)' }}><input type="checkbox" checked={ctForm.read_only} onChange={e => setCtForm({ ...ctForm, read_only: e.target.checked })} /> read-only</label>
+                  <div><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Name (slug)</label><input value={ctForm.name} onChange={e => setCtForm({ ...ctForm, name: e.target.value })} placeholder="weather_lookup" style={inp} /></div>
+                  <div><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Method</label><select value={ctForm.method} onChange={e => setCtForm({ ...ctForm, method: e.target.value === 'POST' ? 'POST' : 'GET' })} style={inp}><option>GET</option><option>POST</option></select></div>
+                  <div style={{ gridColumn: '1 / -1' }}><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>URL template</label><input value={ctForm.url_template} onChange={e => setCtForm({ ...ctForm, url_template: e.target.value })} placeholder="https://api.example.com/w/{city}" style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} /></div>
+                  <div style={{ gridColumn: '1 / -1' }}><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Description (tells the agent when to use it)</label><input value={ctForm.description} onChange={e => setCtForm({ ...ctForm, description: e.target.value })} placeholder="Look up current weather for a city" style={inp} /></div>
+                  <div><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Inputs (comma-sep, match {'{placeholders}'})</label><input value={ctForm.inputs} onChange={e => setCtForm({ ...ctForm, inputs: e.target.value })} placeholder="city" style={inp} /></div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}><input type="checkbox" checked={ctForm.read_only} onChange={e => setCtForm({ ...ctForm, read_only: e.target.checked })} /> read-only</label>
                   <button style={btnPri} disabled={!ctForm.name.trim() || !ctForm.url_template.trim()} onClick={createCustomTool}>Register & attach</button>
-                  {ctMsg && <span style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--red-t,#dc2626)' }}>{ctMsg}</span>}
+                  {ctMsg && <span style={{ gridColumn: '1 / -1', fontSize: 'var(--fs-sm)', color: 'var(--red-t,#dc2626)' }}>{ctMsg}</span>}
                 </div>
               )}
             </div>
 
             <div>
-              <button style={{ ...btn, padding: '4px 0', border: 'none', background: 'none', color: 'var(--text3)', fontSize: 12, cursor: 'pointer' }} onClick={() => setShowAdv(s => !s)}>{showAdv ? '▾' : '▸'} Learnings (knowledge carried into every run)</button>
+              <button style={{ ...btn, padding: '4px 0', border: 'none', background: 'none', color: 'var(--text3)', fontSize: 'var(--fs-sm)', cursor: 'pointer' }} onClick={() => setShowAdv(s => !s)}>{showAdv ? '▾' : '▸'} Learnings (knowledge carried into every run)</button>
               {showAdv && <textarea style={{ ...inp, minHeight: 64, resize: 'vertical', marginTop: 6 }} value={draft.learnings} placeholder="Human-approved notes injected into the prompt, e.g. known-good queries or resolved source names." onChange={e => setDraft({ ...draft, learnings: e.target.value })} />}
             </div>
 
@@ -578,21 +578,21 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 10, width: 'fit-content' }}>
                 {(['single', 'orchestrated'] as const).map(m => (
                   <button key={m} onClick={() => setDraft({ ...draft, execution: m })}
-                    style={{ border: '1px solid ' + (draft.execution === m ? 'var(--border)' : 'transparent'), background: draft.execution === m ? 'var(--surface)' : 'transparent', color: draft.execution === m ? 'var(--text)' : 'var(--text2)', fontSize: 12.5, fontWeight: 600, padding: '7px 16px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>{m === 'single' ? 'Single agent' : 'Orchestrated (parallel sub-agents)'}</button>
+                    style={{ border: '1px solid ' + (draft.execution === m ? 'var(--border)' : 'transparent'), background: draft.execution === m ? 'var(--surface)' : 'transparent', color: draft.execution === m ? 'var(--text)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '7px 16px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>{m === 'single' ? 'Single agent' : 'Orchestrated (parallel sub-agents)'}</button>
                 ))}
               </div>
               {draft.execution === 'orchestrated' ? (
                 <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <label style={{ ...lbl, fontSize: 11, margin: 0 }}>Max sub-agents</label>
+                  <label style={{ ...lbl, fontSize: 'var(--fs-xs)', margin: 0 }}>Max sub-agents</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <button style={{ ...btn, padding: '2px 10px' }} onClick={() => setDraft({ ...draft, max_subagents: Math.max(1, draft.max_subagents - 1) })}>−</button>
                     <span style={{ minWidth: 20, textAlign: 'center', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{draft.max_subagents}</span>
                     <button style={{ ...btn, padding: '2px 10px' }} onClick={() => setDraft({ ...draft, max_subagents: Math.min(8, draft.max_subagents + 1) })}>+</button>
                   </div>
-                  <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>The agent plans, runs up to {draft.max_subagents} read-only sub-agents in parallel, and synthesises one answer. All sub-agents share this agent&rsquo;s guardrails as a single fleet budget (steps, tool calls, cost, time) — not per sub-agent.</span>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>The agent plans, runs up to {draft.max_subagents} read-only sub-agents in parallel, and synthesises one answer. All sub-agents share this agent&rsquo;s guardrails as a single fleet budget (steps, tool calls, cost, time) — not per sub-agent.</span>
                 </div>
               ) : (
-                <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 8 }}>One reasoning loop. Best for focused goals; can take write actions (with approval).</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 8 }}>One reasoning loop. Best for focused goals; can take write actions (with approval).</div>
               )}
             </div>
 
@@ -601,7 +601,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 10, width: 'fit-content' }}>
                 {(['manual', 'schedule', 'event'] as const).map(t => (
                   <button key={t} onClick={() => setDraft({ ...draft, trigger_type: t, schedule: t === 'schedule' ? (draft.schedule || cronFrom(schedFreq, schedTime, schedDow)) : draft.schedule })}
-                    style={{ border: '1px solid ' + (draft.trigger_type === t ? 'var(--border)' : 'transparent'), background: draft.trigger_type === t ? 'var(--surface)' : 'transparent', color: draft.trigger_type === t ? 'var(--text)' : 'var(--text2)', fontSize: 12.5, fontWeight: 600, padding: '7px 16px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>{t === 'manual' ? 'Manual' : t === 'schedule' ? 'Scheduled' : 'On event'}</button>
+                    style={{ border: '1px solid ' + (draft.trigger_type === t ? 'var(--border)' : 'transparent'), background: draft.trigger_type === t ? 'var(--surface)' : 'transparent', color: draft.trigger_type === t ? 'var(--text)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '7px 16px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }}>{t === 'manual' ? 'Manual' : t === 'schedule' ? 'Scheduled' : 'On event'}</button>
                 ))}
               </div>
               {draft.trigger_type === 'event' && (() => {
@@ -610,7 +610,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                 const isMcp = ev.source_type === 'mcp'
                 const tools = trigTools && trigTools.id === ev.source_id ? trigTools : null
                 const tool = tools?.tools.find(t => t.name === ev.tool_name)
-                const small = { ...lbl, fontSize: 10, marginBottom: 4 }
+                const small = { ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }
                 return (
                 <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
                   <div style={{ gridColumn: '1 / -1' }}>
@@ -625,7 +625,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                   {!isMcp && (
                     <div style={{ gridColumn: '1 / -1' }}>
                       <label style={small}>Query (returns the value to watch)</label>
-                      <input value={ev.query} onChange={e => setEv({ query: e.target.value })} placeholder="SELECT oee_pct FROM production_logs ORDER BY shift_date DESC LIMIT 1" style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 11.5 }} />
+                      <input value={ev.query} onChange={e => setEv({ query: e.target.value })} placeholder="SELECT oee_pct FROM production_logs ORDER BY shift_date DESC LIMIT 1" style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} />
                     </div>
                   )}
                   {isMcp && ev.source_id && (<>
@@ -635,21 +635,21 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                         <option value="">{!tools ? 'Loading tools…' : tools.error ? 'Could not load tools' : tools.tools.length ? 'Select a tool…' : 'No tool is allowed without approval'}</option>
                         {(tools?.tools || []).map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
                       </select>
-                      {tools?.error && <div style={{ fontSize: 11.5, color: 'var(--red-t)', marginTop: 4 }}>{tools.error}</div>}
-                      {tool && <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 4 }}>{tool.description}</div>}
-                      {tools && tools.blocked.length > 0 && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Only tools allowed without approval can trigger an agent ({tools.blocked.length} other tool{tools.blocked.length === 1 ? '' : 's'} need approval or are blocked).</div>}
+                      {tools?.error && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--red-t)', marginTop: 4 }}>{tools.error}</div>}
+                      {tool && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>{tool.description}</div>}
+                      {tools && tools.blocked.length > 0 && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>Only tools allowed without approval can trigger an agent ({tools.blocked.length} other tool{tools.blocked.length === 1 ? '' : 's'} need approval or are blocked).</div>}
                     </div>
                     <div style={{ gridColumn: '1 / -1' }}>
                       <label style={small}>Tool arguments (JSON)</label>
                       <textarea value={ev.args} onChange={e => setEv({ args: e.target.value })} rows={2} spellCheck={false}
                         placeholder={'{"object": "workorders", "filters": {"worktype": "EM", "status": "WAPPR"}, "order": "-reportdate", "limit": 50}'}
-                        style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 11.5, resize: 'vertical' }} />
-                      {tool && tool.args.length > 0 && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Arguments: {tool.args.map(a => `${a.name}${a.required ? '*' : ''} (${a.type})`).join(', ')}</div>}
+                        style={{ ...inp, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', resize: 'vertical' }} />
+                      {tool && tool.args.length > 0 && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>Arguments: {tool.args.map(a => `${a.name}${a.required ? '*' : ''} (${a.type})`).join(', ')}</div>}
                     </div>
                     <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 4, padding: 4, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', width: 'fit-content' }}>
                       {(['new_items', 'threshold'] as const).map(m => (
                         <button key={m} type="button" onClick={() => setEv({ mode: m })}
-                          style={{ border: '1px solid ' + (ev.mode === m ? 'var(--border)' : 'transparent'), background: ev.mode === m ? 'var(--surface)' : 'transparent', color: ev.mode === m ? 'var(--text)' : 'var(--text2)', fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                          style={{ border: '1px solid ' + (ev.mode === m ? 'var(--border)' : 'transparent'), background: ev.mode === m ? 'var(--surface)' : 'transparent', color: ev.mode === m ? 'var(--text)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 600, padding: '6px 12px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontFamily: 'inherit' }}>
                           {m === 'new_items' ? 'A new record appears' : 'A value crosses a limit'}</button>
                       ))}
                     </div>
@@ -669,7 +669,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                     <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 }}>
                       <div><button type="button" style={btn} disabled={trigTesting} onClick={() => testTrigger(ev)}>{trigTesting ? 'Checking…' : 'Check now'}</button></div>
                       {trigTest && (
-                        <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: trigTest.ok ? 'var(--bg3)' : 'var(--red-bg)', color: trigTest.ok ? 'var(--text2)' : 'var(--red-t)' }}>
+                        <div style={{ fontSize: 'var(--fs-sm)', padding: '8px 10px', borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: trigTest.ok ? 'var(--bg3)' : 'var(--red-bg)', color: trigTest.ok ? 'var(--text2)' : 'var(--red-t)' }}>
                           {!trigTest.ok ? trigTest.error : ev.mode === 'new_items'
                             ? <>The tool returned {trigTest.rows} record{trigTest.rows === 1 ? '' : 's'}{ev.key_field ? <>; {trigTest.key_count || 0} with a <b>{ev.key_field}</b>{trigTest.keys?.length ? ` (e.g. ${trigTest.keys.slice(0, 5).join(', ')})` : ''}.{trigTest.key_count ? ' These become the starting point: the agent runs when a record that is not among them appears.' : ''}</> : '. Pick the field that identifies a record.'}{!trigTest.key_count && ev.key_field && trigTest.rows ? <> No record has that field{trigTest.fields?.length ? ` (fields: ${trigTest.fields.slice(0, 12).join(', ')})` : ''}.</> : null}</>
                             : <>The tool returned {trigTest.rows} row{trigTest.rows === 1 ? '' : 's'}; the condition is <b>{trigTest.met ? 'true' : 'false'}</b> now{trigTest.value != null ? ` (value ${JSON.stringify(trigTest.value)})` : ''}.{!trigTest.met && trigTest.value == null && trigTest.fields?.length ? ` Fields: ${trigTest.fields.slice(0, 12).join(', ')}.` : ''}</>}
@@ -678,7 +678,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                       )}
                     </div>
                   )}
-                  <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'var(--text3)' }}>
+                  <div style={{ gridColumn: '1 / -1', fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                     {isMcp && ev.mode === 'new_items'
                       ? <>Checked every minute. The first check only notes the records already there; after that the agent runs once for each check that finds records it has not seen, and gets those records. Cooldown spaces runs out; records that arrive meanwhile wait for the next run.</>
                       : <>Checked every minute. Fires once when <b>{ev.field || 'the value'} {ev.op} {ev.value || '…'}</b> becomes true (not every minute it stays true); re-arms when it goes back to normal. Cooldown prevents rapid re-fires.</>}
@@ -689,21 +689,21 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               {draft.trigger_type === 'schedule' && (
                 <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 10 }}>
                   <div>
-                    <label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Frequency</label>
+                    <label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Frequency</label>
                     <select value={schedFreq} onChange={e => { setSchedFreq(e.target.value); setDraft({ ...draft, schedule: cronFrom(e.target.value, schedTime, schedDow) }) }} style={inp}>
                       <option value="hourly">Every hour</option><option value="daily">Every day</option><option value="weekdays">Every weekday</option><option value="weekly">Every week</option>
                     </select>
                   </div>
                   {schedFreq !== 'hourly' && (
-                    <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Time</label><input type="time" value={schedTime} onChange={e => { setSchedTime(e.target.value); setDraft({ ...draft, schedule: cronFrom(schedFreq, e.target.value, schedDow) }) }} style={inp} /></div>
+                    <div><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Time</label><input type="time" value={schedTime} onChange={e => { setSchedTime(e.target.value); setDraft({ ...draft, schedule: cronFrom(schedFreq, e.target.value, schedDow) }) }} style={inp} /></div>
                   )}
                   {schedFreq === 'weekly' && (
-                    <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Day</label><select value={schedDow} onChange={e => { setSchedDow(e.target.value); setDraft({ ...draft, schedule: cronFrom(schedFreq, schedTime, e.target.value) }) }} style={inp}>{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => <option key={i} value={String(i)}>{d}</option>)}</select></div>
+                    <div><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Day</label><select value={schedDow} onChange={e => { setSchedDow(e.target.value); setDraft({ ...draft, schedule: cronFrom(schedFreq, schedTime, e.target.value) }) }} style={inp}>{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => <option key={i} value={String(i)}>{d}</option>)}</select></div>
                   )}
                   <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Cron expression (advanced)</label>
+                    <label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Cron expression (advanced)</label>
                     <input value={draft.schedule} onChange={e => setDraft({ ...draft, schedule: e.target.value })} placeholder="0 8 * * *" style={{ ...inp, fontFamily: 'var(--font-mono)' }} />
-                    <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 5 }}>{draft.schedule ? `Runs ${describeCron(draft.schedule)} · server time zone.` : 'Set a schedule above.'}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 5 }}>{draft.schedule ? `Runs ${describeCron(draft.schedule)} · server time zone.` : 'Set a schedule above.'}</div>
                   </div>
                 </div>
               )}
@@ -712,25 +712,25 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: 16 }}>
               <button style={btn} disabled={previewing || !draft.goal.trim()} onClick={() => doPreview(draft)}>{previewing ? 'Testing…' : '▶ Test run'}</button>
               <button style={btnPri} disabled={saving} onClick={() => publish(draft)}>{saving ? 'Saving…' : draft.id ? 'Save changes' : 'Publish agent'}</button>
-              {msg && <span style={{ fontSize: 12.5, color: 'var(--red-t,#dc2626)' }}>{msg}</span>}
-              <span style={{ fontSize: 11.5, color: 'var(--text3)', marginLeft: 'auto' }}>Test run never writes — read-only & side-effect tools excluded.</span>
+              {msg && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--red-t,#dc2626)' }}>{msg}</span>}
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginLeft: 'auto' }}>Test run never writes — read-only & side-effect tools excluded.</span>
             </div>
           </div>
 
           {(previewing || preview) && (
             <div style={card}>
               <div style={{ padding: 16, borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ fontSize: 14, fontWeight: 700 }}>Test run</div>
+                <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>Test run</div>
                 <span style={{ marginLeft: 'auto', ...statusPill(preview?.status, previewing) }}>{previewing ? 'Running…' : preview?.status}</span>
               </div>
               {preview?.evidence && (
-                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--text2)' }}>
+                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}>
                   <div style={{ marginBottom: 4 }}><b>Queries run:</b> {(preview.evidence.queries || []).length}</div>
                   <div style={{ color: 'var(--text3)' }}>{preview.evidence.note}</div>
                 </div>
               )}
               {previewing ? (
-                <div style={{ padding: 18, color: 'var(--text3)', fontSize: 13 }}>Running read-only against the live data layer…</div>
+                <div style={{ padding: 18, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Running read-only against the live data layer…</div>
               ) : (
                 <>
                   {preview?.result && <ResultBlock text={preview.result} />}
@@ -747,8 +747,8 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <button style={btn} onClick={() => setView('agents')}>‹ Back</button>
             <div>
-              <div style={{ fontSize: 18, fontWeight: 700 }}>{detail.name}</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
+              <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 700 }}>{detail.name}</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginTop: 2 }}>
                 {detail.execution === 'orchestrated' ? `Orchestrated · up to ${Number(detail.max_subagents) || 4} parallel sub-agents` : 'Single agent'}
                 {detail.trigger_type === 'schedule' && detail.schedule ? ` · scheduled, runs ${describeCron(String(detail.schedule))}` : ''}
                 {detail.trigger_type === 'event' ? (() => { const e = parseEventCondition(detail.event_condition); return e.source_type === 'mcp' && e.mode === 'new_items' ? ` · on event: new record (${e.key_field}) from ${e.tool_name}` : ` · on event: ${e.field || 'value'} ${e.op} ${e.value}` })() : ''}
@@ -760,23 +760,23 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
               <button style={btn} onClick={() => toggle(detail).then(() => setDetail({ ...detail, status: detail.status === 'active' ? 'paused' : 'active' }))}>{detail.status === 'active' ? 'Pause' : 'Resume'}</button>
             </div>
           </div>
-          {msg && <div style={{ ...card, padding: '10px 14px', fontSize: 13, color: 'var(--green-t,#0a8f5b)' }}>{msg}</div>}
+          {msg && <div style={{ ...card, padding: '10px 14px', fontSize: 'var(--fs-md)', color: 'var(--green-t,#0a8f5b)' }}>{msg}</div>}
 
           <div style={{ ...card, padding: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>Continuous evolution</div>
-              <button style={{ ...btn, marginLeft: 'auto', padding: '6px 12px', fontSize: 12.5 }} disabled={evolving} onClick={doEvolve}>{evolving ? 'Analysing runs…' : withIcon(<IconImprove />, 'Propose improvement')}</button>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>Continuous evolution</div>
+              <button style={{ ...btn, marginLeft: 'auto', padding: '6px 12px', fontSize: 'var(--fs-sm)' }} disabled={evolving} onClick={doEvolve}>{evolving ? 'Analysing runs…' : withIcon(<IconImprove />, 'Propose improvement')}</button>
             </div>
-            {!proposal && <div style={{ fontSize: 12.5, color: 'var(--text3)' }}>Reads recent runs + feedback and proposes a better version. Nothing is applied until you test and accept it.</div>}
+            {!proposal && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Reads recent runs + feedback and proposes a better version. Nothing is applied until you test and accept it.</div>}
             {proposal && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ fontSize: 13, color: 'var(--text2)' }}>{proposal.rationale}</div>
-                {proposal.changes.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.6 }}>{proposal.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+                <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)' }}>{proposal.rationale}</div>
+                {proposal.changes.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.6 }}>{proposal.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                   {([['Current', proposal.current], ['Proposed', proposal.proposed]] as const).map(([t, cfg]) => (
                     <div key={t} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, background: t === 'Proposed' ? 'var(--blue-bg,#eff6ff)' : 'var(--bg3)' }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 6 }}>{t}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 6 }}>{t}</div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', lineHeight: 1.5 }}>
                         <div><b>tools:</b> {((cfg.tools as string[]) || []).join(', ')}</div>
                         <div style={{ marginTop: 3 }}><b>guardrails:</b> {JSON.stringify((cfg.guardrails as Record<string, unknown>) || {}).replace(/[{}"]/g, '').slice(0, 120)}</div>
                         {String(cfg.learnings || '') && <div style={{ marginTop: 3 }}><b>learnings:</b> {String(cfg.learnings).slice(0, 140)}</div>}
@@ -791,7 +791,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                 {(previewing || preview) && (
                   <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
                     {previewing ? (
-                      <div style={{ padding: 14, color: 'var(--text3)', fontSize: 12.5 }}>Testing proposed config…</div>
+                      <div style={{ padding: 14, color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>Testing proposed config…</div>
                     ) : (
                       <>
                         <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)' }}><span style={statusPill(preview?.status)}>{preview?.status}</span></div>
@@ -807,53 +807,53 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
 
           <div style={card}>
             <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 14, fontWeight: 700 }}>Evals</span>
-              <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>Checks that measure the agent — run before trusting a change.</span>
-              <button style={{ ...btnPri, marginLeft: 'auto', padding: '6px 12px', fontSize: 12.5 }} disabled={evalBusy || evals.length === 0} onClick={runEvals}>{evalBusy ? 'Running…' : '▶ Run evals'}</button>
+              <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>Evals</span>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>Checks that measure the agent — run before trusting a change.</span>
+              <button style={{ ...btnPri, marginLeft: 'auto', padding: '6px 12px', fontSize: 'var(--fs-sm)' }} disabled={evalBusy || evals.length === 0} onClick={runEvals}>{evalBusy ? 'Running…' : '▶ Run evals'}</button>
             </div>
             {evalRun && (
-              <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--border)', background: 'var(--bg3)', fontSize: 12.5 }}>
+              <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--border)', background: 'var(--bg3)', fontSize: 'var(--fs-sm)' }}>
                 Suite score: <b>{Math.round(evalRun.suite.score * 100)}%</b> · {evalRun.suite.passed}/{evalRun.suite.total} passed
               </div>
             )}
-            {evals.length === 0 ? <div style={{ padding: 18, color: 'var(--text3)', fontSize: 13 }}>No checks yet. Add one below — e.g. expect the result to contain &ldquo;LATHE-01&rdquo;.</div> : evals.map(ev => {
+            {evals.length === 0 ? <div style={{ padding: 18, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>No checks yet. Add one below — e.g. expect the result to contain &ldquo;LATHE-01&rdquo;.</div> : evals.map(ev => {
               const exp = asArr(ev.expected_contains as string | string[])
               const ranCase = evalRun?.cases.find(c => c.id === ev.id)
               const pf = ranCase ? ranCase.score.passed : (ev.last_passed == null ? null : ev.last_passed === 1)
               return (
                 <div key={ev.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '11px 18px', borderBottom: '1px solid var(--border)' }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, width: 42, color: pf == null ? 'var(--text3)' : pf ? 'var(--green-t,#16a34a)' : 'var(--red-t,#dc2626)' }}>{pf == null ? '—' : pf ? 'PASS' : 'FAIL'}</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, width: 42, color: pf == null ? 'var(--text3)' : pf ? 'var(--green-t,#16a34a)' : 'var(--red-t,#dc2626)' }}>{pf == null ? '—' : pf ? 'PASS' : 'FAIL'}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{ev.name}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>
+                    <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>{ev.name}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 2 }}>
                       expects {exp.length ? exp.map(e => `“${e}”`).join(', ') : '(run success only)'}{ev.expect_status === 'any' ? '' : ' · must succeed'}
                       {ranCase && !ranCase.score.passed && ranCase.score.missing.length ? ` · missing: ${ranCase.score.missing.join(', ')}` : ''}
                     </div>
                   </div>
-                  <button style={{ ...btn, padding: '4px 9px', fontSize: 11.5 }} onClick={() => delEval(ev.id)}>Remove</button>
+                  <button style={{ ...btn, padding: '4px 9px', fontSize: 'var(--fs-xs)' }} onClick={() => delEval(ev.id)}>Remove</button>
                 </div>
               )
             })}
             <div style={{ padding: '12px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, alignItems: 'end' }}>
-              <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Check name</label><input value={evalForm.name} onChange={e => setEvalForm({ ...evalForm, name: e.target.value })} placeholder="Names the worst machine" style={inp} /></div>
-              <div><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Result must contain (comma-sep)</label><input value={evalForm.expected} onChange={e => setEvalForm({ ...evalForm, expected: e.target.value })} placeholder="LATHE-01, OEE" style={inp} /></div>
-              <div style={{ gridColumn: '1 / -1' }}><label style={{ ...lbl, fontSize: 10, marginBottom: 4 }}>Prompt override (optional — blank uses the agent goal)</label><input value={evalForm.input} onChange={e => setEvalForm({ ...evalForm, input: e.target.value })} placeholder="(use goal)" style={inp} /></div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)' }}><input type="checkbox" checked={evalForm.expectSucceed} onChange={e => setEvalForm({ ...evalForm, expectSucceed: e.target.checked })} /> must succeed</label>
+              <div><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Check name</label><input value={evalForm.name} onChange={e => setEvalForm({ ...evalForm, name: e.target.value })} placeholder="Names the worst machine" style={inp} /></div>
+              <div><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Result must contain (comma-sep)</label><input value={evalForm.expected} onChange={e => setEvalForm({ ...evalForm, expected: e.target.value })} placeholder="LATHE-01, OEE" style={inp} /></div>
+              <div style={{ gridColumn: '1 / -1' }}><label style={{ ...lbl, fontSize: 'var(--fs-2xs)', marginBottom: 4 }}>Prompt override (optional — blank uses the agent goal)</label><input value={evalForm.input} onChange={e => setEvalForm({ ...evalForm, input: e.target.value })} placeholder="(use goal)" style={inp} /></div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-sm)', color: 'var(--text2)' }}><input type="checkbox" checked={evalForm.expectSucceed} onChange={e => setEvalForm({ ...evalForm, expectSucceed: e.target.checked })} /> must succeed</label>
               <button style={btn} disabled={!evalForm.name.trim()} onClick={addEval}>+ Add check</button>
             </div>
           </div>
 
           <div style={card}>
-            <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', fontSize: 14, fontWeight: 700 }}>Version history</div>
-            {versions.length === 0 ? <div style={{ padding: 18, color: 'var(--text3)', fontSize: 13 }}>No versions.</div> : versions.map((v, i) => (
+            <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-lg)', fontWeight: 700 }}>Version history</div>
+            {versions.length === 0 ? <div style={{ padding: 18, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>No versions.</div> : versions.map((v, i) => (
               <div key={v.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', borderBottom: '1px solid var(--border)' }}>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, fontWeight: 700, width: 34 }}>v{v.version}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', fontWeight: 700, width: 34 }}>v{v.version}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>{v.note || '—'}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text3)' }}>{v.created_at}</div>
+                  <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>{v.note || '—'}</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{v.created_at}</div>
                 </div>
-                <span style={{ fontSize: 10.5, fontWeight: 700, padding: '3px 8px', borderRadius: 99, background: v.source === 'ai-proposed-accepted' ? 'var(--blue-bg,#eff6ff)' : v.source === 'rollback' ? 'var(--amber-bg,#fffbeb)' : 'var(--bg3)', color: v.source === 'ai-proposed-accepted' ? 'var(--blue-t,#2563eb)' : v.source === 'rollback' ? 'var(--amber-t,#b45309)' : 'var(--text2)' }}>{v.source}</span>
-                {i !== 0 && <button style={{ ...btn, padding: '5px 10px', fontSize: 12 }} onClick={() => rollback(v.version)}>Roll back</button>}
+                <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, padding: '3px 8px', borderRadius: 99, background: v.source === 'ai-proposed-accepted' ? 'var(--blue-bg,#eff6ff)' : v.source === 'rollback' ? 'var(--amber-bg,#fffbeb)' : 'var(--bg3)', color: v.source === 'ai-proposed-accepted' ? 'var(--blue-t,#2563eb)' : v.source === 'rollback' ? 'var(--amber-t,#b45309)' : 'var(--text2)' }}>{v.source}</span>
+                {i !== 0 && <button style={{ ...btn, padding: '5px 10px', fontSize: 'var(--fs-sm)' }} onClick={() => rollback(v.version)}>Roll back</button>}
               </div>
             ))}
           </div>
@@ -863,14 +863,14 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
       {view === 'run' && (
         <div style={card}>
           <div style={{ padding: 18, borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>{run?.agent || 'Run'}</div>
+            <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 700 }}>{run?.agent || 'Run'}</div>
             <span style={{ marginLeft: 'auto', ...statusPill(run?.status, running) }}>{running ? 'Running…' : run?.status === 'paused_for_approval' ? 'Paused · approval' : run?.status || '—'}{run?.stop && run.status !== 'succeeded' && !running ? ` · ${run.stop}` : ''}</span>
           </div>
           {running ? (
             <div style={{ padding: 22 }}>
               {live && live.execution === 'orchestrated' && live.plan.length > 0 ? (
                 <div>
-                  <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 12 }}>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text2)', marginBottom: 12 }}>
                     {live.phase === 'synthesizing' ? 'Synthesising the final answer from sub-agent findings…' : `Lead agent running ${live.plan.length} sub-agents in parallel…`}
                     <span style={{ color: 'var(--text3)' }}> · {live.toolCount} tool calls</span>
                   </div>
@@ -879,8 +879,8 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                       <div key={s.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)' }}>
                         <span style={{ width: 8, height: 8, borderRadius: 99, marginTop: 5, flexShrink: 0, background: s.status === 'done' ? (s.error ? 'var(--red-t,#dc2626)' : 'var(--green-t,#16a34a)') : s.status === 'running' ? 'var(--accent-bg,#2563eb)' : 'var(--text3)', animation: s.status === 'running' ? 'pulse 1.2s ease-in-out infinite' : 'none' }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600 }}>{s.title}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>
+                          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>{s.title}</div>
+                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 2 }}>
                             {s.status === 'done' ? (s.error ? `stopped · ${s.error}` : (s.summary || 'done').slice(0, 160)) : s.status === 'running' ? (s.tool ? `running · ${s.tool}` : 'running…') : 'queued'}
                           </div>
                         </div>
@@ -889,7 +889,7 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
                   </div>
                 </div>
               ) : (
-                <div style={{ color: 'var(--text3)', fontSize: 13.5 }}>
+                <div style={{ color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>
                   {live?.phase === 'synthesizing' ? 'Synthesising…' : 'Running the agent against the live data layer…'}
                   {live && live.toolCount > 0 ? <span> · {live.toolCount} tool calls{live.lead ? ` · ${live.lead}` : ''}</span> : null}
                 </div>
@@ -906,12 +906,12 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
             <button style={btn} onClick={() => setView('agents')}>Back to agents</button>
             {run && !running && run.runId && (
               <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--text3)' }}>Was this useful?</span>
+                <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Was this useful?</span>
                 <button style={{ ...btn, padding: '5px 10px', background: fed === 1 ? 'var(--green-bg,#ecfdf5)' : 'var(--surface)' }} onClick={() => sendFeedback(1)}>👍</button>
                 <button style={{ ...btn, padding: '5px 10px', background: fed === -1 ? 'var(--red-bg,#fef2f2)' : 'var(--surface)' }} onClick={() => sendFeedback(-1)}>👎</button>
               </span>
             )}
-            {run && !running && <span style={{ fontSize: 11.5, color: 'var(--text3)', marginLeft: 'auto' }}>{run.steps.length} steps</span>}
+            {run && !running && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginLeft: 'auto' }}>{run.steps.length} steps</span>}
           </div>
         </div>
       )}
@@ -921,18 +921,18 @@ export default function AgentsPage({ user }: { user: SessionUser }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))', gap: 12, marginBottom: 22 }}>
             {[['Runs', String(stats?.total ?? '—')], ['Success', stats?.success_rate != null ? stats.success_rate + '%' : '—'], ['Pending approval', String(stats?.pending_approval ?? '—')]].map(([l, v]) => (
               <div key={l} style={{ ...card, padding: '14px 16px' }}>
-                <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: '-.02em' }}>{v}</div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginTop: 2 }}>{l}</div>
+                <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 700, letterSpacing: '-.02em' }}>{v}</div>
+                <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text2)', marginTop: 2 }}>{l}</div>
               </div>
             ))}
           </div>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', margin: '0 2px 10px' }}>Recent runs</div>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--text3)', margin: '0 2px 10px' }}>Recent runs</div>
           <div style={card}>
             {runs.length === 0 ? <div style={{ padding: 24, color: 'var(--text3)' }}>No runs yet — run an agent from the Agents tab.</div> : runs.map(r => (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 18px', borderBottom: '1px solid var(--border)' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>{r.agent_name || 'Agent'}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.stop_reason || r.result?.slice(0, 80)}</div>
+                  <div style={{ fontWeight: 600, fontSize: 'var(--fs-md)' }}>{r.agent_name || 'Agent'}</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.stop_reason || r.result?.slice(0, 80)}</div>
                 </div>
                 <span style={statusPill(r.status)}>{r.status}</span>
               </div>

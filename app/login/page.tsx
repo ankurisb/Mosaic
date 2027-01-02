@@ -44,8 +44,8 @@ export default function LoginPage() {
     finally { setLoading(false) }
   }
 
-  const inp: React.CSSProperties = { width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '10px 13px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }
-  const lbl: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }
+  const inp: React.CSSProperties = { width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '10px 13px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }
+  const lbl: React.CSSProperties = { display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text2)', marginBottom: 6 }
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)', padding: 24, position: 'relative' }}>
@@ -54,9 +54,9 @@ export default function LoginPage() {
       <div className="slide-up" style={{ width: '100%', maxWidth: 380, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}>
         <div style={{ padding: '32px 32px 24px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 6 }}>
-            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, color: 'var(--text)' }}>Mosaic</span>
+            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-2xl)', color: 'var(--text)' }}>Mosaic</span>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--text3)' }}>Sign in to continue</p>
+          <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text3)' }}>Sign in to continue</p>
         </div>
 
         <div style={{ padding: '0 32px 32px' }}>
@@ -69,8 +69,8 @@ export default function LoginPage() {
               <label style={lbl}>Password</label>
               <input type="password" placeholder="" value={password} onChange={e => setPassword(e.target.value)} required style={inp} />
             </div>
-            {error && <div style={{ background: 'var(--red-bg)', border: '1px solid rgba(220,38,38,.2)', borderRadius: 'var(--radius-sm)', padding: '9px 13px', fontSize: 12, color: 'var(--red-t)', marginBottom: 16 }}>{error}</div>}
-            <button type="submit" disabled={loading} style={{ width: '100%', padding: 11, background: 'var(--accent-bg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 14, fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer', color: 'var(--accent-fg)', opacity: loading ? .6 : 1, boxShadow: 'var(--shadow)', fontFamily: 'inherit' }}>
+            {error && <div style={{ background: 'var(--red-bg)', border: '1px solid rgba(220,38,38,.2)', borderRadius: 'var(--radius-sm)', padding: '9px 13px', fontSize: 'var(--fs-sm)', color: 'var(--red-t)', marginBottom: 16 }}>{error}</div>}
+            <button type="submit" disabled={loading} style={{ width: '100%', padding: 11, background: 'var(--accent-bg)', border: 'none', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-lg)', fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer', color: 'var(--accent-fg)', opacity: loading ? .6 : 1, boxShadow: 'var(--shadow)', fontFamily: 'inherit' }}>
               {loading ? 'Signing in...' : 'Sign in'}
             </button>
           </form>
@@ -79,7 +79,7 @@ export default function LoginPage() {
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '20px 0 16px' }}>
                 <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-                <span style={{ fontSize: 11, color: 'var(--text3)' }}>or continue with</span>
+                <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>or continue with</span>
                 <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -97,7 +97,7 @@ export default function LoginPage() {
                       : <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 1.5 L11.5 3.5 L11.5 7.5 C11.5 10.5 8 13.5 8 13.5 C8 13.5 4.5 10.5 4.5 7.5 L4.5 3.5 Z"/><circle cx="8" cy="7" r="1.5" fill="currentColor" stroke="none"/></svg>
                   return (
                     <a key={p.provider} href={`/api/auth/sso?provider=${p.provider}`}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '10px 16px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, fontWeight: 500, textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '10px 16px', border: '1px solid var(--border2)', borderRadius: 'var(--radius-pill)', background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-md)', fontWeight: 500, textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
                       {logo}
                       Continue with {label}
                     </a>

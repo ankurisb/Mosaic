@@ -145,7 +145,7 @@ export default function TabDataSources({ user }: { user: SessionUser }) {
       </div>
       <style>{`
 .ds-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
-.ds-tab { padding: 10px 16px; font-size: 13px; font-weight: 400; color: var(--text3); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-family: inherit; margin-bottom: -1px; white-space: nowrap; }
+.ds-tab { padding: 10px 16px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-family: inherit; margin-bottom: -1px; white-space: nowrap; }
 .ds-tab[data-active] { font-weight: 600; color: var(--text); border-bottom-color: var(--accent-fg); }
 @media (max-width: 720px) {
   .ds-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; border-bottom: none; box-shadow: inset 0 -1px 0 var(--border); scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }

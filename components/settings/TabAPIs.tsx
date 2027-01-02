@@ -826,24 +826,24 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
   const preset = (label: string) => PRESETS.find(p => p.label === label)
 
   const authFields: Record<string, React.ReactNode> = {
-    bearer: <Field label="Bearer token" hint="Sent as: Authorization: Bearer <token>"><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password" placeholder="Token or API key" value={svcForm.token} onChange={e => setSvc('token', e.target.value)} /></Field>,
-    api_key_header: <Grid cols={2}><Field label="Header name"><input style={INP} placeholder="X-API-Key" value={svcForm.header_name} onChange={e => setSvc('header_name', e.target.value)} /></Field><Field label="API key"><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password" value={svcForm.header_value} onChange={e => setSvc('header_value', e.target.value)} /></Field></Grid>,
+    bearer: <Field label="Bearer token" hint="Sent as: Authorization: Bearer <token>"><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password" placeholder="Token or API key" value={svcForm.token} onChange={e => setSvc('token', e.target.value)} /></Field>,
+    api_key_header: <Grid cols={2}><Field label="Header name"><input style={INP} placeholder="X-API-Key" value={svcForm.header_name} onChange={e => setSvc('header_name', e.target.value)} /></Field><Field label="API key"><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password" value={svcForm.header_value} onChange={e => setSvc('header_value', e.target.value)} /></Field></Grid>,
     basic: <Grid cols={2}><Field label="Username"><input style={INP} value={svcForm.username} onChange={e => setSvc('username', e.target.value)} /></Field><Field label="Password"><input style={INP} type="password" value={svcForm.password} onChange={e => setSvc('password', e.target.value)} /></Field></Grid>,
-    oauth2_client: <Grid cols={2}><Field label="Client ID"><input style={INP} value={svcForm.client_id} onChange={e => setSvc('client_id', e.target.value)} /></Field><Field label="Client secret"><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password" value={svcForm.client_secret} onChange={e => setSvc('client_secret', e.target.value)} /></Field><Field label="Token URL" hint="e.g. https://api.hubapi.com/oauth/v1/token"><input style={INP} placeholder="https://..." value={svcForm.token_url} onChange={e => setSvc('token_url', e.target.value)} /></Field><Field label="Refresh token (optional)" hint="Required for refresh_token grant. Leave blank for client_credentials grant."><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password" placeholder="1000.xxx..." value={svcForm.refresh_token} onChange={e => setSvc('refresh_token', e.target.value)} /></Field><Field label="Auth header prefix" hint='Default "Bearer". Override only if your API requires a non-standard prefix.'><input style={INP} placeholder="Bearer" value={svcForm.header_prefix} onChange={e => setSvc('header_prefix', e.target.value)} /></Field><Field label="API version (optional)"><input style={INP} placeholder="e.g. 2024-11-20" value={svcForm.api_version} onChange={e => setSvc('api_version', e.target.value)} /></Field><Field label="Scope (optional)" hint="Space-separated; required by some client_credentials APIs"><input style={INP} placeholder="read write" value={svcForm.scope} onChange={e => setSvc('scope', e.target.value)} /></Field><Field label="Audience (optional)" hint="Required by some providers (e.g. Auth0)"><input style={INP} placeholder="https://api.example.com" value={svcForm.audience} onChange={e => setSvc('audience', e.target.value)} /></Field><Field label="Client auth" hint="Where client_id/secret go"><select style={SEL} value={svcForm.client_auth || 'body'} onChange={e => setSvc('client_auth', e.target.value)}><option value="body">Request body (default)</option><option value="basic">HTTP Basic header</option></select></Field></Grid>,
-    custom_headers: <Field label="Custom headers (JSON)"><textarea style={{ ...INP, resize: 'vertical', fontSize: 12, fontFamily: 'var(--font-mono)' }} rows={3} placeholder={'{"X-Custom-Auth": "token"}'} value={svcForm.custom_headers} onChange={e => setSvc('custom_headers', e.target.value)} /></Field>,
+    oauth2_client: <Grid cols={2}><Field label="Client ID"><input style={INP} value={svcForm.client_id} onChange={e => setSvc('client_id', e.target.value)} /></Field><Field label="Client secret"><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password" value={svcForm.client_secret} onChange={e => setSvc('client_secret', e.target.value)} /></Field><Field label="Token URL" hint="e.g. https://api.hubapi.com/oauth/v1/token"><input style={INP} placeholder="https://..." value={svcForm.token_url} onChange={e => setSvc('token_url', e.target.value)} /></Field><Field label="Refresh token (optional)" hint="Required for refresh_token grant. Leave blank for client_credentials grant."><input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password" placeholder="1000.xxx..." value={svcForm.refresh_token} onChange={e => setSvc('refresh_token', e.target.value)} /></Field><Field label="Auth header prefix" hint='Default "Bearer". Override only if your API requires a non-standard prefix.'><input style={INP} placeholder="Bearer" value={svcForm.header_prefix} onChange={e => setSvc('header_prefix', e.target.value)} /></Field><Field label="API version (optional)"><input style={INP} placeholder="e.g. 2024-11-20" value={svcForm.api_version} onChange={e => setSvc('api_version', e.target.value)} /></Field><Field label="Scope (optional)" hint="Space-separated; required by some client_credentials APIs"><input style={INP} placeholder="read write" value={svcForm.scope} onChange={e => setSvc('scope', e.target.value)} /></Field><Field label="Audience (optional)" hint="Required by some providers (e.g. Auth0)"><input style={INP} placeholder="https://api.example.com" value={svcForm.audience} onChange={e => setSvc('audience', e.target.value)} /></Field><Field label="Client auth" hint="Where client_id/secret go"><select style={SEL} value={svcForm.client_auth || 'body'} onChange={e => setSvc('client_auth', e.target.value)}><option value="body">Request body (default)</option><option value="basic">HTTP Basic header</option></select></Field></Grid>,
+    custom_headers: <Field label="Custom headers (JSON)"><textarea style={{ ...INP, resize: 'vertical', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)' }} rows={3} placeholder={'{"X-Custom-Auth": "token"}'} value={svcForm.custom_headers} onChange={e => setSvc('custom_headers', e.target.value)} /></Field>,
     mtls: <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ fontSize: 11.5, color: 'var(--text3)', lineHeight: 1.5 }}>The client certificate is presented during the TLS handshake — common for SAP gateways and other on-prem systems. No header is sent. Paste PEM blocks (-----BEGIN CERTIFICATE-----).</div>
-      <Field label="Client certificate (PEM)" required><textarea style={{ ...INP, resize: 'vertical', fontSize: 11, fontFamily: 'var(--font-mono)' }} rows={4} placeholder={'-----BEGIN CERTIFICATE-----\n...'} value={svcForm.client_cert} onChange={e => setSvc('client_cert', e.target.value)} /></Field>
-      <Field label="Client private key (PEM)" required><textarea style={{ ...INP, resize: 'vertical', fontSize: 11, fontFamily: 'var(--font-mono)' }} rows={4} placeholder={'-----BEGIN PRIVATE KEY-----\n...'} value={svcForm.client_key} onChange={e => setSvc('client_key', e.target.value)} /></Field>
+      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.5 }}>The client certificate is presented during the TLS handshake — common for SAP gateways and other on-prem systems. No header is sent. Paste PEM blocks (-----BEGIN CERTIFICATE-----).</div>
+      <Field label="Client certificate (PEM)" required><textarea style={{ ...INP, resize: 'vertical', fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-mono)' }} rows={4} placeholder={'-----BEGIN CERTIFICATE-----\n...'} value={svcForm.client_cert} onChange={e => setSvc('client_cert', e.target.value)} /></Field>
+      <Field label="Client private key (PEM)" required><textarea style={{ ...INP, resize: 'vertical', fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-mono)' }} rows={4} placeholder={'-----BEGIN PRIVATE KEY-----\n...'} value={svcForm.client_key} onChange={e => setSvc('client_key', e.target.value)} /></Field>
       <Grid cols={2}>
         <Field label="Key passphrase (optional)"><input style={INP} type="password" placeholder="if the key is encrypted" value={svcForm.client_key_passphrase} onChange={e => setSvc('client_key_passphrase', e.target.value)} /></Field>
         <Field label="Verify server cert" hint="Uncheck only for a lab with a self-signed server">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text2)', cursor: 'pointer', paddingTop: 6 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-md)', color: 'var(--text2)', cursor: 'pointer', paddingTop: 6 }}>
             <input type="checkbox" checked={svcForm.reject_unauthorized !== 'false'} onChange={e => setSvc('reject_unauthorized', e.target.checked ? '' : 'false')} /> Verify
           </label>
         </Field>
       </Grid>
-      <Field label="CA certificate(s) to trust — optional (PEM)" hint="Only if the server uses a private / self-signed CA"><textarea style={{ ...INP, resize: 'vertical', fontSize: 11, fontFamily: 'var(--font-mono)' }} rows={3} placeholder={'-----BEGIN CERTIFICATE-----\n...'} value={svcForm.ca_cert} onChange={e => setSvc('ca_cert', e.target.value)} /></Field>
+      <Field label="CA certificate(s) to trust — optional (PEM)" hint="Only if the server uses a private / self-signed CA"><textarea style={{ ...INP, resize: 'vertical', fontSize: 'var(--fs-xs)', fontFamily: 'var(--font-mono)' }} rows={3} placeholder={'-----BEGIN CERTIFICATE-----\n...'} value={svcForm.ca_cert} onChange={e => setSvc('ca_cert', e.target.value)} /></Field>
     </div>,
   }
 
@@ -999,8 +999,8 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
   const addOpt = (title: string, desc: string, onClick: () => void, accent = false) => (
     <button onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderRadius: 'var(--radius-sm)', padding: '9px 10px', cursor: 'pointer', fontFamily: 'inherit' }}
       onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg3)')} onMouseLeave={e => (e.currentTarget.style.background = 'none')}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: accent ? 'var(--accent)' : 'var(--text)' }}>{title}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2, lineHeight: 1.35 }}>{desc}</div>
+      <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: accent ? 'var(--accent)' : 'var(--text)' }}>{title}</div>
+      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 2, lineHeight: 1.35 }}>{desc}</div>
     </button>
   )
 
@@ -1054,9 +1054,9 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
             onDragLeave={() => setImportDragOver(false)}
             onDrop={onFileDrop}
             onClick={() => fileRef.current?.click()}>
-            <div style={{ fontSize: 22, marginBottom: 6 }}></div>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)', marginBottom: 3 }}>Drop a Postman collection here</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)' }}>or click to browse · supports Postman v2.1 JSON</div>
+            <div style={{ fontSize: 'var(--fs-2xl)', marginBottom: 6 }}></div>
+            <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text2)', marginBottom: 3 }}>Drop a Postman collection here</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>or click to browse · supports Postman v2.1 JSON</div>
           </div>
           {importError && <Alert variant="error">{importError}</Alert>}
         </div>
@@ -1065,11 +1065,11 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
       {/* -- OpenAPI import zone -- */}
       {user.role === 'admin' && showOpenApiZone && !importPreview && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20, marginBottom: 16 }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>Import OpenAPI spec</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 12 }}>Paste a URL or raw JSON/YAML · fetched server-side · supports OpenAPI 3.0</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>Import OpenAPI spec</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 12 }}>Paste a URL or raw JSON/YAML · fetched server-side · supports OpenAPI 3.0</div>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
-              style={{ ...INP, flex: 1, fontFamily: 'var(--font-mono)', fontSize: 12 }}
+              style={{ ...INP, flex: 1, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }}
               placeholder="https://petstore3.swagger.io/api/v3/openapi.json"
               value={openApiUrl}
               onChange={e => setOpenApiUrl(e.target.value)}
@@ -1089,21 +1089,21 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
       {/* -- SAP S/4HANA setup panel -- */}
       {showSapForm && (
         <div style={{ background: 'var(--surface)', border: '1.5px solid rgba(0,112,243,0.22)', borderRadius: 'var(--radius)', boxShadow: '0 4px 20px rgba(0,112,243,0.08)', padding: 20, marginBottom: 16 }}>
-          <button onClick={closeForms} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 13, fontFamily: 'inherit', padding: 0, marginBottom: 14 }}>
+          <button onClick={closeForms} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-md)', fontFamily: 'inherit', padding: 0, marginBottom: 14 }}>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2L4 7l5 5"/></svg>
             Back to API connections
           </button>
 
           {/* Header */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <div style={{ width: 32, height: 32, borderRadius: 'var(--radius-sm)', background: '#0070f3', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, flexShrink: 0 }}>SAP</div>
+            <div style={{ width: 32, height: 32, borderRadius: 'var(--radius-sm)', background: '#0070f3', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-2xs)', fontWeight: 700, flexShrink: 0 }}>SAP</div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>Connect SAP S/4HANA</div>
-              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 1 }}>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)' }}>Connect SAP S/4HANA</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 1 }}>
                 Creates a service with {SAP_CONNECTIONS.length} pre-configured manufacturing OData endpoints
               </div>
             </div>
-            <button onClick={closeForms} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 18, lineHeight: 1 }}></button>
+            <button onClick={closeForms} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-xl)', lineHeight: 1 }}></button>
           </div>
 
           {/* Connection fields */}
@@ -1115,17 +1115,17 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
               <input style={INP} placeholder="S4H_API_USER" value={sapUser} onChange={e => setSapUser(e.target.value)} />
             </Field>
             <Field label="Password">
-              <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 12 }} type="password" placeholder="" value={sapPass} onChange={e => setSapPass(e.target.value)} />
+              <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }} type="password" placeholder="" value={sapPass} onChange={e => setSapPass(e.target.value)} />
             </Field>
           </Grid>
 
           {/* OData version selector */}
           <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 10, fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7 }}>OData version</div>
+            <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7 }}>OData version</div>
             <div style={{ display: 'flex', gap: 0, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', overflow: 'hidden', width: 'fit-content' }}>
               {(['v2', 'v4'] as const).map(v => (
                 <button key={v} onClick={() => setSapOdataVer(v)} style={{
-                  padding: '5px 18px', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 500, fontFamily: 'inherit',
+                  padding: '5px 18px', border: 'none', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 500, fontFamily: 'inherit',
                   background: sapOdataVer === v ? '#0070f3' : 'var(--bg)',
                   color: sapOdataVer === v ? '#fff' : 'var(--text3)',
                   transition: 'all .12s',
@@ -1135,30 +1135,30 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
               ))}
             </div>
             {sapOdataVer === 'v4' && (
-              <div style={{ marginTop: 7, fontSize: 11, color: 'var(--amber-t)', background: 'var(--amber-bg)', border: '1px solid rgba(245,158,11,.2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px' }}>
+              <div style={{ marginTop: 7, fontSize: 'var(--fs-xs)', color: 'var(--amber-t)', background: 'var(--amber-bg)', border: '1px solid rgba(245,158,11,.2)', borderRadius: 'var(--radius-sm)', padding: '5px 10px' }}>
                  V4 is only available for {SAP_CONNECTIONS.filter(c => c.v4confirmed).length} of {SAP_CONNECTIONS.length} endpoints.
-                The rest will automatically use V2. Requires SAP S/4HANA 2021+ and <code style={{ fontFamily: 'var(--font-mono)', fontSize: 10 }}>/IWBEP/V4_ADMIN</code> activation.
+                The rest will automatically use V2. Requires SAP S/4HANA 2021+ and <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-2xs)' }}>/IWBEP/V4_ADMIN</code> activation.
               </div>
             )}
             {sapOdataVer === 'v2' && (
-              <div style={{ marginTop: 7, fontSize: 11, color: 'var(--text3)' }}>
+              <div style={{ marginTop: 7, fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                 Stable and compatible with all S/4HANA versions from 1709 onwards. Recommended for most deployments.
               </div>
             )}
           </div>
 
           {/* Endpoint selector */}
-          <div style={{ fontSize: 10, fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7, display: 'flex', alignItems: 'center', gap: 0 }}>
+          <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7, display: 'flex', alignItems: 'center', gap: 0 }}>
             <span>Select endpoints ({sapSelected.size}/{SAP_CONNECTIONS.length})</span>
-            <button onClick={() => setSapSelected(new Set(SAP_CONNECTIONS.map((_,i)=>i)))} style={{ marginLeft: 10, background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--blue-t)', fontFamily: 'inherit' }}>all</button>
-            <button onClick={() => setSapSelected(new Set())} style={{ marginLeft: 5, background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--text3)', fontFamily: 'inherit' }}>none</button>
+            <button onClick={() => setSapSelected(new Set(SAP_CONNECTIONS.map((_,i)=>i)))} style={{ marginLeft: 10, background: 'none', border: 'none', cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--blue-t)', fontFamily: 'inherit' }}>all</button>
+            <button onClick={() => setSapSelected(new Set())} style={{ marginLeft: 5, background: 'none', border: 'none', cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'inherit' }}>none</button>
           </div>
 
           <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', marginBottom: 14, maxHeight: 300, overflowY: 'auto' }}>
             {/* Group by category */}
             {Array.from(new Set(SAP_CONNECTIONS.map(c => c.cat))).map(cat => (
               <div key={cat}>
-                <div style={{ padding: '5px 12px', background: 'var(--bg3)', borderBottom: '1px solid var(--border)', fontSize: 9, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.07em' }}>
+                <div style={{ padding: '5px 12px', background: 'var(--bg3)', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-2xs)', fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.07em' }}>
                   {cat}
                 </div>
                 {SAP_CONNECTIONS.filter(c => c.cat === cat).map((c, _i) => {
@@ -1172,21 +1172,21 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                         style={{ width: 13, height: 13, cursor: 'pointer', flexShrink: 0, marginTop: 2 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 1 }}>
-                          <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text)' }}>{c.label}</span>
+                          <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text)' }}>{c.label}</span>
                           {willUseV4
-                            ? <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 99, background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', color: 'var(--blue-t)', fontWeight: 600 }}>V4</span>
-                            : <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 99, background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text4)', fontWeight: 600 }}>V2</span>
+                            ? <span style={{ fontSize: 'var(--fs-2xs)', padding: '1px 5px', borderRadius: 99, background: 'var(--blue-bg)', border: '1px solid rgba(37,99,235,.2)', color: 'var(--blue-t)', fontWeight: 600 }}>V4</span>
+                            : <span style={{ fontSize: 'var(--fs-2xs)', padding: '1px 5px', borderRadius: 99, background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text4)', fontWeight: 600 }}>V2</span>
                           }
                           {sapOdataVer === 'v4' && !hasV4 && (
-                            <span style={{ fontSize: 9, color: 'var(--amber-t)' }}> V2 fallback</span>
+                            <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--amber-t)' }}> V2 fallback</span>
                           )}
                         </div>
-                        <div style={{ fontSize: 10, color: 'var(--text3)' }}>{c.desc}</div>
-                        <code style={{ fontSize: 9, color: 'var(--text4)', fontFamily: 'var(--font-mono)' }}>
+                        <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)' }}>{c.desc}</div>
+                        <code style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', fontFamily: 'var(--font-mono)' }}>
                           {(willUseV4 ? c.v4 : c.v2)?.split('/').slice(-2).join('/')}
                         </code>
                       </div>
-                      <code style={{ fontSize: 9, color: 'var(--text4)', background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, border: '1px solid var(--border)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', flexShrink: 0, alignSelf: 'center' }}>
+                      <code style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text4)', background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, border: '1px solid var(--border)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', flexShrink: 0, alignSelf: 'center' }}>
                         {c.activate_svc}
                       </code>
                     </label>
@@ -1198,36 +1198,36 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
 
           {/* -- Service Activation Guide (collapsible) -- */}
           <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', marginBottom: 14 }}>
-            <button onClick={() => setShowSapActivation(s => !s)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: showSapActivation ? 'var(--bg3)' : 'var(--bg)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 500, color: 'var(--text)', textAlign: 'left' }}>
-              <span style={{ fontSize: 14 }}></span>
+            <button onClick={() => setShowSapActivation(s => !s)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: showSapActivation ? 'var(--bg3)' : 'var(--bg)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text)', textAlign: 'left' }}>
+              <span style={{ fontSize: 'var(--fs-lg)' }}></span>
               <span style={{ flex: 1 }}>Service activation guide (on-premise / private cloud only)</span>
-              <span style={{ fontSize: 9, color: 'var(--text3)', transition: 'transform .18s', display: 'inline-block', transform: showSapActivation ? 'rotate(90deg)' : 'none' }}></span>
+              <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text3)', transition: 'transform .18s', display: 'inline-block', transform: showSapActivation ? 'rotate(90deg)' : 'none' }}></span>
             </button>
             {showSapActivation && (
-              <div style={{ padding: '12px 14px', background: 'var(--surface)', borderTop: '1px solid var(--border)', fontSize: 12, lineHeight: 1.7, color: 'var(--text2)' }}>
+              <div style={{ padding: '12px 14px', background: 'var(--surface)', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-sm)', lineHeight: 1.7, color: 'var(--text2)' }}>
 
                 <div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--text)' }}>Not needed for SAP S/4HANA Cloud Public Edition -- services are pre-activated.</div>
 
                 <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text)', marginTop: 10 }}>Activate OData V2 services (per endpoint):</div>
                 <ol style={{ paddingLeft: 18, marginBottom: 8 }}>
-                  <li>Log in to SAP GUI  run transaction <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'var(--bg3)', padding: '0 4px', borderRadius: 3 }}>/IWFND/MAINT_SERVICE</code></li>
-                  <li>Click <strong>Add Service</strong>  search for the service name (shown on each endpoint row above, e.g. <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>API_PRODUCTION_ORDER_SRV</code>)</li>
-                  <li>Select the service, choose a system alias (usually <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>LOCAL</code>), click <strong>Add Selected Services</strong></li>
+                  <li>Log in to SAP GUI  run transaction <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', background: 'var(--bg3)', padding: '0 4px', borderRadius: 3 }}>/IWFND/MAINT_SERVICE</code></li>
+                  <li>Click <strong>Add Service</strong>  search for the service name (shown on each endpoint row above, e.g. <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>API_PRODUCTION_ORDER_SRV</code>)</li>
+                  <li>Select the service, choose a system alias (usually <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>LOCAL</code>), click <strong>Add Selected Services</strong></li>
                   <li>Enable ICF node if prompted -- confirm with ok</li>
-                  <li>Assign role <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>/IWFND/RT_GW_USER</code> to your API user via <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>SU01</code></li>
+                  <li>Assign role <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>/IWFND/RT_GW_USER</code> to your API user via <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>SU01</code></li>
                 </ol>
 
                 <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text)', marginTop: 8 }}>Activate OData V4 services (if using V4 above):</div>
                 <ol style={{ paddingLeft: 18, marginBottom: 8 }}>
-                  <li>Transaction <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'var(--bg3)', padding: '0 4px', borderRadius: 3 }}>/IWBEP/V4_ADMIN</code>  register the service in the backend</li>
-                  <li>Transaction <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'var(--bg3)', padding: '0 4px', borderRadius: 3 }}>/IWFND/V4_ADMIN</code>  publish to the Gateway hub</li>
+                  <li>Transaction <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', background: 'var(--bg3)', padding: '0 4px', borderRadius: 3 }}>/IWBEP/V4_ADMIN</code>  register the service in the backend</li>
+                  <li>Transaction <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', background: 'var(--bg3)', padding: '0 4px', borderRadius: 3 }}>/IWFND/V4_ADMIN</code>  publish to the Gateway hub</li>
                   <li>Requires SAP_BASIS  7.55 (S/4HANA 2021+)</li>
                 </ol>
 
                 <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text)', marginTop: 8 }}>HTTPS / SSL (required for production):</div>
                 <ol style={{ paddingLeft: 18, marginBottom: 8 }}>
-                  <li>Configure SSL certificate via <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>STRUST</code> (SSL Server Standard)</li>
-                  <li>Enable HTTPS port via <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>SMICM</code> -- default port 443</li>
+                  <li>Configure SSL certificate via <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>STRUST</code> (SSL Server Standard)</li>
+                  <li>Enable HTTPS port via <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>SMICM</code> -- default port 443</li>
                   <li>HTTP is blocked by most corporate firewalls for external access</li>
                 </ol>
 
@@ -1242,7 +1242,7 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
           </div>
 
           {/* -- Other configurations note -- */}
-          <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 12px', marginBottom: 14, fontSize: 11, color: 'var(--text2)', lineHeight: 1.7 }}>
+          <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 12px', marginBottom: 14, fontSize: 'var(--fs-xs)', color: 'var(--text2)', lineHeight: 1.7 }}>
             <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>Other configurations to check:</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 16px' }}>
               {[
@@ -1278,12 +1278,12 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
       {importPreview && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 20, marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <span style={{ fontSize: 18 }}></span>
+            <span style={{ fontSize: 'var(--fs-xl)' }}></span>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>Import preview</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)' }}>{importPreview.connections.length} endpoint{importPreview.connections.length !== 1 ? 's' : ''} found</div>
+              <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>Import preview</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{importPreview.connections.length} endpoint{importPreview.connections.length !== 1 ? 's' : ''} found</div>
             </div>
-            <button onClick={() => setImportPreview(null)} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 18, lineHeight: 1 }}></button>
+            <button onClick={() => setImportPreview(null)} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-xl)', lineHeight: 1 }}></button>
           </div>
 
           <Grid cols={2}>
@@ -1305,7 +1305,7 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                   onChange={e => setImportPreview(p => p ? { ...p, username: e.target.value } : p)} />
               </Field>
               <Field label="Password (from collection)">
-                <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 11 }} type="password"
+                <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} type="password"
                   value={importPreview.password ?? ''}
                   onChange={e => setImportPreview(p => p ? { ...p, password: e.target.value } : p)} />
               </Field>
@@ -1317,25 +1317,25 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                   onChange={e => setImportPreview(p => p ? { ...p, headerName: e.target.value } : p)} />
               </Field>
               <Field label="Header value (from collection)">
-                <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 11 }} type="password"
+                <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }} type="password"
                   value={importPreview.headerValue ?? ''}
                   onChange={e => setImportPreview(p => p ? { ...p, headerValue: e.target.value } : p)} />
               </Field>
             </Grid>
           ) : importPreview.authType === 'none' ? (
-            <div style={{ fontSize: 11, color: 'var(--text3)', padding: '6px 0' }}>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', padding: '6px 0' }}>
               No auth detected in collection — you can set it after import in the service settings.
             </div>
           ) : (
             <Field label={`${importPreview.authType === 'oauth2' ? 'OAuth2 access' : 'Bearer'} token (from collection)`}>
               <div style={{ position: 'relative' }}>
-                <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 11, paddingRight: 60 }} type="password"
+                <input style={{ ...INP, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', paddingRight: 60 }} type="password"
                   value={importPreview.token}
                   onChange={e => setImportPreview(p => p ? { ...p, token: e.target.value } : p)} />
                 {importPreview.token && (
                   <button
                     onClick={() => setImportPreview(p => p ? { ...p, token: '' } : p)}
-                    style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--text3)', fontFamily: 'inherit' }}>
+                    style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'inherit' }}>
                     Clear
                   </button>
                 )}
@@ -1343,24 +1343,24 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
               {(() => {
                 const check = tokenLooksExpired(importPreview.token)
                 if (!importPreview.token) return (
-                  <div style={{ fontSize: 11, color: 'var(--amber-t)', marginTop: 4 }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--amber-t)', marginTop: 4 }}>
                     ⚠ No token found in collection -- add one manually if this API requires auth.
                   </div>
                 )
                 if (check.expired) return (
-                  <div style={{ fontSize: 11, color: 'var(--red-t)', marginTop: 4, display: 'flex', alignItems: 'flex-start', gap: 5 }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--red-t)', marginTop: 4, display: 'flex', alignItems: 'flex-start', gap: 5 }}>
                     <span>✕</span>
                     <span><strong>Token likely invalid:</strong> {check.reason}. Update it now or Mosaic will get 401 errors.</span>
                   </div>
                 )
                 if (check.warning) return (
-                  <div style={{ fontSize: 11, color: 'var(--amber-t)', marginTop: 4, display: 'flex', alignItems: 'flex-start', gap: 5 }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--amber-t)', marginTop: 4, display: 'flex', alignItems: 'flex-start', gap: 5 }}>
                     <span>⚠</span>
                     <span><strong>Expiring soon:</strong> {check.reason}. Consider refreshing before it stops working.</span>
                   </div>
                 )
                 return (
-                  <div style={{ fontSize: 11, color: 'var(--green-t)', marginTop: 4 }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--green-t)', marginTop: 4 }}>
                     ✓ Token looks valid -- update it later in service settings if it expires.
                   </div>
                 )
@@ -1390,13 +1390,13 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
 
             return (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 6, fontSize: 12, color: 'var(--text3)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 6, fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>
                   <span>{totalSelected} of {totalAll} endpoints selected</span>
                   <button onClick={() => setImportPreview(p => p ? { ...p, connections: p.connections.map(c => ({ ...c, selected: true })) } : p)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--blue-t)', fontSize: 12, padding: 0 }}>Select all</button>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--blue-t)', fontSize: 'var(--fs-sm)', padding: 0 }}>Select all</button>
                   <span style={{ color: 'var(--text4)' }}>.</span>
                   <button onClick={() => setImportPreview(p => p ? { ...p, connections: p.connections.map(c => ({ ...c, selected: false })) } : p)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--blue-t)', fontSize: 12, padding: 0 }}>Select none</button>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--blue-t)', fontSize: 'var(--fs-sm)', padding: 0 }}>Select none</button>
                 </div>
 
                 <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', maxHeight: 360, overflowY: 'auto' }}>
@@ -1411,8 +1411,8 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                             checked={allOn}
                             ref={el => { if (el) el.indeterminate = !allOn && !allOff }}
                             onChange={e => setFolderSelected(folder, e.target.checked)} />
-                          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{folder}</span>
-                          <span style={{ fontSize: 11, color: 'var(--text3)', marginLeft: 'auto' }}>{selectedCount}/{items.length}</span>
+                          <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)' }}>{folder}</span>
+                          <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginLeft: 'auto' }}>{selectedCount}/{items.length}</span>
                         </label>
                         {(() => {
                           const FOLD_CAP = 5
@@ -1424,16 +1424,16 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                             {visible.map((c, i) => (
                               <label key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px 7px 32px', cursor: 'pointer', borderTop: '1px solid var(--border)' }}>
                                 <input type="checkbox" checked={c.selected} onChange={e => setConnSelected(folder, c.name, e.target.checked)} />
-                                <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: c.method === 'GET' ? 'var(--blue-bg)' : c.method === 'POST' ? 'var(--green-bg)' : 'var(--amber-bg)', color: c.method === 'GET' ? 'var(--blue-t)' : c.method === 'POST' ? 'var(--green-t)' : 'var(--amber-t)', minWidth: 36, textAlign: 'center' }}>{c.method}</span>
+                                <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: c.method === 'GET' ? 'var(--blue-bg)' : c.method === 'POST' ? 'var(--green-bg)' : 'var(--amber-bg)', color: c.method === 'GET' ? 'var(--blue-t)' : c.method === 'POST' ? 'var(--green-t)' : 'var(--amber-t)', minWidth: 36, textAlign: 'center' }}>{c.method}</span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                  <div style={{ fontSize: 13, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div>
+                                  <div style={{ fontSize: 'var(--fs-md)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                                    <code style={{ fontSize: 11, color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.path}</code>
+                                    <code style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.path}</code>
                                     {c.paginationStyle && c.paginationStyle !== 'none' && (
-                                      <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 3, background: 'var(--blue-bg)', color: 'var(--blue-t)', whiteSpace: 'nowrap', flexShrink: 0 }}>{c.paginationStyle}</span>
+                                      <span style={{ fontSize: 'var(--fs-2xs)', padding: '1px 5px', borderRadius: 3, background: 'var(--blue-bg)', color: 'var(--blue-t)', whiteSpace: 'nowrap', flexShrink: 0 }}>{c.paginationStyle}</span>
                                     )}
                                     {c.dataPath && (
-                                      <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 3, background: 'var(--surface)', color: 'var(--text3)', whiteSpace: 'nowrap', flexShrink: 0 }}>.{c.dataPath}</span>
+                                      <span style={{ fontSize: 'var(--fs-2xs)', padding: '1px 5px', borderRadius: 3, background: 'var(--surface)', color: 'var(--text3)', whiteSpace: 'nowrap', flexShrink: 0 }}>.{c.dataPath}</span>
                                     )}
                                   </div>
                                 </div>
@@ -1441,13 +1441,13 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                             ))}
                             {!expanded2 && hidden > 0 && (
                               <button onClick={() => setExpandedFolders(s => { const n = new Set(s); n.add(folderKey); return n })}
-                                style={{ display: 'block', width: '100%', padding: '6px 14px 6px 32px', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', fontSize: 11, color: 'var(--blue-t)', textAlign: 'left' }}>
+                                style={{ display: 'block', width: '100%', padding: '6px 14px 6px 32px', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--blue-t)', textAlign: 'left' }}>
                                 +{hidden} more — show all
                               </button>
                             )}
                             {expanded2 && items.length > FOLD_CAP && (
                               <button onClick={() => setExpandedFolders(s => { const n = new Set(s); n.delete(folderKey); return n })}
-                                style={{ display: 'block', width: '100%', padding: '6px 14px 6px 32px', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', fontSize: 11, color: 'var(--text3)', textAlign: 'left' }}>
+                                style={{ display: 'block', width: '100%', padding: '6px 14px 6px 32px', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--text3)', textAlign: 'left' }}>
                                 Show less
                               </button>
                             )}
@@ -1501,12 +1501,12 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
           <div ref={tryPanelRef} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 20, marginBottom: 20 }}>
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-              <span style={{ fontSize: 16 }}></span>
+              <span style={{ fontSize: 'var(--fs-xl)' }}></span>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>Try it -- {svc?.label}{conn ? ` / ${conn.label}` : ''}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 1 }}>Request is proxied server-side . not saved</div>
+                <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)' }}>Try it -- {svc?.label}{conn ? ` / ${conn.label}` : ''}</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 1 }}>Request is proxied server-side . not saved</div>
               </div>
-              <button onClick={() => { setTryIt(null); setTryResult(null) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 18, lineHeight: 1 }}></button>
+              <button onClick={() => { setTryIt(null); setTryResult(null) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-xl)', lineHeight: 1 }}></button>
             </div>
 
             {/* Method + Path + Send */}
@@ -1528,25 +1528,25 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
 
             {/* Query params */}
             <div style={{ marginBottom: 14 }}>
-              <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7 }}>Query params</div>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7 }}>Query params</div>
               {tryIt.queryParams.map((p, i) => (
                 <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 24px', gap: 6, marginBottom: 5 }}>
-                  <input style={{ ...INP, fontSize: 12 }} placeholder="key" value={p.key}
+                  <input style={{ ...INP, fontSize: 'var(--fs-sm)' }} placeholder="key" value={p.key}
                     onChange={e => setTryIt(s => s ? { ...s, queryParams: s.queryParams.map((r,j) => j===i ? { ...r, key: e.target.value } : r) } : s)} />
-                  <input style={{ ...INP, fontSize: 12 }} placeholder="value" value={p.value}
+                  <input style={{ ...INP, fontSize: 'var(--fs-sm)' }} placeholder="value" value={p.value}
                     onChange={e => setTryIt(s => s ? { ...s, queryParams: s.queryParams.map((r,j) => j===i ? { ...r, value: e.target.value } : r) } : s)} />
                   <button onClick={() => setTryIt(s => s ? { ...s, queryParams: s.queryParams.filter((_,j) => j!==i) } : s)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 16 }}></button>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 'var(--fs-xl)' }}></button>
                 </div>
               ))}
               <button onClick={() => setTryIt(s => s ? { ...s, queryParams: [...s.queryParams, { key: '', value: '' }] } : s)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text3)', padding: 0 }}>+ Add param</button>
+                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 'var(--fs-sm)', color: 'var(--text3)', padding: 0 }}>+ Add param</button>
             </div>
 
             {/* Body (for POST/PUT/PATCH) */}
             {['POST','PUT','PATCH'].includes(tryIt.method) && (
               <Field label="Request body (JSON)">
-                <textarea style={{ ...INP, resize: 'vertical', minHeight: 80, fontFamily: 'var(--font-mono)', fontSize: 12 }}
+                <textarea style={{ ...INP, resize: 'vertical', minHeight: 80, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }}
                   placeholder='{"key": "value"}'
                   value={tryIt.bodyText}
                   onChange={e => setTryIt(s => s ? { ...s, bodyText: e.target.value } : s)} />
@@ -1555,19 +1555,19 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
 
             {/* Custom headers */}
             <div style={{ marginBottom: 14 }}>
-              <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7 }}>Custom headers <span style={{ fontWeight: 400, textTransform: 'none' }}>(optional -- service auth applied automatically)</span></div>
+              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 7 }}>Custom headers <span style={{ fontWeight: 400, textTransform: 'none' }}>(optional -- service auth applied automatically)</span></div>
               {tryIt.customHeaders.map((h, i) => (
                 <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 24px', gap: 6, marginBottom: 5 }}>
-                  <input style={{ ...INP, fontSize: 12 }} placeholder="Header-Name" value={h.key}
+                  <input style={{ ...INP, fontSize: 'var(--fs-sm)' }} placeholder="Header-Name" value={h.key}
                     onChange={e => setTryIt(s => s ? { ...s, customHeaders: s.customHeaders.map((r,j) => j===i ? { ...r, key: e.target.value } : r) } : s)} />
-                  <input style={{ ...INP, fontSize: 12 }} placeholder="value" value={h.value}
+                  <input style={{ ...INP, fontSize: 'var(--fs-sm)' }} placeholder="value" value={h.value}
                     onChange={e => setTryIt(s => s ? { ...s, customHeaders: s.customHeaders.map((r,j) => j===i ? { ...r, value: e.target.value } : r) } : s)} />
                   <button onClick={() => setTryIt(s => s ? { ...s, customHeaders: s.customHeaders.filter((_,j) => j!==i) } : s)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 16 }}></button>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text4)', fontSize: 'var(--fs-xl)' }}></button>
                 </div>
               ))}
               <button onClick={() => setTryIt(s => s ? { ...s, customHeaders: [...s.customHeaders, { key: '', value: '' }] } : s)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text3)', padding: 0 }}>+ Add header</button>
+                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 'var(--fs-sm)', color: 'var(--text3)', padding: 0 }}>+ Add header</button>
             </div>
 
             {/* Response */}
@@ -1575,21 +1575,21 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
                 {/* Status bar */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: statusColor }}>
+                  <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: statusColor }}>
                     {tryResult.status ? `${tryResult.status} ${tryResult.statusText || ''}` : 'Error'}
                   </span>
-                  <span style={{ fontSize: 12, color: 'var(--text3)' }}>{tryResult.latencyMs}ms</span>
-                  <code style={{ fontSize: 11, color: 'var(--text3)', background: 'var(--bg3)', padding: '2px 7px', borderRadius: 4, border: '1px solid var(--border)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tryResult.url}</code>
-                  {tryResult.error && !securityBannerText && <span style={{ fontSize: 12, color: 'var(--red-t)' }}>{tryResult.error}</span>}
+                  <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{tryResult.latencyMs}ms</span>
+                  <code style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', background: 'var(--bg3)', padding: '2px 7px', borderRadius: 4, border: '1px solid var(--border)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tryResult.url}</code>
+                  {tryResult.error && !securityBannerText && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--red-t)' }}>{tryResult.error}</span>}
                 </div>
 
                 {/* Security rejection banner */}
                 {securityBannerText && (
                   <div style={{ display: 'flex', gap: 10, background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', marginBottom: 10 }}>
-                    <span style={{ fontSize: 16, flexShrink: 0 }}>🛡️</span>
+                    <span style={{ fontSize: 'var(--fs-xl)', flexShrink: 0 }}>🛡️</span>
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--red-t)', marginBottom: 2 }}>Request blocked by security policy</div>
-                      <div style={{ fontSize: 12, color: '#991b1b', lineHeight: 1.5 }}>{securityBannerText}</div>
+                      <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--red-t)', marginBottom: 2 }}>Request blocked by security policy</div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: '#991b1b', lineHeight: 1.5 }}>{securityBannerText}</div>
                     </div>
                   </div>
                 )}
@@ -1598,7 +1598,7 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                 <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
                   {(['response','headers'] as const).map(t => (
                     <button key={t} onClick={() => setTryTab(t)}
-                      style={{ padding: '4px 12px', borderRadius: 'var(--radius-pill)', border: `1px solid ${tryTab===t ? 'var(--blue)' : 'var(--border2)'}`, background: tryTab===t ? 'var(--blue-bg)' : 'var(--bg)', color: tryTab===t ? 'var(--blue-t)' : 'var(--text2)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', textTransform: 'capitalize' }}>
+                      style={{ padding: '4px 12px', borderRadius: 'var(--radius-pill)', border: `1px solid ${tryTab===t ? 'var(--blue)' : 'var(--border2)'}`, background: tryTab===t ? 'var(--blue-bg)' : 'var(--bg)', color: tryTab===t ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit', textTransform: 'capitalize' }}>
                       {t}
                     </button>
                   ))}
@@ -1610,10 +1610,10 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                   if (!detectedToken) return null
                   return (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.25)', borderRadius: 'var(--radius-sm)', padding: '8px 12px', marginBottom: 10 }}>
-                      <span style={{ fontSize: 13 }}></span>
+                      <span style={{ fontSize: 'var(--fs-md)' }}></span>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--green-t)' }}>Token detected in response</div>
-                        <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 340 }}>{detectedToken.slice(0, 48)}...</div>
+                        <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--green-t)' }}>Token detected in response</div>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 340 }}>{detectedToken.slice(0, 48)}...</div>
                       </div>
                       <Btn
                         size="sm"
@@ -1628,7 +1628,7 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
 
                 {/* Response body */}
                 {tryTab === 'response' && !securityBannerText && (
-                  <pre style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '12px 14px', fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--text2)', overflowX: 'auto', maxHeight: 320, overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                  <pre style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '12px 14px', fontSize: 'var(--fs-sm)', fontFamily: 'var(--font-mono)', color: 'var(--text2)', overflowX: 'auto', maxHeight: 320, overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
                     {tryResult.body !== undefined
                       ? JSON.stringify(tryResult.body, null, 2)
                       : tryResult.error || 'No response body'}
@@ -1639,7 +1639,7 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                 {tryTab === 'headers' && tryResult.headers && (
                   <div style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', maxHeight: 280, overflowY: 'auto' }}>
                     {Object.entries(tryResult.headers).map(([k, v]) => (
-                      <div key={k} style={{ display: 'flex', gap: 12, padding: '6px 14px', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
+                      <div key={k} style={{ display: 'flex', gap: 12, padding: '6px 14px', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
                         <span style={{ color: 'var(--blue-t)', fontFamily: 'var(--font-mono)', minWidth: 180, flexShrink: 0 }}>{k}</span>
                         <span style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>{v}</span>
                       </div>
@@ -1657,22 +1657,22 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
       {/* -- Manual service form -- */}
       {showSvcForm && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: 24, marginBottom: 20 }}>
-          <button onClick={closeForms} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 13, fontFamily: 'inherit', padding: 0, marginBottom: 14 }}>
+          <button onClick={closeForms} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-md)', fontFamily: 'inherit', padding: 0, marginBottom: 14 }}>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2L4 7l5 5"/></svg>
             Back to API connections
           </button>
-          <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text)', marginBottom: 18 }}>{editingSvc ? 'Edit service' : 'New API service'}</div>
+          <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 500, color: 'var(--text)', marginBottom: 18 }}>{editingSvc ? 'Edit service' : 'New API service'}</div>
 
           {!editingSvc && (
             <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text3)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '.06em' }}>Quick start</div>
+              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--text3)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '.06em' }}>Quick start</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {PRESETS.map(p => (
                   <button key={p.label} onClick={() => setSvcForm(f => ({ ...f, label: p.label, base_url: p.base_url, auth_type: p.auth_type }))}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', cursor: 'pointer', fontSize: 13, color: 'var(--text)', fontFamily: 'inherit', boxShadow: 'var(--shadow)', fontWeight: 500, transition: 'box-shadow .15s' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-pill)', cursor: 'pointer', fontSize: 'var(--fs-md)', color: 'var(--text)', fontFamily: 'inherit', boxShadow: 'var(--shadow)', fontWeight: 500, transition: 'box-shadow .15s' }}
                     onMouseEnter={e => (e.currentTarget.style.boxShadow = 'var(--shadow-md)')}
                     onMouseLeave={e => (e.currentTarget.style.boxShadow = 'var(--shadow)')}>
-                    <span style={{ width: 20, height: 20, borderRadius: 5, background: p.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, flexShrink: 0 }}>{p.icon}</span>
+                    <span style={{ width: 20, height: 20, borderRadius: 5, background: p.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-2xs)', fontWeight: 700, flexShrink: 0 }}>{p.icon}</span>
                     {p.label}
                   </button>
                 ))}
@@ -1690,7 +1690,7 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
               {[['bearer','Bearer token'],['api_key_header','API key'],['oauth2_client','OAuth 2.0'],['basic','Basic'],['mtls','x509 / mTLS'],['custom_headers','Custom']].map(([v,l]) => (
                 <button key={v} onClick={() => setSvc('auth_type', v)}
-                  style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${svcForm.auth_type === v ? 'var(--purple)' : 'var(--border2)'}`, background: svcForm.auth_type === v ? 'var(--purple-bg)' : 'var(--bg)', color: svcForm.auth_type === v ? 'var(--purple-t)' : 'var(--text2)', fontSize: 12, fontWeight: svcForm.auth_type === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s' }}>
+                  style={{ padding: '6px 14px', borderRadius: 'var(--radius-pill)', border: `1.5px solid ${svcForm.auth_type === v ? 'var(--purple)' : 'var(--border2)'}`, background: svcForm.auth_type === v ? 'var(--purple-bg)' : 'var(--bg)', color: svcForm.auth_type === v ? 'var(--purple-t)' : 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: svcForm.auth_type === v ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s' }}>
                   {l}
                 </button>
               ))}
@@ -1716,12 +1716,12 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={24} /></div>
       ) : services.length === 0 ? (
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '48px 24px', textAlign: 'center', fontSize: 14, color: 'var(--text3)' }}>
+        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '48px 24px', textAlign: 'center', fontSize: 'var(--fs-lg)', color: 'var(--text3)' }}>
           No API services yet. Add one above or import a Postman collection.
         </div>
       ) : (
         <>
-        <input style={{ width: '100%', padding: '8px 12px', marginBottom: 10, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+        <input style={{ width: '100%', padding: '8px 12px', marginBottom: 10, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--fs-md)', outline: 'none', boxSizing: 'border-box' }}
           placeholder="Search services..." value={apiSearch} onChange={e => { setApiSearch(e.target.value); setApiPage(1) }} />
         {(() => {
           const filtered = services.filter(svc => !apiSearch || svc.label?.toLowerCase().includes(apiSearch.toLowerCase()) || svc.base_url?.toLowerCase().includes(apiSearch.toLowerCase()))
@@ -1737,8 +1737,8 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
               <div className="ds-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', cursor: 'pointer' }} onClick={() => toggle(svc.id)}>
                 <div style={{ width: 34, height: 34, borderRadius: 'var(--radius-sm)', background: p?.color || (svc.label.startsWith('SAP') ? '#0070f3' : 'var(--bg4)'), color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: svc.label.startsWith('SAP') ? 9 : 12, fontWeight: 700, flexShrink: 0 }}>{svc.label.startsWith('SAP') ? 'SAP' : svc.label.slice(0, 2).toUpperCase()}</div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{svc.label} <Badge label={svc.environment} color={envColor(svc.environment)} />{svc.status === 'draft' && (<span title="Saved mid-build — not used in chat until published" style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 8px', borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 600, background: 'rgba(184,134,11,.14)', color: 'var(--warn, #b8860b)' }}>Draft</span>)}{svc.auth_status === 'broken' && (<span title={String(svc.last_auth_error || 'Authentication failed')} style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 7px', borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 500, background: 'var(--danger-bg, #fee2e2)', color: 'var(--danger, #b91c1c)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />Auth broken</span>)}{svc.auth_status === 'ok' && (<span title="Last auth check succeeded" style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--success, #15803d)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} /></span>)}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>{svc.base_url} . {svc.auth_type} . {svcConns.length} connection{svcConns.length !== 1 ? 's' : ''}</div>
+                  <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{svc.label} <Badge label={svc.environment} color={envColor(svc.environment)} />{svc.status === 'draft' && (<span title="Saved mid-build — not used in chat until published" style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 8px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-xs)', fontWeight: 600, background: 'rgba(184,134,11,.14)', color: 'var(--warn, #b8860b)' }}>Draft</span>)}{svc.auth_status === 'broken' && (<span title={String(svc.last_auth_error || 'Authentication failed')} style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 7px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-xs)', fontWeight: 500, background: 'var(--danger-bg, #fee2e2)', color: 'var(--danger, #b91c1c)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />Auth broken</span>)}{svc.auth_status === 'ok' && (<span title="Last auth check succeeded" style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-xs)', color: 'var(--success, #15803d)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} /></span>)}</div>
+                  <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{svc.base_url} . {svc.auth_type} . {svcConns.length} connection{svcConns.length !== 1 ? 's' : ''}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 6 }} onClick={e => e.stopPropagation()}>
                   {user.role === 'admin' && svc.status === 'draft' && (
@@ -1751,12 +1751,12 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                     <Btn size="sm" variant="danger" onClick={() => { delSvc(svc.id, svc.label) }}>Delete</Btn>
                   </>}
                 </div>
-                <span style={{ fontSize: 11, color: 'var(--text4)', transform: isExpanded ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform .2s' }}></span>
+                <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', transform: isExpanded ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform .2s' }}></span>
               </div>
 
               {isExpanded && (
                 <div style={{ borderTop: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px', background: 'var(--bg)', borderBottom: '1px solid var(--border)', fontSize: 11, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px', background: 'var(--bg)', borderBottom: '1px solid var(--border)', fontSize: 'var(--fs-xs)', flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Shared auth:</span>
                     <span style={{ padding: '2px 9px', borderRadius: 'var(--radius-pill)', background: 'var(--green-bg)', border: '1px solid rgba(22,163,74,.2)', color: 'var(--green-t)', fontWeight: 500 }}>ok {svc.auth_type}</span>
                     {svc.rate_limit_rpm && <span style={{ padding: '2px 9px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text3)' }}>{svc.rate_limit_rpm} req/min</span>}
@@ -1767,13 +1767,13 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                   {svcConns.map(c => (
                     <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 18px 11px 42px', borderBottom: '1px solid var(--border)' }}>
                       <div style={{ width: 6, height: 1, background: 'var(--border2)', flexShrink: 0 }} />
-                      <div style={{ width: 22, height: 22, borderRadius: 5, background: 'var(--bg3)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, color: 'var(--text3)', fontWeight: 600, flexShrink: 0 }}>API</div>
+                      <div style={{ width: 22, height: 22, borderRadius: 5, background: 'var(--bg3)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-2xs)', color: 'var(--text3)', fontWeight: 600, flexShrink: 0 }}>API</div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>{c.label}</div>
-                        {c.description && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{c.description}</div>}
+                        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>{c.label}</div>
+                        {c.description && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>{c.description}</div>}
                       </div>
-                      {c.base_path && <code style={{ fontSize: 11, color: 'var(--text3)', background: 'var(--bg3)', padding: '2px 7px', borderRadius: 5, border: '1px solid var(--border)' }}>{c.base_path}</code>}
-                      <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text4)' }}> inherits auth</span>
+                      {c.base_path && <code style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', background: 'var(--bg3)', padding: '2px 7px', borderRadius: 5, border: '1px solid var(--border)' }}>{c.base_path}</code>}
+                      <span style={{ fontSize: 'var(--fs-xs)', padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text4)' }}> inherits auth</span>
                       <div style={{ display: 'flex', gap: 5 }}>
                         {user.role === 'admin' && <>
                           <Btn size="sm" variant="ghost" onClick={() => setDescribing(c)} title="Describe this endpoint's fields so Mosaic's AI understands them">Describe</Btn>
@@ -1785,15 +1785,15 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
                   ))}
 
                   {user.role === 'admin' && showConnForm !== svc.id && (
-                    <div style={{ padding: '10px 18px 10px 42px', cursor: 'pointer', fontSize: 13, color: 'var(--text3)', display: 'flex', alignItems: 'center', gap: 6 }}
+                    <div style={{ padding: '10px 18px 10px 42px', cursor: 'pointer', fontSize: 'var(--fs-md)', color: 'var(--text3)', display: 'flex', alignItems: 'center', gap: 6 }}
                       onClick={() => { setConnForm(CONN_EMPTY); setEditingConn(null); setShowConnForm(svc.id) }}>
-                      <span style={{ fontSize: 16 }}>+</span> Add connection to {svc.label}
+                      <span style={{ fontSize: 'var(--fs-xl)' }}>+</span> Add connection to {svc.label}
                     </div>
                   )}
 
                   {showConnForm === svc.id && (
                     <div style={{ padding: '18px', borderTop: '1px solid var(--border)', background: 'var(--bg)' }}>
-                      <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', marginBottom: 14 }}>{editingConn ? 'Edit connection' : `Add connection to ${svc.label}`}</div>
+                      <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 14 }}>{editingConn ? 'Edit connection' : `Add connection to ${svc.label}`}</div>
                       <Grid cols={2}>
                         <Field label="Connection label" required><input style={INP} placeholder="Contacts API" value={connForm.label} onChange={e => setConn('label', e.target.value)} /></Field>
                         <Field label="Base path" hint="Appended to service URL"><input style={INP} placeholder="/crm/v3/contacts" value={connForm.base_path} onChange={e => setConn('base_path', e.target.value)} /></Field>
@@ -1825,9 +1825,9 @@ export default function TabAPIs({ user, openPreset }: { user: SessionUser; openP
         })}
             {(
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 0 4px' }}>
-                <button onClick={() => setApiPage(p => Math.max(1, p - 1))} disabled={apiPage === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: apiPage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>←</button>
-                <span style={{ fontSize: 12, color: 'var(--text3)' }}>Page {apiPage} of {totalPages}</span>
-                <button onClick={() => setApiPage(p => Math.min(totalPages, p + 1))} disabled={apiPage === totalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: apiPage === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 12 }}>→</button>
+                <button onClick={() => setApiPage(p => Math.max(1, p - 1))} disabled={apiPage === 1} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: apiPage === 1 ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>←</button>
+                <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>Page {apiPage} of {totalPages}</span>
+                <button onClick={() => setApiPage(p => Math.min(totalPages, p + 1))} disabled={apiPage === totalPages} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', cursor: apiPage === totalPages ? 'not-allowed' : 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)' }}>→</button>
               </div>
             )}
           </>)

@@ -19,13 +19,13 @@ export default function DigestViewer({ user, instance, id }: { user: SessionUser
         {/* Header bar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 20px', borderBottom: '1px solid var(--border)', background: 'var(--surface)', flexShrink: 0 }}>
           <button onClick={() => router.push('/reports')}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
+            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 2.5L4 6l3.5 3.5" /></svg>
             Back to Digests
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--text3)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {instance?.template_name ? <span>{String(instance.template_name)}</span> : <span>From chat</span>}
               <span>{fmtDate(instance?.generated_at)}</span>
               {instance?.trigger ? <span>· {String(instance.trigger)}</span> : null}
@@ -33,7 +33,7 @@ export default function DigestViewer({ user, instance, id }: { user: SessionUser
           </div>
           {hasPdf && (
             <a href={`/api/reports/download?id=${id}`} download
-              style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 12.5, fontWeight: 500, textDecoration: 'none', fontFamily: 'inherit' }}>
+              style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 'var(--fs-sm)', fontWeight: 500, textDecoration: 'none', fontFamily: 'inherit' }}>
               Download PDF
             </a>
           )}
@@ -60,5 +60,5 @@ export default function DigestViewer({ user, instance, id }: { user: SessionUser
 }
 
 function Center({ children }: { children: React.ReactNode }) {
-  return <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text3)', fontSize: 13, padding: 40, textAlign: 'center' }}>{children}</div>
+  return <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text3)', fontSize: 'var(--fs-md)', padding: 40, textAlign: 'center' }}>{children}</div>
 }

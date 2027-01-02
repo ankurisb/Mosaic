@@ -138,11 +138,11 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i)
 
 const INP: React.CSSProperties = {
   width: '100%', padding: '7px 10px', border: '1.5px solid var(--border2)',
-  borderRadius: 7, fontSize: 13, background: 'var(--bg)', color: 'var(--text)',
+  borderRadius: 7, fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)',
   fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
 }
 const TEXTAREA: React.CSSProperties = { ...INP, resize: 'vertical', minHeight: 72, lineHeight: 1.5 }
-const LABEL: React.CSSProperties = { display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }
+const LABEL: React.CSSProperties = { display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }
 const FIELD: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 0 }
 
 // ── Section card ──────────────────────────────────────────────────────────────
@@ -180,22 +180,22 @@ function SectionCard({
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--bg2)', borderBottom: open ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}
         onClick={() => setOpen(o => !o)}>
-        <span style={{ fontSize: 12, color: 'var(--text3)', minWidth: 20 }}>{index + 1}</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text2)' }}>
+        <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', minWidth: 20 }}>{index + 1}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-md)', color: 'var(--text2)' }}>
             {SECTION_ICONS[section.type]}
             {SECTION_LABELS[section.type]}
           </span>
-        {section.title && <span style={{ fontSize: 12, color: 'var(--text3)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>— {section.title}</span>}
-        {(section.width && section.width !== 'full') && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 6px', marginLeft: section.title ? 0 : 'auto' }}>{section.width === 'half' ? '½' : '⅓'} width</span>}
+        {section.title && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>— {section.title}</span>}
+        {(section.width && section.width !== 'full') && <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 6px', marginLeft: section.title ? 0 : 'auto' }}>{section.width === 'half' ? '½' : '⅓'} width</span>}
         <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }} onClick={e => e.stopPropagation()}>
           <button onClick={onMoveUp} disabled={index === 0} title="Move up"
-            style={{ width: 26, height: 26, borderRadius: 5, border: '1px solid var(--border2)', background: 'var(--bg)', cursor: index === 0 ? 'default' : 'pointer', opacity: index === 0 ? 0.35 : 1, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>↑</button>
+            style={{ width: 26, height: 26, borderRadius: 5, border: '1px solid var(--border2)', background: 'var(--bg)', cursor: index === 0 ? 'default' : 'pointer', opacity: index === 0 ? 0.35 : 1, fontSize: 'var(--fs-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>↑</button>
           <button onClick={onMoveDown} disabled={index === total - 1} title="Move down"
-            style={{ width: 26, height: 26, borderRadius: 5, border: '1px solid var(--border2)', background: 'var(--bg)', cursor: index === total - 1 ? 'default' : 'pointer', opacity: index === total - 1 ? 0.35 : 1, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>↓</button>
+            style={{ width: 26, height: 26, borderRadius: 5, border: '1px solid var(--border2)', background: 'var(--bg)', cursor: index === total - 1 ? 'default' : 'pointer', opacity: index === total - 1 ? 0.35 : 1, fontSize: 'var(--fs-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>↓</button>
           <button onClick={onRemove} title="Remove section"
-            style={{ width: 26, height: 26, borderRadius: 5, border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', background: 'var(--red-bg)', color: 'var(--red-t)', cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+            style={{ width: 26, height: 26, borderRadius: 5, border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', background: 'var(--red-bg)', color: 'var(--red-t)', cursor: 'pointer', fontSize: 'var(--fs-lg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
         </div>
-        <span style={{ color: 'var(--text3)', fontSize: 11, marginLeft: 4 }}>{open ? '▲' : '▼'}</span>
+        <span style={{ color: 'var(--text3)', fontSize: 'var(--fs-xs)', marginLeft: 4 }}>{open ? '▲' : '▼'}</span>
       </div>
 
       {open && (
@@ -214,7 +214,7 @@ function SectionCard({
               <div style={{ display: 'flex', gap: 8 }}>
                 {(['database', 'api'] as const).map(st => (
                   <button key={st} onClick={() => up('source_type', st)}
-                    style={{ padding: '5px 12px', borderRadius: 6, border: `1.5px solid ${section.source_type === st ? 'var(--blue)' : 'var(--border2)'}`, background: section.source_type === st ? 'var(--blue-bg)' : 'var(--bg)', color: section.source_type === st ? 'var(--blue-t)' : 'var(--text2)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: section.source_type === st ? 600 : 400 }}>
+                    style={{ padding: '5px 12px', borderRadius: 6, border: `1.5px solid ${section.source_type === st ? 'var(--blue)' : 'var(--border2)'}`, background: section.source_type === st ? 'var(--blue-bg)' : 'var(--bg)', color: section.source_type === st ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: section.source_type === st ? 600 : 400 }}>
                     {st === 'database' ? 'Database' : 'API'}
                   </button>
                 ))}
@@ -244,7 +244,7 @@ function SectionCard({
                           <option value="">— Select a saved query —</option>
                           {matches.map(q => <option key={q.id} value={q.id}>{q.name}</option>)}
                         </select>
-                        {matches.length === 0 && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 5 }}>No saved queries for this connection. Create one in the Query Builder.</div>}
+                        {matches.length === 0 && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 5 }}>No saved queries for this connection. Create one in the Query Builder.</div>}
                       </>
                     )
                   })()}
@@ -272,7 +272,7 @@ function SectionCard({
               <div style={{ display: 'flex', gap: 8 }}>
                 {(['bar', 'line', 'pie', 'number'] as const).map(ct => (
                   <button key={ct} onClick={() => up('chart_type', ct)}
-                    style={{ padding: '5px 12px', borderRadius: 6, border: `1.5px solid ${section.chart_type === ct ? 'var(--blue)' : 'var(--border2)'}`, background: section.chart_type === ct ? 'var(--blue-bg)' : 'var(--bg)', color: section.chart_type === ct ? 'var(--blue-t)' : 'var(--text2)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: section.chart_type === ct ? 600 : 400 }}>
+                    style={{ padding: '5px 12px', borderRadius: 6, border: `1.5px solid ${section.chart_type === ct ? 'var(--blue)' : 'var(--border2)'}`, background: section.chart_type === ct ? 'var(--blue-bg)' : 'var(--bg)', color: section.chart_type === ct ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: section.chart_type === ct ? 600 : 400 }}>
                     {ct === 'bar' ? 'Bar' : ct === 'line' ? 'Line' : ct === 'pie' ? 'Pie' : 'Number'}
                   </button>
                 ))}
@@ -302,7 +302,7 @@ function SectionCard({
             </div>
           )}
 
-          <div style={{ fontSize: 11, color: 'var(--text3)', padding: '6px 10px', background: 'var(--bg2)', borderRadius: 6 }}>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', padding: '6px 10px', background: 'var(--bg2)', borderRadius: 6 }}>
             {SECTION_DESC[section.type]}
           </div>
         </div>
@@ -316,7 +316,7 @@ function SectionCard({
 function SectionPicker({ onAdd }: { onAdd: () => void }) {
   return (
     <button onClick={onAdd}
-      style={{ padding: '8px 18px', borderRadius: 8, border: '1.5px dashed var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+      style={{ padding: '8px 18px', borderRadius: 8, border: '1.5px dashed var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 'var(--fs-md)', cursor: 'pointer', fontFamily: 'inherit', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
       <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M7 2v10M2 7h10"/></svg> Add AI summary
     </button>
   )
@@ -356,7 +356,7 @@ function ScheduleBuilder({ state, onChange }: { state: ScheduleState; onChange: 
         <div style={{ width: 34, height: 18, borderRadius: 9, background: state.enabled ? 'var(--blue)' : 'var(--border2)', position: 'relative', transition: 'background .15s', flexShrink: 0 }}>
           <div style={{ position: 'absolute', top: 2, left: state.enabled ? 18 : 2, width: 14, height: 14, borderRadius: '50%', background: 'white', transition: 'left .15s', boxShadow: '0 1px 3px rgba(0,0,0,.2)' }} />
         </div>
-        <span style={{ fontSize: 13, color: 'var(--text2)' }}>{state.enabled ? 'Scheduled' : 'Manual only'}</span>
+        <span style={{ fontSize: 'var(--fs-md)', color: 'var(--text2)' }}>{state.enabled ? 'Scheduled' : 'Manual only'}</span>
       </button>
 
       {state.enabled && (
@@ -367,7 +367,7 @@ function ScheduleBuilder({ state, onChange }: { state: ScheduleState; onChange: 
             <div style={{ display: 'flex', gap: 6 }}>
               {(['daily', 'weekly', 'monthly'] as const).map(f => (
                 <button key={f} onClick={() => up('frequency', f)}
-                  style={{ flex: 1, padding: '6px 0', borderRadius: 6, border: `1.5px solid ${state.frequency === f ? 'var(--blue)' : 'var(--border2)'}`, background: state.frequency === f ? 'var(--blue-bg)' : 'var(--bg)', color: state.frequency === f ? 'var(--blue-t)' : 'var(--text2)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: state.frequency === f ? 600 : 400, textTransform: 'capitalize' }}>
+                  style={{ flex: 1, padding: '6px 0', borderRadius: 6, border: `1.5px solid ${state.frequency === f ? 'var(--blue)' : 'var(--border2)'}`, background: state.frequency === f ? 'var(--blue-bg)' : 'var(--bg)', color: state.frequency === f ? 'var(--blue-t)' : 'var(--text2)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: state.frequency === f ? 600 : 400, textTransform: 'capitalize' }}>
                   {f}
                 </button>
               ))}
@@ -381,7 +381,7 @@ function ScheduleBuilder({ state, onChange }: { state: ScheduleState; onChange: 
               <div style={{ display: 'flex', gap: 4 }}>
                 {DAY_LABELS.map((d, i) => (
                   <button key={d} onClick={() => toggleDay(i)}
-                    style={{ flex: 1, padding: '5px 0', borderRadius: 5, border: `1.5px solid ${state.days.includes(i) ? 'var(--blue)' : 'var(--border2)'}`, background: state.days.includes(i) ? 'var(--blue-bg)' : 'var(--bg)', color: state.days.includes(i) ? 'var(--blue-t)' : 'var(--text3)', fontSize: 10, fontWeight: state.days.includes(i) ? 700 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ flex: 1, padding: '5px 0', borderRadius: 5, border: `1.5px solid ${state.days.includes(i) ? 'var(--blue)' : 'var(--border2)'}`, background: state.days.includes(i) ? 'var(--blue-bg)' : 'var(--bg)', color: state.days.includes(i) ? 'var(--blue-t)' : 'var(--text3)', fontSize: 'var(--fs-2xs)', fontWeight: state.days.includes(i) ? 700 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {d}
                   </button>
                 ))}
@@ -396,7 +396,7 @@ function ScheduleBuilder({ state, onChange }: { state: ScheduleState; onChange: 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                 {Array.from({ length: 28 }, (_, i) => i + 1).map(d => (
                   <button key={d} onClick={() => toggleDay(d)}
-                    style={{ width: 28, height: 28, borderRadius: 5, border: `1.5px solid ${state.days.includes(d) ? 'var(--blue)' : 'var(--border2)'}`, background: state.days.includes(d) ? 'var(--blue-bg)' : 'var(--bg)', color: state.days.includes(d) ? 'var(--blue-t)' : 'var(--text3)', fontSize: 11, fontWeight: state.days.includes(d) ? 700 : 400, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    style={{ width: 28, height: 28, borderRadius: 5, border: `1.5px solid ${state.days.includes(d) ? 'var(--blue)' : 'var(--border2)'}`, background: state.days.includes(d) ? 'var(--blue-bg)' : 'var(--bg)', color: state.days.includes(d) ? 'var(--blue-t)' : 'var(--text3)', fontSize: 'var(--fs-xs)', fontWeight: state.days.includes(d) ? 700 : 400, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {d}
                   </button>
                 ))}
@@ -423,7 +423,7 @@ function ScheduleBuilder({ state, onChange }: { state: ScheduleState; onChange: 
           </div>
 
           {/* Human summary */}
-          <div style={{ fontSize: 11, color: 'var(--blue-t)', padding: '6px 10px', background: 'var(--blue-bg)', borderRadius: 6, border: '1px solid rgba(37,99,235,.15)' }}>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--blue-t)', padding: '6px 10px', background: 'var(--blue-bg)', borderRadius: 6, border: '1px solid rgba(37,99,235,.15)' }}>
             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" style={{ marginRight: 5, verticalAlign: 'middle' }}><circle cx="6" cy="6" r="5"/><path d="M6 4v3l2 1"/></svg>
             {fmtSummary()}
           </div>
@@ -470,13 +470,13 @@ function RecipientsEditor({
       {value.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {value.map((r, i) => (
-            <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px 3px 9px', borderRadius: 99, fontSize: 11, fontWeight: 500, background: r.type === 'group' ? 'var(--blue-bg)' : 'var(--bg3)', border: `1px solid ${r.type === 'group' ? 'rgba(37,99,235,.2)' : 'var(--border)'}`, color: r.type === 'group' ? 'var(--blue-t)' : 'var(--text2)' }}>
+            <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px 3px 9px', borderRadius: 99, fontSize: 'var(--fs-xs)', fontWeight: 500, background: r.type === 'group' ? 'var(--blue-bg)' : 'var(--bg3)', border: `1px solid ${r.type === 'group' ? 'rgba(37,99,235,.2)' : 'var(--border)'}`, color: r.type === 'group' ? 'var(--blue-t)' : 'var(--text2)' }}>
               {r.type === 'group'
                 ? <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><circle cx="4.5" cy="4" r="2"/><path d="M1 10c0-2 1.6-3 3.5-3s3.5 1 3.5 3"/><circle cx="9" cy="4" r="1.5"/><path d="M9 7.5c1.2.2 2 .9 2 2"/></svg>
                 : <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><rect x="1" y="2" width="10" height="8" rx="1.5"/><path d="M1 4l5 3 5-3"/></svg>
               }
               {r.label}
-              <button onClick={() => remove(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0 0 0 2px', lineHeight: 1, color: 'var(--text3)', fontSize: 14, display: 'flex', alignItems: 'center' }}>×</button>
+              <button onClick={() => remove(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0 0 0 2px', lineHeight: 1, color: 'var(--text3)', fontSize: 'var(--fs-lg)', display: 'flex', alignItems: 'center' }}>×</button>
             </span>
           ))}
         </div>
@@ -509,12 +509,12 @@ function RecipientsEditor({
             onChange={e => setEmailInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addEmail() } }} />
           <button onClick={addEmail} disabled={!emailInput.trim()}
-            style={{ padding: '7px 12px', borderRadius: 7, border: '1.5px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 12, cursor: emailInput.trim() ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: emailInput.trim() ? 1 : 0.4, whiteSpace: 'nowrap' }}>
+            style={{ padding: '7px 12px', borderRadius: 7, border: '1.5px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 'var(--fs-sm)', cursor: emailInput.trim() ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: emailInput.trim() ? 1 : 0.4, whiteSpace: 'nowrap' }}>
             Add
           </button>
         </div>
         {!hasGroups && (
-          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 5 }}>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 5 }}>
             No notification groups configured yet.{' '}
             <a href="/settings" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Set them up in Settings → Notifications</a>
           </div>
@@ -660,7 +660,7 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
   }
 
   if (loading) return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text3)', fontSize: 13 }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>
       Loading template…
     </div>
   )
@@ -672,9 +672,9 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
       <div style={{ flex: 1, overflowY: 'auto', padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
 
         {/* Breadcrumb */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>
           <button onClick={() => router.push('/reports')}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 12, fontFamily: 'inherit', padding: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', padding: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M8 2L4 6l4 4"/></svg>
             Digests
           </button>
@@ -682,10 +682,10 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
           <span style={{ color: 'var(--text)' }}>{isEdit ? 'Edit digest' : 'New digest'}</span>
         </div>
 
-        <div style={{ fontWeight: 700, fontSize: 20 }}>{isEdit ? 'Edit digest' : 'New digest'}</div>
+        <div style={{ fontWeight: 700, fontSize: 'var(--fs-2xl)' }}>{isEdit ? 'Edit digest' : 'New digest'}</div>
 
         {/* Summary items */}
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', marginBottom: -8 }}>
+        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text2)', marginBottom: -8 }}>
           Summary items
           <span style={{ fontWeight: 400, color: 'var(--text3)', marginLeft: 8 }}>
             {template.sections.length === 0 ? 'No summaries yet — add one below' : `${template.sections.length} summar${template.sections.length !== 1 ? 'ies' : 'y'}`}
@@ -693,7 +693,7 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
         </div>
 
         {template.sections.length === 0 && (
-          <div style={{ padding: '32px 20px', border: '1.5px dashed var(--border2)', borderRadius: 10, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>
+          <div style={{ padding: '32px 20px', border: '1.5px dashed var(--border2)', borderRadius: 10, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>
             A digest is one or more AI summaries, emailed on a schedule.
             <br />Add a summary: pick a saved query and tell Mosaic what to highlight.
           </div>
@@ -715,7 +715,7 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
       {/* Right panel — metadata + save */}
       <div data-rsplit-aside style={{ width: 320, borderLeft: '1px solid var(--border)', overflowY: 'auto', padding: '24px 22px', display: 'flex', flexDirection: 'column', gap: 18, background: 'var(--surface)', flexShrink: 0 }}>
 
-        <div style={{ fontWeight: 700, fontSize: 15 }}>Digest settings</div>
+        <div style={{ fontWeight: 700, fontSize: 'var(--fs-lg)' }}>Digest settings</div>
 
         <div style={FIELD}>
           <label style={LABEL}>Digest name *</label>
@@ -742,7 +742,7 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
         </div>
 
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-          <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 12 }}>Schedule</div>
+          <div style={{ fontWeight: 600, fontSize: 'var(--fs-md)', marginBottom: 12 }}>Schedule</div>
           <ScheduleBuilder
             state={template.scheduleState}
             onChange={s => up('scheduleState', s)}
@@ -750,7 +750,7 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
         </div>
 
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-          <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 12 }}>Recipients</div>
+          <div style={{ fontWeight: 600, fontSize: 'var(--fs-md)', marginBottom: 12 }}>Recipients</div>
           <RecipientsEditor
             value={template.recipients}
             onChange={v => up('recipients', v)}
@@ -759,7 +759,7 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
         </div>
 
         {/* Summary */}
-        <div style={{ background: 'var(--bg2)', borderRadius: 8, padding: '12px 14px', fontSize: 12, color: 'var(--text3)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ background: 'var(--bg2)', borderRadius: 8, padding: '12px 14px', fontSize: 'var(--fs-sm)', color: 'var(--text3)', display: 'flex', flexDirection: 'column', gap: 5 }}>
           <div><b style={{ color: 'var(--text2)' }}>{template.sections.length}</b> AI summar{template.sections.length === 1 ? 'y' : 'ies'}</div>
           <div><b style={{ color: 'var(--text2)' }}>{template.sections.filter(s => s.source_type !== 'none' && !!s.source_id).length}</b> with a data source</div>
           <div><b style={{ color: 'var(--text2)' }}>{template.recipients.length}</b> recipients</div>
@@ -767,22 +767,22 @@ export default function TemplateBuilder({ user, templateId }: { user: { role: st
         </div>
 
         {error && (
-          <div style={{ padding: '8px 12px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 7, fontSize: 12, color: 'var(--red-t)' }}>
+          <div style={{ padding: '8px 12px', background: 'var(--red-bg)', border: '1px solid color-mix(in srgb, var(--red-t) 35%, transparent)', borderRadius: 7, fontSize: 'var(--fs-sm)', color: 'var(--red-t)' }}>
             {error}
           </div>
         )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
           <button onClick={save} disabled={saving || !template.name}
-            style={{ padding: '10px 0', borderRadius: 8, border: 'none', background: 'var(--blue)', color: 'white', fontSize: 14, fontWeight: 700, cursor: template.name ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: !template.name ? 0.5 : 1 }}>
+            style={{ padding: '10px 0', borderRadius: 8, border: 'none', background: 'var(--blue)', color: 'white', fontSize: 'var(--fs-lg)', fontWeight: 700, cursor: template.name ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: !template.name ? 0.5 : 1 }}>
             {saving ? 'Saving…' : savedAt ? 'Saved ✓ — keep editing' : isEdit ? 'Save changes' : 'Create digest'}
           </button>
           <button onClick={async () => { await save(); router.push('/reports') }} disabled={saving || !template.name}
-            style={{ padding: '9px 0', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 13, cursor: template.name ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: !template.name ? 0.5 : 1 }}>
+            style={{ padding: '9px 0', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 'var(--fs-md)', cursor: template.name ? 'pointer' : 'not-allowed', fontFamily: 'inherit', opacity: !template.name ? 0.5 : 1 }}>
             Save &amp; close
           </button>
           <button onClick={() => router.push('/reports')}
-            style={{ padding: '7px 0', borderRadius: 8, border: 'none', background: 'none', color: 'var(--text3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
+            style={{ padding: '7px 0', borderRadius: 8, border: 'none', background: 'none', color: 'var(--text3)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit' }}>
             Cancel
           </button>
         </div>

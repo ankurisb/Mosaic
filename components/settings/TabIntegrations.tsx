@@ -26,9 +26,9 @@ const CHANNEL_TYPES = [
   { value: 'twilio_whatsapp',  label: 'Twilio WhatsApp' },
 ]
 
-const INP_S: React.CSSProperties = { width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 13, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }
+const INP_S: React.CSSProperties = { width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '9px 12px', fontSize: 'var(--fs-md)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }
 const SEL_S: React.CSSProperties = { ...INP_S, cursor: 'pointer' }
-const MONO: React.CSSProperties = { ...INP_S, fontFamily: 'var(--font-mono)', fontSize: 12 }
+const MONO: React.CSSProperties = { ...INP_S, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }
 
 function fmtDate(iso: string | null) {
   if (!iso) return '--'
@@ -136,7 +136,7 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
 
   const isAdmin = user.role === 'admin'
 
-  if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60, color: 'var(--text3)', fontSize: 13 }}>Loading...</div>
+  if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Loading...</div>
 
   const channelTypeLabel = (t: string) => CHANNEL_TYPES.find(c => c.value === t)?.label ?? t
 
@@ -153,7 +153,7 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
 
       {showChanForm && (
         <div className="fade-in" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 18, marginBottom: 14, boxShadow: 'var(--shadow-md)' }}>
-          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 14 }}>{chanEditing ? 'Edit channel' : 'New channel'}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, marginBottom: 14 }}>{chanEditing ? 'Edit channel' : 'New channel'}</div>
           <Grid cols={2}>
             <Field label="Name" required>
               <input style={INP_S} value={chanForm.name} onChange={e => setChanForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Production Slack" />
@@ -206,9 +206,9 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
                   <Badge label={channelTypeLabel(ch.type)} color={ch.active ? 'green' : 'gray'} />
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{ch.name}</span>
+                  <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>{ch.name}</span>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text3)' }}>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)' }}>
                   {ch.type === 'email' ? `From: ${ch.config.from_address || '--'}` :
                    ch.type === 'twilio_sms' || ch.type === 'twilio_whatsapp' ? `${ch.config.from_number || '--'}  ${ch.config.to_number || '--'}` :
                    ch.type === 'webhook' ? String(ch.config.url || '--') : 'Incoming webhook configured'}
@@ -234,11 +234,11 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
         <SectionLabel>Recipient groups</SectionLabel>
         {isAdmin && <Btn size="sm" variant="primary" onClick={() => { setShowGroupForm(true); setGroupEditing(null); setGroupForm({ ...GROUP_EMPTY }) }}>+ Add group</Btn>}
       </div>
-      <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 12 }}>Named lists of email addresses, phone numbers, and user roles. Reference them in email/SMS/WhatsApp channel configs.</div>
+      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', marginBottom: 12 }}>Named lists of email addresses, phone numbers, and user roles. Reference them in email/SMS/WhatsApp channel configs.</div>
 
       {showGroupForm && (
         <div className="fade-in" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 18, marginBottom: 14, boxShadow: 'var(--shadow-md)' }}>
-          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 14 }}>{groupEditing ? 'Edit group' : 'New recipient group'}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, marginBottom: 14 }}>{groupEditing ? 'Edit group' : 'New recipient group'}</div>
           <Grid cols={2}>
             <Field label="Group name" required><input style={INP_S} value={groupForm.name} onChange={e => setGroupForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. QA Team" /></Field>
             <Field label="Description"><input style={INP_S} value={groupForm.description} onChange={e => setGroupForm(p => ({ ...p, description: e.target.value }))} placeholder="Who is in this group?" /></Field>
@@ -246,12 +246,12 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
           <Field label="Members">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, minHeight: 36, background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '6px 8px', marginBottom: 8 }}>
               {groupForm.members.map((m, i) => (
-                <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, padding: '2px 8px', borderRadius: 99, background: m.type === 'role' ? 'var(--blue-bg)' : m.type === 'phone' ? 'var(--green-bg)' : 'var(--bg3)', border: '1px solid var(--border)', color: m.type === 'role' ? 'var(--blue-t)' : 'var(--text2)' }}>
+                <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--fs-xs)', padding: '2px 8px', borderRadius: 99, background: m.type === 'role' ? 'var(--blue-bg)' : m.type === 'phone' ? 'var(--green-bg)' : 'var(--bg3)', border: '1px solid var(--border)', color: m.type === 'role' ? 'var(--blue-t)' : 'var(--text2)' }}>
                   {m.type === 'email' ? m.address : m.type === 'phone' ? m.number : m.type === 'user' ? `User: ${m.label || m.user_id}` : `Role: ${m.role}`}
-                  <button onClick={() => setGroupForm(p => ({ ...p, members: p.members.filter((_, j) => j !== i) }))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 14, lineHeight: 1, padding: '0 4px', marginLeft: 2 }}>×</button>
+                  <button onClick={() => setGroupForm(p => ({ ...p, members: p.members.filter((_, j) => j !== i) }))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 'var(--fs-lg)', lineHeight: 1, padding: '0 4px', marginLeft: 2 }}>×</button>
                 </span>
               ))}
-              {!groupForm.members.length && <span style={{ fontSize: 11, color: 'var(--text4)' }}>No members yet</span>}
+              {!groupForm.members.length && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>No members yet</span>}
             </div>
             <AddMemberRow onAdd={m => setGroupForm(p => ({ ...p, members: [...p.members, m] }))} />
           </Field>
@@ -269,8 +269,8 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
           <Card key={g.id}>
             <CardRow>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{g.name}</div>
-                {g.description && <div style={{ fontSize: 12, color: 'var(--text3)' }}>{g.description} . <strong style={{ color: 'var(--text2)' }}>{g.members.length} members</strong></div>}
+                <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{g.name}</div>
+                {g.description && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{g.description} . <strong style={{ color: 'var(--text2)' }}>{g.members.length} members</strong></div>}
               </div>
               {isAdmin && (
                 <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
@@ -281,7 +281,7 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
             </CardRow>
             <div style={{ padding: '8px 18px 10px', display: 'flex', flexWrap: 'wrap', gap: 4, borderTop: '1px solid var(--border)' }}>
               {g.members.map((m, i) => (
-                <span key={i} style={{ fontSize: 11, padding: '1px 7px', borderRadius: 99, background: m.type === 'role' ? 'var(--blue-bg)' : m.type === 'phone' ? 'var(--green-bg)' : 'var(--bg3)', border: '1px solid var(--border)', color: m.type === 'role' ? 'var(--blue-t)' : 'var(--text2)' }}>
+                <span key={i} style={{ fontSize: 'var(--fs-xs)', padding: '1px 7px', borderRadius: 99, background: m.type === 'role' ? 'var(--blue-bg)' : m.type === 'phone' ? 'var(--green-bg)' : 'var(--bg3)', border: '1px solid var(--border)', color: m.type === 'role' ? 'var(--blue-t)' : 'var(--text2)' }}>
                   {m.type === 'email' ? `@ ${m.address}` : m.type === 'phone' ? ` ${m.number}` : m.type === 'user' ? `User: ${m.label || m.user_id}` : `Role: ${m.role}`}
                 </span>
               ))}
@@ -296,17 +296,17 @@ export default function TabIntegrations({ user }: { user: SessionUser }) {
       <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '12px 16px', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--blue-t)" strokeWidth="1.4" strokeLinecap="round" style={{ flexShrink: 0, marginTop: 1 }}><circle cx="7" cy="7" r="6"/><path d="M7 4v3.5l2.5 1.5"/></svg>
         <div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>Scheduler: Scheduler running every minute</div>
-          <div style={{ fontSize: 11, color: 'var(--text3)', lineHeight: 1.6 }}>
-            Mosaic calls <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 10 }}>POST /api/integrations/scheduler</code> over loopback every minute.
-            Only processes rules whose <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 10 }}>next_run_at</code> has passed.
-            The endpoint is secured with <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 10 }}>CRON_SECRET</code>, which is generated automatically on first run — no setup needed.
+          <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text)', marginBottom: 3 }}>Scheduler: Scheduler running every minute</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', lineHeight: 1.6 }}>
+            Mosaic calls <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 'var(--fs-2xs)' }}>POST /api/integrations/scheduler</code> over loopback every minute.
+            Only processes rules whose <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 'var(--fs-2xs)' }}>next_run_at</code> has passed.
+            The endpoint is secured with <code style={{ background: 'var(--bg3)', padding: '1px 5px', borderRadius: 3, fontSize: 'var(--fs-2xs)' }}>CRON_SECRET</code>, which is generated automatically on first run — no setup needed.
           </div>
         </div>
       </div>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: 'var(--text)', color: 'var(--bg)', padding: '9px 18px', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 999 }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: 'var(--text)', color: 'var(--bg)', padding: '9px 18px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-md)', fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 999 }}>{toast}</div>
       )}
     </div>
   )
@@ -343,8 +343,8 @@ function AddMemberRow({ onAdd }: { onAdd: (m: { type: string; address?: string; 
   return (
     <div style={{ display: 'flex', gap: 7, alignItems: 'flex-end' }}>
       <div style={{ flexShrink: 0 }}>
-        <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 4 }}>Add by</div>
-        <select style={{ background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 12, color: 'var(--text)', outline: 'none', cursor: 'pointer', width: 120, fontFamily: 'inherit' }} value={type} onChange={e => { setType(e.target.value); setVal('') }}>
+        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginBottom: 4 }}>Add by</div>
+        <select style={{ background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 'var(--fs-sm)', color: 'var(--text)', outline: 'none', cursor: 'pointer', width: 120, fontFamily: 'inherit' }} value={type} onChange={e => { setType(e.target.value); setVal('') }}>
           <option value="user">User</option>
           <option value="email">Email</option>
           <option value="phone">Phone (SMS/WA)</option>
@@ -352,20 +352,20 @@ function AddMemberRow({ onAdd }: { onAdd: (m: { type: string; address?: string; 
         </select>
       </div>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 4 }}>{type === 'email' ? 'Email address' : type === 'phone' ? 'Phone number (E.164)' : type === 'user' ? 'User (email synced automatically)' : 'User role'}</div>
+        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginBottom: 4 }}>{type === 'email' ? 'Email address' : type === 'phone' ? 'Phone number (E.164)' : type === 'user' ? 'User (email synced automatically)' : 'User role'}</div>
         {type === 'user' ? (
-          <select style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 12, color: 'var(--text)', outline: 'none', cursor: 'pointer', fontFamily: 'inherit' }} value={val} onChange={e => setVal(e.target.value)}>
+          <select style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 'var(--fs-sm)', color: 'var(--text)', outline: 'none', cursor: 'pointer', fontFamily: 'inherit' }} value={val} onChange={e => setVal(e.target.value)}>
             <option value="">{users.length ? 'Select user...' : 'Loading...'}</option>
             {users.map(u => <option key={u.id} value={u.id}>{u.name ? `${u.name} (${u.email})` : u.email}</option>)}
           </select>
         ) : type === 'role' ? (
-          <select style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 12, color: 'var(--text)', outline: 'none', cursor: 'pointer', fontFamily: 'inherit' }} value={val} onChange={e => setVal(e.target.value)}>
+          <select style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 'var(--fs-sm)', color: 'var(--text)', outline: 'none', cursor: 'pointer', fontFamily: 'inherit' }} value={val} onChange={e => setVal(e.target.value)}>
             <option value="">Select...</option>
             <option value="admin">All admins</option>
             <option value="user">All users</option>
           </select>
         ) : (
-          <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 12, color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
+          <input style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border2)', borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 'var(--fs-sm)', color: 'var(--text)', outline: 'none', fontFamily: 'inherit' }}
             value={val} onChange={e => setVal(e.target.value)}
             placeholder={type === 'email' ? 'user@company.com' : '+919876543210'}
             onKeyDown={e => { if (e.key === 'Enter') add() }} />

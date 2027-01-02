@@ -188,9 +188,9 @@ export default function SettingsPage({ user: sessionUser }: { user: SessionUser 
         {/* Logo — top padding clears the window edge / macOS title bar (Electron app). */}
         <div style={{ padding: '28px 16px 14px', borderBottom: '1px solid var(--border)' }}>
           <div style={{ marginBottom: 2 }}>
-            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, color: 'var(--text)' }}>Mosaic</span>
+            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 'var(--fs-2xl)', color: 'var(--text)' }}>Mosaic</span>
           </div>
-          <button onClick={() => router.push('/')} style={{ background: 'none', border: 'none', fontSize: 12, color: 'var(--text3)', cursor: 'pointer', padding: 0, fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button onClick={() => router.push('/')} style={{ background: 'none', border: 'none', fontSize: 'var(--fs-sm)', color: 'var(--text3)', cursor: 'pointer', padding: 0, fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2L4 7l5 5"/></svg>
             Back to chat
           </button>
@@ -198,10 +198,10 @@ export default function SettingsPage({ user: sessionUser }: { user: SessionUser 
 
         {/* Nav */}
         <div style={{ flex: 1, padding: '8px 8px', overflowY: 'auto' }}>
-          <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.08em', padding: '6px 10px 4px' }}>Settings</div>
+          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.08em', padding: '6px 10px 4px' }}>Settings</div>
           {TABS.map(t => (
             <button key={t.id} onClick={() => navigateTab(t.id)}
-              style={{ width: '100%', padding: isMobile ? '12px 12px' : '9px 12px', background: tab === t.id ? 'var(--bg3)' : 'transparent', border: `1px solid ${tab === t.id ? 'var(--border2)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: isMobile ? 15 : 13, color: tab === t.id ? 'var(--text)' : 'var(--text2)', textAlign: 'left', display: 'flex', alignItems: 'center', gap: isMobile ? 11 : 9, fontFamily: 'inherit', marginBottom: 1, transition: 'background .12s' }}
+              style={{ width: '100%', padding: isMobile ? '12px 12px' : '9px 12px', background: tab === t.id ? 'var(--bg3)' : 'transparent', border: `1px solid ${tab === t.id ? 'var(--border2)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-md)', color: tab === t.id ? 'var(--text)' : 'var(--text2)', textAlign: 'left', display: 'flex', alignItems: 'center', gap: isMobile ? 11 : 9, fontFamily: 'inherit', marginBottom: 1, transition: 'background .12s' }}
               onMouseEnter={e => { if (tab !== t.id) e.currentTarget.style.background = 'var(--bg3)' }}
               onMouseLeave={e => { if (tab !== t.id) e.currentTarget.style.background = 'transparent' }}>
               <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: tab === t.id ? 'var(--text)' : 'var(--text3)' }}><TabIcon id={t.id} /></span>
@@ -213,9 +213,9 @@ export default function SettingsPage({ user: sessionUser }: { user: SessionUser 
         {/* User + theme */}
         <div style={{ borderTop: '1px solid var(--border)', padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ flex: 1, overflow: 'hidden' }}>
-            <div style={{ fontSize: isMobile ? 15 : 13, fontWeight: 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
-            <div style={{ fontSize: isMobile ? 13 : 11.5, color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>
-            <div style={{ fontSize: isMobile ? 13 : 11, color: 'var(--text4)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 'var(--fs-md)', fontWeight: 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span>v{deploy?.currentVersion || APP_VERSION}</span>
               {update.available && (
                 <button
@@ -240,12 +240,12 @@ export default function SettingsPage({ user: sessionUser }: { user: SessionUser 
               style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text2)', cursor: 'pointer', flexShrink: 0 }}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
             </button>
-            <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{TABS.find(t => t.id === tab)?.label || 'Settings'}</span>
+            <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{TABS.find(t => t.id === tab)?.label || 'Settings'}</span>
           </div>
         )}
         <div style={{ maxWidth: tab === 'analytics' ? 1100 : (tab === 'users' ? 1000 : 820), margin: '0 auto', padding: isMobile ? '18px 16px calc(24px + var(--safe-bottom))' : '40px 40px' }}>
           {isAuditor && (
-            <div role="status" style={{ marginBottom: 20, padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--amber-bg)', color: 'var(--amber-t)', fontSize: 13, lineHeight: 1.5 }}>
+            <div role="status" style={{ marginBottom: 20, padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--amber-bg)', color: 'var(--amber-t)', fontSize: 'var(--fs-md)', lineHeight: 1.5 }}>
               <strong>Read-only auditor access.</strong> You can inspect every setting here; changes are refused. Secrets are never shown.
             </div>
           )}

@@ -47,8 +47,8 @@ export default function SemanticCoverageBanner({ role }: { role?: string }) {
 
   return (
     <div style={bar}>
-      <span style={{ fontSize: 14 }}>⚠</span>
-      <span style={{ flex: 1, minWidth: 0, fontSize: isMobile ? 12.5 : 13 }}>
+      <span style={{ fontSize: 'var(--fs-lg)' }}>⚠</span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 'var(--fs-xs)' }}>
         {isMobile
           ? <><b>{n} source{n === 1 ? '' : 's'}</b> need{n === 1 ? 's' : ''} a data dictionary</>
           : <><b>{n} data source{n === 1 ? '' : 's'}</b> need{n === 1 ? 's' : ''} a data dictionary ({names}).
@@ -61,5 +61,5 @@ export default function SemanticCoverageBanner({ role }: { role?: string }) {
 }
 
 const bar: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 16px', background: 'color-mix(in srgb, var(--warning,var(--amber-t)) 12%, var(--surface))', borderBottom: '1px solid color-mix(in srgb, var(--warning,var(--amber-t)) 35%, transparent)', color: 'var(--text)' }
-const cta: React.CSSProperties = { padding: '5px 12px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--warning,var(--amber-t))', color: '#fff', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
-const later: React.CSSProperties = { padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text3)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }
+const cta: React.CSSProperties = { padding: '5px 12px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--warning,var(--amber-t))', color: '#fff', fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
+const later: React.CSSProperties = { padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text3)', fontSize: 'var(--fs-sm)', cursor: 'pointer', fontFamily: 'inherit' }

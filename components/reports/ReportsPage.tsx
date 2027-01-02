@@ -19,12 +19,12 @@ function StatusBadge({ status }: { status: string }) {
     failed: ['var(--red-bg)', 'var(--red-t)'], running: ['var(--blue-bg)', 'var(--blue-t)'],
   }
   const [bg, fg] = map[status] || ['var(--bg3)', 'var(--text3)']
-  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 10, fontWeight: 600, background: bg, color: fg }}>{status}</span>
+  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 'var(--fs-2xs)', fontWeight: 600, background: bg, color: fg }}>{status}</span>
 }
 function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = { rca: 'var(--purple-t)', operational: 'var(--blue-t)', maintenance: 'var(--red-t)', scheduled: 'var(--green-t)' }
   const color = map[type] || '#6366f1'
-  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 10, fontWeight: 600, background: color + '18', color, border: `1px solid ${color}30` }}>{type}</span>
+  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 'var(--fs-2xs)', fontWeight: 600, background: color + '18', color, border: `1px solid ${color}30` }}>{type}</span>
 }
 
 type Row = Record<string, unknown>
@@ -130,15 +130,15 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
     finally { setRunning(null) }
   }
 
-  const INP: React.CSSProperties = { width: '100%', padding: '7px 10px', border: '1.5px solid var(--border2)', borderRadius: 7, fontSize: 13, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
-  const btn: React.CSSProperties = { padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }
+  const INP: React.CSSProperties = { width: '100%', padding: '7px 10px', border: '1.5px solid var(--border2)', borderRadius: 7, fontSize: 'var(--fs-md)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
+  const btn: React.CSSProperties = { padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text2)', fontSize: 'var(--fs-xs)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }
 
   function runRow(r: Row) {
     const id = String(r.id)
     const deliveries = Number(r.sent_count) > 0 ? `${r.sent_count}/${r.delivery_count} sent` : r.delivery_count ? `${r.delivery_count} pending` : null
     const viewable = r.pdf_path && r.status !== 'failed'
     return (
-      <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px 8px 18px', borderTop: '1px solid var(--border)', fontSize: 12 }}>
+      <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px 8px 18px', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
         <span style={{ color: 'var(--text3)', whiteSpace: 'nowrap', minWidth: 140 }}>{fmtDate(r.generated_at)}</span>
         <span style={{ color: 'var(--text4)', textTransform: 'capitalize' }}>{String(r.trigger || '—')}</span>
         {deliveries && <span style={{ color: 'var(--text4)' }}>· {deliveries}</span>}
@@ -165,10 +165,10 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '24px 32px', maxWidth: 940, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
         <input placeholder="Search digests…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...INP, maxWidth: 320, display: 'block', marginBottom: 16 }} />
-        {loading && <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>Loading…</div>}
+        {loading && <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>Loading…</div>}
 
         {nothing && (
-          <div style={{ padding: '44px 20px', textAlign: 'center', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text3)', fontSize: 13 }}>
+          <div style={{ padding: '44px 20px', textAlign: 'center', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text3)', fontSize: 'var(--fs-md)' }}>
             No digests yet — create one to schedule an AI summary for your team, or export an RCA from a chat.
           </div>
         )}
@@ -189,11 +189,11 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
                       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform .12s' }}><path d="M4 2.5L8 6l-4 3.5" /></svg>
                     </button>
                     <div style={{ flex: '1 1 180px', minWidth: 0, cursor: 'pointer' }} onClick={() => toggleExpand(id)}>
-                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 3, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, marginBottom: 3, display: 'flex', alignItems: 'center', gap: 8 }}>
                         {String(t.name)}
-                        {!active && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text4)', border: '1px solid var(--border2)', borderRadius: 999, padding: '1px 7px' }}>Paused</span>}
+                        {!active && <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--text4)', border: '1px solid var(--border2)', borderRadius: 999, padding: '1px 7px' }}>Paused</span>}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text3)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                         <TypeBadge type={String(t.type)} />
                         <span>⏱ {t.schedule ? String(t.schedule) : 'Manual'}</span>
                         {last ? <span>· last run {fmtDate(last.generated_at)}</span> : <span style={{ color: 'var(--text4)' }}>· never run</span>}
@@ -215,7 +215,7 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
                   {isOpen && (
                     tRuns.length
                       ? <div>{tRuns.map(runRow)}</div>
-                      : <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text4)' }}>No runs yet. {isAdmin ? 'Use “Run now”, or wait for the schedule.' : 'Waiting for its schedule.'}</div>
+                      : <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-sm)', color: 'var(--text4)' }}>No runs yet. {isAdmin ? 'Use “Run now”, or wait for the schedule.' : 'Waiting for its schedule.'}</div>
                   )}
                 </div>
               )
@@ -226,8 +226,8 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
               <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: 'var(--shadow)', overflow: 'hidden', marginTop: 4 }}>
                 <div onClick={() => setChatOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '13px 16px', cursor: 'pointer' }}>
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--text3)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: chatOpen ? 'rotate(90deg)' : 'none', transition: 'transform .12s' }}><path d="M4 2.5L8 6l-4 3.5" /></svg>
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>From chat</span>
-                  <span style={{ fontSize: 11, color: 'var(--text4)' }}>{visibleChat.length} export{visibleChat.length > 1 ? 's' : ''} · RCAs you saved from a conversation</span>
+                  <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600 }}>From chat</span>
+                  <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>{visibleChat.length} export{visibleChat.length > 1 ? 's' : ''} · RCAs you saved from a conversation</span>
                 </div>
                 {chatOpen && <div>{visibleChat.map(runRow)}</div>}
               </div>
@@ -242,31 +242,31 @@ export default function ReportsPage({ user }: { user: SessionUser }) {
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', borderRadius: 14, padding: 28, width: 460, maxWidth: '100%', boxShadow: '0 20px 60px rgba(0,0,0,.3)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ fontWeight: 700, fontSize: 16 }}>New digest</div>
-              <button onClick={() => setShowNewTemplate(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 15, cursor: 'pointer' }}>×</button>
+              <div style={{ fontWeight: 700, fontSize: 'var(--fs-xl)' }}>New digest</div>
+              <button onClick={() => setShowNewTemplate(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--border2)', background: 'var(--bg)', fontSize: 'var(--fs-lg)', cursor: 'pointer' }}>×</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Digest name *</label>
+                <label style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Digest name *</label>
                 <input style={INP} placeholder="e.g. Weekly OEE Summary — Line B" value={newTemplate.name} onChange={e => setNewTemplate(p => ({ ...p, name: e.target.value }))} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Description</label>
+                <label style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Description</label>
                 <input style={INP} placeholder="What this digest summarises" value={newTemplate.description} onChange={e => setNewTemplate(p => ({ ...p, description: e.target.value }))} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Schedule (cron, optional)</label>
+                <label style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Schedule (cron, optional)</label>
                 <input style={INP} placeholder="e.g. 0 7 * * 1  (Mon 07:00) — leave blank for manual" value={newTemplate.schedule} onChange={e => setNewTemplate(p => ({ ...p, schedule: e.target.value }))} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Recipients (comma-separated emails)</label>
+                <label style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>Recipients (comma-separated emails)</label>
                 <input style={INP} placeholder="ops@acme.com, plant.manager@acme.com" value={newTemplate.recipients} onChange={e => setNewTemplate(p => ({ ...p, recipients: e.target.value }))} />
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text4)' }}>You can add the AI-narrated sections after creating it (Edit).</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text4)' }}>You can add the AI-narrated sections after creating it (Edit).</div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
                 <button onClick={() => setShowNewTemplate(false)} style={{ ...btn, padding: '8px 14px' }}>Cancel</button>
                 <button onClick={saveTemplate} disabled={saving || !newTemplate.name}
-                  style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accent-fg)', fontSize: 13, fontWeight: 600, cursor: newTemplate.name ? 'pointer' : 'default', opacity: newTemplate.name ? 1 : 0.6, fontFamily: 'inherit' }}>
+                  style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accent-fg)', fontSize: 'var(--fs-md)', fontWeight: 600, cursor: newTemplate.name ? 'pointer' : 'default', opacity: newTemplate.name ? 1 : 0.6, fontFamily: 'inherit' }}>
                   {saving ? 'Creating…' : 'Create digest'}
                 </button>
               </div>

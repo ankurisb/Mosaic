@@ -24,36 +24,36 @@ export const IDT_CSS = `
 .idt-panel{width:min(720px,100%);height:100%;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;box-shadow:var(--shadow-lg)}
 .idt-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px;border-bottom:1px solid var(--border)}
 .idt-titlewrap{display:flex;align-items:center;gap:12px;min-width:0}
-.idt-kicker{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
-.idt-h{margin:2px 0 0;font-size:18px;font-weight:600;color:var(--text)}
+.idt-kicker{font-size: var(--fs-xs);letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
+.idt-h{margin:2px 0 0;font-size: var(--fs-xl);font-weight:600;color:var(--text)}
 .idt-topactions{display:flex;align-items:center;gap:12px;flex:none}
-.idt-x{border:0;background:none;color:var(--text3);font-size:22px;line-height:1;cursor:pointer;padding:2px 4px}
+.idt-x{border:0;background:none;color:var(--text3);font-size: var(--fs-2xl);line-height:1;cursor:pointer;padding:2px 4px}
 .idt-x:hover{color:var(--text)}
 .idt-body{padding:18px 22px 28px;overflow:auto;display:flex;flex-direction:column;gap:14px;min-height:0}
 .idt-tabs{display:flex;flex-wrap:wrap;gap:6px}
-.idt-tab{border:1px solid var(--border);background:var(--surface2);color:var(--text2);border-radius:var(--radius);padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.idt-tab{border:1px solid var(--border);background:var(--surface2);color:var(--text2);border-radius:var(--radius);padding:6px 10px;font:inherit;font-size: var(--fs-sm);cursor:pointer}
 .idt-tab.on{background:var(--surface);color:var(--text);border-color:var(--accent);font-weight:600}
 .idt-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
-.idt-name{font-size:15px;font-weight:600;color:var(--text)}
-.idt-meta,.idt-muted{font-size:12px;color:var(--text3);margin:0}
+.idt-name{font-size: var(--fs-lg);font-weight:600;color:var(--text)}
+.idt-meta,.idt-muted{font-size: var(--fs-sm);color:var(--text3);margin:0}
 .idt-badges{display:flex;gap:6px;flex-wrap:wrap}
 .idt-actions{display:flex;gap:8px;flex-wrap:wrap}
 .idt-sec{border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px}
-.idt-sec h3{margin:0;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);font-weight:600}
+.idt-sec h3{margin:0;font-size: var(--fs-sm);letter-spacing:.05em;text-transform:uppercase;color:var(--text3);font-weight:600}
 .idt-sechead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .idt-dl{margin:0;display:flex;flex-direction:column;gap:6px}
-.idt-dl>div{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:12px;font-size:12.5px}
+.idt-dl>div{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:12px;font-size: var(--fs-sm)}
 .idt-dl dt{color:var(--text3)}
 .idt-dl dd{margin:0;color:var(--text);min-width:0;overflow-wrap:anywhere}
-.idt-dl code,.idt-tname code{font-family:var(--font-mono);font-size:12px;background:var(--bg3);padding:1px 5px;border-radius:var(--radius-sm)}
+.idt-dl code,.idt-tname code{font-family:var(--font-mono);font-size: var(--fs-sm);background:var(--bg3);padding:1px 5px;border-radius:var(--radius-sm)}
 .idt-wrap{word-break:break-all}
-.idt-copy{border:0;background:none;color:var(--blue-t);font:inherit;font-size:11.5px;cursor:pointer;padding:0 2px}
-.idt-link{font-size:12.5px;font-weight:600;color:var(--blue-t);text-decoration:none}
-.idt-filter{width:100%;box-sizing:border-box;padding:6px 9px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size:12.5px}
+.idt-copy{border:0;background:none;color:var(--blue-t);font:inherit;font-size: var(--fs-xs);cursor:pointer;padding:0 2px}
+.idt-link{font-size: var(--fs-sm);font-weight:600;color:var(--blue-t);text-decoration:none}
+.idt-filter{width:100%;box-sizing:border-box;padding:6px 9px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size: var(--fs-sm)}
 .idt-tools{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .idt-tools li{padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2)}
 .idt-tname{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.idt-tdesc{margin-top:4px;font-size:12px;line-height:1.45;color:var(--text2)}
+.idt-tdesc{margin-top:4px;font-size: var(--fs-sm);line-height:1.45;color:var(--text2)}
 @media (max-width:640px){.idt-dl>div{grid-template-columns:1fr;gap:2px}.idt-top{padding:14px 16px}.idt-body{padding:14px 16px 24px}}
 `
 
@@ -288,7 +288,7 @@ export function FabricDetail({ conns, onClose, onConnect, onEdit }: { conns: DbC
                 <ul className="idt-tools">
                   {checks.steps.map((st, i) => (
                     <li key={`${st.id}-${i}`}>
-                      <div className="idt-tname"><span style={{ fontWeight: 600, color: 'var(--text)', fontSize: 12.5 }}>{st.title}</span><Badge label={STATUS[st.status]?.label || st.status} color={STATUS[st.status]?.color || 'gray'} /></div>
+                      <div className="idt-tname"><span style={{ fontWeight: 600, color: 'var(--text)', fontSize: 'var(--fs-sm)' }}>{st.title}</span><Badge label={STATUS[st.status]?.label || st.status} color={STATUS[st.status]?.color || 'gray'} /></div>
                       <div className="idt-tdesc">{st.detail}{st.fix ? <> <strong>Fix:</strong> {st.fix}</> : null}</div>
                     </li>
                   ))}
