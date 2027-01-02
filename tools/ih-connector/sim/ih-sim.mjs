@@ -87,7 +87,7 @@ function tsRead(res, p, q, bulk = false) {
   const now = Date.now()
   if (q.get('latestValue') === 'true') {
     let t = M.align(now - 5 * 60e3) - M.STEP * 1000
-    while (t > M.DATA_START && !M.hasData(a, t)) t -= 3600e3
+    while (t > M.DATA_START && !M.hasData(a, t)) t -= M.STEP * 1000   // back to the last stored minute
     if (!M.hasData(a, t) || now - t > 90 * 86400e3) return send(res, 200, [])
     const r = M.record(a, asp.aspectTypeId, t, select); return send(res, 200, [r])
   }

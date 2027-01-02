@@ -178,7 +178,7 @@ describe('values, history, aggregates', () => {
     const r = await call('get_current_values', { assets: ['Compressor A', 'Compressor B', 'Nope 9'] })
     const a = r.results.find((x: Any) => x.asset.endsWith('Compressor A')), b = r.results.find((x: Any) => x.asset.endsWith('Compressor B'))
     expect(a.values[0].age_seconds).toBeLessThan(15 * 60)
-    if (Date.now() - M.F.compB_offline < 89 * 86400e3) expect(b.values[0].time < new Date(M.F.compB_offline).toISOString()).toBe(true)
+    if (Date.now() - M.F.compB_offline < 89 * 86400e3) expect(b.values[0].time).toBe(new Date(M.F.compB_offline - 60000).toISOString())   // the last stored minute before the gateway went offline
     expect(r.results.find((x: Any) => x.asset === 'Nope 9').error).toMatch(/no asset named/)
   })
   it('history: bad-quality values are counted, never averaged; stats equal the model', async () => {
