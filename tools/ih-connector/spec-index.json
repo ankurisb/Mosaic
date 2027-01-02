@@ -1,0 +1,8780 @@
+{
+"agentmanagement/v3": {
+"file": "agentmanagement-v3-6-0-xcelerator.yaml",
+"ops": [
+{
+"id": null,
+"m": "POST",
+"p": "/agents",
+"q": [],
+"s": "Create agent"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agents",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "Get agents"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agents/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get agent"
+},
+{
+"id": null,
+"m": "PUT",
+"p": "/agents/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update agent"
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/agents/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete agent"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agents/{id}/status",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get online status"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agents/{id}/boarding/configuration",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get boarding configuration"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/agents/{id}/boarding/offboard",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Offboard agent"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agents/{id}/boarding/status",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get boarding status"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agents/{id}/dataSourceConfiguration",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get Data Source Configuration"
+},
+{
+"id": null,
+"m": "PUT",
+"p": "/agents/{id}/dataSourceConfiguration",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update Data Source Configuration"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/register",
+"q": [],
+"s": "Register client."
+},
+{
+"id": null,
+"m": "PUT",
+"p": "/register/{client_id}",
+"q": [
+{
+"in": "p",
+"n": "client_id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update client information."
+},
+{
+"id": null,
+"m": "POST",
+"p": "/oauth/token",
+"q": [],
+"s": "Grant an Access Token"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/oauth/token_key",
+"q": [],
+"s": "Returns the JWT signing key currently employed by Agent IAM"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/oauth/token_keys",
+"q": [],
+"s": "Returns the JWT signing keys currently and previously employed by Agent IAM"
+}
+],
+"service": "agentmanagement",
+"spec_version": "3.6.0",
+"suffix": "1000001700",
+"title": "Agent Management API",
+"version": "v3",
+"xcelerator_base": "/agentmanagement-1000001700/v3"
+},
+"assetmanagement/v3": {
+"file": "assetmanagement-v3-19-0-xcelerator.yaml",
+"ops": [
+{
+"id": "getBillboard",
+"m": "GET",
+"p": "/",
+"q": [],
+"s": "List all links for available resources"
+},
+{
+"id": "listAssetTypes",
+"m": "GET",
+"p": "/assettypes",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "exploded",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "List all asset types"
+},
+{
+"id": "getAssetType",
+"m": "GET",
+"p": "/assettypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "exploded",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Read an asset type"
+},
+{
+"id": "saveAssetType",
+"m": "PUT",
+"p": "/assettypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "exploded",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Create or Update an asset type"
+},
+{
+"id": "deleteAssetType",
+"m": "DELETE",
+"p": "/assettypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Delete an asset type"
+},
+{
+"id": "updateAssetType",
+"m": "PATCH",
+"p": "/assettypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "exploded",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Patch an asset type"
+},
+{
+"id": "saveAssetTypeFileAssignment",
+"m": "PUT",
+"p": "/assettypes/{id}/fileAssignments/{key}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "key",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Add a new file assignment to an asset type"
+},
+{
+"id": "deleteAssetTypeFileAssignment",
+"m": "DELETE",
+"p": "/assettypes/{id}/fileAssignments/{key}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "key",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Deletes a file assignment from an asset type"
+},
+{
+"id": "updateAssetTypeVariable",
+"m": "PATCH",
+"p": "/assettypes/{id}/variables",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Update variables from an asset type"
+},
+{
+"id": "listAspectTypes",
+"m": "GET",
+"p": "/aspecttypes",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "List all aspect types"
+},
+{
+"id": "getAspectType",
+"m": "GET",
+"p": "/aspecttypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Read an aspect type"
+},
+{
+"id": "saveAspectType",
+"m": "PUT",
+"p": "/aspecttypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Create or Update an aspect type"
+},
+{
+"id": "deleteAspectType",
+"m": "DELETE",
+"p": "/aspecttypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Delete aspect type"
+},
+{
+"id": "updateAspectType",
+"m": "PATCH",
+"p": "/aspecttypes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Patch an aspect type"
+},
+{
+"id": "updateAspectTypeVariable",
+"m": "PATCH",
+"p": "/aspecttypes/{id}/variables",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "patch aspect type variables"
+},
+{
+"id": "listAssets",
+"m": "GET",
+"p": "/assets",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "basicFieldsOnly",
+"t": "boolean"
+}
+],
+"s": "List all available assets"
+},
+{
+"id": "addAsset",
+"m": "POST",
+"p": "/assets",
+"q": [
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Create an asset"
+},
+{
+"id": "getAsset",
+"m": "GET",
+"p": "/assets/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Returns an asset."
+},
+{
+"id": "replaceAsset",
+"m": "PUT",
+"p": "/assets/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Update an asset"
+},
+{
+"id": "deleteAsset",
+"m": "DELETE",
+"p": "/assets/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Delete an asset"
+},
+{
+"id": "updateAsset",
+"m": "PATCH",
+"p": "/assets/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Patch an asset"
+},
+{
+"id": "moveAsset",
+"m": "POST",
+"p": "/assets/{id}/move",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Move an asset"
+},
+{
+"id": "listAssetVariables",
+"m": "GET",
+"p": "/assets/{id}/variables",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Get all variables of an asset"
+},
+{
+"id": "listAssetAspects",
+"m": "GET",
+"p": "/assets/{id}/aspects",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Get all aspects of an asset"
+},
+{
+"id": "saveAssetFileAssignment",
+"m": "PUT",
+"p": "/assets/{id}/fileAssignments/{key}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "key",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Save an file assignment to an asset"
+},
+{
+"id": "deleteAssetFileAssigment",
+"m": "DELETE",
+"p": "/assets/{id}/fileAssignments/{key}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "key",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Deletes a file assignment from an asset"
+},
+{
+"id": "getRootAsset",
+"m": "GET",
+"p": "/assets/root",
+"q": [],
+"s": "Returns the root asset of the user."
+},
+{
+"id": "saveAssetLocation",
+"m": "PUT",
+"p": "/assets/{id}/location",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Create or Update location assigned to given asset"
+},
+{
+"id": "deleteAssetLocation",
+"m": "DELETE",
+"p": "/assets/{id}/location",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Delete location assigned to given asset."
+},
+{
+"id": "listFiles",
+"m": "GET",
+"p": "/files",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "Get metadata of uploaded files."
+},
+{
+"id": "uploadFile",
+"m": "POST",
+"p": "/files",
+"q": [],
+"s": "Upload files to be used in Asset Management."
+},
+{
+"id": "downloadFile",
+"m": "GET",
+"p": "/files/{fileId}/file",
+"q": [
+{
+"in": "p",
+"n": "fileId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Returns a file by its id"
+},
+{
+"id": "getFile",
+"m": "GET",
+"p": "/files/{fileId}",
+"q": [
+{
+"in": "p",
+"n": "fileId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Returns a file's metadata by its id"
+},
+{
+"id": "replaceFile",
+"m": "PUT",
+"p": "/files/{fileId}",
+"q": [
+{
+"in": "p",
+"n": "fileId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a file"
+},
+{
+"id": "deleteFile",
+"m": "DELETE",
+"p": "/files/{fileId}",
+"q": [
+{
+"in": "p",
+"n": "fileId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a file."
+},
+{
+"id": "getAssetModelLock",
+"m": "GET",
+"p": "/model/lock",
+"q": [],
+"s": "Returns lock state of an asset model."
+},
+{
+"id": "putAssetModelLock",
+"m": "PUT",
+"p": "/model/lock",
+"q": [
+{
+"in": "q",
+"n": "enabled",
+"r": true,
+"t": "boolean"
+}
+],
+"s": "Enable/disable lock state of an asset model."
+}
+],
+"service": "assetmanagement",
+"spec_version": "3.19.0",
+"suffix": "1000001700",
+"title": "Asset Management API",
+"version": "v3",
+"xcelerator_base": "/assetmanagement-1000001700/v3"
+},
+"casemanagement/v3": {
+"file": "cases-v3-5-3-eu1-xcelerator.yaml",
+"ops": [
+{
+"id": "GetWomList",
+"m": "GET",
+"p": "/cases",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 200,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter"
+},
+{
+"in": "q",
+"n": "includeAdditionalProperties"
+}
+],
+"s": "Get list of cases"
+},
+{
+"id": "CreateWom",
+"m": "POST",
+"p": "/cases",
+"q": [],
+"s": "Create case"
+},
+{
+"id": "GetWomActivitiesList",
+"m": "GET",
+"p": "/cases/activities",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter"
+}
+],
+"s": "Get list of cases activities"
+},
+{
+"id": "GetWomCommentsList",
+"m": "GET",
+"p": "/cases/comments",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter"
+}
+],
+"s": "Get list of cases comments"
+},
+{
+"id": "GetWomAggregate",
+"m": "GET",
+"p": "/cases/aggregate",
+"q": [
+{
+"in": "q",
+"n": "includeOnly",
+"t": "string"
+}
+],
+"s": "Get aggregate summary of case"
+},
+{
+"id": "GetWom",
+"m": "GET",
+"p": "/cases/{handle}",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieves case for given case handle"
+},
+{
+"id": "UpdateWom",
+"m": "PUT",
+"p": "/cases/{handle}",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update case for given case handle"
+},
+{
+"id": "PatchWom",
+"m": "PATCH",
+"p": "/cases/{handle}",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update case minimal properties for given case handle"
+},
+{
+"id": "DeleteWom",
+"m": "DELETE",
+"p": "/cases/{handle}",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete case for given case handle"
+},
+{
+"id": "PartialUpdateWomAttachments",
+"m": "PATCH",
+"p": "/cases/{handle}/attachments",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Partial update attachments case for given case handle"
+},
+{
+"id": "PartialUpdateWomAssociations",
+"m": "PATCH",
+"p": "/cases/{handle}/associations",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Partial update associations case for given case handle"
+},
+{
+"id": "PartialUpdateWomExternalSystems",
+"m": "PATCH",
+"p": "/cases/{handle}/externalsystems",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Partial update externalSystems case for given case handle"
+},
+{
+"id": "PartialUpdateWomTags",
+"m": "PATCH",
+"p": "/cases/{handle}/tags",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Partial update tags of case for given case handle"
+},
+{
+"id": "CreateWomComment",
+"m": "POST",
+"p": "/cases/{handle}/comments",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+}
+],
+"s": "Create comment for given case handle"
+},
+{
+"id": "GetWomCommentsListByhandle",
+"m": "GET",
+"p": "/cases/{handle}/comments",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter"
+}
+],
+"s": "Get list of case comments for given case handle"
+},
+{
+"id": "PartialUpdateWomComment",
+"m": "PATCH",
+"p": "/cases/{handle}/comments/{id}",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Partial update comment for given case handle"
+},
+{
+"id": "DeleteWomComment",
+"m": "DELETE",
+"p": "/cases/{handle}/comments/{id}",
+"q": [
+{
+"in": "p",
+"n": "handle",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete case comment for given case handle"
+}
+],
+"service": "casemanagement",
+"spec_version": "3.5.3",
+"suffix": "1000001700",
+"title": "Case Management API",
+"version": "v3",
+"xcelerator_base": "/casemanagement-1000001700/v3"
+},
+"connexus": {
+"file": "remote-services-xcelerator-3-0-3.yaml",
+"ops": [
+{
+"id": "getTenant",
+"m": "GET",
+"p": "/tenants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a tenant"
+},
+{
+"id": "createOrganization",
+"m": "POST",
+"p": "/organizations",
+"q": [],
+"s": "Create a new organization"
+},
+{
+"id": "listOrganizations",
+"m": "GET",
+"p": "/organizations",
+"q": [
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all organizations"
+},
+{
+"id": "getOrganization",
+"m": "GET",
+"p": "/organizations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve an organization"
+},
+{
+"id": "deleteOrganization",
+"m": "DELETE",
+"p": "/organizations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete an organization"
+},
+{
+"id": "getOrganizationOwners",
+"m": "GET",
+"p": "/organizations/{id}/owners",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List owners of an organization"
+},
+{
+"id": "getOrganizationOwnershipHistory",
+"m": "GET",
+"p": "/organizations/{id}/ownership-history",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List an organization's ownership history"
+},
+{
+"id": "getAppointedOwnersHistory",
+"m": "GET",
+"p": "/organizations/{id}/appointed-owners-history",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List appointed owners for an organization"
+},
+{
+"id": "addOrganizationOwner",
+"m": "POST",
+"p": "/organizations/{id}/add-owner",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Add a user as an owner to an organization"
+},
+{
+"id": "removeOrganizationOwner",
+"m": "POST",
+"p": "/organizations/{id}/remove-owner",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Remove a user's organization owner status from an organization"
+},
+{
+"id": "changeOrganizationName",
+"m": "POST",
+"p": "/organizations/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update an organization's name"
+},
+{
+"id": "createUser",
+"m": "POST",
+"p": "/users",
+"q": [],
+"s": "Create a new user"
+},
+{
+"id": "listUsers",
+"m": "GET",
+"p": "/users",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "email",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "List all users"
+},
+{
+"id": "getUser",
+"m": "GET",
+"p": "/users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a user"
+},
+{
+"id": "deleteUser",
+"m": "DELETE",
+"p": "/users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a user"
+},
+{
+"id": "listUserOrganizations",
+"m": "GET",
+"p": "/users/{id}/organizations",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get organizations a user has access to"
+},
+{
+"id": "getUserRoles",
+"m": "GET",
+"p": "/users/{id}/roles",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a user's roles in an organization"
+},
+{
+"id": "listAllGrantsOfUser",
+"m": "GET",
+"p": "/users/{id}/grants",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "Get a user's all grants in an organization"
+},
+{
+"id": "listUserClients",
+"m": "GET",
+"p": "/users/{id}/clients",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get clients of a user"
+},
+{
+"id": "changeUserName",
+"m": "POST",
+"p": "/users/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a user's first and last name"
+},
+{
+"id": "activateUserAccount",
+"m": "POST",
+"p": "/users/{id}/activate",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Activate a user's account"
+},
+{
+"id": "suspendUserAccount",
+"m": "POST",
+"p": "/users/{id}/suspend",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Suspend a user's account"
+},
+{
+"id": "addExternalUser",
+"m": "POST",
+"p": "/external-users",
+"q": [],
+"s": "Refer an external user to an organization"
+},
+{
+"id": "listExternalUsers",
+"m": "GET",
+"p": "/external-users",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "userId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all external users"
+},
+{
+"id": "getExternalUser",
+"m": "GET",
+"p": "/external-users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve an external user referral"
+},
+{
+"id": "deleteExternalUser",
+"m": "DELETE",
+"p": "/external-users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Rescind the referral of an external user"
+},
+{
+"id": "listExternalUsersAuditRecords",
+"m": "GET",
+"p": "/external-users/audit-records",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "userId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all external user referrals audit records"
+},
+{
+"id": "adminExternalUser",
+"m": "POST",
+"p": "/external-users/{id}/admit",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Admit a pending external user"
+},
+{
+"id": "revokeExternalUser",
+"m": "POST",
+"p": "/external-users/{id}/revoke",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Revoke an admitted external user"
+},
+{
+"id": "rejectExternalUser",
+"m": "POST",
+"p": "/external-users/{id}/reject",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Reject a referred external user"
+},
+{
+"id": "revokeAllAdmittedExternalUsers",
+"m": "POST",
+"p": "/external-users/revoke-all-admitted",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Revoke all admitted external users"
+},
+{
+"id": "rejectAllExternalUsersByStatus",
+"m": "POST",
+"p": "/external-users/reject-all-by-status",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "status",
+"r": true
+}
+],
+"s": "Reject all external users by their status"
+},
+{
+"id": "createUserGroup",
+"m": "POST",
+"p": "/user-groups",
+"q": [],
+"s": "Create a new usergroup"
+},
+{
+"id": "listUserGroups",
+"m": "GET",
+"p": "/user-groups",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "userId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all usergroups"
+},
+{
+"id": "getUserGroup",
+"m": "GET",
+"p": "/user-groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a usergroup"
+},
+{
+"id": "deleteUserGroup",
+"m": "DELETE",
+"p": "/user-groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a usergroup"
+},
+{
+"id": "listUsersOfUserGroup",
+"m": "GET",
+"p": "/user-groups/{id}/users",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all users in a usergroup"
+},
+{
+"id": "changeUserGroupName",
+"m": "POST",
+"p": "/user-groups/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a usergroup's name"
+},
+{
+"id": "addUserToUserGroup",
+"m": "POST",
+"p": "/user-groups/{id}/add-user",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Add a user to a usergroup"
+},
+{
+"id": "removeUserFromUserGroup",
+"m": "POST",
+"p": "/user-groups/{id}/remove-user",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Remove a user from a usergroup"
+},
+{
+"id": "createProduct",
+"m": "POST",
+"p": "/products",
+"q": [],
+"s": "Create a new product node"
+},
+{
+"id": "listProducts",
+"m": "GET",
+"p": "/products",
+"q": [
+{
+"in": "q",
+"n": "parentId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all product nodes"
+},
+{
+"id": "getProduct",
+"m": "GET",
+"p": "/products/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a product node"
+},
+{
+"id": "deleteProduct",
+"m": "DELETE",
+"p": "/products/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a product node"
+},
+{
+"id": "changeProductName",
+"m": "POST",
+"p": "/products/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a product's name"
+},
+{
+"id": "moveProduct",
+"m": "POST",
+"p": "/products/{id}/move",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Move product from a parent to another"
+},
+{
+"id": "copyProduct",
+"m": "POST",
+"p": "/products/{id}/copy",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Copy product from a parent to another"
+},
+{
+"id": "createNode",
+"m": "POST",
+"p": "/nodes",
+"q": [],
+"s": "Create a new node"
+},
+{
+"id": "listNodes",
+"m": "GET",
+"p": "/nodes",
+"q": [
+{
+"in": "q",
+"n": "parentId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all nodes"
+},
+{
+"id": "getNode",
+"m": "GET",
+"p": "/nodes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a node"
+},
+{
+"id": "deleteNode",
+"m": "DELETE",
+"p": "/nodes/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a node"
+},
+{
+"id": "changeNodeName",
+"m": "POST",
+"p": "/nodes/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a node's name"
+},
+{
+"id": "moveNode",
+"m": "POST",
+"p": "/nodes/{id}/move",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Move a node to another parent"
+},
+{
+"id": "createSite",
+"m": "POST",
+"p": "/sites",
+"q": [],
+"s": "Create a new site"
+},
+{
+"id": "listSites",
+"m": "GET",
+"p": "/sites",
+"q": [
+{
+"in": "q",
+"n": "nodeId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all sites"
+},
+{
+"id": "getSite",
+"m": "GET",
+"p": "/sites/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a site"
+},
+{
+"id": "deleteSite",
+"m": "DELETE",
+"p": "/sites/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a site"
+},
+{
+"id": "changeSiteName",
+"m": "POST",
+"p": "/sites/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a site's name"
+},
+{
+"id": "lockSiteConnectivity",
+"m": "POST",
+"p": "/sites/{id}/lock-connectivity",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Lock site connectivity."
+},
+{
+"id": "unlockSiteConnectivity",
+"m": "POST",
+"p": "/sites/{id}/unlock-connectivity",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Unlock site connectivity."
+},
+{
+"id": "moveSite",
+"m": "POST",
+"p": "/sites/{id}/move",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Move a site to another parent"
+},
+{
+"id": "createGateway",
+"m": "POST",
+"p": "/gateways",
+"q": [],
+"s": "Create a new gateway"
+},
+{
+"id": "listGateways",
+"m": "GET",
+"p": "/gateways",
+"q": [
+{
+"in": "q",
+"n": "siteId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all gateways"
+},
+{
+"id": "getGateway",
+"m": "GET",
+"p": "/gateways/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a gateway"
+},
+{
+"id": "deleteGateway",
+"m": "DELETE",
+"p": "/gateways/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a gateway"
+},
+{
+"id": "changeGatewayName",
+"m": "POST",
+"p": "/gateways/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a gateway's name"
+},
+{
+"id": "lockGatewayConnectivity",
+"m": "POST",
+"p": "/gateways/{id}/lock-connectivity",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Lock gateway connectivity."
+},
+{
+"id": "unlockGatewayConnectivity",
+"m": "POST",
+"p": "/gateways/{id}/unlock-connectivity",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Unlock gateway connectivity."
+},
+{
+"id": "createHost",
+"m": "POST",
+"p": "/hosts",
+"q": [],
+"s": "Create a new host"
+},
+{
+"id": "listHosts",
+"m": "GET",
+"p": "/hosts",
+"q": [
+{
+"in": "q",
+"n": "siteId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "gatewayId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all hosts"
+},
+{
+"id": "getHost",
+"m": "GET",
+"p": "/hosts/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a host"
+},
+{
+"id": "deleteHost",
+"m": "DELETE",
+"p": "/hosts/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a host"
+},
+{
+"id": "listHostClients",
+"m": "GET",
+"p": "/hosts/{id}/clients",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get clients of a host"
+},
+{
+"id": "changeHostName",
+"m": "POST",
+"p": "/hosts/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a host's name"
+},
+{
+"id": "changeHostAddress",
+"m": "POST",
+"p": "/hosts/{id}/change-address",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a host's address"
+},
+{
+"id": "changeHostProduct",
+"m": "POST",
+"p": "/hosts/{id}/change-product",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Change product of a host"
+},
+{
+"id": "lockHostConnectivity",
+"m": "POST",
+"p": "/hosts/{id}/lock-connectivity",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Lock host connectivity."
+},
+{
+"id": "unlockHostConnectivity",
+"m": "POST",
+"p": "/hosts/{id}/unlock-connectivity",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Unlock host connectivity."
+},
+{
+"id": "createTarget",
+"m": "POST",
+"p": "/targets",
+"q": [],
+"s": "Create a new target"
+},
+{
+"id": "listTargets",
+"m": "GET",
+"p": "/targets",
+"q": [
+{
+"in": "q",
+"n": "hostId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all targets"
+},
+{
+"id": "getTarget",
+"m": "GET",
+"p": "/targets/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a target"
+},
+{
+"id": "deleteTarget",
+"m": "DELETE",
+"p": "/targets/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a target"
+},
+{
+"id": "listAccessibleClientsForUser",
+"m": "GET",
+"p": "/clients/accessible-by-user",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List clients a user has access to"
+},
+{
+"id": "getClient",
+"m": "GET",
+"p": "/clients/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a client"
+},
+{
+"id": "packageClient",
+"m": "POST",
+"p": "/clients/{id}/package",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Prepare a client package"
+},
+{
+"id": "retrieveClientConfiguration",
+"m": "POST",
+"p": "/clients/{id}/configuration",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Prepare a client configuration"
+},
+{
+"id": "getClientConfiguration",
+"m": "POST",
+"p": "/clients/{id}/configuration-content",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"e": [
+"base64"
+],
+"in": "q",
+"n": "encoding",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get client configuration with specified encoding"
+},
+{
+"id": "retrieveClientBinary",
+"m": "POST",
+"p": "/clients/binary",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Prepare a client binary"
+},
+{
+"id": "createTunnel",
+"m": "POST",
+"p": "/tunnels",
+"q": [],
+"s": "Create a new tunnel"
+},
+{
+"id": "listTunnels",
+"m": "GET",
+"p": "/tunnels",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all tunnels"
+},
+{
+"id": "getTunnel",
+"m": "GET",
+"p": "/tunnels/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a tunnel"
+},
+{
+"id": "requestTunnelTermination",
+"m": "POST",
+"p": "/tunnels/{id}/request-termination",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Request termination of a tunnel."
+},
+{
+"id": "listNetworkInterfaces",
+"m": "GET",
+"p": "/tunnels/network-interfaces",
+"q": [
+{
+"in": "q",
+"n": "clientId",
+"r": true,
+"t": "string"
+}
+],
+"s": "List network interfaces of a client."
+},
+{
+"id": "getGatewayHealth",
+"m": "GET",
+"p": "/monitoring/health/gateways",
+"q": [
+{
+"in": "q",
+"n": "gatewayId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "siteId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "await",
+"t": "boolean"
+}
+],
+"s": "Retrieve a gateway health"
+},
+{
+"id": "getHostHealth",
+"m": "GET",
+"p": "/monitoring/health/hosts",
+"q": [
+{
+"in": "q",
+"n": "hostId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "gatewayId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "await",
+"t": "boolean"
+}
+],
+"s": "Retrieve a host health"
+},
+{
+"id": "getClientHealth",
+"m": "GET",
+"p": "/monitoring/health/clients",
+"q": [
+{
+"in": "q",
+"n": "clientId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "ownerType"
+},
+{
+"in": "q",
+"n": "ownerId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "await",
+"t": "boolean"
+}
+],
+"s": "Retrieve a client health"
+},
+{
+"id": "getTunnelStatus",
+"m": "GET",
+"p": "/monitoring/tunnel-status",
+"q": [
+{
+"in": "q",
+"n": "tunnelId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "hostId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "organizationId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "clientId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "await",
+"t": "boolean"
+}
+],
+"s": "Retrieve tunnel status"
+},
+{
+"id": "createConnector",
+"m": "POST",
+"p": "/connectors",
+"q": [],
+"s": "Create a new connector"
+},
+{
+"id": "listConnectors",
+"m": "GET",
+"p": "/connectors",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "List all connectors"
+},
+{
+"id": "getConnector",
+"m": "GET",
+"p": "/connectors/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a connector"
+},
+{
+"id": "deleteConnector",
+"m": "DELETE",
+"p": "/connectors/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a connector"
+},
+{
+"id": "changeConnectorName",
+"m": "POST",
+"p": "/connectors/{id}/change-name",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update connector's name"
+},
+{
+"id": "changeConnectorDescription",
+"m": "POST",
+"p": "/connectors/{id}/change-description",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update connector's description"
+},
+{
+"id": "requirePermissionForConnector",
+"m": "POST",
+"p": "/connectors/{id}/require-permission",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Enforce permission for connector"
+},
+{
+"id": "doNotRequirePermissionForConnector",
+"m": "POST",
+"p": "/connectors/{id}/require-no-permission",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Do not require a permission for connector"
+},
+{
+"id": "markConnectorNeverTimesOut",
+"m": "POST",
+"p": "/connectors/{id}/never-times-out",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Set idle timeout configuration to be infinite"
+},
+{
+"id": "changeConnectorIdleTimeout",
+"m": "POST",
+"p": "/connectors/{id}/change-idle-timeout",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update connector's idle timeout configuration"
+},
+{
+"id": "changeConnectorPArameters",
+"m": "POST",
+"p": "/connectors/{id}/change-parameters",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update connector's parameters"
+},
+{
+"id": "createUserGrant",
+"m": "POST",
+"p": "/user-grants",
+"q": [],
+"s": "Create a new user grant"
+},
+{
+"id": "listUserGrants",
+"m": "GET",
+"p": "/user-grants",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "List all user grants"
+},
+{
+"id": "getUserGrant",
+"m": "GET",
+"p": "/user-grants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a user grant"
+},
+{
+"id": "deleteUserGrant",
+"m": "DELETE",
+"p": "/user-grants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a user grant"
+},
+{
+"id": "createUserGroupGrant",
+"m": "POST",
+"p": "/user-group-grants",
+"q": [],
+"s": "Create a new usergroup grant"
+},
+{
+"id": "listUserGroupGrants",
+"m": "GET",
+"p": "/user-group-grants",
+"q": [
+{
+"in": "q",
+"n": "userGroupId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all usergroup grants"
+},
+{
+"id": "getUserGroupGrant",
+"m": "GET",
+"p": "/user-group-grants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve a usergroup grant"
+},
+{
+"id": "deleteUserGroupGrant",
+"m": "DELETE",
+"p": "/user-group-grants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a usergroup grant"
+},
+{
+"id": "createPermissionRequest",
+"m": "POST",
+"p": "/permission-requests",
+"q": [],
+"s": "Create a new permission request"
+},
+{
+"id": "listPermissionRequests",
+"m": "GET",
+"p": "/permission-requests",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "enriched",
+"t": "boolean"
+}
+],
+"s": "List all permission requests"
+},
+{
+"id": "getPermissionRequest",
+"m": "GET",
+"p": "/permission-requests/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "enriched",
+"t": "boolean"
+}
+],
+"s": "Retrieve a permission request"
+},
+{
+"id": "setRequesterComment",
+"m": "POST",
+"p": "/permission-requests/{id}/set-requester-comment",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Set requester comment for permission request"
+},
+{
+"id": "withdrawPermissionRequest",
+"m": "POST",
+"p": "/permission-requests/{id}/withdraw",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Withdraw a pending permission request"
+},
+{
+"id": "returnPermissionRequest",
+"m": "POST",
+"p": "/permission-requests/{id}/return",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Return an approved permission request"
+},
+{
+"id": "setReviewerComment",
+"m": "POST",
+"p": "/permission-requests/{id}/set-reviewer-comment",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Set reviewer comment for permission request"
+},
+{
+"id": "approvePermissionRequest",
+"m": "POST",
+"p": "/permission-requests/{id}/approve",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Approve a pending permission request"
+},
+{
+"id": "rejectPermissionRequest",
+"m": "POST",
+"p": "/permission-requests/{id}/reject",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Reject a pending permission request"
+},
+{
+"id": "revokePermissionRequest",
+"m": "POST",
+"p": "/permission-requests/{id}/revoke",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Revoke an approved permission request"
+},
+{
+"id": "listIntegrations",
+"m": "GET",
+"p": "/integrations",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all integrations"
+},
+{
+"id": "getIntegrationMappings",
+"m": "GET",
+"p": "/integrations/{id}/mappings",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List mappings of an integration"
+},
+{
+"id": "addIntegrationMapping",
+"m": "POST",
+"p": "/integrations/{id}/add-mapping",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Add a mapping to an integration"
+},
+{
+"id": "removeIntegrationMapping",
+"m": "POST",
+"p": "/integrations/{id}/remove-mapping",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Remove a mapping from an integration"
+},
+{
+"id": "listMappings",
+"m": "GET",
+"p": "/integrations/mappings",
+"q": [
+{
+"in": "q",
+"n": "organizationId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "externalSystem"
+},
+{
+"in": "q",
+"n": "externalResourceId"
+},
+{
+"in": "q",
+"n": "externalResourceType"
+},
+{
+"in": "q",
+"n": "number",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "List all mappings"
+},
+{
+"id": "getUserSessionInfo",
+"m": "GET",
+"p": "/session/user-info",
+"q": [],
+"s": "Retrieve a user session info"
+}
+],
+"service": "connexus",
+"spec_version": "3.1.0-EarlyAccess",
+"suffix": null,
+"title": "Remote Services API",
+"version": "",
+"xcelerator_base": null
+},
+"customTopicRegistrations/v3": {
+"file": "bringyourowndataformat-v1-0-1-xcelerator.yaml",
+"ops": [
+{
+"id": "createDataMappings",
+"m": "POST",
+"p": "/customTopicRegistrations",
+"q": [],
+"s": "Create mapping."
+},
+{
+"id": "getAllMappings",
+"m": "GET",
+"p": "/customTopicRegistrations",
+"q": [
+{
+"in": "q",
+"max": 1000,
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 500,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get all custom data mappings."
+},
+{
+"id": "getSingle",
+"m": "GET",
+"p": "/customTopicRegistrations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+}
+],
+"s": "Get all custom data mappings."
+},
+{
+"id": "UpdateCustomDataMapping",
+"m": "PATCH",
+"p": "/customTopicRegistrations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+}
+],
+"s": "Update a Custom Data Mapping."
+},
+{
+"id": "deleteCustomDataMapping1",
+"m": "DELETE",
+"p": "/customTopicRegistrations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+}
+],
+"s": "Delete the custom data mapping."
+},
+{
+"id": "createDataMappings1",
+"m": "POST",
+"p": "/customTopicRegistrations/{id}/mappings",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+}
+],
+"s": "Create mapping."
+},
+{
+"id": "GetSingleCustomDataMapping",
+"m": "GET",
+"p": "/customTopicRegistrations/{id}/mappings",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+},
+{
+"in": "q",
+"max": 1000,
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 500,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get single custom data mapping."
+},
+{
+"id": "GetSingleCustomDataMapping1",
+"m": "GET",
+"p": "/customTopicRegistrations/{id}/mappings/{mappingId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+},
+{
+"in": "p",
+"n": "mappingId",
+"r": true
+},
+{
+"in": "q",
+"max": 1000,
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 500,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get single custom data mapping."
+},
+{
+"id": "deleteCustomDataMapping",
+"m": "DELETE",
+"p": "/customTopicRegistrations/{id}/mappings/{mappingId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+},
+{
+"in": "p",
+"n": "mappingId",
+"r": true
+}
+],
+"s": "Delete the custom data mapping."
+}
+],
+"service": "customTopicRegistrations",
+"spec_version": "1.0.1",
+"suffix": "1000001700",
+"title": "Bring your own data API",
+"version": "v3",
+"xcelerator_base": "/customTopicRegistrations-1000001700/v3"
+},
+"datalake/v3": {
+"file": "integrated-data-lake-v3-14-0-eu1-xcelerator.yaml",
+"ops": [
+{
+"id": "listObjects",
+"m": "GET",
+"p": "/listObjects",
+"q": [
+{
+"in": "q",
+"n": "path",
+"t": "string"
+},
+{
+"in": "q",
+"max": 1000,
+"n": "maxSize",
+"t": "number"
+},
+{
+"in": "q",
+"n": "nextToken",
+"t": "string"
+},
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+}
+],
+"s": "List of objects at a given path"
+},
+{
+"id": "generateUploadObjectUrls",
+"m": "POST",
+"p": "/generateUploadObjectUrls",
+"q": [],
+"s": "Generate signed URLs to upload an object."
+},
+{
+"id": "generateDownloadObjectUrls",
+"m": "POST",
+"p": "/generateDownloadObjectUrls",
+"q": [],
+"s": "Generate signed URLs to download for single object."
+},
+{
+"id": "queryObjects",
+"m": "GET",
+"p": "/objects",
+"q": [
+{
+"in": "q",
+"n": "path",
+"t": "string"
+},
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "pageToken",
+"t": "string"
+}
+],
+"s": "Query objects."
+},
+{
+"id": "deleteObject",
+"m": "DELETE",
+"p": "/objects/{path}",
+"q": [
+{
+"in": "p",
+"n": "path",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+}
+],
+"s": "delete an object."
+},
+{
+"id": "createDeleteObjectsJob",
+"m": "POST",
+"p": "/deleteObjectsJobs",
+"q": [],
+"s": "Delete multiple objects in bulk."
+},
+{
+"id": "getAllDeleteObjectsJob",
+"m": "GET",
+"p": "/deleteObjectsJobs",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "Fetch details of all the Delete Objects Jobs."
+},
+{
+"id": "getDeleteObjectsJob",
+"m": "GET",
+"p": "/deleteObjectsJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+}
+],
+"s": "Fetch status and details of Delete Objects Job."
+},
+{
+"id": "getDeleteObjectsJobErrors",
+"m": "GET",
+"p": "/deleteObjectsJobs/{id}/errors",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+}
+],
+"s": "Fetch errors of Delete Objects Job."
+},
+{
+"id": "createCrossAccount",
+"m": "POST",
+"p": "/crossAccounts",
+"q": [],
+"s": "Create a cross account"
+},
+{
+"id": "listCrossAccount",
+"m": "GET",
+"p": "/crossAccounts",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "Get a list of cross accounts"
+},
+{
+"id": "getCrossAccount",
+"m": "GET",
+"p": "/crossAccounts/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get details of selected cross account"
+},
+{
+"id": "updateCrossAccount",
+"m": "PATCH",
+"p": "/crossAccounts/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a cross account"
+},
+{
+"id": "deleteCrossAccount",
+"m": "DELETE",
+"p": "/crossAccounts/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete cross account and corresponding accesses."
+},
+{
+"id": "createCrossAccountAccess",
+"m": "POST",
+"p": "/crossAccounts/{id}/accesses",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Create a cross account access"
+},
+{
+"id": "listCrossAccountAccess",
+"m": "GET",
+"p": "/crossAccounts/{id}/accesses",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get a list of cross account accesses"
+},
+{
+"id": "getCrossAccountAccess",
+"m": "GET",
+"p": "/crossAccounts/{id}/accesses/{accessId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "accessId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a selected access for a selected cross account"
+},
+{
+"id": "updateCrossAccountAccess",
+"m": "PATCH",
+"p": "/crossAccounts/{id}/accesses/{accessId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "accessId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a cross account access"
+},
+{
+"id": "deleteCrossAccountAccess",
+"m": "DELETE",
+"p": "/crossAccounts/{id}/accesses/{accessId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "accessId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a cross account access."
+},
+{
+"id": "accessTokenPermissions",
+"m": "POST",
+"p": "/accessTokenPermissions",
+"q": [],
+"s": "Allows to give write premission on folder/path"
+},
+{
+"id": "listAccessTokenPermissions",
+"m": "GET",
+"p": "/accessTokenPermissions",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "List all folders having write premission"
+},
+{
+"id": "getAccessTokenPermissions",
+"m": "GET",
+"p": "/accessTokenPermissions/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Details of the write folder request for the given id"
+},
+{
+"id": "deleteAccessTokenPermissions",
+"m": "DELETE",
+"p": "/accessTokenPermissions/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete write permission on folder for the given id"
+},
+{
+"id": "generateAccessToken",
+"m": "POST",
+"p": "/generateAccessToken",
+"q": [],
+"s": "Generate AWS STS token"
+},
+{
+"id": "generateAccessCredentials",
+"m": "POST",
+"p": "/generateAccessCredentials",
+"q": [],
+"s": "Generate AWS STS token"
+},
+{
+"id": "createOrUpdateObjectMetadata",
+"m": "PUT",
+"p": "/objectMetadata/{path}",
+"q": [
+{
+"in": "p",
+"n": "path",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+}
+],
+"s": "Create/Update Metadata for the object."
+},
+{
+"id": "retrieveObjectMetadata",
+"m": "GET",
+"p": "/objectMetadata/{path}",
+"q": [
+{
+"in": "p",
+"n": "path",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+}
+],
+"s": "Get Metadata for the object."
+},
+{
+"id": "queryObjectMetadata",
+"m": "GET",
+"p": "/objectMetadata",
+"q": [
+{
+"in": "q",
+"n": "subtenantId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+}
+],
+"s": "Get a list of metadata"
+},
+{
+"id": "createObjectEventSubscription",
+"m": "POST",
+"p": "/objectEventSubscriptions",
+"q": [],
+"s": "Create object event subscription."
+},
+{
+"id": "queryObjectEventSubscriptions",
+"m": "GET",
+"p": "/objectEventSubscriptions",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "List event subscriptions for the tenant or subtenant."
+},
+{
+"id": "patchObjectEventSubscription",
+"m": "PATCH",
+"p": "/objectEventSubscriptions/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update object event subscription by id."
+},
+{
+"id": "deleteObjectEventSubscription",
+"m": "DELETE",
+"p": "/objectEventSubscriptions/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete object event subscription by id."
+},
+{
+"id": "retrieveObjectEventSubscription",
+"m": "GET",
+"p": "/objectEventSubscriptions/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Read object event subscription by id."
+},
+{
+"id": "createTimeSeriesImportJob",
+"m": "POST",
+"p": "/timeSeriesImportJobs",
+"q": [],
+"s": "Creates a bulk import job of time series data into data lake."
+},
+{
+"id": "queryTimeSeriesImportJobs",
+"m": "GET",
+"p": "/timeSeriesImportJobs",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "Query all time series bulk import jobs."
+},
+{
+"id": "retrieveTimeSeriesImportJob",
+"m": "GET",
+"p": "/timeSeriesImportJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve status of time series bulk import job."
+},
+{
+"id": "deleteTimeSeriesImportJob",
+"m": "DELETE",
+"p": "/timeSeriesImportJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete time series bulk import job by id."
+},
+{
+"id": "retrieveTimeSeriesImportJobDetails",
+"m": "GET",
+"p": "/timeSeriesImportJobs/{id}/details",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retreive details of a time series bulk import job."
+},
+{
+"id": "getServiceDocument",
+"m": "GET",
+"p": "/odata/{mdspAppName}/{envName}/{contractName}/{version}",
+"q": [
+{
+"in": "p",
+"n": "mdspAppName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "envName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "contractName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "version",
+"r": true,
+"t": "string"
+}
+],
+"s": "Returns the Service Document for this contract."
+},
+{
+"id": "getMetadata",
+"m": "GET",
+"p": "/odata/{mdspAppName}/{envName}/{contractName}/{version}/$metadata",
+"q": [
+{
+"in": "p",
+"n": "mdspAppName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "envName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "contractName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "version",
+"r": true,
+"t": "string"
+}
+],
+"s": "Odata Metadata"
+},
+{
+"id": "getlistObjects",
+"m": "GET",
+"p": "/odata/{mdspAppName}/{envName}/{contractName}/{version}/IDL_{pathKey}",
+"q": [
+{
+"in": "p",
+"n": "mdspAppName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "envName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "contractName",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "version",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "pathKey",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "$skiptoken",
+"t": "string"
+},
+{
+"in": "q",
+"n": "$top",
+"t": "string"
+}
+],
+"s": "get all data lake object for a path key"
+}
+],
+"service": "datalake",
+"spec_version": "3.14.0",
+"suffix": "1000001700",
+"title": "Data Lake API",
+"version": "v3",
+"xcelerator_base": "/datalake-1000001700/v3"
+},
+"eventmanagement/v3": {
+"file": "eventmanagement-v3-17-0-xcelerator.yaml",
+"ops": [
+{
+"id": "infoAPI",
+"m": "GET",
+"p": "/",
+"q": [],
+"s": "Info about the API"
+},
+{
+"id": "createEvent",
+"m": "POST",
+"p": "/events",
+"q": [
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Create new event"
+},
+{
+"id": "queryEvents",
+"m": "GET",
+"p": "/events",
+"q": [
+{
+"in": "q",
+"max": 500,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "history",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "enablePageCache",
+"t": "boolean"
+}
+],
+"s": "Query events"
+},
+{
+"id": "retrieveEvent",
+"m": "GET",
+"p": "/events/{eventId}",
+"q": [
+{
+"in": "p",
+"n": "eventId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Get an event"
+},
+{
+"id": "updateEvent",
+"m": "PUT",
+"p": "/events/{eventId}",
+"q": [
+{
+"in": "p",
+"n": "eventId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Update an event"
+},
+{
+"id": "createEventType",
+"m": "POST",
+"p": "/eventTypes",
+"q": [
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Create new event type"
+},
+{
+"id": "queryEventTypes",
+"m": "GET",
+"p": "/eventTypes",
+"q": [
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "excludeGlobal",
+"t": "boolean"
+}
+],
+"s": "Query event types"
+},
+{
+"id": "updateEventType",
+"m": "PATCH",
+"p": "/eventTypes/{eventTypeId}",
+"q": [
+{
+"in": "p",
+"n": "eventTypeId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Update an event type"
+},
+{
+"id": "retrieveEventType",
+"m": "GET",
+"p": "/eventTypes/{eventTypeId}",
+"q": [
+{
+"in": "p",
+"n": "eventTypeId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Get an event type"
+},
+{
+"id": "deleteEventType",
+"m": "DELETE",
+"p": "/eventTypes/{eventTypeId}",
+"q": [
+{
+"in": "p",
+"n": "eventTypeId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "includeShared",
+"t": "boolean"
+}
+],
+"s": "Delete an event type"
+},
+{
+"id": "createEventDeletionJob",
+"m": "POST",
+"p": "/deleteEventsJobs",
+"q": [],
+"s": "Create a delete events job"
+},
+{
+"id": "retrieveEventDeletionJob",
+"m": "GET",
+"p": "/deleteEventsJobs/{jobId}",
+"q": [
+{
+"in": "p",
+"n": "jobId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a delete events job"
+},
+{
+"id": "createEventCreationJob",
+"m": "POST",
+"p": "/createEventsJobs",
+"q": [],
+"s": "Create a create events job"
+},
+{
+"id": "retrieveEventCreationJob",
+"m": "GET",
+"p": "/createEventsJobs/{jobId}",
+"q": [
+{
+"in": "p",
+"n": "jobId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a create events job"
+}
+],
+"service": "eventmanagement",
+"spec_version": "3.17.0",
+"suffix": "1000001700",
+"title": "Event Management API",
+"version": "v3",
+"xcelerator_base": "/eventmanagement-1000001700/v3"
+},
+"identitymanagement/v3": {
+"file": "identitymanagement-v3-3-4-xcelerator.yaml",
+"ops": [
+{
+"id": "listGroups",
+"m": "GET",
+"p": "/Groups",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "count",
+"t": "number"
+},
+{
+"in": "q",
+"n": "startIndex",
+"t": "number"
+}
+],
+"s": "List all the groups of a tenant."
+},
+{
+"id": "createGroup",
+"m": "POST",
+"p": "/Groups",
+"q": [],
+"s": "Create group"
+},
+{
+"id": "getGroup",
+"m": "GET",
+"p": "/Groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get group"
+},
+{
+"id": "updateGroup",
+"m": "PUT",
+"p": "/Groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update group."
+},
+{
+"id": "deleteGroup",
+"m": "DELETE",
+"p": "/Groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete group"
+},
+{
+"id": "listGroupMembers",
+"m": "GET",
+"p": "/Groups/{id}/members",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "List members of a group"
+},
+{
+"id": "addMemberToGroup",
+"m": "POST",
+"p": "/Groups/{id}/members",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Add member to a group"
+},
+{
+"id": "removeMemberFromGroup",
+"m": "DELETE",
+"p": "/Groups/{id}/members/{memberId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "memberId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete member from a group"
+},
+{
+"id": "list",
+"m": "GET",
+"p": "/Users",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "attributes",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sortBy",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sortOrder",
+"t": "string"
+},
+{
+"in": "q",
+"n": "count",
+"t": "number"
+},
+{
+"in": "q",
+"n": "startIndex",
+"t": "number"
+},
+{
+"in": "q",
+"n": "subtenant",
+"t": "string"
+}
+],
+"s": "List of users of a tenant."
+},
+{
+"id": "create",
+"m": "POST",
+"p": "/Users",
+"q": [],
+"s": "Create user"
+},
+{
+"id": "get",
+"m": "GET",
+"p": "/Users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get user"
+},
+{
+"id": "update",
+"m": "PUT",
+"p": "/Users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update user"
+},
+{
+"id": "delete",
+"m": "DELETE",
+"p": "/Users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete user"
+},
+{
+"id": "getUserRoles",
+"m": "GET",
+"p": "/Users/me",
+"q": [],
+"s": "Get list of groups starting with the prefix \"mdsp:\" in which the user is a member."
+},
+{
+"id": "getProviderOAuthClient",
+"m": "GET",
+"p": "/provider/oauth/clients/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get OAuth client details"
+},
+{
+"id": "createSecret",
+"m": "POST",
+"p": "/provider/oauth/clients/{id}/secrets",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Add new OAuth client's secret"
+},
+{
+"id": "updateSecret",
+"m": "PUT",
+"p": "/provider/oauth/clients/{id}/secrets",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update OAuth client's secret"
+},
+{
+"id": "deleteSecret",
+"m": "DELETE",
+"p": "/provider/oauth/clients/{id}/secrets",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete old OAuth client's secret"
+}
+],
+"service": "identitymanagement",
+"spec_version": "3.3.3",
+"suffix": null,
+"title": "Identity Management API",
+"version": "v3",
+"xcelerator_base": null
+},
+"identitymanagement/v4": {
+"file": "identitymanagement-v4-0-0-xcelerator.yaml",
+"ops": [
+{
+"id": "listGroups",
+"m": "GET",
+"p": "/Groups",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "count",
+"t": "number"
+},
+{
+"in": "q",
+"n": "startIndex",
+"t": "number"
+}
+],
+"s": "List all the groups of a tenant."
+},
+{
+"id": "createGroup",
+"m": "POST",
+"p": "/Groups",
+"q": [],
+"s": "Create group"
+},
+{
+"id": "getGroup",
+"m": "GET",
+"p": "/Groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get group"
+},
+{
+"id": "updateGroup",
+"m": "PUT",
+"p": "/Groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update group."
+},
+{
+"id": "deleteGroup",
+"m": "DELETE",
+"p": "/Groups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete group"
+},
+{
+"id": "listGroupMembers",
+"m": "GET",
+"p": "/Groups/{id}/members",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "List members of a group"
+},
+{
+"id": "addMemberToGroup",
+"m": "POST",
+"p": "/Groups/{id}/members",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Add member to a group"
+},
+{
+"id": "removeMemberFromGroup",
+"m": "DELETE",
+"p": "/Groups/{id}/members/{memberId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "memberId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete member from a group"
+},
+{
+"id": "list",
+"m": "GET",
+"p": "/Users",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "attributes",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sortBy",
+"t": "string"
+},
+{
+"in": "q",
+"n": "sortOrder",
+"t": "string"
+},
+{
+"in": "q",
+"n": "count",
+"t": "number"
+},
+{
+"in": "q",
+"n": "startIndex",
+"t": "number"
+},
+{
+"in": "q",
+"n": "subtenant",
+"t": "string"
+}
+],
+"s": "List of users of a tenant."
+},
+{
+"id": "create",
+"m": "POST",
+"p": "/Users",
+"q": [],
+"s": "Create user"
+},
+{
+"id": "get",
+"m": "GET",
+"p": "/Users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get user"
+},
+{
+"id": "update",
+"m": "PUT",
+"p": "/Users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update user"
+},
+{
+"id": "delete",
+"m": "DELETE",
+"p": "/Users/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete user"
+},
+{
+"id": "getUserRoles",
+"m": "GET",
+"p": "/Users/me",
+"q": [],
+"s": "Get list of groups starting with the prefix \"mdsp:\" in which the user is a member."
+},
+{
+"id": "getProviderOAuthClient",
+"m": "GET",
+"p": "/provider/oauth/clients/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get OAuth client details"
+},
+{
+"id": "createSecret",
+"m": "POST",
+"p": "/provider/oauth/clients/{id}/secrets",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Add new OAuth client's secret"
+},
+{
+"id": "updateSecret",
+"m": "PUT",
+"p": "/provider/oauth/clients/{id}/secrets",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update OAuth client's secret"
+},
+{
+"id": "deleteSecret",
+"m": "DELETE",
+"p": "/provider/oauth/clients/{id}/secrets",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete old OAuth client's secret"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/Groups/Mapping",
+"q": [],
+"s": "Create external group mapping"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/Groups/Mapping",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "count",
+"t": "number"
+},
+{
+"in": "q",
+"n": "startIndex",
+"t": "number"
+}
+],
+"s": "Get external group mapping"
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/Groups/External/{groupId}/externalGroup/{externalGroup}/origin/{origin}",
+"q": [
+{
+"in": "p",
+"n": "groupId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "externalGroup",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "origin",
+"r": true,
+"t": "string"
+}
+],
+"s": "Unmap external group mapping"
+},
+{
+"id": null,
+"m": "PUT",
+"p": "/idp/attributeMapping/{origin}",
+"q": [
+{
+"in": "p",
+"n": "origin",
+"r": true,
+"t": "string"
+}
+],
+"s": "Updating the  specific IDP with attribute mapping for external group"
+}
+],
+"service": "identitymanagement",
+"spec_version": "4.0.0",
+"suffix": null,
+"title": "Identity Management API",
+"version": "v4",
+"xcelerator_base": null
+},
+"iotfile/v3": {
+"file": "iotfile-v3-7-0-eu1-xcelerator.yaml",
+"ops": [
+{
+"id": "putFile",
+"m": "PUT",
+"p": "/files/{entityId}/{filepath}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "filepath",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"max": 1000,
+"n": "part",
+"t": "integer"
+},
+{
+"e": [
+"start",
+"complete",
+"abort"
+],
+"in": "q",
+"n": "upload",
+"t": "string"
+}
+],
+"s": "write a file"
+},
+{
+"id": "getFile",
+"m": "GET",
+"p": "/files/{entityId}/{filepath}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "filepath",
+"r": true,
+"t": "string"
+}
+],
+"s": "read a file"
+},
+{
+"id": "deleteFile",
+"m": "DELETE",
+"p": "/files/{entityId}/{filepath}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "filepath",
+"r": true,
+"t": "string"
+}
+],
+"s": "delete a file"
+},
+{
+"id": "searchFiles",
+"m": "GET",
+"p": "/files/{entityId}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "offset",
+"t": "number"
+},
+{
+"in": "q",
+"max": 200,
+"n": "limit",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "count",
+"t": "boolean"
+},
+{
+"in": "q",
+"n": "order",
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "search files"
+},
+{
+"id": "getFileList",
+"m": "GET",
+"p": "/fileslist/{entityId}/{filepath}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "filepath",
+"r": true,
+"t": "string"
+}
+],
+"s": "list multi part uploads"
+},
+{
+"id": "submitDeleteJob",
+"m": "POST",
+"p": "/files/deleteJobs",
+"q": [],
+"s": "initiate job to delete all files for the given asset identifier"
+},
+{
+"id": "getDeleteJobs",
+"m": "GET",
+"p": "/files/deleteJobs",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "get all bulk delete jobs"
+},
+{
+"id": "getDeleteJobStatus",
+"m": "GET",
+"p": "/files/deleteJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "get the job status of bulk delete operation"
+}
+],
+"service": "iotfile",
+"spec_version": "3.7.0",
+"suffix": "1000001700",
+"title": "IoT File API",
+"version": "v3",
+"xcelerator_base": "/iotfile-1000001700/v3"
+},
+"iotfile/v4": {
+"file": "iotfile-v4-1-0-xcelerator.yaml",
+"ops": [
+{
+"id": "postFileDeleteRules",
+"m": "POST",
+"p": "/fileDeleteRules",
+"q": [],
+"s": "create file delete rules (Time To Live - TTL)"
+},
+{
+"id": "getFileDeleteRules",
+"m": "GET",
+"p": "/fileDeleteRules",
+"q": [
+{
+"in": "q",
+"max": 50,
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 50,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "get file delete rules (Time To Live - TTL)"
+},
+{
+"id": "getFileDeleteRulesById",
+"m": "GET",
+"p": "/fileDeleteRules/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "get file delete rule (Time To Live - TTL) for the given id"
+},
+{
+"id": "deleteFileDeleteRulesById",
+"m": "DELETE",
+"p": "/fileDeleteRules/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "delete file delete rules (Time To Live - TTL)"
+}
+],
+"service": "iotfile",
+"spec_version": "4.1.0",
+"suffix": "1000001700",
+"title": "IoT File API",
+"version": "v4",
+"xcelerator_base": "/iotfile-1000001700/v4"
+},
+"iottimeseries/v3": {
+"file": "iottimeseries-v3-8-0-xcelerator.yaml",
+"ops": [
+{
+"id": "createOrUpdateTimeseries",
+"m": "PUT",
+"p": "/timeseries",
+"q": [],
+"s": "Create or update time series data for mutiple unique asset-aspect (entity-property set) combinations."
+},
+{
+"id": "retrieveTimeseries",
+"m": "GET",
+"p": "/timeseries/{entityId}/{propertySetName}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "propertySetName",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "from",
+"t": "string"
+},
+{
+"in": "q",
+"n": "to",
+"t": "string"
+},
+{
+"in": "q",
+"max": 2000,
+"n": "limit",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "select",
+"t": "string"
+},
+{
+"e": [
+"asc",
+"desc"
+],
+"in": "q",
+"n": "sort",
+"t": "string"
+},
+{
+"in": "q",
+"n": "latestValue",
+"t": "boolean"
+}
+],
+"s": "Retrieve time series data"
+},
+{
+"id": "createOrUpdateTimeseriesData",
+"m": "PUT",
+"p": "/timeseries/{entityId}/{propertySetName}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "propertySetName",
+"r": true,
+"t": "string"
+}
+],
+"s": "Create or update time series data"
+},
+{
+"id": "createOrMergeTimeseries",
+"m": "PATCH",
+"p": "/timeseries/{entityId}/{propertySetName}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "propertySetName",
+"r": true,
+"t": "string"
+}
+],
+"s": "Create or merge time series data"
+},
+{
+"id": "deleteTimeseries",
+"m": "DELETE",
+"p": "/timeseries/{entityId}/{propertySetName}",
+"q": [
+{
+"in": "p",
+"n": "entityId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "propertySetName",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "from",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "to",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete time series data"
+}
+],
+"service": "iottimeseries",
+"spec_version": "3.8.0",
+"suffix": "1000001700",
+"title": "IoT Time Series API",
+"version": "v3",
+"xcelerator_base": "/iottimeseries-1000001700/v3"
+},
+"iottsaggregates/v3": {
+"file": "iottsaggregates-v3.6.0-xcelerator.yaml",
+"ops": [
+{
+"id": "retrieveAggregates",
+"m": "GET",
+"p": "/aggregates/{entity}/{propertyset}",
+"q": [
+{
+"in": "p",
+"n": "entity",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "propertyset",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "from",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "to",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "intervalValue",
+"r": true,
+"t": "number"
+},
+{
+"in": "q",
+"n": "intervalUnit",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "select",
+"t": "string"
+}
+],
+"s": "read aggregated time series"
+}
+],
+"service": "iottsaggregates",
+"spec_version": "3.6.0",
+"suffix": null,
+"title": "IoT TS Aggregates API",
+"version": "v3",
+"xcelerator_base": null
+},
+"iottsaggregates/v4": {
+"file": "iottsaggregates-v4-4-0-xcelerator.yaml",
+"ops": [
+{
+"id": "retrieveAggregates",
+"m": "GET",
+"p": "/aggregates",
+"q": [
+{
+"in": "q",
+"n": "assetId",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "aspectName",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "from",
+"t": "string"
+},
+{
+"in": "q",
+"n": "to",
+"t": "string"
+},
+{
+"in": "q",
+"n": "intervalValue",
+"t": "number"
+},
+{
+"in": "q",
+"n": "intervalUnit",
+"t": "string"
+},
+{
+"in": "q",
+"n": "select",
+"t": "string"
+},
+{
+"in": "q",
+"n": "count",
+"t": "string"
+}
+],
+"s": "Get aggregated time series data for one aspect of an asset."
+}
+],
+"service": "iottsaggregates",
+"spec_version": "4.4.0",
+"suffix": "1000001700",
+"title": "IoT TS Aggregates API",
+"version": "v4",
+"xcelerator_base": "/iottsaggregates-1000001700/v4"
+},
+"iottsbulk/v3": {
+"file": "iottsbulk-v3-9-0-xcelerator.yaml",
+"ops": [
+{
+"id": "createImportJob",
+"m": "POST",
+"p": "/importJobs",
+"q": [],
+"s": "Create bulk import job for importing time series data"
+},
+{
+"id": "retrieveImportJob",
+"m": "GET",
+"p": "/importJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Retrieve status of bulk import job"
+},
+{
+"id": "retrieveTimeseries",
+"m": "GET",
+"p": "/timeseries/{entity}/{propertySetName}",
+"q": [
+{
+"in": "p",
+"n": "entity",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "propertySetName",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "from",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "to",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "limit",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "select",
+"t": "string"
+}
+],
+"s": "Retrieve time series data"
+}
+],
+"service": "iottsbulk",
+"spec_version": "3.9.0",
+"suffix": "1000001700",
+"title": "IoT Time Series Bulk API",
+"version": "v3",
+"xcelerator_base": "/iottsbulk-1000001700/v3"
+},
+"messagebroker/v5": {
+"file": "messagebroker-v3-0-1-xcelerator.yaml",
+"ops": [
+{
+"id": "createOrUpdateSubscription",
+"m": "PUT",
+"p": "/subscribers/{id}/versions/{versionId}/topics/{topicId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "versionId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "topicId",
+"r": true
+}
+],
+"s": "Create or update a subscription to the given topic."
+},
+{
+"id": "retrieveSubscription",
+"m": "GET",
+"p": "/subscribers/{id}/versions/{versionId}/topics/{topicId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "versionId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "topicId",
+"r": true
+}
+],
+"s": "Get the subscription."
+},
+{
+"id": "deleteSubscription",
+"m": "DELETE",
+"p": "/subscribers/{id}/versions/{versionId}/topics/{topicId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "versionId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "topicId",
+"r": true
+}
+],
+"s": "Delete the given subscription."
+},
+{
+"id": "publishMessageToTopic",
+"m": "POST",
+"p": "/topics/{id}/sendmessage",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true
+}
+],
+"s": "Publishes new message to the given topic."
+}
+],
+"service": "messagebroker",
+"spec_version": "3.0.2",
+"suffix": "1000001700",
+"title": "Message Broker API",
+"version": "v5",
+"xcelerator_base": "/api/messagebroker-1000001700/v5"
+},
+"mindconnect/v3": {
+"file": "mindconnect-v3-7-0-xcelerator.yaml",
+"ops": [
+{
+"id": null,
+"m": "POST",
+"p": "/dataPointMappings",
+"q": [],
+"s": "Create single mapping"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/dataPointMappings",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "Get mappings."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/dataPointMappings/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a mapping by id"
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/dataPointMappings/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a mapping"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/eventMappings",
+"q": [],
+"s": "Create single mapping"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/eventMappings",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+}
+],
+"s": "Get mappings"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/eventMappings/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a mapping by id"
+},
+{
+"id": null,
+"m": "PATCH",
+"p": "/eventMappings/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a mapping"
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/eventMappings/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a mapping"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/exchange",
+"q": [],
+"s": ""
+},
+{
+"id": null,
+"m": "GET",
+"p": "/diagnosticInformation",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "Get Diagnostic Information"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/diagnosticActivations",
+"q": [],
+"s": "Creates a new diagnostic activation"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/diagnosticActivations",
+"q": [
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "Gets diagnostic activations"
+},
+{
+"id": null,
+"m": "PUT",
+"p": "/diagnosticActivations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update status of Diagnostic Activation"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/diagnosticActivations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Gets a diagnostic activation."
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/diagnosticActivations/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Deletes a diagnostic activation"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/diagnosticActivations/{id}/messages",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "Get a diagnostic messages of specific activation resource"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/recoverableRecords/{id}/replay",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Re-play a recoverable record"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/recoverableRecords/{id}/downloadLink",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get download link of record payload."
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/recoverableRecords/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a recoverable record"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/recoverableRecords",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "sort",
+"t": "string"
+}
+],
+"s": "Get all recoverable records"
+}
+],
+"service": "mindconnect",
+"spec_version": "3.7.0",
+"suffix": "1000001700",
+"title": "MindConnect API",
+"version": "v3",
+"xcelerator_base": "/mindconnect-1000001700/v3"
+},
+"mindconnectmqtt/v3": {
+"file": "mindconnectmqtt-v3-0-2-xcelerator.yaml",
+"ops": [
+{
+"id": null,
+"m": "POST",
+"p": "/caCertificates",
+"q": [],
+"s": "Upload CA certificate"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/caCertificates",
+"q": [
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "pageToken",
+"t": "string"
+}
+],
+"s": "Get CA certificates"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/caCertificates/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get CA Certificate"
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/caCertificates/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete CA certificate."
+},
+{
+"id": null,
+"m": "POST",
+"p": "/caCertificates/{id}/verify",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Verify CA certificate"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/caCertificates/{id}/registrationCode",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get registration code"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/agentCertificates",
+"q": [],
+"s": "Create Auto Generated Agent Certificate"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agentCertificates",
+"q": [
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "pageToken",
+"t": "string"
+}
+],
+"s": "Get Auto Generated Agent Certificates"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/agentCertificates/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get Auto Generated Agent Certificate"
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/agentCertificates/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete Auto Generated Agent Certificate."
+}
+],
+"service": "mindconnectmqtt",
+"spec_version": "3.0.2",
+"suffix": "1000001700",
+"title": "MindConnect MQTT API",
+"version": "v3",
+"xcelerator_base": "/mindconnectmqtt-1000001700/v3"
+},
+"notification/v3": {
+"file": "notification-fds-v3-4-1-xcelerator.yaml",
+"ops": [
+{
+"id": "searchAuditStatusUsingPOST_2",
+"m": "POST",
+"p": "/audit/searchauditstatus",
+"q": [],
+"s": "search the audit status from Database."
+},
+{
+"id": "getAllCommunicationMessageCategoriesUsingGET_2",
+"m": "GET",
+"p": "/communicationcategories/",
+"q": [],
+"s": "Get all communication categories"
+},
+{
+"id": "createCommunicationMessageCategoryUsingPOST_2",
+"m": "POST",
+"p": "/communicationcategories/",
+"q": [],
+"s": "Creating communication category"
+},
+{
+"id": "deleteCommunicationMessageCategoryUsingDELETE_2",
+"m": "DELETE",
+"p": "/communicationcategories/",
+"q": [
+{
+"in": "q",
+"n": "categoryIds",
+"r": true,
+"t": "string"
+}
+],
+"s": "Deleting communication category"
+},
+{
+"id": "unsubscribeRecipientsUsingPOST_2",
+"m": "POST",
+"p": "/communicationcategories/unsubscribe/recipients",
+"q": [],
+"s": "Unsubscribe the recipients from category"
+},
+{
+"id": "getCommunicationMessageCategoryUsingGET_2",
+"m": "GET",
+"p": "/communicationcategories/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "integer"
+},
+{
+"in": "q",
+"n": "recGroup",
+"t": "string"
+}
+],
+"s": "Get communication category by category ID"
+},
+{
+"id": "updateCommunicationMessageCategoryUsingPATCH_2",
+"m": "PUT",
+"p": "/communicationcategories/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Updating communication category"
+},
+{
+"id": "getListing CommunicationCategories with specific fields",
+"m": "GET",
+"p": "/communicationcategories/search/",
+"q": [
+{
+"in": "q",
+"n": "fields",
+"r": true,
+"t": "string"
+}
+],
+"s": "Listing CommunicationCategories with specific fields"
+},
+{
+"id": "get Lists of blacklisted email addresses of the tenant.",
+"m": "GET",
+"p": "/communicationcategories/bouncedEmailIds",
+"q": [],
+"s": "Lists the blacklisted email addresses of the tenant, which were bounced by SES since they were invalid ones."
+},
+{
+"id": "To delete  blacklisted email addresses of the tenant",
+"m": "DELETE",
+"p": "/communicationcategories/bouncedEmailIds",
+"q": [],
+"s": "Delete blacklisted email addresses of the tenant, which are no more invalid and can be considered as valid email addresses for sending email"
+},
+{
+"id": "getAddressTypes",
+"m": "GET",
+"p": "/recipient/addresstype",
+"q": [],
+"s": "Get all address types for the recipient."
+},
+{
+"id": "createRecipient",
+"m": "POST",
+"p": "/recipient/",
+"q": [],
+"s": "Create a recipient."
+},
+{
+"id": "updateRecipientDetail",
+"m": "PUT",
+"p": "/recipient/",
+"q": [],
+"s": "Update a recipient."
+},
+{
+"id": "searchRecipient",
+"m": "POST",
+"p": "/recipient/search",
+"q": [],
+"s": "Search a recipient."
+},
+{
+"id": "Get Recipient",
+"m": "GET",
+"p": "/recipient/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Get a recipient details based on the recipient ID."
+},
+{
+"id": "Delete Recipient",
+"m": "DELETE",
+"p": "/recipient/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Delete Recipient"
+},
+{
+"id": "getAllCommunicationTypes",
+"m": "GET",
+"p": "/communicationchannel/",
+"q": [],
+"s": "Use this api to get available communication types viz. EMAIL, SMS or PUSH."
+},
+{
+"id": "GetAllParamTypes",
+"m": "GET",
+"p": "/paramtype/",
+"q": [],
+"s": "Use this api to get all available param types."
+},
+{
+"id": "createTemplates",
+"m": "POST",
+"p": "/template/",
+"q": [],
+"s": "Use this api to create templates for a new template set using templateFiles and templateInfo."
+},
+{
+"id": "getTemplateContent",
+"m": "GET",
+"p": "/template/templatecontent/{templateId}",
+"q": [
+{
+"in": "p",
+"n": "templateId",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Use this api to get template content for a requested template ID."
+},
+{
+"id": "getTemplateIdList",
+"m": "GET",
+"p": "/template/templateidlist/{templatesetId}",
+"q": [
+{
+"in": "p",
+"n": "templatesetId",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Use this api to get list of template IDs for a requested template set."
+},
+{
+"id": "getAllTemplateList",
+"m": "GET",
+"p": "/template/templatelistdetails",
+"q": [],
+"s": "Use this api to get all template sets along with associated template details."
+},
+{
+"id": "GetTemplateSets",
+"m": "GET",
+"p": "/template/templatesets",
+"q": [
+{
+"in": "q",
+"n": "templatesetname",
+"r": true,
+"t": "string"
+}
+],
+"s": "Use this api to get list of templateSetObj's for matching template set name."
+},
+{
+"id": "GetTemplateSetById",
+"m": "GET",
+"p": "/template/templatesets/{templatesetId}",
+"q": [
+{
+"in": "p",
+"n": "templatesetId",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Use this api to get templateSetObj for a requested template set Id."
+},
+{
+"id": "DeleteTemplateset",
+"m": "DELETE",
+"p": "/template/{templatesetId}",
+"q": [
+{
+"in": "p",
+"n": "templatesetId",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Use this api to delete a template set for a requested template set Id."
+},
+{
+"id": "UpdateTemplates",
+"m": "PUT",
+"p": "/template/{templatesetId}",
+"q": [
+{
+"in": "p",
+"n": "templatesetId",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Use this api to update details of a template set."
+},
+{
+"id": "getTemplateParams",
+"m": "GET",
+"p": "/templateparam/{templatesetId}",
+"q": [
+{
+"in": "p",
+"n": "templatesetId",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Use this api to get available template params for a requested template set id."
+},
+{
+"id": "publishMessages",
+"m": "POST",
+"p": "/publisher/messages",
+"q": [],
+"s": "Publishes the JSON String message to Queue."
+},
+{
+"id": "broadcastEmail",
+"m": "POST",
+"p": "/broadcastEmails",
+"q": [
+{
+"e": [
+"tenantMembersOnly",
+"tenantAdminsOnly",
+"subTenantMembersOnly",
+"all"
+],
+"in": "q",
+"n": "broadcastType",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "tenantId",
+"t": "string"
+},
+{
+"in": "q",
+"n": "subTenantId",
+"t": "string"
+}
+],
+"s": "Create a broadcast email message."
+},
+{
+"id": "getAllEmailIds",
+"m": "GET",
+"p": "/certificatestore/",
+"q": [],
+"s": "Get all email ids for a specific tenant user. Tenant information will be fetched from the User token while calling through Mindsphere Gatewa"
+},
+{
+"id": "uploadCertificate",
+"m": "POST",
+"p": "/certificatestore/",
+"q": [],
+"s": "To Upload a valid recipient's public certificate into DB."
+},
+{
+"id": "Update Certificate",
+"m": "PUT",
+"p": "/certificatestore/{emailid}",
+"q": [
+{
+"in": "p",
+"n": "emailid",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update the recipient's public certificate for the specified email id."
+},
+{
+"id": "Delete Certificate",
+"m": "DELETE",
+"p": "/certificatestore/{emailid}",
+"q": [
+{
+"in": "p",
+"n": "emailid",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a Certificate for the provided email id."
+},
+{
+"id": "Create Recipient Group",
+"m": "POST",
+"p": "/recipient/recipientgroup",
+"q": [],
+"s": "Create a recipient group"
+},
+{
+"id": "Update Recipient Group",
+"m": "PUT",
+"p": "/recipient/recipientgroup",
+"q": [],
+"s": "Update recipient group"
+},
+{
+"id": "Search Recipient Group",
+"m": "POST",
+"p": "/recipient/recipientgroup/search",
+"q": [],
+"s": "Search Recipient Group"
+},
+{
+"id": "Get Recipient Group",
+"m": "GET",
+"p": "/recipient/recipientgroup/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Get a recipient group"
+},
+{
+"id": "Delete Recipient Group",
+"m": "DELETE",
+"p": "/recipient/recipientgroup/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "integer"
+}
+],
+"s": "Delete a recipient group"
+}
+],
+"service": "notification",
+"spec_version": "3.4.1",
+"suffix": "1000001700",
+"title": "Notification API",
+"version": "v3",
+"xcelerator_base": "/api/notification-1000001700/v3"
+},
+"notification/v4": {
+"file": "notification-fds-v4-4-2-xcelerator.yaml",
+"ops": [
+{
+"id": "createSMSNotificationJob",
+"m": "POST",
+"p": "/multicastSMSNotificationJobs",
+"q": [],
+"s": "Sends an SMS notification to specified recipients."
+},
+{
+"id": "getAllSMSNotificationJobs",
+"m": "GET",
+"p": "/multicastSMSNotificationJobs",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Shows a list of all sms notification jobs."
+},
+{
+"id": "getSMSNotificationJobs",
+"m": "GET",
+"p": "/multicastSMSNotificationJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Shows status of an sms job."
+},
+{
+"id": "getSMSDeliveryStatus",
+"m": "GET",
+"p": "/multicastSMSNotificationJobs/{id}/deliveries",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Shows detailed delivery information of an sms job."
+},
+{
+"id": "createCommonEmailNotificationJob",
+"m": "POST",
+"p": "/emailNotificationJobs",
+"q": [],
+"s": "Create an email job to send emails with attachments."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/emailNotificationJobs",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Shows a list of email notification jobs."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/emailNotificationJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Shows the status of an email job."
+},
+{
+"id": "getEmailDeliveryStatus",
+"m": "GET",
+"p": "/emailNotificationJobs/{id}/deliveries",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Shows email delivery status per recipient."
+},
+{
+"id": "createEmailNotificationJob",
+"m": "POST",
+"p": "/multicastEmailNotificationJobs",
+"q": [],
+"s": "Sends an email notification to specified recipients with an option to attach files."
+},
+{
+"id": "getCommonEmailNotificationJobs",
+"m": "GET",
+"p": "/multicastEmailNotificationJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Shows status of an email job."
+},
+{
+"id": "getMulticastEmailDeliveryStatus",
+"m": "GET",
+"p": "/multicastEmailNotificationJobs/{id}/deliveries",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Shows email delivery status per recipient."
+},
+{
+"id": "getAllCertificates",
+"m": "GET",
+"p": "/emailEncryptionCertificates",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get a list of email encryption certificates."
+},
+{
+"id": "updateCertificatePut",
+"m": "PUT",
+"p": "/emailEncryptionCertificates/{email}",
+"q": [
+{
+"in": "p",
+"n": "email",
+"r": true,
+"t": "string"
+}
+],
+"s": "Upload a new email encryption certificate for the specified recipient email."
+},
+{
+"id": "getCertificate",
+"m": "GET",
+"p": "/emailEncryptionCertificates/{email}",
+"q": [
+{
+"in": "p",
+"n": "email",
+"r": true,
+"t": "string"
+}
+],
+"s": "Fetch the email encryption certificate corresponding to the specified recipient email."
+},
+{
+"id": "updateCertificate",
+"m": "PATCH",
+"p": "/emailEncryptionCertificates/{email}",
+"q": [
+{
+"in": "p",
+"n": "email",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update the specified recipient's email encryption certificate."
+},
+{
+"id": "deleteCertificate",
+"m": "DELETE",
+"p": "/emailEncryptionCertificates/{email}",
+"q": [
+{
+"in": "p",
+"n": "email",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete the email encryption certificate for the specified recipient email."
+},
+{
+"id": "getBouncedRecipients",
+"m": "GET",
+"p": "/bouncedRecipients",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get all the recipients to whom the email delivery failed/bounced."
+},
+{
+"id": "deleteBouncedRecipient",
+"m": "DELETE",
+"p": "/bouncedRecipients/{email}",
+"q": [
+{
+"in": "p",
+"n": "email",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete recipient email from bounced recipient list."
+},
+{
+"id": "createMobileAppNotificationJob",
+"m": "POST",
+"p": "/multicastPushNotificationJobs",
+"q": [],
+"s": "Sends a push notification to selected mobile app instances."
+},
+{
+"id": "getAllPushNotifications",
+"m": "GET",
+"p": "/multicastPushNotificationJobs",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Shows a list of push notification jobs"
+},
+{
+"id": "getPushNotifications",
+"m": "GET",
+"p": "/multicastPushNotificationJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Shows the status of a push notification job."
+},
+{
+"id": "createMobileApp",
+"m": "POST",
+"p": "/mobileApps",
+"q": [],
+"s": "Register a new mobile app."
+},
+{
+"id": "queryMobileApps",
+"m": "GET",
+"p": "/mobileApps",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Show all registered apps for a tenant. App Configuration details are masked and not displayed in response owing to security reasons."
+},
+{
+"id": "patchMobileApp",
+"m": "PATCH",
+"p": "/mobileApps/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Edit a registered mobile app. App Configuration details are masked and not displayed in response owing to security reasons."
+},
+{
+"id": "deleteMobileApp",
+"m": "DELETE",
+"p": "/mobileApps/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Deregister an existing registered mobile app."
+},
+{
+"id": "createMobileAppInstance",
+"m": "POST",
+"p": "/mobileApps/{id}/instances",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Registers a new mobile installation instance with a registered mobile app."
+},
+{
+"id": "queryMobileappInstances",
+"m": "GET",
+"p": "/mobileApps/{id}/instances",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Show all registered mobile app instances for a given mobile app. Push notification token detail is masked and not displayed in response owin"
+},
+{
+"id": "patchMobileAppInstance",
+"m": "PATCH",
+"p": "/mobileApps/{id}/instances/{instanceId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "instanceId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Edit a specific mobile app instance registration. Push notification token detail is masked and not displayed in response owing to security r"
+},
+{
+"id": "deleteMobileAppInstance",
+"m": "DELETE",
+"p": "/mobileApps/{id}/instances/{instanceId}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "instanceId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a specific mobile app instance registration."
+},
+{
+"id": "createTemplate",
+"m": "POST",
+"p": "/templates",
+"q": [],
+"s": "Create a template for notification."
+},
+{
+"id": "getTemplates",
+"m": "GET",
+"p": "/templates",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Shows a list of templates."
+},
+{
+"id": "getTemplate",
+"m": "GET",
+"p": "/templates/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Shows the details of the specified template."
+},
+{
+"id": "updateTemplate",
+"m": "PATCH",
+"p": "/templates/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update the specified template definition."
+},
+{
+"id": "deleteTemplate",
+"m": "DELETE",
+"p": "/templates/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete the specific template definition."
+},
+{
+"id": "getTemplateFile",
+"m": "GET",
+"p": "/templates/{id}/file",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Download the template file for review"
+}
+],
+"service": "notification",
+"spec_version": "4.4.2",
+"suffix": "1000001700",
+"title": "Notification API",
+"version": "v4",
+"xcelerator_base": "/api/notification-1000001700/v4"
+},
+"oauthauthorizationserver/v3": {
+"file": "oauthauthorizationserver-v3-1-xcelerator.yaml",
+"ops": [
+{
+"id": "tokenEndpointPostClientCredentialsGrant",
+"m": "POST",
+"p": "/oauth/token",
+"q": [],
+"s": "Client Credentials Grant"
+},
+{
+"id": "tokenKeysEndpoint",
+"m": "GET",
+"p": "/token_keys",
+"q": [],
+"s": "Token keys endpoint"
+}
+],
+"service": "oauthauthorizationserver",
+"spec_version": "3.1.0",
+"suffix": null,
+"title": "OAuth Authorization Server",
+"version": "v3",
+"xcelerator_base": null
+},
+"ocproxy/v3": {
+"file": "ocin-proxy-app-v1-0-0-eu1-xcelerator.yaml",
+"ops": [
+{
+"id": null,
+"m": "PUT",
+"p": "/api/ocproxy-1000001700/v3/dataingestion/data",
+"q": [],
+"s": "Sends entity data to Opcenter Intelligence."
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/api/ocproxy-1000001700/v3/dataingestion/data",
+"q": [],
+"s": "Deletes entity data from Opcenter Intelligence."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/dwh/$metadata",
+"q": [],
+"s": "The service document provides information about the types of data available via the REST service and about the URLs under which the data can"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/dwh/bm20_equipment",
+"q": [],
+"s": "Retrieves the Equipment."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/dwh/bm20_materialdefinition",
+"q": [],
+"s": "Retrieves the Material Definitions."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/dwh/bm20_operationexecution",
+"q": [],
+"s": "Retrieves the Operation Executions (Work Orders)."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/dwh/bm20_operationresponse",
+"q": [],
+"s": "Retrieves the Operation Responses (Operations)."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/dwh/bm20_operationscheduling",
+"q": [],
+"s": "Retrieves the Operation Scheduling."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/dwh/bm20_operationrequest",
+"q": [],
+"s": "Retrieves the Operation Requests (Scheduled Operations)."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/api/ocproxy-1000001700/v3/kpi/configurations",
+"q": [],
+"s": "Returns the list of KPIs defined in Opcenter Intelligence including their configuration data."
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/ocproxy-1000001700/v3/kpi/calculate",
+"q": [],
+"s": "Returns values of calculated KPIs based on the input which includes KPI Id, Filter Id, Filter parameters, Grouping Id and Target Matrix Id. "
+}
+],
+"service": "ocproxy",
+"spec_version": "1.0.0",
+"suffix": "1000001700",
+"title": "Opcenter Intelligence oData APIs",
+"version": "v3",
+"xcelerator_base": null
+},
+"resourceaccessmanagement/v3": {
+"file": "resourceaccessmanagement-v3-4-0-xcelerator.yaml",
+"ops": [
+{
+"id": "listPolicies",
+"m": "GET",
+"p": "/policies",
+"q": [
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "List all policies."
+},
+{
+"id": "createPolicy",
+"m": "POST",
+"p": "/policies",
+"q": [],
+"s": "Create a policy."
+},
+{
+"id": "getPolicy",
+"m": "GET",
+"p": "/policies/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a policy"
+},
+{
+"id": "updatePolicy",
+"m": "PUT",
+"p": "/policies/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a policy."
+},
+{
+"id": "deletePolicy",
+"m": "DELETE",
+"p": "/policies/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a policy."
+},
+{
+"id": "listResourceGroups",
+"m": "GET",
+"p": "/resourceGroups",
+"q": [
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+}
+],
+"s": "List all resource groups."
+},
+{
+"id": "createResourceGroup",
+"m": "POST",
+"p": "/resourceGroups",
+"q": [],
+"s": "Create a resource group."
+},
+{
+"id": "getResourceGroup",
+"m": "GET",
+"p": "/resourceGroups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a resource group"
+},
+{
+"id": "updateResourceGroup",
+"m": "PUT",
+"p": "/resourceGroups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a resource group."
+},
+{
+"id": "deleteResourceGroup",
+"m": "DELETE",
+"p": "/resourceGroups/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a resource group."
+}
+],
+"service": "resourceaccessmanagement",
+"spec_version": "3.2.0",
+"suffix": "1000001700",
+"title": "Resource Access Management API",
+"version": "v3",
+"xcelerator_base": "/resourceaccessmanagement-1000001700/v3"
+},
+"rulesmanagement/v4": {
+"file": "rulesapiV4-insightshub-xcelerator.yaml",
+"ops": [
+{
+"id": "getRules",
+"m": "GET",
+"p": "/rules",
+"q": [
+{
+"in": "q",
+"n": "filter",
+"t": "string"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+}
+],
+"s": "Get a list of rules"
+},
+{
+"id": "createRule",
+"m": "POST",
+"p": "/rules",
+"q": [],
+"s": "Add a new rule"
+},
+{
+"id": "getRule",
+"m": "GET",
+"p": "/rules/{ruleId}",
+"q": [
+{
+"in": "p",
+"n": "ruleId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get rule by ID"
+},
+{
+"id": "deleteRule",
+"m": "DELETE",
+"p": "/rules/{ruleId}",
+"q": [
+{
+"in": "p",
+"n": "ruleId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a single rule"
+},
+{
+"id": "updateRule",
+"m": "PUT",
+"p": "/rules/{ruleId}",
+"q": [
+{
+"in": "p",
+"n": "ruleId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update existing rule"
+},
+{
+"id": "patchRule",
+"m": "PATCH",
+"p": "/rules/{ruleId}",
+"q": [
+{
+"in": "p",
+"n": "ruleId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Patch existing rule"
+}
+],
+"service": "rulesmanagement",
+"spec_version": "4.0.0",
+"suffix": null,
+"title": "Rules Management API",
+"version": "v4",
+"xcelerator_base": null
+},
+"technicaltokenmanager/v3": {
+"file": "token-manager-api-specs-xcelerator.yaml",
+"ops": [
+{
+"id": "getToken",
+"m": "POST",
+"p": "/oauth/token",
+"q": [
+{
+"in": "q",
+"n": "appName",
+"t": "string"
+},
+{
+"in": "q",
+"n": "appVersion",
+"t": "string"
+},
+{
+"in": "q",
+"n": "hostTenant",
+"t": "string"
+},
+{
+"in": "q",
+"n": "userTenant",
+"t": "string"
+},
+{
+"in": "q",
+"n": "caller_context",
+"t": "string"
+},
+{
+"in": "q",
+"n": "caller_context_type",
+"t": "string"
+}
+],
+"s": "Issues technical token to access customer IoT data."
+},
+{
+"id": "getOauthTokens",
+"m": "POST",
+"p": "/oauthTokens",
+"q": [],
+"s": "Issues multiple technical tokens to access customer IoT data."
+},
+{
+"id": "getUserTenantsByHost",
+"m": "GET",
+"p": "/userTenants",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Provides list of user tenants provisioned to an application."
+}
+],
+"service": "technicaltokenmanager",
+"spec_version": "4.0.0",
+"suffix": "1000001700",
+"title": "Technical Token Manager API",
+"version": "v3",
+"xcelerator_base": null
+},
+"tenantmanagement/v4": {
+"file": "tenantmanagement-api-xcelerator.yaml",
+"ops": [
+{
+"id": "querySubtenants",
+"m": "GET",
+"p": "/subtenants",
+"q": [
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get subtenants"
+},
+{
+"id": "createSubtenant",
+"m": "POST",
+"p": "/subtenants",
+"q": [],
+"s": "Create a subtenant"
+},
+{
+"id": "retrieveSubtenant",
+"m": "GET",
+"p": "/subtenants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get a subtenant by id"
+},
+{
+"id": "updateSubtenant",
+"m": "PUT",
+"p": "/subtenants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a subtenant by id"
+},
+{
+"id": "deleteSubtenant",
+"m": "DELETE",
+"p": "/subtenants/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a subtenant by id"
+},
+{
+"id": "queryLegalConfiguration",
+"m": "GET",
+"p": "/legalConfigRegions",
+"q": [],
+"s": "Get the complete legal information configuration of current tenant"
+},
+{
+"id": "createLegalConfiguration",
+"m": "POST",
+"p": "/legalConfigRegions",
+"q": [],
+"s": "Creates tenant legal information"
+},
+{
+"id": "deleteLegalConfiguration",
+"m": "DELETE",
+"p": "/legalConfigRegions",
+"q": [],
+"s": "Delete the complete legal information configuration of current tenant"
+},
+{
+"id": "updateLegalConfiguration",
+"m": "PUT",
+"p": "/legalConfigRegions/{regionId}",
+"q": [
+{
+"in": "p",
+"n": "regionId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Update a region configuration of current tenant"
+},
+{
+"id": "deleteRegion",
+"m": "DELETE",
+"p": "/legalConfigRegions/{regionId}",
+"q": [
+{
+"in": "p",
+"n": "regionId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete legal information configuration of a region"
+},
+{
+"id": "retrieveSpecificLegalInformation",
+"m": "GET",
+"p": "/legalInfo",
+"q": [],
+"s": "Get specific legal information"
+},
+{
+"id": "retrieveTenantLegalInfo",
+"m": "GET",
+"p": "/legalInfo/{tenantId}",
+"q": [
+{
+"in": "p",
+"n": "tenantId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get the region specific legal information for a given tenant with fallback logic to core tenant"
+},
+{
+"id": "retrieveLegalConfigurationWithoutFallback",
+"m": "GET",
+"p": "/legalInfoForSpecificTenant/{tenantId}",
+"q": [
+{
+"in": "p",
+"n": "tenantId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get the region specific legal information for a given tenant without fallback logic"
+},
+{
+"id": "queryTenantInfo",
+"m": "GET",
+"p": "/tenantInfo",
+"q": [],
+"s": "Get tenant info"
+},
+{
+"id": "patchTenantInfo",
+"m": "PATCH",
+"p": "/tenantInfo",
+"q": [],
+"s": "Patch tenant info"
+},
+{
+"id": "queryLogo",
+"m": "GET",
+"p": "/tenantInfo/logo",
+"q": [],
+"s": "Get tenant logo"
+},
+{
+"id": "createLogo",
+"m": "POST",
+"p": "/tenantInfo/logo",
+"q": [],
+"s": "Upload tenant logo"
+},
+{
+"id": "deleteLogo",
+"m": "DELETE",
+"p": "/tenantInfo/logo",
+"q": [],
+"s": "Delete tenant logo"
+},
+{
+"id": "queryLogoMetaData",
+"m": "GET",
+"p": "/tenantInfo/logoMetaData",
+"q": [],
+"s": "Get tenant logo metadata"
+}
+],
+"service": "tenantmanagement",
+"spec_version": "3.17.0",
+"suffix": "1000001700",
+"title": "Tenant Management API",
+"version": "v4",
+"xcelerator_base": "/tenantmanagement-1000001700/v4"
+},
+"traceabilityapi/v3": {
+"file": "traceability-app-v1-0-0-eu1-xcelerator.yaml",
+"ops": [
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ContainmentRequest/action/SearchBySequence",
+"q": [],
+"s": "Search Containment Requests by Sequence"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ContainmentRequest/action/SearchByTime",
+"q": [],
+"s": "Search Containment Requests by Time"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ContainmentRequestDetail/action/Search",
+"q": [],
+"s": "Search Containment Request Details"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ContainmentRequest/action/Acknowledge",
+"q": [],
+"s": "Acknowledge Containment Request"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ReleaseRequest/action/SearchBySequence",
+"q": [],
+"s": "Search Release Requests by Sequence"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ReleaseRequest/action/SearchByTime",
+"q": [],
+"s": "Search Release Requests by Time"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ReleaseRequestDetail/action/Search",
+"q": [],
+"s": "Search Release Request Details"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/api/traceabilityapi-1000001700/v3/ReleaseRequest/action/Acknowledge",
+"q": [],
+"s": "Acknowledge Release Request"
+}
+],
+"service": "traceabilityapi",
+"spec_version": "1.0.0",
+"suffix": "1000001700",
+"title": "Traceability APIs",
+"version": "v3",
+"xcelerator_base": null
+},
+"usagetransparency/v3": {
+"file": "api-uts-fds-3-0-1-xcelerator.yaml",
+"ops": [
+{
+"id": null,
+"m": "POST",
+"p": "/usages",
+"q": [],
+"s": "Send application specific usages to UTS backend."
+},
+{
+"id": null,
+"m": "POST",
+"p": "/usagesJobs",
+"q": [],
+"s": "Add usages for one or more tenants, users and applications to UTS for storage and processing."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/usagesJobs",
+"q": [
+{
+"in": "q",
+"n": "date",
+"t": "string"
+},
+{
+"in": "q",
+"n": "tenant",
+"t": "string"
+},
+{
+"in": "q",
+"n": "application",
+"t": "string"
+},
+{
+"in": "q",
+"n": "unit",
+"t": "string"
+},
+{
+"in": "q",
+"max": 20,
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Query status of processing for the jobs that added the usages."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/usagesJobs/{id}",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"max": 10,
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Retrieve the status of processing of usages that were added by the job."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/usagesJobs/{id}/errors",
+"q": [
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "errorClass",
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"max": 100,
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Retrieve the processing errors related the usages added by the job."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/aggregatedMonthlyConsumerUsage",
+"q": [
+{
+"e": [
+"January",
+"February",
+"March",
+"April",
+"May",
+"June",
+"July",
+"August",
+"September",
+"October",
+"November",
+"December"
+],
+"in": "q",
+"n": "month",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "year",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "provider",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "application",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "KPIName",
+"r": true,
+"t": "string"
+}
+],
+"s": "Get monthly aggregated usages of rule enabled for consumer tenant."
+},
+{
+"id": null,
+"m": "GET",
+"p": "/aggregatedMonthlyProviderUsage",
+"q": [
+{
+"e": [
+"January",
+"February",
+"March",
+"April",
+"May",
+"June",
+"July",
+"August",
+"September",
+"October",
+"November",
+"December"
+],
+"in": "q",
+"n": "month",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "year",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "consumer",
+"t": "string"
+},
+{
+"in": "q",
+"n": "application",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "KPIName",
+"r": true,
+"t": "string"
+},
+{
+"in": "q",
+"n": "page",
+"t": "integer"
+},
+{
+"in": "q",
+"n": "size",
+"t": "integer"
+}
+],
+"s": "Get monthly aggregated usages for rule enabled to consumer tenants."
+}
+],
+"service": "usagetransparency",
+"spec_version": "3.3.0",
+"suffix": "1000001700",
+"title": "Usage Transparency API",
+"version": "v3",
+"xcelerator_base": "/usagetransparency-1000001700/v3"
+},
+"vfc/v3": {
+"file": "vfc-api-insights-hub-xcelerator.yaml",
+"ops": [
+{
+"id": null,
+"m": "GET",
+"p": "/projects",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Reads all projects of the specified user"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/projects",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Create new project"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/projects/{id}",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Read the project"
+},
+{
+"id": null,
+"m": "PATCH",
+"p": "/projects/{id}",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Rename a project"
+},
+{
+"id": null,
+"m": "DELETE",
+"p": "/projects/{id}",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Delete a project"
+},
+{
+"id": null,
+"m": "GET",
+"p": "/projects/{id}/nodes",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Read project's nodes"
+},
+{
+"id": null,
+"m": "PUT",
+"p": "/projects/{id}/nodes",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+}
+],
+"s": "Create or replace flow nodes"
+},
+{
+"id": null,
+"m": "POST",
+"p": "/projects/{id}/nodes/{nodeId}/trigger",
+"q": [
+{
+"in": "q",
+"n": "userId",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "id",
+"r": true,
+"t": "string"
+},
+{
+"in": "p",
+"n": "nodeId",
+"r": true,
+"t": "string"
+}
+],
+"s": "Starts a flow"
+}
+],
+"service": "vfc",
+"spec_version": "3.0.0",
+"suffix": null,
+"title": "VFC API",
+"version": "v3",
+"xcelerator_base": null
+}
+}

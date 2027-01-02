@@ -14,7 +14,7 @@ export interface McpCatalogField {
   required?: boolean
   placeholder?: string
   help?: string
-  group?: string         // optional grouping hint (e.g. 'auth') for the form
+  group?: string         // optional grouping hint (e.g. 'auth') for the form; 'advanced' fields sit in a collapsed section
   default?: string       // value used when the field is left blank
   // Kept by Mosaic only (encrypted with the connection) and NOT passed to the sidecar — e.g. the OPC UA
   // login, which Mosaic uses itself to open the session so the AI and the sidecar's env never hold it.
@@ -54,8 +54,8 @@ export interface McpCatalogEntry {
   dataDir?: string           // a private persistent volume mounted here (e.g. a certificate store that must survive restarts)
   cmd?: string[]             // arguments appended to the image's entrypoint (plain tokens, no shell)
   // fixedEnv values may use {{SIDECAR_NAME}} (the container's name on the Mosaic network).
-  certPin?: 'opcua' | 'litmus' | 'kepware' | 'maximo' | 'pi'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
-  wizard?: 'litmus' | 'kepware' | 'maximo' | 'pi'        // guided setup with live checks (Settings → MCP servers)
+  certPin?: 'opcua' | 'litmus' | 'kepware' | 'maximo' | 'pi' | 'ih'   // the form offers "Read server certificate" and pins it (OPC UA: SHA-1 thumbprint; Litmus: SHA-256)
+  wizard?: 'litmus' | 'kepware' | 'maximo' | 'pi' | 'ih'        // guided setup with live checks (Settings → MCP servers)
 }
 
 export const MCP_CATALOG: McpCatalogEntry[] = [
@@ -170,6 +170,55 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
       { key: 'PI_CA_PEM', label: 'Company CA certificate (PEM, optional)', secret: true, group: 'auth', placeholder: '-----BEGIN CERTIFICATE----- …', help: 'Only if you prefer to trust your company CA instead of pinning one certificate. Pasted as text.' },
       { key: 'PI_TIMEOUT_MS', label: 'Request timeout (ms, optional)', placeholder: '60000', help: 'How long one PI Web API request may take. Raise it only for a slow server or very long history reads.' },
       { key: 'PI_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', placeholder: 'leave blank', help: 'Only for an isolated network: with http:// the credentials cross the network unencrypted.' },
+    ],
+  },
+  {
+    id: 'ih',
+    name: 'Siemens Insights Hub (formerly MindSphere)',
+    blurb: 'Assets and their hierarchy, aspects and variables, current values, time-series history, Insights Hub\'s pre-computed aggregates (hourly/daily averages, totals, minimum/maximum), events and alarms, gateway connectivity (which machines stopped sending), maintenance cases and asset files from Siemens Insights Hub — public cloud, virtual private cloud or local private cloud — through Mosaic\'s own connector. Any machine Siemens connects (S7, OPC UA, Modbus, Rockwell, Sinumerik, Fanuc …) arrives in the same shape. Read-only unless you list write operations; every documented Insights Hub GET endpoint is reachable and checked against Siemens\' API specs.',
+    image: `ghcr.io/ankurisb/mosaic-ih-mcp:${process.env.MOSAIC_VERSION || 'latest'}`,   // same release as Mosaic
+    port: 8814,
+    transport: 'http',
+    path: '/mcp',
+    color: '#009999',
+    memoryMb: 384,
+    fixedEnv: {},
+    generatedToken: { env: 'MCP_TOKEN' },
+    guide: '/docs/insights-hub',
+    certPin: 'ih',
+    wizard: 'ih',
+    authNote: 'Use a technical user with read roles only (created in Insights Hub → Settings → Technical users by the tenant admin). Its secret stays encrypted in Mosaic and inside the connector container; the AI never sees it. Run the setup checks before saving: they also tell you which address style and API versions your Insights Hub uses.',
+    fields: [
+      { key: 'IH_REGION', label: 'Where your Insights Hub runs', options: ['eu1', 'eu2', 'us1', 'cn1', 'private'], default: 'eu1', optionLabels: { eu1: 'Public cloud — Europe 1 (eu1)', eu2: 'Public cloud — Europe 2 (eu2)', us1: 'Public cloud — United States (us1)', cn1: 'Public cloud — China (cn1)', private: 'Private cloud (virtual or local) / other address' }, help: 'Shown in your Insights Hub address (e.g. <tenant>.eu1.mindsphere.io). A private cloud uses its own addresses: enter them below.' },
+      { key: 'IH_TENANT', label: 'Tenant name', required: true, placeholder: 'e.g. acmeauto', help: 'The first part of your Insights Hub address (https://<tenant>-launchpad.eu1.mindsphere.io). Used for the token address.' },
+      { key: 'IH_API_BASE', label: 'API gateway address', required: true, showWhen: { key: 'IH_REGION', in: ['private'] }, placeholder: 'https://gateway.insightshub.plant.local', help: 'Your private cloud\'s API gateway (ask the team that runs it).' },
+      { key: 'IH_AUTH', label: 'Sign-in', options: ['technical_user', 'app_credentials', 'bearer'], default: 'technical_user', optionLabels: { technical_user: 'Technical user (recommended)', app_credentials: 'App credentials (Developer Cockpit)', bearer: 'Bearer token (tests only)' }, help: 'A technical user is a client ID and secret made for machine access. Mosaic renews its token itself.' },
+      { key: 'IH_CLIENT_ID', label: 'Client ID', required: true, group: 'auth', showWhen: { key: 'IH_AUTH', in: ['technical_user', 'app_credentials', ''] }, help: 'Shown with the technical user (or app credentials) in Insights Hub.' },
+      { key: 'IH_CLIENT_SECRET', label: 'Client secret', secret: true, required: true, group: 'auth', showWhen: { key: 'IH_AUTH', in: ['technical_user', 'app_credentials', ''] }, help: 'Shown only once when it is created. Stored encrypted; sent only to the token address over HTTPS.' },
+      { key: 'IH_TOKEN_URL', label: 'Token address', group: 'auth', showWhen: { key: 'IH_AUTH', in: ['technical_user', ''] }, placeholder: 'filled from region and tenant: https://<tenant>.piam.<region>.mindsphere.io/oauth/token', help: 'Leave blank for the public cloud. A private cloud: the token address its team gives you.' },
+      { key: 'IH_APP_NAME', label: 'App name', required: true, group: 'auth', showWhen: { key: 'IH_AUTH', in: ['app_credentials'] } },
+      { key: 'IH_APP_VERSION', label: 'App version', required: true, group: 'auth', showWhen: { key: 'IH_AUTH', in: ['app_credentials'] } },
+      { key: 'IH_HOST_TENANT', label: 'Host tenant', required: true, group: 'auth', showWhen: { key: 'IH_AUTH', in: ['app_credentials'] } },
+      { key: 'IH_USER_TENANT', label: 'User tenant', required: true, group: 'auth', showWhen: { key: 'IH_AUTH', in: ['app_credentials'] } },
+      { key: 'IH_TOKEN', label: 'Bearer token', secret: true, required: true, group: 'auth', showWhen: { key: 'IH_AUTH', in: ['bearer'] }, help: 'For tests only: tokens expire within hours and are not renewed.' },
+      { key: 'IH_CERT_SHA256', label: 'Certificate fingerprint (SHA-256, private cloud)', placeholder: 'only for a private cloud with its own certificate', help: 'Public cloud: leave blank (Siemens\' certificates are publicly trusted). Private cloud with a company CA: paste the CA below, or read and pin the gateway certificate.' },
+      { key: 'IH_CA_PEM', label: 'Company CA certificate (PEM, private cloud)', secret: true, placeholder: '-----BEGIN CERTIFICATE----- …', help: 'Trust your private cloud\'s CA instead of pinning one certificate.' },
+      { key: 'IH_HTTPS_PROXY', label: 'HTTPS proxy (if the plant reaches the internet through one)', secret: true, placeholder: 'http://proxy.plant.local:3128', help: 'Mosaic tunnels to Insights Hub through it (CONNECT). user:password@ in the address if the proxy needs a login.' },
+      { key: 'IH_PATH_STYLE', label: 'API path style', group: 'advanced', options: ['', 'classic', 'xcelerator'], optionLabels: { '': 'Automatic (setup checks confirm)', classic: 'Classic: /api/<service>/v3', xcelerator: 'New Siemens addresses: /<service>-<number>/v3' }, help: 'The setup checks try both and tell you which one your Insights Hub answers on.' },
+      { key: 'IH_VERSIONS', label: 'API versions per service', group: 'advanced', placeholder: 'e.g. iottsaggregates=v3', help: 'Private clouds sometimes run older versions; the setup checks recommend this when needed.' },
+      { key: 'IH_SERVICE_SUFFIX', label: 'Service number in new-style paths', group: 'advanced', placeholder: '1000001700', help: 'Only if Siemens gives your tenant a different number.' },
+      { key: 'IH_PATH_OVERRIDES', label: 'Path overrides', group: 'advanced', placeholder: 'service=/api/service/v3, …', help: 'Only for an unusual private cloud layout.' },
+      { key: 'IH_WRITE_OPS', label: 'Write operations allowed', group: 'advanced', placeholder: 'leave blank: read-only', help: 'Operation names from Siemens\' API (list_endpoints shows them), e.g. CreateWom for creating a case. Each write also needs approval in the tool settings. Blank = Mosaic can never change Insights Hub.' },
+      { key: 'IH_API_DENY', label: 'Services the AI may not reach', group: 'advanced', placeholder: 'oauthauthorizationserver,technicaltokenmanager,identitymanagement', help: 'Defaults keep token services and user management (personal data) out of reach.' },
+      { key: 'IH_CONCURRENCY', label: 'Parallel requests', group: 'advanced', placeholder: '4', help: 'Lower it if Insights Hub reports its rate limit often.' },
+      { key: 'IH_RETRIES', label: 'Retries on rate limit / temporary errors', group: 'advanced', placeholder: '4' },
+      { key: 'IH_TIMEOUT_MS', label: 'Request timeout (ms)', group: 'advanced', placeholder: '60000' },
+      { key: 'IH_HISTORY_CAP', label: 'Most records in one history read', group: 'advanced', placeholder: '100000' },
+      { key: 'IH_EVENT_CAP', label: 'Most events in one search', group: 'advanced', placeholder: '10000' },
+      { key: 'IH_ASSET_CACHE_S', label: 'Asset list reused for (s)', group: 'advanced', placeholder: '300', help: 'How long the asset list and names are cached inside the connector.' },
+      { key: 'IH_ASSET_SCAN_CAP', label: 'Most assets read for the name map', group: 'advanced', placeholder: '50000' },
+      { key: 'IH_QC_MODE', label: 'Quality codes', group: 'advanced', options: ['', 'auto', 'opcua', 'opcda'], optionLabels: { '': 'Automatic', auto: 'Automatic', opcua: 'OPC UA status codes', opcda: 'OPC DA quality (0–255)' }, help: 'How "<variable>_qc" values are read. Automatic handles both.' },
+      { key: 'IH_ALLOW_HTTP', label: 'Allow plain HTTP (1 = yes)', group: 'advanced', placeholder: 'leave blank', help: 'Only for an isolated test network.' },
     ],
   },
   {

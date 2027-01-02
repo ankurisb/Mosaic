@@ -706,7 +706,7 @@ services:
     command: ["node", "/app/mcp-manager/server.mjs"]
     environment:
       - MCP_MANAGER_TOKEN=${MCP_MANAGER_TOKEN:-}
-      - MCP_ALLOWED_IMAGES=${MCP_ALLOWED_IMAGES:-thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp,ghcr.io/ankurisb/mosaic-maximo-mcp,ghcr.io/ankurisb/mosaic-pi-mcp,ghcr.io/opcfoundation/uanetstandard/mcpserver,ghcr.io/litmusautomation/litmus-mcp-server}
+      - MCP_ALLOWED_IMAGES=${MCP_ALLOWED_IMAGES:-thingsboard/mcp,ghcr.io/ankurisb/mosaic-ignition-mcp,ghcr.io/ankurisb/mosaic-maximo-mcp,ghcr.io/ankurisb/mosaic-pi-mcp,ghcr.io/ankurisb/mosaic-ih-mcp,ghcr.io/opcfoundation/uanetstandard/mcpserver,ghcr.io/litmusautomation/litmus-mcp-server}
       - MCP_NETWORK=mosaic_mosaic-net
       # base64 of {"username","password","serveraddress"} so the manager can pull private images
       - MCP_REGISTRY_AUTH=${MCP_REGISTRY_AUTH:-}
@@ -734,6 +734,13 @@ services:
   # Same for the AVEVA PI connector image.
   mosaic-pi-mcp:
     image: ghcr.io/ankurisb/mosaic-pi-mcp:${MOSAIC_VERSION:-latest}
+    deploy:
+      replicas: 0
+    profiles: ["managed-mcp"]
+
+  # Same for the Siemens Insights Hub connector image.
+  mosaic-ih-mcp:
+    image: ghcr.io/ankurisb/mosaic-ih-mcp:${MOSAIC_VERSION:-latest}
     deploy:
       replicas: 0
     profiles: ["managed-mcp"]

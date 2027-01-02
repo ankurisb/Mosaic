@@ -1,3 +1,4 @@
+import { ihResolve } from '@/lib/ih-regions'
 import crypto from 'node:crypto'
 import { getSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
@@ -38,6 +39,8 @@ function buildSidecarEnv(entry: ReturnType<typeof getCatalogEntry>, values: Reco
     if (v != null && String(v).trim() !== '') env[f.key] = String(v)
     else if (f.default) env[f.key] = f.default
   }
+  // Siemens Insights Hub: gateway and token address derived from region + tenant where left blank.
+  if (entry?.id === 'ih') { const d = ihResolve(env); if (d.IH_API_BASE) env.IH_API_BASE = d.IH_API_BASE; if (d.IH_TOKEN_URL) env.IH_TOKEN_URL = d.IH_TOKEN_URL; if (env.IH_REGION === 'private') delete env.IH_REGION }
   return env
 }
 
@@ -245,6 +248,22 @@ export async function POST(req: Request) {
         if (!tr.trusted) return Response.json({ error: `PI Web API's certificate is not publicly trusted (${tr.reason || 'unknown issuer'}). Read the certificate, compare it, and pin it before saving.` }, { status: 400 })
       }
     }
+    // Siemens Insights Hub: addresses derived and checked; a private cloud's certificate must be trusted (CA or pin).
+    if (entry.id === 'ih') {
+      const { ihTarget } = await import('@/lib/ih-check')
+      const { publiclyTrusted } = await import('@/lib/maximo-check')
+      let t
+      try { t = ihTarget(vals) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+      if (t.auth === 'technical_user' && !t.tokenUrl) return Response.json({ error: 'Enter the tenant name (or the token address) for the technical user.' }, { status: 400 })
+      const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+      const safe = await assertUrlSafe(t.base.origin + '/', 'lan')
+      if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+      if (t.base.protocol === 'http:' && !t.allowHttp) return Response.json({ error: 'The Insights Hub address is http://. Use https://.' }, { status: 400 })
+      if (t.base.protocol === 'https:' && !t.pin && !t.caPem && !t.proxy) {
+        const tr = await publiclyTrusted(t.base.hostname, Number(t.base.port || 443))
+        if (!tr.trusted) return Response.json({ error: `The Insights Hub gateway's certificate is not publicly trusted (${tr.reason || 'unknown issuer'}). For a private cloud, paste the company CA certificate or read and pin the gateway certificate before saving.` }, { status: 400 })
+      }
+    }
     // Litmus: the certificate is checked and the sidecar's trust file built BEFORE anything starts.
     let litmusExtras: { trust_pem?: string; extra_hosts?: Array<{ name: string; ip: string }>; trust_dirs?: string[] } = {}
     if (entry.certPin === 'litmus') {
@@ -414,6 +433,41 @@ export async function POST(req: Request) {
     let mosaicVersion = ''
     try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
     return Response.json({ ok: true, result, report_md: piReportMarkdown(result, { site: (body as { site?: string }).site, by: session.email, mosaicVersion, url: `${target.root.origin}${target.root.pathname}` }) })
+  }
+
+  // -- SIEMENS INSIGHTS HUB -- read the gateway certificate to pin, and the setup checks (lib/ih-check).
+  if (action === 'ih-cert' || action === 'ih-check') {
+    const { values, id } = body as { values?: Record<string, string>; id?: string }
+    let vals: Record<string, string> = {}
+    if (id) {   // editing: blank fields (secrets) keep the stored values
+      const rows = await sql`SELECT env_enc, catalog_id FROM mcp_connections WHERE id=${id}`
+      const row = rows[0] as { env_enc: string | null; catalog_id: string | null } | undefined
+      if (!row || row.catalog_id !== 'ih') return Response.json({ error: 'Not a Siemens Insights Hub connection' }, { status: 400 })
+      try { vals = row.env_enc ? JSON.parse(decrypt(row.env_enc)) : {} } catch { /* corrupt */ }
+    }
+    for (const [k, v] of Object.entries(trimCredentials(values || {}))) if (v != null && String(v).trim() !== '') vals[k] = String(v)
+    const { ihTarget, runIhChecks, ihReportMarkdown } = await import('@/lib/ih-check')
+    let target
+    try { target = ihTarget(vals) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
+    const { assertUrlSafe } = await import('@/lib/ssrf-guard')
+    const safe = await assertUrlSafe(target.base.origin + '/', 'lan')
+    if (!safe.ok) return Response.json({ error: safe.reason || 'address not allowed' }, { status: 400 })
+    if (target.tokenUrl) { const s2 = await assertUrlSafe(new URL(target.tokenUrl).origin + '/', 'lan'); if (!s2.ok) return Response.json({ error: s2.reason || 'token address not allowed' }, { status: 400 }) }
+    if (action === 'ih-cert') {
+      if (target.base.protocol !== 'https:') return Response.json({ error: 'Plain http has no certificate.' }, { status: 400 })
+      const { readTlsCert } = await import('@/lib/mcp-kepware')
+      const { publiclyTrusted } = await import('@/lib/maximo-check')
+      try {
+        const port = Number(target.base.port || 443)
+        const [c, tr] = await Promise.all([readTlsCert(target.base.hostname, port), publiclyTrusted(target.base.hostname, port)])
+        return Response.json({ ok: true, sha256: c.sha256, subject: c.subject, issuer: c.issuer, names: c.names, valid_to: c.validTo, self_signed: c.selfSigned, trusted: tr.trusted })
+      } catch (e) { return Response.json({ error: `Could not read the certificate: ${(e as Error).message}` }, { status: 502 }) }
+    }
+    const result = await runIhChecks(vals)
+    try { const { audit } = await import('@/lib/audit'); await audit(req, { id: session.id, email: session.email, role: session.role }, 'MCP_SETUP_CHECK', `mcp:${id || 'new-ih'}`, result.ok ? 'success' : 'failure', { steps: result.steps.map(s => `${s.id}:${s.status}`) }) } catch { /* audit best-effort */ }
+    let mosaicVersion = ''
+    try { mosaicVersion = (await import('@/package.json')).version } catch { /* */ }
+    return Response.json({ ok: true, result, report_md: ihReportMarkdown(result, { site: (body as { site?: string }).site, by: session.email, mosaicVersion, url: target.base.origin }) })
   }
 
   // -- MANAGED STATUS -- inspect a managed sidecar (running state + log tail) --

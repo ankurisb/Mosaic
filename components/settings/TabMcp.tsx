@@ -365,13 +365,14 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
             {entry.authNote && (
               <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 10px', marginBottom: 14 }}>{entry.authNote}{entry.guide && <> <a href={entry.guide} target="_blank" rel="noreferrer" style={{ color: 'var(--blue-t)', textDecoration: 'none' }}>Open the setup guide</a></>}</div>
             )}
-            {entry.fields.filter(f => {
+            {(() => { const vis = entry.fields.filter(f => {
               if (!f.showWhen) return true
               const ctl = catForm.values[f.showWhen.key]
               // Editing: the stored choice is not sent to the browser, so until one is picked show every option's fields (blank = keep).
               if (catForm.id && (ctl == null || ctl === '')) return true
               return f.showWhen.in.includes(String(ctl ?? entry.fields.find(x => x.key === f.showWhen!.key)?.default ?? '').trim())
-            }).map(f => (
+            })
+            const render = (f: CatalogField) => (
               <Field key={f.key} label={f.label + (f.required ? ' *' : '')}>
                 {f.options ? (
                   <select style={INP} value={catForm.values[f.key] ?? (catForm.id ? '' : (f.default ?? ''))} onChange={e => setCatForm({ ...catForm, values: { ...catForm.values, [f.key]: e.target.value } })}>
@@ -385,6 +386,9 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                     placeholder={(f.secret || catForm.id) && catForm.id ? 'Leave blank to keep existing' : (f.placeholder || '')} />
                 )}
                 {f.help && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text3)', marginTop: 4 }}>{f.help}</div>}
+                {entry.certPin === 'ih' && f.key === 'IH_CERT_SHA256' && (
+                  <MaximoCertButton kind="ih" id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, IH_CERT_SHA256: t } })} />
+                )}
                 {entry.certPin === 'pi' && f.key === 'PI_CERT_SHA256' && (
                   <MaximoCertButton kind="pi" id={catForm.id} values={catForm.values} onUse={t => setCatForm({ ...catForm, values: { ...catForm.values, PI_CERT_SHA256: t } })} />
                 )}
@@ -416,7 +420,18 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
                   </div>
                 )}
               </Field>
-            ))}
+            )
+            const adv = vis.filter(f => f.group === 'advanced')
+            return (<>
+              {vis.filter(f => f.group !== 'advanced').map(render)}
+              {adv.length > 0 && (
+                <details style={{ margin: '4px 0 14px', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '8px 12px', background: 'var(--surface2)' }}>
+                  <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-md)', color: 'var(--text2)', fontWeight: 500 }}>Advanced settings <span style={{ color: 'var(--text4)', fontWeight: 400 }}>({adv.length}, optional)</span></summary>
+                  <div style={{ marginTop: 12 }}>{adv.map(render)}</div>
+                </details>
+              )}
+            </>)
+            })()}
 
             {testResult && (
               <div style={{ marginTop: 8, marginBottom: 12 }}>
@@ -429,6 +444,7 @@ export default function TabMcp({ user, openCatalog }: { user: SessionUser; openC
             {entry.wizard === 'kepware' && <KepwareChecks id={catForm.id} values={catForm.values} site={catForm.label} />}
             {entry.wizard === 'maximo' && <MaximoChecks id={catForm.id} values={catForm.values} site={catForm.label} />}
             {entry.wizard === 'pi' && <MaximoChecks kind="pi" id={catForm.id} values={catForm.values} site={catForm.label} />}
+            {entry.wizard === 'ih' && <MaximoChecks kind="ih" id={catForm.id} values={catForm.values} site={catForm.label} onApply={v => setCatForm({ ...catForm, values: { ...catForm.values, ...v } })} />}
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
               <Btn variant="primary" onClick={saveManaged} disabled={busy || !catForm.label}>{busy ? (catForm.id ? 'Updating…' : 'Provisioning…') : (catForm.id ? 'Update & restart' : 'Provision & connect')}</Btn>
               <Btn onClick={() => { setCatForm(null); setTestResult(null) }}>Cancel</Btn>

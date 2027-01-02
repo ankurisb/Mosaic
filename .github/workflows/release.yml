@@ -73,6 +73,10 @@ jobs:
           - service: mosaic-pi-mcp
             context: ./tools/pi-connector
             dockerfile: Dockerfile
+          # Siemens Insights Hub connector (MCP server) — run by Mosaic's mcp-manager as a managed sidecar.
+          - service: mosaic-ih-mcp
+            context: ./tools/ih-connector
+            dockerfile: Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -3,6 +3,16 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.265] - 2027-01-02
+### Added
+- **Siemens Insights Hub connector (beta)** — Settings → Data sources → Industrial connectors → Siemens Insights Hub. Mosaic's own connector (`ghcr.io/ankurisb/mosaic-ih-mcp`) for Insights Hub (formerly MindSphere): public cloud (eu1, eu2, us1, cn1), virtual private cloud and local private cloud; classic (`/api/<service>/v3`) and new (`/<service>-<n>/v3`) API addresses; technical user or app credentials with automatic token renewal; certificate pinning or company CA; HTTPS proxy (CONNECT).
+  - 18 tools: connection info, asset search/browse/details/list/types, current values, history (paged past Siemens' 2,000-record limit), pre-computed aggregates (split to Siemens' range and 200-item limits; v3 fallback for private clouds), events, gateway connectivity, cases, files, bulk (high-frequency) history, `list_endpoints`, `call_api` (any documented GET endpoint) and `call_api_write` (only operations the administrator lists; none by default).
+  - Every request is checked against Siemens' published OpenAPI specifications (29 specs, 510 operations, bundled as `spec-index.json`). Quality codes decoded (OPC UA / OPC DA); bad values never averaged; ambiguous asset names reported, never guessed.
+  - Setup checks: address and region, certificate/expiry, sign-in (tenant, roles), API address style (auto-detected, recommended), asset model quality, per-service access (missing roles named), live data and offline gateways, least privilege, response time. Recommended settings apply with one click. Commissioning record without secrets.
+  - All limits configurable (Advanced settings). Simulator (`tools/ih-connector/sim`) with a two-site plant, deliberate faults, rate limits, expiring tokens, private-cloud mode and scale mode; 45 tests.
+- Managed-connector forms: optional settings sit in a collapsed **Advanced settings** section.
+- Guides: `/docs/insights-hub`, `/docs/insights-hub-previsit`, and `/docs/connectors` (deployment guide: public vs private cloud per platform, what the customer prepares, what the form does), linked from Industrial connectors.
+
 ## [1.6.264] - 2027-01-02
 ### Changed
 - Settings menu: the 25 pages are grouped into six sections that fold open and shut. **Your account** (Password, Customization, Memory), **Organisation** (Setup, Users, Authentication, Notifications), **Data & AI** (Data sources, Connected tools, AI Provider, Business definitions, Analysis capabilities, RCA workflows), **Trust & compliance** (Guardrails, Answer reliability, AI Decision Log, Audit trail, Data retention), **Developers** (API keys, Developer API) and **System** (System health, Usage analytics, Backup & restore, Remote support, About).

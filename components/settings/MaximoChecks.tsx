@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Btn, Badge, Alert } from './ui'
 
 interface Step { id: string; title: string; status: 'pass' | 'warn' | 'fail' | 'skip'; detail: string; fix?: string }
-interface Result { ok: boolean; steps: Step[]; counts?: Record<string, number | string> }
+interface Result { ok: boolean; steps: Step[]; counts?: Record<string, number | string>; recommend?: Record<string, string> }
 interface Cert { sha256?: string; subject?: string; issuer?: string; valid_to?: string; self_signed?: boolean; trusted?: boolean; error?: string; busy?: boolean }
 
 const STATUS: Record<Step['status'], { label: string; color: 'green' | 'amber' | 'red' | 'gray' }> = {
@@ -15,10 +15,11 @@ const STATUS: Record<Step['status'], { label: string; color: 'green' | 'amber' |
 const card: React.CSSProperties = { fontSize: 'var(--fs-sm)', color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 12px' }
 const fmt = (h: string) => (h.match(/.{2}/g) || []).join(':')
 // The same helpers serve IBM Maximo and AVEVA PI: same trust rules (pin a self-signed certificate), same checks UI.
-type Kind = 'maximo' | 'pi'
-const KIND: Record<Kind, { urlKey: string; product: string; secret: string; file: string }> = {
-  maximo: { urlKey: 'MAXIMO_URL', product: 'Maximo', secret: 'the API key', file: 'maximo' },
-  pi: { urlKey: 'PI_URL', product: 'PI Web API', secret: 'the credentials', file: 'pi' },
+type Kind = 'maximo' | 'pi' | 'ih'
+const KIND: Record<Kind, { urlKeys: string[]; product: string; short: string; secret: string; file: string }> = {
+  maximo: { urlKeys: ['MAXIMO_URL'], product: 'Maximo', short: 'Maximo', secret: 'the API key', file: 'maximo' },
+  pi: { urlKeys: ['PI_URL'], product: 'PI Web API', short: 'PI', secret: 'the credentials', file: 'pi' },
+  ih: { urlKeys: ['IH_REGION', 'IH_TENANT', 'IH_API_BASE', 'IH_PATH_STYLE'], product: 'the Insights Hub private cloud', short: 'Insights Hub', secret: 'the client secret', file: 'insights-hub' },
 }
 
 async function post(body: Record<string, unknown>) {
@@ -32,7 +33,7 @@ export function MaximoCertButton({ id, values, onUse, kind = 'maximo' }: { id?: 
   const [c, setC] = useState<Cert | null>(null)
   async function read() {
     setC({ busy: true })
-    try { const { ok, d } = await post({ action: `${kind}-cert`, id: id || undefined, values: { [K.urlKey]: values[K.urlKey] || '' } }); setC(ok ? d : { error: d.error || 'Could not read the certificate' }) }
+    try { const { ok, d } = await post({ action: `${kind}-cert`, id: id || undefined, values: Object.fromEntries(K.urlKeys.map(k => [k, values[k] || ''])) }); setC(ok ? d : { error: d.error || 'Could not read the certificate' }) }
     catch (e) { setC({ error: (e as Error).message }) }
   }
   return (
@@ -53,7 +54,7 @@ export function MaximoCertButton({ id, values, onUse, kind = 'maximo' }: { id?: 
   )
 }
 
-export default function MaximoChecks({ id, values, site, kind = 'maximo' }: { id?: string; values: Record<string, string>; site?: string; kind?: Kind }) {
+export default function MaximoChecks({ id, values, site, kind = 'maximo', onApply }: { id?: string; values: Record<string, string>; site?: string; kind?: Kind; onApply?: (v: Record<string, string>) => void }) {
   const K = KIND[kind]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -93,7 +94,14 @@ export default function MaximoChecks({ id, values, site, kind = 'maximo' }: { id
                 : <div style={{ marginTop: 4, color: 'var(--text)' }}><strong>What to do:</strong> {s.fix}</div>)}
             </div>
           ))}
-          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{result.ok ? `Ready to connect. Items marked Check can be accepted or fixed later in ${K.product === 'PI Web API' ? 'PI' : K.product}.` : 'Fix the items marked Fix, then run the checks again.'}</div>
+          {result.recommend && Object.keys(result.recommend).length > 0 && (
+            <div style={card}>
+              <strong style={{ color: 'var(--text)' }}>Recommended settings</strong>
+              <div style={{ marginTop: 4 }}>{Object.entries(result.recommend).map(([k, v]) => <code key={k} style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', marginRight: 10, color: 'var(--text)' }}>{k}={v}</code>)}</div>
+              {onApply && <div style={{ marginTop: 8 }}><Btn size="sm" variant="primary" onClick={() => { onApply(result.recommend!); setResult(null) }}>Apply, then run the checks again</Btn></div>}
+            </div>
+          )}
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text3)' }}>{result.ok ? `Ready to connect. Items marked Check can be accepted or fixed later in ${K.short}.` : 'Fix the items marked Fix, then run the checks again.'}</div>
         </div>
       )}
     </div>

@@ -24,6 +24,9 @@ const DOC_MAP: Record<string, { file: string; title: string }> = {
   'limits':       { file: 'LIMITS.md',        title: 'Data source limits' },
   'pi':           { file: 'PI.md',            title: 'Connect AVEVA PI System' },
   'pi-previsit':  { file: 'PI_PREVISIT.md',   title: 'AVEVA PI: pre-visit pack' },
+  'insights-hub': { file: 'INSIGHTS_HUB.md',  title: 'Connect Siemens Insights Hub' },
+  'insights-hub-previsit': { file: 'INSIGHTS_HUB_PREVISIT.md', title: 'Siemens Insights Hub: pre-visit pack' },
+  'connectors':   { file: 'CONNECTORS.md',    title: 'Industrial connectors: deployment guide' },
 }
 
 export async function generateStaticParams() {

@@ -71,6 +71,7 @@ export const DATA_SOURCES: DsEntry[] = [
   { id: 'litmus', name: 'Litmus Edge', category: 'mcp', mcpCatalog: 'litmus', color: '#12302E', group: 'Industrial', keywords: ['edge', 'devices', 'tags', 'iiot'], blurb: 'Industrial edge platform' },
   { id: 'opcua', name: 'OPC UA', category: 'mcp', mcpCatalog: 'opcua', color: '#1A4C8B', group: 'Industrial', keywords: ['opc', 'plc', 'historian', 'ua'], blurb: 'Any OPC UA server' },
   { id: 'maximo', name: 'IBM Maximo', category: 'mcp', mcpCatalog: 'maximo', color: '#0F62FE', group: 'Industrial', keywords: ['cmms', 'eam', 'mas', 'manage', 'work orders', 'maintenance', 'assets'], blurb: 'Maintenance and assets (CMMS / EAM)' },
+  { id: 'ih', name: 'Siemens Insights Hub', category: 'mcp', mcpCatalog: 'ih', color: '#009999', group: 'Industrial', keywords: ['siemens', 'mindsphere', 'insights hub', 'industrial iot', 'mindconnect', 'industrial edge', 'sinumerik', 'simatic', 'assets', 'time series', 'aggregates'], blurb: 'Siemens industrial IoT platform (formerly MindSphere)' },
   { id: 'pi', name: 'AVEVA PI System', category: 'mcp', mcpCatalog: 'pi', color: '#00A3E0', group: 'Industrial', keywords: ['osisoft', 'pi', 'historian', 'piwebapi', 'af', 'asset framework', 'event frames', 'tags'], blurb: 'Process historian (PI Web API)' },
   { id: 'prism', name: 'Prism (IIoT)', category: 'prism', color: '#0E9F9F', group: 'Industrial', keywords: ['iiot', 'energy', 'sensors', 'opc', 'historian'], blurb: 'Mosaic PRISM energy / IIoT' },
 ]
