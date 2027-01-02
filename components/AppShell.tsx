@@ -135,44 +135,44 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
           <div style={{ position: 'relative', flex: 1 }}>
             <button onClick={() => setShowUserMenu(v => !v)}
               style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', width: '100%' }}>
-              <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--nav-hover)', border: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, color: 'var(--nav-text)', flexShrink: 0 }}>
+              <div style={{ width: isMobile ? 34 : 28, height: isMobile ? 34 : 28, borderRadius: '50%', background: 'var(--nav-hover)', border: '1px solid var(--nav-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isMobile ? 13 : 11, fontWeight: 600, color: 'var(--nav-text)', flexShrink: 0 }}>
                 {user.name.slice(0,2).toUpperCase()}
               </div>
               <div style={{ textAlign: 'left', overflow: 'hidden', flex: 1 }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--nav-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
-                <div style={{ fontSize: 10, color: 'var(--nav-muted)' }}>{user.role}</div>
+                <div style={{ fontSize: isMobile ? 15 : 12.5, fontWeight: 500, color: 'var(--nav-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
+                <div style={{ fontSize: isMobile ? 13 : 11, color: 'var(--nav-muted)' }}>{user.role}</div>
                 {deploy.updateAvailable ? (
                   <button onClick={e => { e.stopPropagation(); setShowUpdate(true) }}
                     title={`Version ${deploy.latestVersion} is available`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3, padding: '1px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', border: '1px solid var(--blue-t)', color: 'var(--blue-t)', fontSize: 10, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.6 }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3, padding: '1px 8px', borderRadius: 'var(--radius-pill)', background: 'var(--blue-bg, #eff6ff)', border: '1px solid var(--blue-t)', color: 'var(--blue-t)', fontSize: isMobile ? 12 : 10.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.6 }}>
                     <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--blue-t)', display: 'inline-block' }} />
                     Update to v{deploy.latestVersion}
                   </button>
                 ) : (
-                  <div style={{ fontSize: 10, color: 'var(--nav-muted)' }}>v{deploy.currentVersion || '—'}</div>
+                  <div style={{ fontSize: isMobile ? 13 : 11, color: 'var(--nav-muted)' }}>v{deploy.currentVersion || '—'}</div>
                 )}
               </div>
             </button>
             {showUserMenu && (
               <>
                 <div onClick={() => setShowUserMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
-                <div style={{ position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: 6, width: 200, zIndex: 50 }}>
-                  <div style={{ padding: '8px 10px', fontSize: 12, borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
+                <div style={{ position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: 6, width: isMobile ? 240 : 210, zIndex: 50 }}>
+                  <div style={{ padding: '8px 10px', fontSize: isMobile ? 15 : 13, borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
                     <div style={{ fontWeight: 500, color: 'var(--text)', marginBottom: 1 }}>{user.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text3)' }}>{user.email}</div>
+                    <div style={{ fontSize: isMobile ? 13 : 11.5, color: 'var(--text3)' }}>{user.email}</div>
                   </div>
                   {[
                     { label: 'Settings', action: () => { setShowUserMenu(false); router.push('/settings') } },
                     { label: 'Sign out',  action: () => { setShowUserMenu(false); signOut() } },
                   ].map(item => (
                     <button key={item.label} onClick={item.action}
-                      style={{ width: '100%', padding: '8px 10px', background: 'none', border: 'none', fontSize: 12, color: 'var(--text2)', cursor: 'pointer', textAlign: 'left' as const, borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }}
+                      style={{ width: '100%', padding: isMobile ? '11px 10px' : '8px 10px', background: 'none', border: 'none', fontSize: isMobile ? 15 : 13, color: 'var(--text2)', cursor: 'pointer', textAlign: 'left' as const, borderRadius: 'var(--radius-sm)', fontFamily: 'inherit' }}
                       onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg3)')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'none')}>
                       {item.label}
                     </button>
                   ))}
-                  <div style={{ padding: '7px 10px', borderTop: '1px solid var(--border)', marginTop: 4, fontSize: 10, color: 'var(--text4)' }}>
+                  <div style={{ padding: '7px 10px', borderTop: '1px solid var(--border)', marginTop: 4, fontSize: isMobile ? 12.5 : 11, color: 'var(--text4)' }}>
                     Mosaic{deploy?.currentVersion ? ` v${deploy.currentVersion}` : ''} · ugx.ai
                   </div>
                 </div>

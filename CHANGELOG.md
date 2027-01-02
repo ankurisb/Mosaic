@@ -3,6 +3,10 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.262] - 2027-01-02
+### Changed
+- Sidebar account footer (chat, the other pages, Settings): the name, role, email and version are sized like the menu items (15 px name on phones, 12.5–13 px on desktop; secondary lines 13 / 11 px instead of 10). The avatar and the account pop-up (Settings, Sign out) scale with them. The Small / Medium / Large text setting still zooms the whole page, so the footer scales with everything else.
+
 ## [1.6.261] - 2027-01-01
 ### Changed
 - Data sources: on screens narrower than 720 px the sub-tab strip (Browse, Industrial connectors, Databases …) is one row that scrolls sideways, with no scrollbar, snapping to tabs, and the selected tab scrolled into view. On wider screens it wraps as before. The tabs are now a proper tablist (role and aria-selected).
