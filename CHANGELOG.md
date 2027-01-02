@@ -3,6 +3,12 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.269] - 2027-01-02
+### Added
+- Logos on the Siemens Insights Hub (Xcelerator mark), Rockwell FactoryTalk DataMosaix and Cognite Data Fusion cards, light and dark.
+### Changed
+- DataMosaix / Cognite: get_timeseries points to get_current_values for "which series are stale" questions (the live run used 7 per-series calls where one would do).
+
 ## [1.6.268] - 2027-01-02
 ### Fixed
 - DataMosaix / Cognite: current values for a parent asset (a line, an area) read the time series of everything under it in one call, with `under` and `from_subtree`; before, it returned an error and the AI fetched each machine separately (seen in the live run). `subtree: false` keeps only the asset's own series.
