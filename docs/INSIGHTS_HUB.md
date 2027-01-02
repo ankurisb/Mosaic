@@ -12,8 +12,8 @@ its documented APIs, using Mosaic's own connector:
 - **Every documented endpoint.** Requests are checked against Siemens' published OpenAPI specifications before they
   are sent, and every documented GET endpoint is reachable.
 
-This connector is **beta**. It was built from Siemens' API specifications and tested against a simulator of those APIs
-and a Start for Free tenant. It will be confirmed on a customer tenant at the first site.
+This connector is **beta**. It was built from Siemens' API specifications and tested against a simulator of those APIs.
+It will be confirmed on a real Insights Hub tenant (a Start for Free tenant first, then a customer tenant).
 
 Settings → Data sources → Industrial connectors → **Siemens Insights Hub** → Connect. Send the site the
 [pre-visit pack](/docs/insights-hub-previsit) first.

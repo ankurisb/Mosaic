@@ -3,6 +3,12 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.266] - 2027-01-02
+### Fixed
+- Siemens Insights Hub connector: aggregate intervals also accept words (hour, day, daily, "2 hours"), which the AI used in the first live run (each cost a retry).
+- Insights Hub simulator: Compressor B has its own gateway (the offline gateway no longer lists machines that still send data), the energy register integrates active power, unbiased noise, and the aggregate cache keys on the selected variables. Mosaic had flagged the first two inconsistencies itself in the live run.
+- Insights Hub card and guide: the beta note no longer claims a Start for Free test that has not happened yet.
+
 ## [1.6.265] - 2027-01-02
 ### Added
 - **Siemens Insights Hub connector (beta)** — Settings → Data sources → Industrial connectors → Siemens Insights Hub. Mosaic's own connector (`ghcr.io/ankurisb/mosaic-ih-mcp`) for Insights Hub (formerly MindSphere): public cloud (eu1, eu2, us1, cn1), virtual private cloud and local private cloud; classic (`/api/<service>/v3`) and new (`/<service>-<n>/v3`) API addresses; technical user or app credentials with automatic token renewal; certificate pinning or company CA; HTTPS proxy (CONNECT).

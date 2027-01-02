@@ -111,7 +111,7 @@ function tsRead(res, p, q, bulk = false) {
 const UNITMS = { minute: 60e3, hour: 3600e3, day: 86400e3, week: 604800e3, month: 2629800e3 }
 const aggCache = new Map()
 function aggregate(a, aspectTypeId, vars, s, e) {
-  const key = `${a.assetId}|${aspectTypeId}|${s}|${e}`
+  const key = `${a.assetId}|${aspectTypeId}|${[...vars].sort().join(",")}|${s}|${e}`
   if (aggCache.has(key)) return aggCache.get(key)
   const at = M.ASPECT_TYPES[aspectTypeId]; const out = { starttime: new Date(s).toISOString(), endtime: new Date(e).toISOString() }; let any = false
   at.vars.forEach(([name], vi) => {
@@ -176,7 +176,7 @@ function agentsApi(res, p, q) {
   if ((m = p.match(/^\/agents\/([a-f0-9]{32})\/status$/))) { const g = M.AGENTS.find(x => x.id === m[1]); return g ? send(res, 200, { status: g.online ? 'ONLINE' : 'OFFLINE', since: g.since }) : gerr(res, 404, 'notFound', 'agent not found') }
   if ((m = p.match(/^\/agents\/([a-f0-9]{32})\/dataSourceConfiguration$/))) {
     const g = M.AGENTS.find(x => x.id === m[1]); if (!g) return gerr(res, 404, 'notFound', 'agent not found')
-    const kids = M.ASSETS.filter(a => a.parentId === g.entityId && M.aspectsOf(a).some(s => s.category === 'dynamic'))
+    const kids = (g.self ? [M.byId.get(g.entityId)] : M.ASSETS.filter(a => a.parentId === g.entityId && !(g.skip || []).includes(a.name))).filter(a => M.aspectsOf(a).some(s => s.category === 'dynamic'))
     return send(res, 200, { id: 'cfg-' + g.id, configurationId: 'c1', dataSources: kids.map(a => ({ name: a.name, description: a.description, customData: { protocol: g.protocol, readCycleInSeconds: g.cycle }, dataPoints: M.aspectsOf(a).filter(s => s.category === 'dynamic').flatMap(s => s.variables.map(v => ({ id: `${a.name}.${v.name}`, name: `${s.name}.${v.name}`, unit: v.unit, type: v.dataType, customData: { address: g.protocol === 'S7' ? `DB10.DBD${(v.name.length * 4) % 200}` : g.protocol === 'Modbus TCP' ? `4${String(30001 + v.name.length).slice(1)}` : `ns=3;s=${a.name}.${v.name}` } }))) })) })
   }
   return gerr(res, 404, 'notFound', 'no such resource')

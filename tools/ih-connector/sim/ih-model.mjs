@@ -6,7 +6,7 @@
 // drives. Values every STEP seconds from DATA_START to now. Faults with known answers:
 //   F1  CNC-07 spindle temperature has BAD quality 2026-12-20 08:00–10:00 UTC (values still present, must be ignored)
 //   F2  Chakan Press 3 stopped 2026-12-22 00:00 → 2026-12-23 06:00 UTC (strokes frozen, pressure 0)
-//   F3  Compressor B's gateway offline since 2026-12-30 14:00 UTC (no data after that)
+//   F3  Compressor B's own gateway (MindConnect Software Agent) offline since 2026-12-30 14:00 UTC (no data after that)
 //   F4  Energy Meter Main spike: 950 kW at 2026-12-15 11:23 UTC (daily max that day)
 //   F5  CNC-12 spindle over-temperature alarms: one event every day at 14:00 UTC from 2026-12-01 (severity 20)
 //   F6  "Press 1" exists at both sites (ambiguity must be reported, not guessed)
@@ -92,7 +92,7 @@ export function aspectsOf(a) {
 }
 
 // ---- values ----------------------------------------------------------------------------------------------
-function noise(a, v, t) { let h = (a * 7919 + v * 104729 + Math.floor(t / 1000) * 2654435761) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15; return (h / 4294967295) * 2 - 1 }
+function noise(a, v, t) { let h = (a * 7919 + v * 104729 + Math.floor(t / 1000) * 2654435761) >>> 0; h = (h ^ (h >>> 13)) >>> 0; h = Math.imul(h, 0x5bd1e995) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return (h / 4294967295) * 2 - 1 }   // uniform in [-1, 1], mean 0
 export const hasData = (a, t) => !(a.name === 'Compressor B' && t >= F.compB_offline) && t >= DATA_START
 const isDown = (a, t) => a.name === 'Press 3' && pathOf(a).startsWith('Chakan') && t >= F.press3_down[0] && t < F.press3_down[1]
 const downSecondsBefore = (a, t) => (a.name === 'Press 3' && pathOf(a).startsWith('Chakan')) ? Math.max(0, Math.min(t, F.press3_down[1]) - F.press3_down[0]) / 1000 : 0
@@ -103,7 +103,11 @@ export function value(a, aspectType, vi, t) {
   if (name === 'status') return (a.name === 'CNC-12' && ((t - F.cnc12_alarm_from) % 86400000 + 86400000) % 86400000 >= 14 * 3600e3 && ((t - F.cnc12_alarm_from) % 86400000 + 86400000) % 86400000 < 14 * 3600e3 + 15 * 60e3 && t >= F.cnc12_alarm_from) ? 2 : (shift < -0.85 ? 0 : 1)
   if (name === 'partCount') return Math.floor((t - DATA_START) / 1000 / (40 + a.idx % 7))
   if (name === 'strokes') return Math.floor(((t - DATA_START) / 1000 - downSecondsBefore(a, t)) / 6.5)
-  if (name === 'energy') return Math.round(((t - DATA_START) / 3600000) * (a.name === 'Energy Meter Main' ? 420 : 160) * 10) / 10
+  if (name === 'energy') {   // the register integrates active power: mean power × hours, plus the daily swing's integral
+    const base = ASPECT_TYPES[aspectType].vars[0][2] * (a.name === 'Energy Meter Main' || a.name === 'Energy Meter Nashik' ? 1 : 0.38), amp = ASPECT_TYPES[aspectType].vars[0][3]
+    const P = 86400000, w = 2 * Math.PI / P, swing = (x => -Math.cos(w * x - 1.2) / w)
+    return Math.round(((base * (t - DATA_START) + amp * 0.6 * (swing(t) - swing(DATA_START))) / 3600000) * 10) / 10
+  }
   if (isDown(a, t) && (name === 'pressure' || name === 'cycleTime')) return 0
   let v = base * (a.name === 'Energy Meter Main' || a.name === 'Energy Meter Nashik' ? 1 : aspectType === 'ugx.Energy' ? 0.38 : 1) + amp * (0.6 * shift + 0.4 * noise(a.idx, vi, t))
   if (a.name === 'Energy Meter Main' && name === 'activePower' && t === F.em_spike) v = 950
@@ -144,7 +148,8 @@ export const CASES = [
 export const AGENTS = [
   { id: 'a0000000000000000000000000000001', name: 'MindConnect Nano — Machining Hall', entityId: mh.assetId, securityProfile: 'SHARED_SECRET', online: true, since: '2026-11-02T06:00:00Z', protocol: 'S7', cycle: 1, area: 'Machining Hall' },
   { id: 'a0000000000000000000000000000002', name: 'MindConnect IoT2050 — Press Shop', entityId: ps.assetId, securityProfile: 'RSA_3072', online: true, since: '2026-12-23T06:05:00Z', protocol: 'OPC UA', cycle: 1, area: 'Press Shop' },
-  { id: 'a0000000000000000000000000000003', name: 'MindConnect Software Agent — Utilities', entityId: ut.assetId, securityProfile: 'RSA_3072', online: false, since: new Date(F.compB_offline).toISOString(), protocol: 'Modbus TCP', cycle: 5, area: 'Utilities' },
+  { id: 'a0000000000000000000000000000003', name: 'MindConnect Nano — Utilities', entityId: ut.assetId, securityProfile: 'RSA_3072', online: true, since: '2026-10-01T00:00:00Z', protocol: 'Modbus TCP', cycle: 5, area: 'Utilities', skip: ['Compressor B'] },
+  { id: 'a0000000000000000000000000000006', name: 'MindConnect Software Agent — Compressor B', entityId: find('Utilities/Compressor B').assetId, securityProfile: 'RSA_3072', online: false, since: new Date(F.compB_offline).toISOString(), protocol: 'Modbus RTU', cycle: 5, area: 'Compressor B', self: true },
   { id: 'a0000000000000000000000000000004', name: 'Industrial Edge — Conveyors', entityId: cv.assetId, securityProfile: 'RSA_3072', online: true, since: '2026-10-15T00:00:00Z', protocol: 'PROFINET IO', cycle: 1, area: 'Conveyors' },
   { id: 'a0000000000000000000000000000005', name: 'MindConnect Nano — Nashik', entityId: nashik.assetId, securityProfile: 'SHARED_SECRET', online: true, since: '2026-11-20T00:00:00Z', protocol: 'Rockwell (EtherNet/IP)', cycle: 2, area: 'Nashik Plant' },
 ]

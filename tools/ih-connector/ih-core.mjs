@@ -236,7 +236,7 @@ export const TOOLS = [
       assets: { type: 'array', items: { type: 'string' } }, aspect: { type: 'string' },
       variables: { type: 'array', items: { type: 'string' } },
       from: { type: 'string', description: timeDesc }, to: { type: 'string', description: timeDesc + ' Default now.' },
-      interval: { type: 'string', description: 'e.g. 15m, 1h, 1d, 1w, 1mo (default: chosen from the range).' },
+      interval: { type: 'string', description: '15m, 1h, 1d, 1w, 1mo — or hour, day, week, month (default: chosen from the range).' },
       total: { type: 'boolean', description: 'Also combine all intervals into one overall figure per variable (default true).' } }, required: ['assets', 'aspect', 'from'], additionalProperties: false } },
   { name: 'search_events', description: 'Events and alarms (MindConnect, rules, applications, custom event types) by asset (including everything under it), type, severity, source, code, acknowledged state and time range; with counts by type, severity and asset.',
     inputSchema: { type: 'object', properties: {
@@ -271,9 +271,12 @@ export const WRITE_TOOLS = new Set(['call_api_write'])
 // interval "15m" → { unit, value, ms }
 const UNIT = { m: 'minute', min: 'minute', h: 'hour', hr: 'hour', d: 'day', day: 'day', w: 'week', wk: 'week', mo: 'month', month: 'month' }
 const UNIT_MS = { minute: 60e3, hour: 3600e3, day: 86400e3, week: 604800e3, month: 2629800e3 }
-export function parseInterval(s) {
-  const m = /^(\d{1,3})\s*(m|min|h|hr|d|day|w|wk|mo|month)s?$/i.exec(String(s || '').trim())
-  if (!m) throw bad(`interval "${String(s).slice(0, 20)}" is not understood (use 15m, 1h, 1d, 1w, 1mo)`)
+const WORDS = { minute: '1m', minutely: '1m', hour: '1h', hourly: '1h', day: '1d', daily: '1d', week: '1w', weekly: '1w', month: '1mo', monthly: '1mo' }
+export function parseInterval(s0) {
+  const w = String(s0 || '').trim().toLowerCase()
+  const s = WORDS[w] || w.replace(/^(\d{1,3})\s*(minute|hour|day|week|month)s?$/, (_m, n, u) => `${n}${{ minute: 'm', hour: 'h', day: 'd', week: 'w', month: 'mo' }[u]}`)
+  const m = /^(\d{1,3})\s*(m|min|h|hr|d|day|w|wk|mo|month)s?$/i.exec(s)
+  if (!m) throw bad(`interval "${String(s0).slice(0, 20)}" is not understood (use 15m, 1h, 1d, 1w, 1mo, or minute/hour/day/week/month)`)
   const unit = UNIT[m[2].toLowerCase()], value = Number(m[1])
   const max = { minute: 60, hour: 24, day: 31, week: 52, month: 12 }[unit]
   if (value < 1 || value > max) throw bad(`interval ${value} ${unit} is outside what Insights Hub supports (1–${max} ${unit}s)`)

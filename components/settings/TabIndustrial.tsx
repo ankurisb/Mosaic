@@ -35,7 +35,7 @@ const CARDS: Array<{ id: string; title: string; kind: string; what: string; vers
   { id: 'ih', title: 'Siemens Insights Hub', kind: 'Industrial IoT platform',
     what: 'Every machine connected to Insights Hub (formerly MindSphere) — Siemens, Rockwell, Fanuc, Modbus and OPC UA equipment — with assets, current values, history, Insights Hub\'s own hourly and daily aggregates, events, gateway connectivity and maintenance cases. Public, virtual private or local private cloud. Read-only unless you allow writes.',
     versions: 'Insights Hub public cloud (eu1, eu2, us1, cn1), virtual private cloud and local private cloud; classic and new API addresses', guide: 'insights-hub', previsit: 'insights-hub-previsit',
-    beta: 'Built from Siemens\' published API specifications and tested against a simulator and a Start for Free tenant; confirmed on a customer tenant at the first site.' },
+    beta: 'Built from Siemens\' published API specifications and tested against a simulator of those APIs; to be confirmed on a real Insights Hub tenant.' },
   { id: 'fabric', title: 'Microsoft Fabric', kind: 'Data platform', db: true,
     what: 'Lakehouses and warehouses in Fabric (e.g. a FactoryOS or MES gold layer) through their SQL analytics endpoint, signed in as an Entra app with Viewer access. Read-only.',
     versions: 'Fabric lakehouse and warehouse; also Azure SQL and Synapse', guide: 'fabric' },

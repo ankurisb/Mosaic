@@ -81,6 +81,7 @@ describe('validation and spec', () => {
     expect(() => isoTime('', 'from', now)).toThrow(/required/)
     expect(parseInterval('15m')).toMatchObject({ unit: 'minute', value: 15 })
     expect(parseInterval('1mo')).toMatchObject({ unit: 'month', value: 1 })
+    expect(parseInterval('day')).toMatchObject({ unit: 'day', value: 1 }); expect(parseInterval('hourly')).toMatchObject({ unit: 'hour', value: 1 }); expect(parseInterval('2 hours')).toMatchObject({ unit: 'hour', value: 2 })
     expect(() => parseInterval('61m')).toThrow(/outside/)
     expect(() => parseInterval('often')).toThrow(/not understood/)
     expect([qcClass(undefined), qcClass(0), qcClass('00000000'), qcClass('40000000'), qcClass('80000000'), qcClass(192), qcClass(80), qcClass(8)]).toEqual(['good', 'good', 'good', 'uncertain', 'bad', 'good', 'uncertain', 'bad'])
@@ -128,7 +129,7 @@ describe('validation and spec', () => {
 describe('assets', () => {
   it('connection info: tenant, counts, versions, top level', async () => {
     const r = await call('connection_info')
-    expect(r).toMatchObject({ assets: M.ASSETS.length, assets_complete: true, asset_types: Object.keys(M.ASSET_TYPES).length, gateways: 5, top_level: ['Chakan Plant', 'Nashik Plant'] })
+    expect(r).toMatchObject({ assets: M.ASSETS.length, assets_complete: true, asset_types: Object.keys(M.ASSET_TYPES).length, gateways: 6, top_level: ['Chakan Plant', 'Nashik Plant'] })
     expect(r.versions).toMatchObject({ assetmanagement: 'v3', iottimeseries: 'v3', iottsaggregates: 'v4', iotfile: 'v3' })
   })
   it('search by name, by type (inherited types included), by parent', async () => {
@@ -211,6 +212,12 @@ describe('values, history, aggregates', () => {
     const tr = truthMean(A('Utilities/Energy Meter Main'), 'ugx.Energy', 0, Date.parse('2026-12-01'), Date.parse('2027-01-01'))
     expect(x.total.activePower.average).toBeCloseTo(tr.mean, 3)
   })
+  it('the energy register agrees with the integrated power (within 0.5 %)', async () => {
+    const r = await call('get_aggregates', { assets: ['Energy Meter Main'], aspect: 'Energy', variables: ['activePower', 'energy'], from: '2026-12-01', to: '2027-01-01', interval: 'day' })
+    const t = r.results[0].total
+    const fromRegister = t.energy.last.value - t.energy.first.value, fromPower = t.activePower.average * 24 * 31
+    expect(Math.abs(fromRegister - fromPower) / fromPower).toBeLessThan(0.005)
+  })
   it('hourly aggregates over 90 days are split to stay inside Siemens\' limits (the simulator refuses anything larger)', async () => {
     const r = await call('get_aggregates', { assets: ['Compressor A'], aspect: 'Air', variables: ['power'], from: '2026-10-01', to: '2026-12-30', interval: '1h' })
     expect(r.windows_per_asset).toBe(Math.ceil(90 * 24 / 200))
@@ -253,10 +260,12 @@ describe('events, connectivity, cases, files', () => {
   })
   it('connectivity: the offline gateway, since when, and what it reads', async () => {
     const r = await call('get_connectivity', { status: 'offline', details: true })
-    expect(r).toMatchObject({ gateways: 5, online: 4, offline: 1 })
-    expect(r.items[0]).toMatchObject({ asset: 'Chakan Plant/Utilities', online: false, since: new Date(M.F.compB_offline).toISOString() })
-    expect(r.items[0].data_sources.map((d: Any) => d.name)).toEqual(['Compressor A', 'Compressor B', 'Energy Meter Main', 'EM Machining', 'EM Press Shop'])
-    expect(r.items[0].data_sources[0]).toMatchObject({ protocol: 'Modbus TCP', reading_cycle_s: 5 })
+    expect(r).toMatchObject({ gateways: 6, online: 5, offline: 1 })
+    expect(r.items[0]).toMatchObject({ asset: 'Chakan Plant/Utilities/Compressor B', online: false, since: new Date(M.F.compB_offline).toISOString() })
+    expect(r.items[0].data_sources.map((d: Any) => d.name)).toEqual(['Compressor B'])
+    expect(r.items[0].data_sources[0]).toMatchObject({ protocol: 'Modbus RTU', reading_cycle_s: 5 })
+    const all = await call('get_connectivity', { details: true })
+    expect(all.items.find((g: Any) => g.asset === 'Chakan Plant/Utilities').data_sources.map((d: Any) => d.name)).toEqual(['Compressor A', 'Energy Meter Main', 'EM Machining', 'EM Press Shop'])
   })
   it('cases by status, by asset, with comments', async () => {
     expect((await call('search_cases', { status: 'OPEN' })).cases.map((c: Any) => c.handle)).toEqual(['CA-101', 'CA-104'])
@@ -366,7 +375,7 @@ describe('MCP bridge process', () => {
   it('renews an expired token and retries through rate limits (Retry-After honoured)', async () => {
     const R = await startSim({ SIM_TOKEN_TTL: '2', SIM_RATE: '4' })
     const b = await startBridge({ IH_API_BASE: R.base, IH_ALLOW_HTTP: '1', IH_TOKEN_URL: `${R.base}/oauth/token`, IH_RETRIES: '6', IH_CONCURRENCY: '4' })
-    expect((await b.tool('get_connectivity', { details: true })).gateways).toBe(5)   // ~15 requests at 4/s → 429s, retried
+    expect((await b.tool('get_connectivity', { details: true })).gateways).toBe(6)   // ~15 requests at 4/s → 429s, retried
     await new Promise(r => setTimeout(r, 2500))
     expect((await b.tool('get_asset', { asset: 'Press 4' })).name).toBe('Press 4')    // token expired meanwhile → renewed
     expect(b.out()).toMatch(/"status":429/)
@@ -403,7 +412,7 @@ describe('setup checks', () => {
     const r = await runIhChecks(base())
     expect(r.ok).toBe(true)
     expect(r.steps.map(s => `${s.id}:${s.status}`)).toEqual(['address:pass', 'sign_in:pass', 'api_paths:pass', 'model:pass', 'services:pass', 'data:warn', 'least_privilege:pass', 'response_time:pass'])
-    expect(r.steps.find(s => s.id === 'data')!.detail).toMatch(/5 gateway\(s\), 1 offline/)
+    expect(r.steps.find(s => s.id === 'data')!.detail).toMatch(/6 gateway\(s\), 1 offline/)
     const md = ihReportMarkdown(r, { site: 'Chakan', by: 'qa@ugx.ai' })
     expect(md).toContain('Tenant: ugxdemo'); expect(md).not.toContain(CSEC)
   }, 30000)
