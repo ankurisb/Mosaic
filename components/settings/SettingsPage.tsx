@@ -65,6 +65,20 @@ const ALL_TABS = [
   { id: 'about',         label: 'About',                adminOnly: false },
 ]
 
+// The menu in six sections instead of one list of 25. A section folds shut; the one holding the open page
+// starts open, and what you open or close is remembered (per browser). Sections with no visible page
+// (e.g. for a non-admin) are not shown.
+const TAB_GROUPS: Array<{ id: string; label: string; tabs: string[] }> = [
+  { id: 'you',    label: 'Your account',       tabs: ['account', 'customization', 'memory'] },
+  { id: 'org',    label: 'Organisation',       tabs: ['setup', 'users', 'auth', 'notifications'] },
+  { id: 'data',   label: 'Data & AI',          tabs: ['data-sources', 'interfaces', 'ai-provider', 'metrics', 'analytics', 'rca-workflows'] },
+  { id: 'trust',  label: 'Trust & compliance', tabs: ['guardrails', 'reliability', 'transparency', 'audit', 'data-retention'] },
+  { id: 'dev',    label: 'Developers',         tabs: ['keys', 'developer-api'] },
+  { id: 'system', label: 'System',             tabs: ['system-health', 'usage', 'backup', 'support', 'about'] },
+]
+const GROUP_OF: Record<string, string> = Object.fromEntries(TAB_GROUPS.flatMap(g => g.tabs.map(t => [t, g.id])))
+const GROUPS_KEY = 'mosaic.settings.openGroups'
+
 function TabIcon({ id }: { id: string }) {
   const p = { width: 14, height: 14, viewBox: '0 0 14 14', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' as const }
   switch (id) {
@@ -128,6 +142,17 @@ export default function SettingsPage({ user: sessionUser }: { user: SessionUser 
   const validTabIds = TABS.map(t => t.id)
 
   const [tab, setTab] = useState(user.role === 'admin' ? 'setup' : 'keys')
+  // Which menu sections are open (remembered in this browser; opening a page opens its section).
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]'); if (Array.isArray(v)) setOpenGroups(prev => new Set([...prev, ...v.map(String)])) } catch { /* storage unavailable */ } }, [])
+  // Arriving on a page opens its section (it can still be closed).
+  useEffect(() => { const g = GROUP_OF[tab]; if (g) setOpenGroups(prev => prev.has(g) ? prev : new Set([...prev, g])) }, [tab])
+  const toggleGroup = (id: string) => setOpenGroups(prev => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id); else next.add(id)
+    try { localStorage.setItem(GROUPS_KEY, JSON.stringify([...next])) } catch { /* storage unavailable */ }
+    return next
+  })
 
   // Update check: /api/deployment already compares the running version against
   // the latest GitHub release (via GITHUB_TOKEN). We only surface the result —
@@ -198,13 +223,35 @@ export default function SettingsPage({ user: sessionUser }: { user: SessionUser 
 
         {/* Nav */}
         <div style={{ flex: 1, padding: '8px 8px', overflowY: 'auto' }}>
-          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--text4)', textTransform: 'uppercase', letterSpacing: '.08em', padding: '6px 10px 4px' }}>Settings</div>
-          {TABS.map(t => (
-            <button key={t.id} onClick={() => navigateTab(t.id)}
+          {TAB_GROUPS.map(g => {
+            const items = g.tabs.map(id => TABS.find(t => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t)
+            if (!items.length) return null
+            const open = openGroups.has(g.id)
+            return (
+              <div key={g.id} style={{ marginBottom: 4 }}>
+                <button onClick={() => toggleGroup(g.id)} aria-expanded={open}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: isMobile ? '12px 10px 8px' : '9px 10px 5px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--text3)', fontSize: 'var(--fs-xs)', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', textAlign: 'left' }}>
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .12s', flexShrink: 0 }}><path d="M3.5 2l3 3-3 3"/></svg>
+                  <span style={{ flex: 1 }}>{g.label}</span>
+                  {!open && <span style={{ fontWeight: 500, letterSpacing: 0, color: 'var(--text4)' }}>{items.length}</span>}
+                </button>
+                {open && items.map(t => (
+            <button key={t.id} onClick={() => navigateTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}
               style={{ width: '100%', padding: isMobile ? '12px 12px' : '9px 12px', background: tab === t.id ? 'var(--bg3)' : 'transparent', border: `1px solid ${tab === t.id ? 'var(--border2)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-md)', color: tab === t.id ? 'var(--text)' : 'var(--text2)', textAlign: 'left', display: 'flex', alignItems: 'center', gap: isMobile ? 11 : 9, fontFamily: 'inherit', marginBottom: 1, transition: 'background .12s' }}
               onMouseEnter={e => { if (tab !== t.id) e.currentTarget.style.background = 'var(--bg3)' }}
               onMouseLeave={e => { if (tab !== t.id) e.currentTarget.style.background = 'transparent' }}>
               <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: tab === t.id ? 'var(--text)' : 'var(--text3)' }}><TabIcon id={t.id} /></span>
+              {t.label}
+            </button>
+                ))}
+              </div>
+            )
+          })}
+          {/* Any page not placed in a section still appears (a new page added without a section). */}
+          {TABS.filter(t => !GROUP_OF[t.id]).map(t => (
+            <button key={t.id} onClick={() => navigateTab(t.id)}
+              style={{ width: '100%', padding: isMobile ? '12px 12px' : '9px 12px', background: tab === t.id ? 'var(--bg3)' : 'transparent', border: `1px solid ${tab === t.id ? 'var(--border2)' : 'transparent'}`, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-md)', color: tab === t.id ? 'var(--text)' : 'var(--text2)', textAlign: 'left', display: 'flex', alignItems: 'center', gap: isMobile ? 11 : 9, fontFamily: 'inherit', marginBottom: 1 }}>
+              <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><TabIcon id={t.id} /></span>
               {t.label}
             </button>
           ))}

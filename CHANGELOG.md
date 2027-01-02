@@ -3,6 +3,13 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.264] - 2027-01-02
+### Changed
+- Settings menu: the 25 pages are grouped into six sections that fold open and shut. **Your account** (Password, Customization, Memory), **Organisation** (Setup, Users, Authentication, Notifications), **Data & AI** (Data sources, Connected tools, AI Provider, Business definitions, Analysis capabilities, RCA workflows), **Trust & compliance** (Guardrails, Answer reliability, AI Decision Log, Audit trail, Data retention), **Developers** (API keys, Developer API) and **System** (System health, Usage analytics, Backup & restore, Remote support, About).
+  - Opening a page opens its section; the sections you open or close are remembered in the browser.
+  - A closed section shows how many pages it holds. Sections with nothing visible to you (e.g. admin-only pages for a regular user) are hidden.
+  - A test checks that every page belongs to exactly one section.
+
 ## [1.6.263] - 2027-01-02
 ### Changed
 - **One type scale across the app.** About 2,000 literal font sizes in 79 components (20-odd different values: 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5 …) now use nine tokens in app/globals.css: `--fs-2xs` 10, `xs` 11, `sm` 12, `md` 13, `lg` 14, `xl` 16, `2xl` 20, `3xl` 28 and `4xl` 36 px.
