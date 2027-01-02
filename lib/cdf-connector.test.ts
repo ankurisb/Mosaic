@@ -177,6 +177,9 @@ describe('classic project (DataMosaix-style)', () => {
   it('current values: the compressor that stopped reporting shows its last point; files; relationships', async () => {
     const r = await call('get_current_values', { asset: 'Riverside Plant/Utilities/Compressor 1' })
     expect(r.results[0].time).toBe(new Date(M.F.comp1_off - 60000).toISOString())
+    const u = await call('get_current_values', { asset: 'Riverside Plant/Utilities' })   // a parent: its whole subtree in one call
+    expect(u).toMatchObject({ under: 'Riverside Plant/Utilities', from_subtree: true }); expect(u.results.length).toBe(7)
+    expect(u.results.filter((x: Any) => x.age_seconds > 3600).map((x: Any) => x.timeseries)).toEqual(['Compressor 1 discharge pressure', 'Compressor 1 power'])
     const f = await call('list_files', { asset: 'Riverside Plant/Line 1/Filler' })
     expect(f.files.map((x: Any) => x.name)).toEqual(['Krones Modulfill operating manual.pdf', 'WO-48213 star-wheel bearing.docx'])
     const rel = await call('get_relationships', { external_id: 'riverside:riverside-plant/line-1' })
@@ -215,6 +218,7 @@ describe('Core Data Model project', () => {
     expect((await D('browse_assets', { depth: 2 })).items[0].items.map((x: Any) => x.name)).toEqual(['Line 1', 'Line 2', 'Utilities'])
   })
   it('data points by instance id; views queried with filters; classic-only tools say what to use instead', async () => {
+    expect((await D('get_current_values', { asset: 'Riverside Plant/Utilities' })).results.length).toBe(7)
     const r = await D('get_current_values', { timeseries: ['riverside_ts:riverside-plant.line-2.filler.Speed'] })
     expect(r.results[0].age_seconds).toBeLessThan(180)
     const q = await D('query_instances', { view: 'cdf_cdm:CogniteAsset/v1', where: { type: 'Compressor' }, properties: ['name'] })
@@ -312,7 +316,10 @@ describe('setup checks', () => {
   it('Entra errors are explained', async () => {
     const r = await runCdfChecks({ ...base(), CDF_AUTH: 'entra', CDF_TOKEN_URL: `${S.base}/tenant-x/oauth2/v2.0/token`, CDF_CLIENT_SECRET: 'x', CDF_SCOPES: 'https://x.cognitedata.com/.default' })
     expect(r.steps.at(-1)!.fix).toMatch(/client secret is wrong.*AADSTS7000215/)
-  })
+    const T2 = await startSim({ SIM_TENANT: 'riverside-tenant' })
+    const w = await runCdfChecks({ ...base(), CDF_BASE_URL: T2.base, CDF_AUTH: 'entra', CDF_TOKEN_URL: `${T2.base}/nobody/oauth2/v2.0/token`, CDF_SCOPES: 'https://x.cognitedata.com/.default' })
+    expect(w.steps.at(-1)!.fix).toMatch(/tenant ID is wrong.*AADSTS90002/)
+  }, 30000)
   it('missing capabilities: required fail, optional warn with the capability named', async () => {
     const R1 = await startSim({ SIM_CAPS: 'assetsAcl,timeSeriesAcl,projectsAcl,groupsAcl' })
     const r1 = await runCdfChecks({ ...base(), CDF_BASE_URL: R1.base, CDF_TOKEN_URL: `${R1.base}/oauth/token` })

@@ -3,6 +3,11 @@
 All notable changes to Mosaic are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.6.268] - 2027-01-02
+### Fixed
+- DataMosaix / Cognite: current values for a parent asset (a line, an area) read the time series of everything under it in one call, with `under` and `from_subtree`; before, it returned an error and the AI fetched each machine separately (seen in the live run). `subtree: false` keeps only the asset's own series.
+- Cognite simulator: with SIM_TENANT set, an unknown Entra tenant is refused with AADSTS90002, so the setup checks' wrong-tenant explanation is tested.
+
 ## [1.6.267] - 2027-01-02
 ### Added
 - Rockwell FactoryTalk DataMosaix and Cognite Data Fusion connectors (beta): two cards in Industrial connectors, one engine (`mosaic-cdf-mcp`). DataMosaix signs in through FactoryTalk Hub with Management Console credentials; Cognite through Entra ID (or another OIDC provider, or a token).

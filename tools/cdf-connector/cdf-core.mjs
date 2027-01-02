@@ -213,7 +213,7 @@ export const TOOLS = [
   { name: 'get_timeseries', description: 'Details of one time series: name, description, unit, step/string, asset path, data set, metadata, and its latest value.',
     inputSchema: { type: 'object', properties: { timeseries: tsArg }, required: ['timeseries'], additionalProperties: false } },
   { name: 'get_current_values', description: 'Latest value of up to 100 time series, or of every time series of an asset, with time, status (Good/Uncertain/Bad), unit and age.',
-    inputSchema: { type: 'object', properties: { timeseries: { type: 'array', items: { type: 'string' } }, asset: { ...assetArg, description: 'All time series of this asset (direct links).' }, before: { type: 'string', description: 'Latest value before this time instead of now. ' + timeDesc } }, additionalProperties: false } },
+    inputSchema: { type: 'object', properties: { timeseries: { type: 'array', items: { type: 'string' } }, asset: { ...assetArg, description: 'All time series of this asset. An asset with none of its own (a line, an area, the plant) gives those of everything under it, up to 100.' }, subtree: { type: 'boolean', description: 'false: only the asset\'s own time series.' }, before: { type: 'string', description: 'Latest value before this time instead of now. ' + timeDesc } }, additionalProperties: false } },
   { name: 'get_datapoints', description: 'Raw stored data points of one time series over a period (paged automatically; partial reads say so), with status and per-series stats (min/max with time, mean of non-bad points, bad count). For averages per hour/day over long periods use get_aggregates.',
     inputSchema: { type: 'object', properties: { timeseries: tsArg, from: { type: 'string', description: timeDesc }, to: { type: 'string', description: timeDesc + ' Default now.' }, max_points: { type: 'number', description: 'Most points to read (default 20,000; up to the connection\'s cap).' }, include_points: { type: 'boolean', description: 'Return the points (default: yes when ≤ 2,000, else stats plus first/last 100).' } }, required: ['timeseries', 'from'], additionalProperties: false } },
   { name: 'get_aggregates', description: 'CDF\'s aggregates per interval for up to 20 time series: time-weighted average, min, max, count, sum, good/uncertain/bad counts (and optionally interpolation, totalVariation, variance). Day/week/month intervals in a time zone. Exact and cheap: use for "average/max/total per day last month", profiles and comparisons.',
@@ -516,10 +516,18 @@ export function makeTools({ call, now = () => Date.now(), cfg = configFrom({}), 
     async get_current_values(a) {
       let list = []
       const errors = []
+      let scope
       if (a.asset) {
         const x = await resolveAsset(a.asset)
+        const dmList = async assets => items(await req('POST', '/models/instances/list', { body: { instanceType: 'node', sources: [{ source: CDM.ts }], filter: { containsAny: { property: P(CDM.ts, 'assets'), values: assets } }, limit: C.current_series } }))
+          .map(n => ({ instanceId: { space: n.space, externalId: n.externalId }, name: propsOf(n, CDM.ts).name, unit: propsOf(n, CDM.ts).sourceUnit }))
         if (x.kind === 'classic') list = items(await req('POST', '/timeseries/list', { body: { filter: { assetIds: [x.a.id] }, limit: C.current_series } }))
-        else { const ns = items(await req('POST', '/models/instances/list', { body: { instanceType: 'node', sources: [{ source: CDM.ts }], filter: { containsAny: { property: P(CDM.ts, 'assets'), values: [{ space: x.n.space, externalId: x.n.externalId }] } }, limit: C.current_series } })); list = ns.map(n => ({ instanceId: { space: n.space, externalId: n.externalId }, name: propsOf(n, CDM.ts).name, unit: propsOf(n, CDM.ts).sourceUnit })) }
+        else list = await dmList([{ space: x.n.space, externalId: x.n.externalId }])
+        if (!list.length && a.subtree !== false) {   // a parent (a line, an area): read the time series of everything under it
+          if (x.kind === 'classic') list = items(await req('POST', '/timeseries/list', { body: { filter: { assetSubtreeIds: [{ id: x.a.id }] }, limit: C.current_series } }))
+          else { const sub = items(await req('POST', '/models/instances/list', { body: { instanceType: 'node', sources: [{ source: CDM.asset }], filter: { containsAny: { property: P(CDM.asset, 'path'), values: [{ space: x.n.space, externalId: x.n.externalId }] } }, limit: 1000 } })); list = await dmList(sub.map(n => ({ space: n.space, externalId: n.externalId }))) }
+          scope = { under: x.path, from_subtree: true, ...(list.length >= C.current_series ? { complete: false, reason: `first ${C.current_series} time series under ${x.path}; ask for a smaller part of the tree` } : {}) }
+        }
       }
       for (const r of [].concat(a.timeseries || []).slice(0, C.current_series)) { try { list.push(await resolveTs(r)) } catch (e) { errors.push({ timeseries: String(r), error: e.message }) } }
       if (!list.length && !errors.length) throw bad('give time series, or an asset that has time series')
@@ -531,7 +539,7 @@ export function makeTools({ call, now = () => Date.now(), cfg = configFrom({}), 
         items(r).forEach((it, k) => { const t = batch.find(b => (b.id && b.id === it.id) || (b.instanceId && it.instanceId && nid(b.instanceId) === nid(it.instanceId))) || batch[k]; const p = (it.datapoints || [])[0]
           out.push({ timeseries: tsLabel(t), external_id: t.externalId || undefined, unit: t.unit || it.unit || undefined, ...(p ? { value: p.value, time: iso(p.timestamp), status: statusClass(p.status), age_seconds: Math.round((now() - p.timestamp) / 1000) } : { value: null, note: 'no data points' }) }) })
       }
-      return { results: out, ...(errors.length ? { errors } : {}) }
+      return { ...(scope || {}), results: out, ...(errors.length ? { errors } : {}) }
     },
 
     async get_datapoints(a) {

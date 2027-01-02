@@ -3,7 +3,7 @@
 // connector uses: same paths, bodies, cursors, limits, status codes and error shapes. Not Cognite or Rockwell software.
 //
 // Token endpoints on the same host: POST /oauth/token (DataMosaix / Auth0 style: JSON with audience) and
-// POST /<tenant>/oauth2/v2.0/token (Entra style: form with scope). API under /api/v1/projects/<SIM_PROJECT>/.
+// POST /<tenant>/oauth2/v2.0/token (Entra style: form with scope; SIM_TENANT, if set, is the only tenant that exists). API under /api/v1/projects/<SIM_PROJECT>/.
 //   PORT (8872) · SIM_TLS_CERT / SIM_TLS_KEY · SIM_CLIENT_ID / SIM_CLIENT_SECRET (required) · SIM_PROJECT (riverside)
 //   SIM_MODE classic | datamodel · SIM_TOKEN_TTL (s) · SIM_RATE (req/s before 429) · SIM_CAPS (comma list of ACLs the
 //   client has, default all read ACLs) · SIM_EXTRA_ASSETS · SIM_STEP_S
@@ -186,6 +186,8 @@ async function handle(req, res) {
   }
   if (req.method === 'POST' && /^\/[^/]+\/oauth2\/v2\.0\/token$/.test(u.pathname)) {   // Entra
     const f = new URLSearchParams(raw)
+    const tenant = u.pathname.split('/')[1]
+    if (process.env.SIM_TENANT && tenant !== process.env.SIM_TENANT) return send(res, 400, { error: 'invalid_request', error_description: `AADSTS90002: Tenant '${tenant}' not found.` })
     if (f.get('client_id') !== CID || f.get('client_secret') !== CSEC) return send(res, 401, { error: 'invalid_client', error_description: 'AADSTS7000215: Invalid client secret provided.' })
     if (!/\.default$/.test(f.get('scope') || '')) return send(res, 400, { error: 'invalid_scope' })
     return send(res, 200, { access_token: issue(CID), token_type: 'Bearer', expires_in: TTL })
